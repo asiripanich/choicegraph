@@ -118,6 +118,19 @@ def test_trip_destination_and_its_mode_logsums_read_the_same_period(starter):
         assert (od["period"], od["back_period"]) == (period, period), name
 
 
+def test_people_who_work_outside_the_region_do_not_work_downtown():
+    """Their workplace is a station at the region's edge, which has the area type 0, below downtown's 1."""
+    package = SANDAG / "packages" / "activitysim"
+    downtown = re.search(r"workplace_in_cbd: (.*)", (package / "entities.yaml").read_text(encoding="utf-8")).group(1)
+    spec = (package / "models" / "atwork_subtour_frequency.yaml").read_text(encoding="utf-8")
+    urban = re.search(r"p.urban_workplace\[alt\] \* \((.*)\)", spec).group(1)
+    for area_type, want in ((0, (False, False)), (1, (True, True)), (2, (False, True)), (4, (False, False))):
+        zone = type("Zone", (), {"pseudomsa": area_type})
+        names = {"workplace_zone_id": zone, "where": lambda condition, yes, no: yes if condition else no}
+        chooser = type("Chooser", (), {"work_zone_area_type": area_type})
+        assert (eval(downtown, names), eval(urban, {"chooser": chooser})) == want, area_type
+
+
 def test_the_hours_of_the_half_hours_are_those_of_the_skims_periods():
     """`clock` says at what hour a half hour begins, for the Explain screen; `depart_period` says whose skims it reads."""
     trips = ProjectDecl.load(SANDAG).declarations().entities["trips"].derived

@@ -220,7 +220,8 @@ entities:
       distance_to_school: skim('DIST', 'MD', home_zone_id, school_zone_id)
       roundtrip_auto_time_to_school: where(school_zone_id >= 0, skim('SOV_TR_M_TIME', 'MD', home_zone_id, school_zone_id) + skim('SOV_TR_M_TIME', 'MD', school_zone_id, home_zone_id), 0)
       distance_to_work: skim('DIST', 'MD', home_zone_id, workplace_zone_id)
-      workplace_in_cbd: where(workplace_zone_id.pseudomsa < 2, True, False)
+      # area type 0 is a station at the edge of the region, where people go who work outside it
+      workplace_in_cbd: where(workplace_zone_id.pseudomsa == 1, True, False)
       work_zone_area_type: workplace_zone_id.pseudomsa
       auto_time_home_to_work: skim('SOV_TR_M_TIME', 'AM', home_zone_id, workplace_zone_id)
       roundtrip_auto_time_to_work: where(workplace_zone_id >= 0, auto_time_home_to_work + skim('SOV_TR_M_TIME', 'PM', workplace_zone_id, home_zone_id), 0)
