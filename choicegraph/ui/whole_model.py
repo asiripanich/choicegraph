@@ -355,15 +355,16 @@ class WholeModel:
     def _terms(self, terms: Sequence[Counts]) -> dict:
         """A part's coefficients. One that counts in several places, such as both ways of a trip, is told once."""
         told: dict[str, dict] = {}
+        times: dict[str, set[str]] = {}
         for t in terms:
             name = t.name.partition("[")[0].partition(" @ ")[0]
             says = self.words.terms.get(f"{self.step}.{t.name}") or self.words.terms.get(t.name) or plain_name(name)
             value = None if t.coefficient is None else number(t.coefficient)
-            if says in told:
-                told[says]["others"] += 1
-                told[says]["value"] = value if told[says]["value"] == value else None
-            else:
-                told[says] = {"says": says, "name": name, "value": value, "of": t.value, "others": 0}
+            one = told.setdefault(says, {"says": says, "name": name, "value": value, "of": t.value})
+            if one["value"] != value:
+                one["value"] = None
+            times.setdefault(says, set()).add(t.value)
+            one["others"] = len(times[says]) - 1
         return {"terms": list(told.values())[:TERMS], "more": max(len(told) - TERMS, 0)}
 
 
