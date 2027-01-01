@@ -18,6 +18,7 @@ from choicegraph.core.exploring.coefficients import of_model
 from choicegraph.core.project import Project
 from choicegraph.core.settings import calibration
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.steps.steps import ModelStep
 from citydata import copy_city
 
 pytestmark = pytest.mark.xdist_group("fitting")  # so that the city is made once
@@ -249,6 +250,19 @@ def test_a_number_that_makes_no_sense_is_warned_of(mode_choice, name, value, rul
 
 
 # ---------------------------------------------------------------------------- the AI chat
+def test_the_chat_is_told_the_weights_inside_a_time():
+    ivt = {alt: f"od.{alt}_TIME + 2 * od.{alt}_WAIT" for alt in ("BUS", "TRAIN")} | {"WALK": "2.5 * od.WALK_TIME"}
+    project = SimpleNamespace(
+        _step=lambda model: (None, ModelStep.__new__(ModelStep)),
+        _compiled=lambda step: (SimpleNamespace(attributes={"ivt": ivt, "rain": {"BUS": "c.rain"}}), None),
+    )
+    its = pl.DataFrame({"kind": ["time", "other"], "of": ["ivt", "rain"]})
+    assert explore._inside(project, "tour_mode", its)[2:] == [
+        "- ivt of BUS, TRAIN = od.*_TIME + 2 * od.*_WAIT",
+        "- ivt of WALK = 2.5 * od.*_TIME",
+    ]
+
+
 @pytest.mark.slow
 def test_the_chat_looks_and_tells_no_handful(made):
     chat = Chat(made / "city", wait=60)
@@ -342,3 +356,6 @@ def test_the_chat_writes_a_specification(city):
     )
     changes = chat.explore.changes("tour_mode")
     assert "b_cost, a cost" in changes and "chooser.period" in changes and "home_zone" not in changes
+    assert (
+        "search the web" in changes.lower() and "http" not in changes
+    )  # choicegraph itself names no value of elsewhere

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -24,6 +25,7 @@ from .. import fitting
 from ..core.calibration.calibrate import counts
 from ..core.estimation import estimation, overview, specifications
 from ..core.exploring import agreeing, comparing, looking
+from ..core.exploring.coefficients import MINUTES
 from ..core.settings import calibration
 from ..core.status import outdated
 from ..core.steps.steps import ModelStep
@@ -41,15 +43,19 @@ if TYPE_CHECKING:
 
 COLUMNS = 12  # by which the model is furthest from the survey, that are told
 GROUPS = 12  # of one column
+LONG = 900  # characters of a formula
+_OWN = re.compile(
+    r"\b(od|do)\.\w+_([A-Z0-9]+)\b"
+)  # od.WLK_LOC_WLK_IWAIT, which is od.WLK_EXP_WLK_IWAIT for another mode
 WHY = (
     f"Not told: what fewer than {FEW} people of the survey did, as it could say what one of them did, and a few more where the "
     "rest would give it away. Tell the person so if they ask for it; the app and Python on their computer show all of it"
 )
 LOOK_UP = (
     "These are facts of this project alone. choicegraph does not say which values are usual elsewhere: look that up yourself before "
-    "you suggest a range, a value or a term. Search the web for models that agencies use in their work, best of this region and of this "
+    "you suggest a range, a value or a term. Ask the person which region this is and which year, if they did not say. Search the web for models that agencies use in their work, best of this region and of this "
     "purpose, and for studies that pool many others. An example model that comes with software is no evidence. Compare minutes of riding, "
-    "not coefficients, as the scale of utility differs between models. Give each value with its link, place and year, and say when you "
+    "not coefficients, as the scale of utility differs between models, and say when you divided two published numbers yourself. Give each value with its link, place and year, and say when you "
     "found one source alone. If you can't search here, say so, say that what you remember is not checked, and ask the person for a "
     "source. Put no name and no number of this project into a search"
 )
@@ -180,8 +186,9 @@ class Explore:
             if not model:
                 raise SpecError("name a model, such as tour_mode_choice, or a calibration: about_project lists both")
             project = self.workspace._loaded().project()
-            out += [f"The coefficients of {model}", *_coefficients(agreeing.coefficients(project, [model]))]
-            out += _readable(project, model, skims_of(self.workspace._loaded())[0])
+            has = agreeing.coefficients(project, [model])
+            out += [f"The coefficients of {model}", *_coefficients(has)]
+            out += _inside(project, model, has) + _readable(project, model, skims_of(self.workspace._loaded())[0])
         return "\n".join([*out, "", LOOK_UP, NEXT])
 
     # ---------------------------------------------------------------- try
@@ -568,15 +575,46 @@ def _coefficients(table: pl.DataFrame) -> list[str]:
         worth = (
             "" if low is None else f"; in minutes of riding {low:,.3g}" + ("" if low == high else f" to {high:,.3g}")
         )
-        out.append(f"- {r['coefficient']}, a {r['kind']}: {now}{worth}. Times {r['of'][:120]}")
+        out.append(
+            f"- {r['coefficient']}, a {r['kind']}: {now}{worth}" + (f". Times {r['of'][:120]}" if r["of"] else "")
+        )
     return _few(out, 60)
+
+
+def _inside(project: Project, model: str, coefficients: pl.DataFrame) -> list[str]:
+    """What stands in the data that a time or a cost is multiplied by, as the spec writes it: minutes of walking can have their weight
+    in there, and no coefficient of their own."""
+    attributes = _spec(project, model).attributes or {}
+    of = coefficients.filter(pl.col("kind").is_in([*MINUTES, "transfer", "cost"]))["of"].to_list()
+    named = [n for n in dict.fromkeys(re.findall(r"[A-Za-z_]\w*", " ".join(of))) if n in attributes]
+    out = []
+    for name in named:
+        alike: dict[str, list[str]] = {}
+        for alternative, text in attributes[name].items():
+            alike.setdefault(_OWN.sub(r"\1.*_\2", text), []).append(alternative)
+        for text, alternatives in alike.items():
+            whose = "" if len(alike) == 1 else f" of {', '.join(alternatives)}"
+            out.append(f"- {name}{whose} = {text[:LONG]}{' ...' if len(text) > LONG else ''}")
+    return (
+        [
+            "",
+            "What these times and costs are made of, with the weights in them (od.*_TIME: that skim of the alternative itself)",
+            *_few(out, 20),
+        ]
+        if out
+        else []
+    )
+
+
+def _spec(project: Project, model: str) -> Any:
+    _, step = project._step(model)
+    assert isinstance(step, ModelStep)  # the steps that _step looks among
+    return project._compiled(step)[0]
 
 
 def _readable(project: Project, model: str, skims: list[str]) -> list[str]:
     """What a new term of a model can read."""
-    _, step = project._step(model)
-    assert isinstance(step, ModelStep)  # the steps that _step looks among
-    spec, _ = project._compiled(step)
+    spec = _spec(project, model)
     names = [n for n in getattr(spec, "attributes", None) or () if not n.startswith("_")]
     table = project.declarations.entities.get(str(getattr(spec, "choosers", "")))
     columns = [f"chooser.{c}" for c in [*table.attrs, *table.derived] if not looking.PLACE.search(c)] if table else []
