@@ -716,6 +716,17 @@ VIDEOS = (
         commit="b7ea06151f20fbf534f35b90952246ffdfbe04fd",
     ),
     Video(
+        "pick-a-shadow-method",
+        "Pick a scenario's shadow pricing method",
+        "0:47",
+        "models/shadow-pricing",
+        "Add the row on the Scenarios screen, pick the method in a scenario's column, and take it back.",
+        "Recorded with the development version, January 2027, with ActivitySim's example data",
+        commit="5aa50a504afc0d197bf22e1fc30aac0c9fc6e585",
+        section="#try-another-method",
+        group="videos-app",
+    ),
+    Video(
         "another-shadow-method",
         "Try another shadow pricing method",
         "1:15",
