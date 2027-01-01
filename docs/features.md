@@ -29,7 +29,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | See the tables and their columns | ✅ `Project.view` | ✅ `tables` | ✅ Project › Tables and columns | ○ |
 | See what feeds what | ✅ `Project.graph` | ✅ `graph`, `trace` | ✅ Run, Models | ○ |
 | Check for mistakes before a run | ○ | ✅ `check` | ✅ Models, Run | ○ |
-| Check the input tables and skims before a run | ○ | ✅ `check --data` | ○ | ○ |
+| Check the input tables and skims before a run | ○ | ✅ `check --data` | ✅ Project › Input tables and Skims | ○ |
 
 ## Change the model
 
@@ -96,7 +96,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Run scenarios | ✅ `cg.run` | ✅ `run --scenario` | ✅ Run | ✅ `run_scenario` |
 | Choose how a scenario finds shadow prices | ✕ edit the files | ✕ edit the files | ○ | ✕ the person's choice |
 | Turn a scenario into a project | ○ | ✅ `promote`, `new` | ✅ Scenarios | ✕ it never changes the project |
-| See how sure a forecast is | ✅ `cg.study`, `cg.load_study`, `StudyResult` | ✅ `study`, `run --seeds` | ✅ Scenarios | ○ |
+| See how sure a forecast is | ✅ `cg.study`, `cg.load_study`, `StudyResult` | ✅ `study`, `run --seeds` | ✅ Scenarios | ✅ `run_scenario`, with several seeds |
 | Find the value that meets a goal | ○ | ✅ `find` | ✅ Scenarios › Find | ○ |
 
 ## Calibrate, estimate and validate

@@ -248,6 +248,7 @@ class Workspace:
         self.session = Session()  # what the app has written, to show as lines and to undo
         self.turned: Turned | None = None  # a scenario that the app made the project, until it is another's turn
         from .against import Against
+        from .checking import Checking
         from .estimating import Estimating
         from .getting import Getting
         from .runner import Runner
@@ -257,6 +258,7 @@ class Workspace:
         self.estimating = Estimating(self.root, self.runner, self.beside)
         self.against = Against(self.root, self.runner, self.beside)  # the comparison with an ActivitySim run
         self.getting = Getting(self.root, self.runner, self.beside)  # a command of fetch: that brings files
+        self.checking = Checking(self.root, self.runner, self.beside)  # the check of the input data
 
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:
