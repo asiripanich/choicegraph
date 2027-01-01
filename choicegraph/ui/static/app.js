@@ -17,6 +17,7 @@ import { HelpPanel, placeOf, useHelp } from "./help.js";
 import { ExplainScreen } from "./households.js";
 import { isLoop, LoopPage } from "./loop.js";
 import { ProblemCount } from "./problems.js";
+import { FolderButton } from "./own-folder.js";
 import { PAGES, ProjectScreen } from "./project-screen.js";
 import { touch } from "./range.js";
 import { RunOrder } from "./rail.js";
@@ -402,7 +403,7 @@ function Top({ project, problems, screen, setScreen, open, stopped, help }) {
   const tab = (id, name) => html`<button class="tab" aria-current=${under === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span><${Version} version=${project.version} commit=${project.commit} />
-    ${OTHERS ? html`<a class="others" href=${OTHERS} title="Open another project, or make one">Projects</a>` : null}<span class="proj" title=${project.name}>${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
+    ${OTHERS ? html`<a class="others" href=${OTHERS} title="Open another project, or make one">Projects</a>` : null}<span class="proj" title=${project.name}>${project.name}</span>${window.inTab ? null : html`<${FolderButton} folder=${project.folder} />`}${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
     <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("scenarios", "Scenarios")}${tab("run", "Run")}${tab("results", "Results")}${tab("explain", "Explain")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
       project.looking ? html`<span class="mut">Checking…</span>` : problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ No problems found</span>`}<${LookButton} />${help}</span>

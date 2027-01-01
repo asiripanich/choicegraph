@@ -2,6 +2,7 @@
 // by line, and its text to change as a whole (ui/files_page.py).
 import { html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, plural, Stopped, useDraft } from "./common.js";
+import { FolderLine } from "./own-folder.js";
 
 const FIRST = 1500;  // the lines of a long file that are drawn before the rest is asked for
 export const fileAddress = (file) => ["project", "files", file].filter(Boolean).map(encodeURIComponent).join("/");
@@ -33,7 +34,7 @@ export function ProjectFiles({ file, visit, save, reads }) {
   const open = all.files.find((f) => f.file === file) || (file ? null : first);
   const folders = [...new Set(all.files.map((f) => folderOf(f.file)))];
   return html`<div class="head"><h1>Settings files</h1><p class="mut say">What you change in the app is written in these files. A line that is not as it was is marked.</p>
-      <dl class="pfacts"><div><dt>Name</dt><dd>${all.name}</dd></div>${all.extends.length ? html`<div><dt>Extends</dt><dd class="mono">${all.extends.join(", ")}</dd></div>` : null}</dl><${Download} /></div>
+      <dl class="pfacts"><div><dt>Name</dt><dd>${all.name}</dd></div>${all.extends.length ? html`<div><dt>Extends</dt><dd class="mono">${all.extends.join(", ")}</dd></div>` : null}${window.inTab ? null : html`<${FolderLine} folder=${all.folder} />`}</dl><${Download} /></div>
     ${all.error ? html`<div class="notice" role="alert"><span><b>A file does not read.</b> ${all.error}<br />Mend it here: pick it, and press Edit as text.</span></div>` : null}
     <div class=${`sheet pfiles${file ? " picked" : ""}`}>
       <nav class="plist" aria-label="Files of the project">${folders.map((folder) => html`<section key=${folder}>
