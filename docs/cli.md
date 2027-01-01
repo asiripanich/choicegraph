@@ -300,13 +300,13 @@ agent skills (for writing specs and projects): choicegraph skills install my_cit
 ```console
 $ choicegraph new my_city --from brisbane
 $ cd my_city
-$ choicegraph fetch --all --run      # about 520 MB
+$ choicegraph fetch --all --run      # about 540 MB
 $ choicegraph run
 ```
 
 | example | what it is | download |
 |---|---|---|
-| `brisbane` | South East Queensland with road traffic, estimations and calibrations | 520 MB |
+| `brisbane` | South East Queensland with road traffic, estimations and calibrations | 540 MB |
 | `bay-area-roads` | MTC's small example with road traffic and transit lines | 22 MB |
 | `mtc-extended`, `arc`, `mwcog`, `semcog` | ActivitySim's examples: San Francisco with vehicles, Atlanta, Washington, Southeast Michigan | 60 MB |
 | `psrc` | ActivitySim's example of Seattle | 90 MB |

@@ -29,6 +29,7 @@ from pathlib import Path
 import census
 import geopandas as gpd
 import jobs
+import lights
 import loads
 import network
 import numpy as np
@@ -101,21 +102,28 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     streets = network.segments(files["roads"][0])
     cut, nodes = network.pieces(streets)
     links = network.roads(streets, cut, nodes, zone)
+    lit = lights.points(files["lights"][0])
+    links = lights.add(pl.from_pandas(links), pl.from_pandas(nodes), lit)
     day = network.school_day(files["timetable"][0], SCHOOL_DAY)
     rides, halts = network.timetable(files["timetable"][0], day)
     rides, walks = network.transit(cut, nodes, zone, rides, halts)
     tables = {"links": links, "transit_segments": rides, "walk_links": walks, "nodes": nodes}
     for name, table in tables.items():
-        table.to_parquet(work / "network" / f"{name}.parquet")
+        pl.DataFrame(table).write_parquet(
+            (project if name in ("transit_segments", "walk_links") else work / "network") / f"{name}.parquet"
+        )
     say(f"{len(links):,} road links and {rides['line'].nunique():,} transit lines on {day}")
 
     read = lambda name: pl.read_parquet(work / "network" / f"{name}.parquet")
-    skims.make(zone, read("links"), read("transit_segments"), read("walk_links"), project / "skims.omx")
-    say("travel times")
     carry, part_of = loads.make(read("links"), read("nodes"), zone, outline)
     carry.write_parquet(project / "road_links.parquet")
     part_of.write_parquet(work / "network/part_of.parquet")
-    say(f"{len(carry):,} links that the traffic of a run goes on")
+    bends = lights.turns(carry, read("links"), part_of, read("nodes"), lit)
+    bends.write_parquet(project / "road_turns.parquet")
+    say(f"{len(carry):,} links that the traffic of a run goes on, and {len(bends):,} turns at lights that take longer")
+    ride, walk = (pl.read_parquet(project / f"{name}.parquet") for name in ("transit_segments", "walk_links"))
+    skims.make(zone, carry, bends, ride, walk, project / "skims.omx")
+    say("travel times")
 
     alternatives = HERE / "project/packages/activitysim/models/non_mandatory_tour_frequency_alternatives.csv"
     made = survey.write(survey.pool(files["survey"][0].parent), area, alternatives)

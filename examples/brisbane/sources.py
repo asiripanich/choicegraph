@@ -35,8 +35,16 @@ COLUMNS = {
         "bbox",
         "geometry",
     ],
+    "infrastructure": ["id", "class", "bbox"],  # the traffic lights alone
     "place": ["id", "taxonomy", "confidence", "bbox", "operating_status"],
 }
+
+
+KINDS = {
+    "roads": "segment",
+    "lights": "infrastructure",
+    "places": "place",
+}  # of Overture's layers, by `what` of sources.csv
 
 
 def checksum(path: Path) -> str:
@@ -48,12 +56,12 @@ def checksum(path: Path) -> str:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def usable(path: Path) -> bool:
+def usable(path: Path, what: str) -> bool:
     """Whether the file is there, and has the columns that the build reads if it is a cut of Overture's: an earlier build may have left
     some out."""
     if path.suffix != ".parquet" or not path.exists():
         return path.exists()
-    return any(set(columns) <= set(pq.read_schema(path).names) for columns in COLUMNS.values())
+    return set(COLUMNS[KINDS[what]]) <= set(pq.read_schema(path).names)
 
 
 def overture(theme: str, kind: str, out: Path) -> None:
@@ -79,7 +87,8 @@ def overture(theme: str, kind: str, out: Path) -> None:
         t = pq.ParquetFile(part[0], filesystem=s3).read_row_group(part[1], columns=COLUMNS[kind])
         side = {k: pc.struct_field(t["bbox"], k) for k in ("xmin", "xmax", "ymin", "ymax")}
         across = pc.and_(pc.less(side["xmin"], EAST), pc.greater(side["xmax"], WEST))
-        return t.filter(pc.and_(across, pc.and_(pc.less(side["ymin"], NORTH), pc.greater(side["ymax"], SOUTH))))
+        t = t.filter(pc.and_(across, pc.and_(pc.less(side["ymin"], NORTH), pc.greater(side["ymax"], SOUTH))))
+        return t.filter(pc.equal(t["class"], "traffic_signals")) if kind == "infrastructure" else t
 
     with ThreadPoolExecutor(12) as pool:
         table = pa.concat_tables(pool.map(read, [p for found in pool.map(parts, files) for p in found]))
@@ -113,14 +122,15 @@ def get(folder: Path, copies: str | None = None) -> tuple[dict[str, list[Path]],
     for row in rows:
         path, name = folder / row["file"], row["file"]
         files.setdefault(row["what"], []).append(path)
-        same = usable(path) and checksum(path) == row["sha256"]
+        there = lambda path=path, what=row["what"]: usable(path, what)
+        same = there() and checksum(path) == row["sha256"]
         for address in [*([f"{copies.rstrip('/')}/{name}"] if copies else []), row["address"]]:
-            if same or (usable(path) and address == row["address"]):
+            if same or (there() and address == row["address"]):
                 break  # a file that is there stays, unless `copies` has the right one
             print(f"{name}: from {address.split('/dataset/')[0]}", flush=True)
             try:
                 fetch(address, path)
-                same, why = usable(path) and checksum(path) == row["sha256"], ""
+                same, why = there() and checksum(path) == row["sha256"], ""
             except OSError as e:
                 why = str(e)
         if not path.exists():

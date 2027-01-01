@@ -19,8 +19,8 @@
 <text x="163.4" y="226.0" text-anchor="middle" font-size="11">Drive with others</text>
 <path d="M230.7,210.0V163.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="245.7" y="156.9" text-anchor="middle" font-size="10.5">16%</text>
-<path d="M262.7,210.0V162.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="277.7" y="155.0" text-anchor="middle" font-size="10.5">17%</text>
+<path d="M262.7,210.0V161.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="277.7" y="154.9" text-anchor="middle" font-size="10.5">17%</text>
 <text x="261.7" y="226.0" text-anchor="middle" font-size="11">Passenger</text>
 <path d="M329.0,210.0V191.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="344.0" y="184.2" text-anchor="middle" font-size="10.5">7.1%</text>
@@ -29,25 +29,25 @@
 <text x="360.0" y="226.0" text-anchor="middle" font-size="11">Walk</text>
 <path d="M427.3,210.0V208.5q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="442.3" y="201.5" text-anchor="middle" font-size="10.5">1.5%</text>
-<path d="M459.3,210.0V206.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="474.3" y="199.7" text-anchor="middle" font-size="10.5">2.1%</text>
+<path d="M459.3,210.0V206.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="474.3" y="199.6" text-anchor="middle" font-size="10.5">2.1%</text>
 <text x="458.3" y="226.0" text-anchor="middle" font-size="11">Bike</text>
 <path d="M525.6,210.0V196.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="540.6" y="189.8" text-anchor="middle" font-size="10.5">5.3%</text>
-<path d="M557.6,210.0V193.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="572.6" y="186.8" text-anchor="middle" font-size="10.5">6.3%</text>
+<path d="M557.6,210.0V193.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="572.6" y="186.9" text-anchor="middle" font-size="10.5">6.2%</text>
 <text x="556.6" y="226.0" text-anchor="middle" font-size="11">Transit</text>
 <path d="M623.9,210.0V205.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="638.9" y="198.4" text-anchor="middle" font-size="10.5">2.5%</text>
 <path d="M655.9,210.0V207.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="670.9" y="200.0" text-anchor="middle" font-size="10.5">1.9%</text>
+<text x="670.9" y="200.0" text-anchor="middle" font-size="10.5">2.0%</text>
 <text x="654.9" y="226.0" text-anchor="middle" font-size="11">Other</text>
 <text x="16.0" y="262.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Tours for each 100 people a day</text>
 <path d="M16,392h688" stroke="var(--cg-edge, #c9c4d4)"/>
 <path d="M19.4,392.0V291.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="34.4" y="284.0" text-anchor="middle" font-size="10.5">34</text>
-<path d="M51.4,392.0V292.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="66.4" y="285.1" text-anchor="middle" font-size="10.5">34</text>
+<path d="M51.4,392.0V292.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="66.4" y="285.0" text-anchor="middle" font-size="10.5">34</text>
 <text x="50.4" y="408.0" text-anchor="middle" font-size="11">Work</text>
 <path d="M88.2,392.0V338.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="103.2" y="331.9" text-anchor="middle" font-size="10.5">19</text>

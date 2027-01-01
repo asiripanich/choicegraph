@@ -366,7 +366,7 @@ tables that the extension declares and the project's `inputs:` fill:
 
 | table | a row is | columns |
 | --- | --- | --- |
-| `transit_segments` | a piece of a line between two nodes, in the line's order | `segment_id`, `line`, `type`, `seq` (from 0), `from_node`, `to_node`, `board` and `alight` (whether riders get on at `from_node` and off at `to_node`), `minutes`, and a `headway_<period>` (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares; optionally `road_link` and `delay` (a bus on a street) |
+| `transit_segments` | a piece of a line between two nodes, in the line's order | `segment_id`, `line`, `type`, `seq` (from 0), `from_node`, `to_node`, `board` and `alight` (whether riders get on at `from_node` and off at `to_node`), `minutes`, and a `headway_<period>` (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares; optionally `minutes_<period>`, where a ride takes longer at some times of day, and `road_link` and `delay` (a bus on a street) |
 | `walk_links` | a direction of a street or path people walk on | `walk_id`, `from_node`, `to_node`, `distance` (miles) |
 
 A zone is the node of its number. A rider walks from the zone to a stop within `access` miles, boards, rides, and

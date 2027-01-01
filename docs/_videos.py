@@ -324,6 +324,16 @@ VIDEOS = (
         commit=SCREENS,
     ),
     Video(
+        "brisbane-lights",
+        "Traffic lights for Brisbane",
+        "0:49",
+        "brisbane-roads",
+        "Cars wait at 2,561 junctions, and riders go on their lines. Car times beside the survey, and boardings beside the tickets.",
+        "From a run of all 3.78 million people with the development version, January 2027",
+        commit="936dbb4f5443dc466be8525dc151f350e7009f94",
+        section="#who-waits-at-the-lights",
+    ),
+    Video(
         "brisbane-tasha",
         "Brisbane, the TASHA way",
         "7:19",

@@ -26,6 +26,9 @@ from choicegraph.engine import load_coefficients
 ROOT = Path(__file__).resolve().parents[1]
 CITY = ROOT / "examples/brisbane"
 OUT = ROOT / "docs/_static/brisbane"
+sys.path.insert(0, str(CITY))
+from lights import ARROW, GREEN, PHASE, QUICK, wait
+
 SEEN, MODEL = token("rest"), token("focus")  # what the survey says, and what the model does
 NEAR = token("focus-soft")
 ALTERNATIVES = CITY / "project/packages/activitysim/models/tour_departure_and_duration_alternatives.csv"
@@ -199,20 +202,73 @@ def car_times(zones: pl.DataFrame, skims) -> None:
     )
 
 
+def lights() -> None:
+    """How long one waits at a junction where two main roads cross, straight on and to the right, and how long a round of the lights is."""
+    straight, right = (wait(4 * PHASE, green) for green in (GREEN[True], ARROW))
+    road, line = token("edge"), token("paper")
+    heading = f' fill="{token("ink")}" font-weight="600"'
+    x, y, half, reach = 190, 192, 34, 118
+    out = [
+        text(16, 52, "Two main roads, in the middle of the day", more=heading),
+        f'<path d="M{x - reach - 50},{y - half}H{x + reach + 50}V{y + half}H{x - reach - 50}Z M{x - half},{y - reach}H{x + half}V{y + reach}H{x - half}Z" fill="{road}"/>',
+    ]
+    for ends in ((x - reach - 50, y, x - half, y), (x + half, y, x + reach + 50, y), (x, y - reach, x, y - half), (x, y + half, x, y + reach)):  # fmt: skip
+        out.append('<path d="M{},{}L{},{}" stroke="{}" stroke-width="2" stroke-dasharray="7 6"/>'.format(*ends, line))
+    # cars keep to the left: from below, straight on and to the right
+    for way, colour, head in (
+        (f"M{x - 22},{y + reach}V{y - reach + 12}", SEEN, (x - 22, y - reach + 2, 0)),
+        (f"M{x - 9},{y + reach}V{y - 5}Q{x - 9},{y - 17},{x + 3},{y - 17}H{x + 128}", MODEL, (x + 138, y - 17, 90)),
+    ):
+        out.append(f'<path d="{way}" fill="none" stroke="{colour}" stroke-width="4"/>')
+        out.append(
+            f'<path d="M-7,10L0,0L7,10Z" fill="{colour}" transform="translate({head[0]},{head[1]}) rotate({head[2]})"/>'
+        )
+    out += [
+        text(x - half - 8, y - 70, f"{straight:.0f} seconds", "end", heading),
+        text(x - half - 8, y - 53, "straight on", "end"),
+        text(x + half + 8, y + 62, f"{right:.0f} seconds", more=heading),
+        text(x + half + 8, y + 79, "to the right, which waits"),
+        text(x + half + 8, y + 96, "for its own arrow"),
+        text(400, 52, "How long the lights take to go round once", more=heading),
+    ]
+    kinds = {"Two main roads": 4, "A main road and a smaller one": 3, "Two smaller roads": 2}
+    rows = [(name, n * PHASE) for name, n in kinds.items()] + [("Any of them, from 19:00 to 6:00", QUICK)]
+    for i, (name, seconds) in enumerate(rows):
+        at = 84 + i * 54
+        out.append(text(400, at, name))
+        out.append(f'<rect x="400" y="{at + 8}" width="{seconds * 1.9:.0f}" height="16" rx="3" fill="{SEEN}"/>')
+        out.append(text(408 + seconds * 1.9, at + 21, f"{seconds} s", more=heading))
+    said = f"Where two main roads cross, a car waits {straight:.0f} seconds on average to go straight on and {right:.0f} to turn right. The lights go round once in "
+    said += ", ".join(f"{seconds} seconds ({name.lower()})" for name, seconds in rows)
+    picture("lights", 322, "What a car waits at traffic lights with nobody in front of it", said, out)
+
+
 def own_times(check: pl.DataFrame) -> None:
-    """The survey's car trips on the roads as the run left them: how much slower than empty roads, and the minutes by distance."""
+    """The survey's car trips on the roads as the run left them: how much slower than at night, and the minutes by distance."""
     names = {"EA": "to 6:00", "AM": "6 to 9", "MD": "9 to 15", "PM": "15 to 19", "EV": "from 19:00"}
     of = lambda measure: check.filter(pl.col("measure") == measure).select("group", "seen", "model").iter_rows()
-    slower = {names[p]: tuple(v) for p, *v in of("times as long as on empty roads")}
+    slower = {names[p]: tuple(v) for p, *v in of("times as long as at night")}
     minutes = {g.replace(" to ", "–").removesuffix(" km"): tuple(v) for g, *v in of("minutes of a car trip")}
     out = legend({"What people said": SEEN, "The run, with its own cars on the roads": MODEL})
     heading = f' fill="{token("ink")}" font-weight="600"'
-    out.append(text(16, 80, "Times as long as on empty roads", more=heading))
+    out.append(text(16, 80, "Times as long as at night", more=heading))
     out += pairs(16, 330, 104, 250, slower, 1.45, lambda v: f"{v:.2f}", small=True)
     out.append(text(374, 80, "Minutes of a trip, by its kilometres", more=heading))
     out += pairs(374, 330, 104, 250, minutes, max(max(v) for v in minutes.values()), lambda v: f"{v:.0f}", small=True)
-    said = "How many times as long as on empty roads a car trip takes, by part of the day, and its minutes by distance"
+    said = "How many times as long as at night a car trip takes, by part of the day, and its minutes by distance"
     picture("own-times", 280, "How long a car trip takes, as people said and in the run", said, out)
+
+
+def riders(check: pl.DataFrame) -> None:
+    """How often people board each kind of line on a weekday, by the tickets and in the run."""
+    rows = check.filter(pl.col("measure") == "boardings by kind of line").select("group", "seen", "model").iter_rows()
+    both = {kind.capitalize(): (seen / 1000, model / 1000) for kind, seen, model in rows}
+    out = legend({"Tickets of October 2025": SEEN, "The run": MODEL})
+    out += pairs(16, 688, 84, 236, both, max(max(v) for v in both.values()), lambda v: f"{v:.0f}")
+    said = "How often people board on a weekday, in thousands, by the kind of line: " + ", ".join(
+        f"{kind} {seen:.0f} by the tickets and {model:.0f} in the run" for kind, (seen, model) in both.items()
+    )
+    picture("riders", 268, "Boardings on a weekday, in thousands", said, out)
 
 
 def full_roads(work: Path, run: Path, zones: pl.DataFrame) -> None:
@@ -1013,7 +1069,9 @@ def main(work: Path) -> None:
     rides(after)
     school_run(CITY / "calibrated/runs", zones, skims["CAR_DIST"][:], skims["WALK_DIST"][:])
     school_policies(CITY / "calibrated/runs")
+    lights()
     own_times(after)
+    riders(after)
     full_roads(work, CITY / "calibrated/runs/base", zones)
     tasha(pl.read_csv(CITY / "tasha/runs/base/compare.csv"))
 

@@ -33,6 +33,7 @@ from choicegraph.skimstore import SkimStore
 HERE = Path(__file__).resolve().parent
 TABLES = "households", "persons", "tours", "trips"
 WEEKDAYS = 22  # in October 2025, less the King's Birthday
+NOT_BUSES = {"Queensland Rail": "train", "Gold Coast Light Rail": "tram", "TfB Ferries": "ferry", "SeaLink": "ferry"}
 WORKERS = pl.col("pemploy") <= 2  # who is asked whether they work at home
 # the half hours that the skims' periods after the first begin with: 6:00, 9:00, 15:00 and 19:00
 PERIODS = 12, 18, 30, 38
@@ -181,14 +182,25 @@ def boardings(project: Path, trips: pl.DataFrame, weight: float) -> pl.DataFrame
 
 
 def tickets(book: Path) -> pl.DataFrame:
-    """The boardings of a weekday that were paid for, by the part of the day."""
+    """The boardings of a weekday that were paid for, by the part of the day and by the kind of line."""
     with zipfile.ZipFile(book) as z:
         table = z.read(next(n for n in z.namelist() if n.endswith(".csv")))
     rows = pl.read_csv(io.BytesIO(table), infer_schema=False, truncate_ragged_lines=True, ignore_errors=True)
     parts = {"12:00am": "to 8:30", "8:30am": "8:30 to 15:00", "3:00pm": "15:00 to 19:00", "7:00pm": "from 19:00"}
     group = pl.col("time").str.extract(r"Weekday \((.*?)-").replace_strict(parts, default=None)
-    rows = rows.select(group=group, seen=pl.col("quantity").cast(pl.Float64, strict=False) / WEEKDAYS)
-    return rows.drop_nulls("group").group_by("group").agg(pl.col("seen").sum())
+    kind = pl.col("operator").replace_strict(NOT_BUSES, default="bus")
+    rows = rows.select(group=group, kind=kind, seen=pl.col("quantity").cast(pl.Float64, strict=False) / WEEKDAYS)
+    return rows.drop_nulls("group").group_by("group", "kind").agg(pl.col("seen").sum())
+
+
+def riders(run: Path, paid: pl.DataFrame) -> pl.DataFrame:
+    """The boardings by the kind of line, as the run put its riders on them (for everybody, also in a run of a sample). Nothing for a run that did not."""
+    file = run / "outputs/aequilibrae/transit.parquet"
+    if not file.exists():
+        return pl.DataFrame(schema={"measure": pl.String, "group": pl.String, "seen": pl.Float64, "model": pl.Float64})
+    ran = pl.read_parquet(file).group_by(kind="type").agg(model=pl.col("boardings").sum())
+    both = paid.group_by("kind").agg(pl.col("seen").sum()).join(ran, on="kind").sort("seen", descending=True)
+    return both.select(measure=pl.lit("boardings by kind of line"), group="kind", seen="seen", model="model")
 
 
 def commutes(project: Path, run: Path, work: Path) -> pl.DataFrame:
@@ -233,7 +245,7 @@ def cars(project: Path, run: Path, work: Path) -> pl.DataFrame:
 
 def car_times(project: Path, run: Path) -> pl.DataFrame:
     """The mean minutes of the survey's car trips as people said them and on the roads as the run left them, by how far they went and by
-    the part of the day. And how many times as long they took as on empty roads. Nothing for a run whose cars were not on the roads."""
+    the part of the day. And how many times as long they took as they would at night, with hardly anybody else on the roads. Nothing for a run whose cars were not on the roads."""
     passes = sorted((run / "state/skims").glob("iter_*"))
     if not passes:
         return pl.DataFrame(schema={"measure": pl.String, "group": pl.String, "seen": pl.Float64, "model": pl.Float64})
@@ -248,7 +260,7 @@ def car_times(project: Path, run: Path) -> pl.DataFrame:
     period = np.searchsorted(PERIODS, trips["depart"].to_numpy(), side="right")
     roads, model = SkimStore.open(passes[-1]), np.zeros(len(trips))
     with omx.open_file(str(project / "inputs/skims.omx")) as f:
-        km, empty = np.asarray(f["CAR_DIST"])[at], np.asarray(f["CAR_TIME__EA"])[at] / SLOWER["EA"]
+        km, empty = np.asarray(f["CAR_DIST"])[at], np.asarray(f["CAR_TIME__EA"])[at]
     for k, p in enumerate(SLOWER):
         model[period == k] = np.asarray(roads.matrix("CAR_TIME", p))[at][period == k]
     far = np.array(["under 2 km", "2 to 5 km", "5 to 10 km", "10 to 20 km", "20 to 40 km", "over 40 km"])
@@ -265,7 +277,7 @@ def car_times(project: Path, run: Path) -> pl.DataFrame:
         [
             by_km.select(measure=pl.lit("minutes of a car trip"), group=pl.Series(far[by_km["far"].to_numpy()]), seen="seen", model="model"),
             table.group_by("k", group="part").agg(*times).sort("k")
-            .select(measure=pl.lit("times as long as on empty roads"), group="group", seen="seen", model="model"),
+            .select(measure=pl.lit("times as long as at night"), group="group", seen="seen", model="model"),
         ]
     )  # fmt: skip
 
@@ -309,12 +321,13 @@ def compare(run: Path, work: Path) -> pl.DataFrame:
         both = both.sort(order, "group").select(measure=pl.lit(name), group="group", seen="seen", model="model")
         tables.append(both.with_columns(pl.col("seen", "model").fill_null(0).cast(pl.Float64)))
     everyone = pl.scan_parquet(project / "inputs/households.parquet").select(pl.len()).collect().item()
-    paid = tickets(work / "data/tickets-2025-10.zip")
+    paid, weight = tickets(work / "data/tickets-2025-10.zip"), everyone / len(ran["households"])
     together = ran["tours"].select("tour_id", "station", people=pl.col("number_of_participants").fill_null(1))
     trips = ran["trips"].join(together, on="tour_id")
-    paid = boardings(project, trips, everyone / len(ran["households"])).join(paid, on="group", maintain_order="left")
-    tables.append(paid.select(measure=pl.lit("boardings a weekday"), group="group", seen="seen", model="model"))
-    tables.append(car_times(project, run))
+    by_part = paid.group_by("group").agg(pl.col("seen").sum())
+    by_part = boardings(project, trips, weight).join(by_part, on="group", maintain_order="left")
+    tables.append(by_part.select(measure=pl.lit("boardings a weekday"), group="group", seen="seen", model="model"))
+    tables += [riders(run, paid), car_times(project, run)]
     tables += [f(project, run, work).with_columns(pl.col("seen", "model").cast(pl.Float64)) for f in (commutes, cars)]
     return pl.concat(tables)
 
