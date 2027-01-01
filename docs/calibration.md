@@ -26,6 +26,8 @@ $ choicegraph calibrate work_modes --accept      # make the result the project's
 | [Calibrate to traffic counts](calibration-counts.md) | the vehicles counted on the roads as targets, with a trial |
 | [The calibration file](calibration-file.md) | every key, row patterns, methods, how it works, all limitations, time and memory |
 | [The app](ui-run.md#a-calibration) | the same with buttons: set it up, follow each pass, read the report and accept its numbers |
+| [From Python](api/fit.md) | `cg.Calibration`, for a notebook: every step as a table |
+| [With an AI chat](ai-chat-fit.md) | the AI looks at the data with you, suggests and runs. You decide |
 
 [![A calibration running in the app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running](ui-calibrate.png)](ui-run.md#a-calibration)
 
@@ -174,6 +176,8 @@ In `runs/work_modes/calibration/`, which stays when the scenario is run again, u
 
 </details>
 
+**Warnings.** At its end choicegraph says which numbers may [make no sense](ai-chat-fit.md#warnings), such as a constant that moved by more than an hour of riding is worth. A warning stops nothing.
+
 ### 5. Keep it
 
 The shifts are a [scenario](scenarios.md), `scenarios/work_modes.yaml`, with the moved rows in a CSV beside it. Compare it
@@ -219,6 +223,50 @@ If the project does not read as it should with the new files, or one can't be wr
 keeps the scenario.
 
 </details>
+
+## Look before you calibrate
+
+With a saved base run, two flags tell what to aim at and what to move. They run nothing:
+
+```console
+$ choicegraph calibrate work_modes --look               # how far each target is, and by which columns the model is furthest from the survey
+$ choicegraph calibrate work_modes --look car_group     # what each group of a column chose, in the survey and in the run
+$ choicegraph calibrate work_modes --moves              # how far each shift may go, and what that is worth in minutes of travel
+```
+
+They look at the saved base run. Run it again first when you changed the project since: a line says so.
+
+A gap by a column that the model does not know is a sign to add a term, not to move a constant. What is said by column needs a [survey](calibration-targets.md#targets-from-a-survey).
+
+(try-it-in-several-ways)=
+## Try it in several ways
+
+There is seldom one right way to calibrate. Keep each one as a **try**: a small file with only what differs from `calibration.yaml`.
+
+```yaml
+# calibrations/work_modes_by_cars/tries/tied.yaml
+description: one shift for every car group
+parameters:
+  - {rows: {tour_mode_choice: "ASC_*[work/SHARED*]"}, move: [-2, 2], name: shared ride}
+  - {rows: {tour_mode_choice: "ASC_*[work/WALK_*]"}, move: [-2, 2], name: walk to transit}
+  - {rows: {tour_mode_choice: "ASC_*[work/WALK|BIKE]"}, group: alt, move: [-1, 1], name: active}
+```
+
+```console
+$ choicegraph calibrate work_modes_by_cars.tied       # run a try
+$ choicegraph calibrate work_modes_by_cars.tied --look car_group   # what it left, and what it made worse
+$ choicegraph calibrate work_modes_by_cars --compare  # all of them beside each other
+           shifts  rows met  in the run  furthest         at limit  barely held  warnings
+as set up  8       24 of 27  26 of 27    1.37 tolerances            1
+free_cars  9       27 of 27  24 of 27    0.96 tolerances  1                      2
+tied       4       22 of 27  21 of 27    3.70 tolerances
+```
+
+Here `free_cars` meets every target, with one shift at the end of its range and two warnings. More shifts always come nearer, also when they only follow chance, so weigh what
+each one cost. `--compare tied free_cars` shows two of them row by row.
+
+- A key that the try gives, such as `parameters:`, takes the place of the whole key. Under `targets:`, each target that it names does, and `NAME: null` leaves one out.
+- Its run and its scenario are called `work_modes_by_cars.tied`, and `--accept` and `--resume` take that name too.
 
 ## Carry on a calibration that stopped
 
@@ -341,8 +389,11 @@ $ choicegraph calibrate NAME [PROJECT] [--passes N] [--name RUN] [--cores N]
               [--sample 10%] [--inputs-dir FOLDER] [--skims-dir PATH] [--option key=value]
 $ choicegraph calibrate NAME [PROJECT] --resume [--passes N] [--name RUN]
 $ choicegraph calibrate NAME [PROJECT] --accept [--name RUN]
+$ choicegraph calibrate NAME [PROJECT] --look [COLUMN] | --moves | --compare [TRY TRY]
 $ choicegraph check [PROJECT] --calibration NAME
 ```
+
+`NAME.TRY` is a [try](#try-it-in-several-ways) of it.
 
 [The command line](cli.md#calibrate) explains each option. The settings of `project.yaml` and `local.yaml` hold for a calibration
 too, `cores:` and [`save:`](run-output.md#what-a-run-keeps) among them. `memory:` does not: a calibration runs in one piece.

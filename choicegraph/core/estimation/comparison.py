@@ -306,7 +306,8 @@ class _Model:
                 D = np.where(mine[:, :, None], dV, 0.0)
                 middle = D.sum(axis=1) / np.maximum(mine.sum(axis=1), 1)[:, None]
                 D = np.where(mine[:, :, None], D - middle[:, None, :], 0.0)
-                left, table = (want[at] - _centred(V, mine)).ravel(), D.reshape(-1, len(here))
+                left = (want[at] - _centred(V, mine)).ravel()
+                table = D.reshape(left.size, len(here))  # of these choosers no coefficient may count
                 off += float(left @ left)
                 n += left.size
                 H[np.ix_(here, here)] += table.T @ table

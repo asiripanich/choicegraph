@@ -42,7 +42,7 @@ def test_a_topic_is_three_short_lines_at_most() -> None:
     assert not [t["name"] for t in TOPICS if not 1 <= len(t["says"]) <= 3 or max(map(len, t["says"])) > 120]
 
 
-# videos of the app that are no topic: about the app in a web page, an AI chat's own maps, and Help itself
+# videos of the app that are no topic: about the app in a web page, an AI chat, and Help itself
 ELSEWHERE = {
     "in-your-browser",
     "brisbane-tab",
@@ -51,6 +51,7 @@ ELSEWHERE = {
     "roads-tab",
     "chat-map",
     "chat-who-gains",
+    "calibrate-from-a-chat",
     "help-on-every-screen",
 }
 

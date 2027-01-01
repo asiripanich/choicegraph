@@ -33,7 +33,7 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 :file: _generated/showcase/video-chat-map.html
 ```
 
-![The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, which is more riders, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day](_static/chat-map.png)
+![The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day](_static/chat-map.png)
 
 | Do this | To |
 | --- | --- |
@@ -45,8 +45,8 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 | Press **Larger** | fill the window |
 | Press **Open in the app** | go to the same place in [the app](ui-roads.md), with who uses it and where they live |
 
-- **The colours are those of [the app](ui-roads.md)**: a wider line carries more, and a darker one is fuller. For a change, blue is more and orange is less.
-- **It shows up to 6,000 roads or pieces of lines, those that carry or change the most**, as a chat has little room. The app has them all.
+- **A wider line carries more**, and a darker one is fuller. For a change, blue is more and orange is less.
+- **It shows up to 6,000 roads or pieces of lines**, those that carry or change the most. The app has them all.
 - **Your runs must put their trips on roads or lines**, and the project must say where the nodes are. [Roads and transit](ui-roads.md) says how.
 
 (how-sure-is-it)=
@@ -172,6 +172,7 @@ $ choicegraph mcp models/bay-area --name bay-area
 | How sure is that? | [runs each side several times](#how-sure-is-it), with other random numbers |
 | Who gains from that, and who loses? | says [what a day is worth](#who-gains-and-which-change-did-what) to each group, in dollars and minutes |
 | Which of the changes mattered? | splits the change [between them](#who-gains-and-which-change-did-what), making the runs that it needs |
+| Calibrate to our targets. Estimate from the survey. | runs [what you have set up](ai-chat-fit.md), and tells how well it fits |
 | How far is it? Stop it. | follows a long run, or stops one that the chat started |
 | Open it in the app | starts [the app](ui.md) on your computer and opens your browser on the results of that run |
 | Which roads are full? Which lines gain riders? | shows [a map in the chat](#roads-and-lines-on-a-map) |
@@ -203,8 +204,8 @@ Ask for a road, a transit line or a place in the app, and it opens on the map of
 | Show me I-80 east in the app | the same map, close to that road, with what it carries |
 | Show me in the app where more people take transit | the [map of the areas](ui-map.md) where they live |
 
-- **Say a road or a line as you know it**, or by its number. When the words fit several, the map goes to the one that carries most, and the chat names the others.
-- **The chat says so when there is no map**, such as for a run that put no trips on roads. [Roads and transit](ui-roads.md) says what a project needs for one.
+- **Say a road or a line as you know it**, or by its number. Of several that fit, the map goes to the one that carries most, and the chat names the others.
+- **The chat says so when there is no map**. [Roads and transit](ui-roads.md) says what a project needs for one.
 - **The AI only learns which map it opened**, and none of its numbers.
 
 </details>
@@ -228,6 +229,7 @@ it how, with a dot and a range for each change, so it means the same everywhere.
   use [the app](ui.md) or edit the file. It can add a group of people to `segments.yaml`, which changes no result by itself.
 - **It never overwrites or deletes** a scenario or a finished run, and it stops only the runs that it started.
 - **It can't open the app on another computer.** The app opens where the project is.
+- **It can't accept [a calibration or an estimation](ai-chat-fit.md).**
 - **It can't change what belongs to one zone, road or person**, such as a parking price, or a model's formulas.
 
 ## What the AI sees
@@ -237,6 +239,7 @@ values of the settings. A [map](#roads-and-lines-on-a-map) holds roads and lines
 
 - a household, a person or a zone, or a table by zone
 - a map of who gains
+- a row of [a survey](ai-chat-fit.md#what-the-ai-sees)
 - a count under 20, or a road that fewer than 20 vehicles use
 - the name of the project's folder or a path on your computer. The AI knows a project only by the `--name` that you gave it. When a run fails, the chat only learns at which step, as the message could quote your data
 
