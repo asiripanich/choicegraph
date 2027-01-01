@@ -15,6 +15,11 @@ can change between releases, and no compatibility shims are kept.
   stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the same change in its own `trip_mode_choice.yaml`: `chooser.trip_period` in `od:`, and that column under `prepare: derived:`. The MTC starter was right.
 - **People who work outside the SANDAG region no longer count as working downtown.** Their workplace is a station at the edge of the region, whose area type of 0 passed for downtown's. **Results change** in SANDAG projects, very little: of 54,000 work tours in the same test, 33 to 41 get another set of trips out from work.
 
+### Scenarios
+
+- **The app picks a scenario's shadow pricing method.** On Scenarios, press Change something else, then Shadow pricing, and pick the method in the scenario's column, with no file to edit ([Try another method](docs/models/shadow-pricing.md#try-another-method)).
+- **The app offers every shadow pricing method of the extension in a project that extends no starter.** Its step settings had Expected demand alone there.
+
 ### The app and the AI chat
 
 - **An AI chat runs several seeds.** Ask how sure a forecast is, and `run_scenario` runs the model several times on each side with other random numbers, in `runs/base_seeds` and `runs/NAME_seeds`, and gives each change the range of those runs ([How sure is it?](docs/ai-chat.md#how-sure-is-it)).
