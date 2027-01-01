@@ -129,7 +129,7 @@
 .scn-none p { max-width: 66ch; }
 .scn-none p + p { margin-top: 8px; }
 .scn-naming { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.scn-naming .sbox.left { width: 27ch; }  /* 2050_dearer_driving, and room for more */
+.scn-naming .sbox.left { width: 212px; }  /* 2050_dearer_driving, and room for more. Not in ch: a touch screen has a larger letter while it is typed in, and a button beside it would move from under a tap */
 .scn-naming > p { flex: 1 0 100%; }
 .scn-head .scn-naming { margin-bottom: 4px; }
 .scn-like { display: flex; align-items: center; gap: 7px; font-size: var(--t-body); }
@@ -225,6 +225,54 @@
   .scn-menu { left: 12px; right: 12px; top: auto; bottom: 12px; }
   .scn-menu button { padding: 11px 12px; }
 }
+/* the list of the scenarios (scenarios-list.js): beside the sheet, or over a phone's page */
+.scn-body { flex: 1; min-height: 0; display: flex; }
+.scn-body > .sheet { min-width: 0; }
+.scn-choose { align-self: center; margin-left: auto; }
+.scn-choose.some::after { content: "Choose ▾"; margin-left: 12px; color: var(--mut); }
+.scn-drop.apart { border-left-style: dashed; }
+.scn-list { flex: none; width: 292px; display: flex; flex-direction: column; border-top: 1px solid var(--line); border-right: 1px solid var(--edge); background: var(--page); color: var(--ink); }
+.scn-list-top { padding: 11px 14px 10px 20px; border-bottom: 1px solid var(--thin); }
+.scn-list-top > div { display: flex; align-items: baseline; gap: 12px; margin-bottom: 7px; }
+.scn-list-top b { flex: 1; white-space: nowrap; outline: 0; }
+.scn-list-top .link { padding: 0; white-space: nowrap; }
+.scn-list-top .sbox { width: 100%; }
+.scn-list-its { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px 14px 12px; }
+.scn-list-its h2 { font-size: var(--t-small); font-weight: 500; color: var(--mut); padding: 12px 8px 4px; }
+.scn-list-its > p { padding: 8px; }
+.scn-list ul { list-style: none; margin: 0; padding: 0; }
+.scn-list li { display: flex; align-items: center; min-height: 30px; padding-left: calc((var(--d) - 1) * 18px); border-radius: 6px; }
+.scn-list li:hover { background: var(--hover); }
+.scn-list li > i, .scn-twist { flex: none; width: 24px; }
+.scn-twist { align-self: stretch; border: 0; border-radius: 6px; background: transparent; padding: 0; color: var(--mut); font-size: var(--t-small); }
+.scn-twist::before { content: "▸"; }
+.scn-twist[aria-expanded="true"]::before { content: "▾"; }
+.scn-list label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+.scn-list label span { min-width: 0; font: var(--t-small)/1.35 var(--mono); overflow-wrap: anywhere; }
+.scn-list li.on label span { font-weight: 600; }
+.scn-list label input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--acc); }
+.scn-list li.way label span { color: var(--mut); }  /* only on the way to one that was searched for */
+.scn-in-it { flex: none; align-self: stretch; border: 0; background: transparent; padding: 0 6px; font-size: var(--t-small); color: var(--mut); font-variant-numeric: tabular-nums; }
+.scn-up.apart { position: static; display: block; width: auto; height: auto; clip-path: none; white-space: normal; color: var(--mut); }  /* no line says it: that one has no column */
+.scn-rest { padding: 9px 20px; border-bottom: 1px solid var(--thin); font-size: var(--t-small); color: var(--mut); }
+.scn-rest > p { position: sticky; left: 20px; width: fit-content; max-width: calc(100cqw - 40px); }
+.scn-rest .link { padding: 0; font-size: var(--t-small); }
+@media (max-width: 760px) {
+  .scn-choose.some { order: 5; flex: 1 0 100%; display: flex; justify-content: space-between; align-items: center; min-height: 42px; margin: 4px 0; }
+  dialog.scn-list { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 0; }
+  dialog.scn-list:not([open]) { display: none; }
+  .scn-list-top { padding: 14px 16px 10px; }
+  .scn-list-top .sbox { min-height: 42px; }
+  .scn-list-top .link { min-height: 30px; }
+  .scn-list li { min-height: 44px; }
+  .scn-list li > i, .scn-twist { width: 36px; }
+  .scn-list label { min-height: 44px; }
+  .scn-list label span { font-size: var(--t-body); }
+  .scn-list label input { width: 20px; height: 20px; }
+  .scn-list-go { padding: 10px 16px 16px; border-top: 1px solid var(--edge); }
+  .scn-list-go .btn { width: 100%; min-height: 44px; }
+}
+@media (max-width: 900px), (max-height: 620px) { .page > .scn-body { flex: 1 0 300px; } }
 /* a question over the page (scenarios-forms.js) */
 .ask { width: min(620px, calc(100% - 24px)); max-height: calc(100% - 24px); border: 0; border-radius: 14px; padding: 0; color: var(--ink); box-shadow: 0 24px 70px light-dark(rgba(23, 23, 28, .32), rgba(0, 0, 0, .75)); overflow: auto; }
 .ask::backdrop { background: rgba(23, 23, 28, .38); }

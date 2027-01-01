@@ -49,6 +49,7 @@
 
 # ---- Scenarios
 - {at: scenarios, name: Read the scenarios side by side, says: ["A row is something that a scenario changes, and a column is a scenario.", "An empty cell is as the project has it."], video: scenarios-side-by-side, docs: ui-scenarios#read-it}
+- {at: scenarios, name: Compare a few of many scenarios, says: ["Tick the scenarios that you want side by side in the list at the left. On a phone, press Choose to open it.", "The triangle before a name folds the scenarios that start from it.", "Find a scenario looks in the names and in what each one is."], video: pick-scenarios-from-a-list, docs: ui-scenarios#many-scenarios}
 - {at: scenarios, name: Make a scenario and run it, says: ["Press New scenario and give it a name.", "Type in its column what it changes.", "Press Run it under its name."], video: scenarios-side-by-side, docs: ui-scenarios#make-copy-rename-and-delete}
 - {at: scenarios, name: Start a scenario from another, says: ["The new one has every change of the one that it starts from, and follows it.", "The tree above the columns shows which starts from which."], video: a-tree-of-scenarios, docs: ui-scenarios#read-it}
 - {at: scenarios, name: Make a future year, says: ["Put the files of the year in a folder of their own, such as inputs/2050/.", "Press New scenario, and pick that folder as its data.", "New scenario from it, in its ⋯ menu, makes a policy of that year."], video: future-years, docs: future-years#in-the-app}
