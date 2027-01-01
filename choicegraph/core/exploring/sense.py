@@ -207,9 +207,9 @@ def after_calibration(project: Project, folder: Path) -> list[Doubt]:
     ]
 
 
-def after_estimation(project: Project, folder: Path) -> list[Doubt]:
+def after_estimation(project: Project, folder: Path, packages: Mapping[str, str]) -> list[Doubt]:
     """What to doubt in what a fit found. project: ours, with the specification that was fitted laid over it. folder: where
-    the fit wrote it."""
+    the fit wrote it. packages: the one that each model is of, as two may have one of a name."""
     cells = pl.read_csv(
         folder / "cells.csv",
         schema_overrides={**dict.fromkeys(("coefficient", "model", "name", "index", "alt"), pl.String)},
@@ -220,16 +220,17 @@ def after_estimation(project: Project, folder: Path) -> list[Doubt]:
     weak = estimates.filter((pl.col("status") == "fitted") & (pl.col("t").abs() < CLEAR))
     said = [f"{name} (t {t:.1f})" for name, t in weak.select("coefficient", "t").iter_rows()]
     return [
-        *_changed(project, cells),
+        *_changed(project, cells, packages),
         *_data("weak", weak["coefficient"].to_list(), "The survey can't tell it from 0", said),
     ]
 
 
-def _changed(project: Project, cells: pl.DataFrame) -> list[Doubt]:
+def _changed(project: Project, cells: pl.DataFrame, packages: Mapping[str, str] = {}) -> list[Doubt]:
     out: list[Doubt] = []
     for (model,), part in cells.group_by(["model"], maintain_order=True):
         at = [(str(model), r["name"], r["index"] or "", r["alt"] or "") for r in part.iter_rows(named=True)]
-        now = with_values(of_model(project, str(model)), dict(zip(at, part["after"])))
+        full = f"{packages[str(model)]}.{model}" if str(model) in packages else str(model)
+        now = with_values(of_model(project, full), dict(zip(at, part["after"])))
         out += doubts(now, dict(zip(at, part["before"])))
     return out
 

@@ -133,7 +133,9 @@ def say_sense(found: bundles.Survey, folder: Path, say: Callable[[str], None] = 
     """Say what to doubt in what a fit found, and keep it beside the rest."""
     if not (folder / "cells.csv").is_file():  # nothing was fitted
         return
-    doubts = sense.after_estimation(Project(found.project, build=False), folder)
+    doubts = sense.after_estimation(
+        Project(found.project, build=False), folder, {m.model: m.package for m in found.models}
+    )
     sense.write(folder, doubts)
     for line in sense.lines(doubts):
         say(mark("care", line) if doubts else line)
