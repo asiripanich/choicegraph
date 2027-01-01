@@ -33,9 +33,6 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
 >
 > Matching ActivitySim's results is one of its goals, but it is not meant for production models. My plan runs to version 1.0, which I hope will be complete. I have no plan yet to maintain it after that. 🤷♂
 
-> **Early release.** Until 1.0, names and file formats may change between releases, with no upgrade steps.
-> [What works today](https://cg.amarin.dev/dev/status.html).
-
 > **Written with AI.** Much of the code and documentation was written with Claude, an AI model, and
 > not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results
 > against a model you trust before relying on them.
