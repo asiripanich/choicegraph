@@ -19,7 +19,7 @@ examples:
     title: Brisbane, with road traffic
     group: From open data
     says: "South East Queensland: 2,121 zones, every home, and the cars on the roads until the times settle. A whole run takes about an hour. With its estimations and calibrations."
-    mb: 520
+    mb: 540
     needs: aequilibrae
     folder: examples/brisbane/calibrated
     also: {survey/packages: examples/brisbane/survey/packages}
