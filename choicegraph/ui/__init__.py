@@ -40,6 +40,7 @@ is a face on it, and nothing can be done only in the app.
     swapped_rows.py    the same for rows of coefficients: which are written, and which come out
     same_numbers.py    what every scenario reads, to compare before and after, and the rows that make up a difference
     promote_runs.py    the saved runs that go along, under their new names and up to date
+    own_folder.py      the folder of the project, opened in Finder or what the computer has for it, or its path to copy
     own_project.py     a scenario saved as a project of its own, with the input files or without
     left_out.py   the steps that were taken out of an owned package.yaml, by the app's own note, and how each goes back
     files.py      files as they are written: line ends, marks, and lines that others changed since

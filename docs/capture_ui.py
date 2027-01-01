@@ -28,6 +28,7 @@ from pathlib import Path
 import polars as pl
 from playwright.sync_api import Page, sync_playwright
 
+from choicegraph.ui import own_folder
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
@@ -240,6 +241,9 @@ def settings(camera: Camera, project: Path) -> None:
     camera.go("project/files/project.yaml", height=760)
     page.get_by_role("button", name="Next change").click()
     camera.shoot("ui-project-files")
+    page.get_by_role("banner").get_by_role("button", name="Open folder").hover()
+    shown = {"x": 0, "y": 0, "width": 760, "height": 52}
+    page.screenshot(path=camera.out / "ui-open-folder.png", clip=shown)
     page.get_by_role("button", name="Edit as text").click()
     text = page.get_by_label("The text of project.yaml")
     text.fill(text.input_value().replace("method: eet", "method: explicit"))
@@ -665,6 +669,7 @@ def study(camera: Camera, project: Path) -> None:
 
 def main(data: Path, out: Path, chromium: str | None = None) -> None:
     folder = Path(tempfile.mkdtemp())
+    own_folder._why_not = lambda: ""  # as on a computer with a desktop
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chromium)
         page = browser.new_context(device_scale_factor=2).new_page()
