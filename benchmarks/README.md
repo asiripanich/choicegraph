@@ -38,6 +38,7 @@ Only a released version is measured: a release tag, or a commit with a new versi
 
 **On GitHub's runner** (4 cores, 16 GB): Actions > benchmark > Run workflow, with a commit or tag and a region. It makes the
 data, runs `run.py --four-cores --trial`, and keeps the result as an artifact; no page changes. It never starts by itself.
+GitHub's runners have different CPUs, which each job prints: compare times only on the same one. Memory differs little.
 
 **The data**, once per computer, in `~/choicegraph-bench` (or `--work`):
 
