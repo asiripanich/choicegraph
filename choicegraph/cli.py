@@ -939,9 +939,9 @@ def cmd_ui(args) -> int:
 def add_mcp(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
         "mcp",
-        help="let an AI program on this computer, such as the Claude desktop app, read a project's totals, write scenarios and "
+        help="let an AI assistant on this computer, such as the Claude desktop app, read a project's totals, write scenarios and "
         "run them (Model Context Protocol; needs choicegraph[mcp])",
-        description="Let an AI program on this computer use a project: it reads totals, writes new scenarios and runs them. The program "
+        description="Let an AI assistant on this computer use a project: it reads totals, writes new scenarios and runs them. The program "
         "starts this command by itself; type it in a terminal to read how to connect one.",
     )
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
