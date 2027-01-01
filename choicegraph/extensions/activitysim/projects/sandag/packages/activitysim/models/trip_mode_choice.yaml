@@ -33,11 +33,14 @@ unit: trips
 od:
   orig: chooser.origin
   dest: chooser.destination
-  period: chooser.depart_period
-  back_period: chooser.depart_period
+  period: chooser.trip_period
+  back_period: chooser.trip_period
 prepare:
   python: waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
+  derived:
+    # trip destination uses this model for its two logsums with a trip_period of its own, as a trip has no depart yet
+    trip_period: where(depart <= 6, 'EA', where(depart <= 12, 'AM', where(depart <= 25, 'MD', where(depart <= 32, 'PM', 'EV'))))
 keys:
   purpose: chooser.primary_purpose
   tour_by: chooser.tour_by

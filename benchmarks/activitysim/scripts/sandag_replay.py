@@ -31,6 +31,7 @@ import polars as pl
 
 import choicegraph
 from choicegraph.core.choices import rounds
+from choicegraph.core.choices.choice import choosing
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.core.steps.steps import PythonStep
 from choicegraph.engine import SAMPLE_KEY
@@ -236,7 +237,9 @@ class Replay:
         cg, df = self.cg, self.ref.table("person_windows", step, before=True)
         cg._held.timetables.clear()
         cg._held.chains.clear()
-        ctx = StepContext(cg, self.packages["activitysim"], self.packages["activitysim"].steps[0], "micro")
+        pkg = self.packages["activitysim"]  # a step is given only the columns it reads: this one reads start and end
+        step = next(s for s in pkg.steps if s.label == "mandatory_tour_scheduling_work")
+        ctx = StepContext(cg, pkg, step, "micro")
         ctx.timetable("persons", "tdd_alts").set_windows(df["person_id"], df.drop("person_id").to_numpy())
 
     def _link_bundles(self, step: str) -> None:
@@ -273,6 +276,7 @@ class Replay:
         return df.with_columns(
             pl.col(pl.Categorical).cast(pl.String),
             school_escort=pl.col("school_escort_direction").cast(pl.String).ne("null").fill_null(False),
+            num_escortees=pl.lit(0),  # ABM3 lets a trip with children be drive alone, and this project does not
         )
 
     def _tours(self, df: pl.DataFrame, step: str) -> pl.DataFrame:
@@ -439,9 +443,10 @@ def location(step_name: str, column: str, logsum: str, segment: str):
     """A check of a work or school location model with ActivitySim's two-zone sampling and its
     "simulation" shadow pricing: after each pass, zones with more than their share close and some
     of the people in them choose again, all with ActivitySim's draws."""
-    passes, tolerance, target_threshold, fail = 10, 0.05, 20, 0.01  # shadow_pricing.yaml
+    tolerance, target_threshold, fail = 0.05, 20, 0.01  # shadow_pricing.yaml
 
     def check(run: Replay, model: str) -> tuple[int, int]:
+        passes = run.workplace_passes if step_name == "workplace_location" else 10  # shadow_pricing.yaml
         run.before(step_name)
         zones = run.cg.world.snapshot().table("zones")
         prng, base = np.random.RandomState(), _hash32("persons") + _hash32(step_name)
@@ -615,7 +620,9 @@ def generated(step_name: str):
         step = next(s for s in run.packages["activitysim"].steps if s.label == model)
         opts = step.options["with"]
         chosen = run.ref.table("persons", step_name).select("person_id", alt=pl.col(step_name).cast(pl.String))
-        counts = run.cg.world.snapshot().table(opts["counts"]).with_columns(pl.col("alt").cast(pl.String))
+        counts = (
+            run.cg.world.snapshot().table(opts.get("counts", "mtf_alts")).with_columns(pl.col("alt").cast(pl.String))
+        )
         chosen = chosen.join(counts, on="alt")
         rows = SimpleNamespace(keys=chosen["person_id"].to_numpy(), weight=np.ones(chosen.height))
         made = make_rows(rows, chosen.select(opts["types"]).to_numpy(), opts)
@@ -680,7 +687,8 @@ def schedule(step_name: str, skips: dict[str, int]):
                 choosers = choosers.with_columns(pl.Series(c, v) for c, v in draws.items())
             cg.streams = ActivitySimStreams("tours", step_name, skip)
             try:
-                result = rounds.choose(ctx, spec, compiled, choosers)
+                with choosing("monte_carlo"):
+                    result = rounds.choose(ctx, spec, compiled, choosers)
             finally:
                 cg.streams = streams
             times = ctx.table("tdd_alts")[result.options].select(our_start="start", our_end="end")
@@ -817,7 +825,7 @@ def participation(run: Replay, model: str) -> tuple[int, int]:
     step_name = "joint_tour_participation"
     run.before(step_name)
     world = run.cg.world
-    cand = candidates(SimpleNamespace(project=run.cg, table=world.snapshot().table))
+    cand = candidates(SimpleNamespace(project=run.cg, declarations=run.cg.declarations, table=world.snapshot().table))
     ids = cand["participant_id"].to_numpy()
     world.add("joint_tour_participants", cand.select("participant_id", pl.lit(None).alias("participant_num")))
     world.link("joint_tour_participants.tour", ids, cand["tour_id"].to_numpy())
@@ -1007,6 +1015,7 @@ def purpose(run: Replay, model: str) -> tuple[int, int]:
 def _redo(bound, values: dict) -> None:
     """Work out a bound model's utilities again with these values in place of what it read."""
     bound._cache = dict(values)
+    bound.terms = True  # by NumPy, term by term: a compiled kernel reads the data, not these values
     linear, bound.fixed, bound.avail = bound._accumulate()
     bound._U0 = np.where(bound.avail, linear + bound.fixed, -np.inf)
 
@@ -1223,8 +1232,15 @@ def main(argv=None) -> int:
         "--store", type=Path, default=Path("skims"), help="the folder of the skims, made when it isn't there"
     )
     ap.add_argument("--model", action="append", choices=list(CHECKS), help="only these models")
+    ap.add_argument(
+        "--workplace-passes",
+        type=int,
+        default=10,
+        help="passes of workplace shadow pricing: 1 for a run of ActivitySim 1.6.0, where the later ones move no one",
+    )
     args = ap.parse_args(argv)
     run, bad = Replay(args.repo.resolve(), args.store.resolve()), 0
+    run.workplace_passes = args.workplace_passes
     for name in args.model or CHECKS:
         n, differ = CHECKS[name](run, name)
         bad += differ > 0

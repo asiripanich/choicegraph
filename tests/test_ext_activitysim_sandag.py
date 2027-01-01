@@ -103,6 +103,21 @@ def test_trips_that_carry_school_children_cannot_be_drive_alone():
     assert "chooser.num_escortees == 0" in spec["availability"]["DRIVEALONE"]
 
 
+@pytest.mark.parametrize("starter", ["sandag", "mtc"])
+def test_trip_destination_and_its_mode_logsums_read_the_same_period(starter):
+    """A trip has no `depart` when it chooses where to go. A period made from it is empty then, and where() takes an
+    empty value for the last one, the evening: the logsums must read the period that trip_destination itself makes."""
+    import yaml
+
+    models = SANDAG.parent / starter / "packages" / "activitysim" / "models"
+    destination = yaml.safe_load((models / "trip_destination.yaml").read_text(encoding="utf-8"))
+    period = destination["od"]["period"]
+    assert period.removeprefix("chooser.") in destination["prepare"]["derived"]
+    for name, spec in destination["logsums"].items():
+        od = yaml.safe_load((models / spec).read_text(encoding="utf-8"))["od"]
+        assert (od["period"], od["back_period"]) == (period, period), name
+
+
 def test_the_hours_of_the_half_hours_are_those_of_the_skims_periods():
     """`clock` says at what hour a half hour begins, for the Explain screen; `depart_period` says whose skims it reads."""
     trips = ProjectDecl.load(SANDAG).declarations().entities["trips"].derived
