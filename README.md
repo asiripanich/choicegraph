@@ -95,10 +95,10 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
   media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/one-group-phone-light.svg" width="50%"><source
   media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/one-group-dark.svg" width="20%"><img
   src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/one-group-light.svg" alt="A policy for one group of people." width="20%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/extensions/aequilibrae.html"><picture><source
-  media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/roads-phone-dark.svg" width="50%"><source
-  media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/roads-phone-light.svg" width="50%"><source
-  media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/roads-dark.svg" width="20%"><img
-  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/roads-light.svg" alt="Roads and transit." width="20%" align="top"></picture></a></p>
+  media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-phone-dark.svg" width="50%"><source
+  media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-phone-light.svg" width="50%"><source
+  media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-dark.svg" width="20%"><img
+  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-light.svg" alt="AequilibraE loop: it assigns the trips to roads and transit, and its travel times come back." width="20%" align="top"></picture></a></p>
 <!-- end of the feature grid -->
 
 ## Faster than ActivitySim, in less memory

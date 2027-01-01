@@ -680,10 +680,11 @@ small(
     50,
 )
 small(
-    "roads",
-    "Roads and transit",
+    "aequilibrae",
+    "AequilibraE loop",
     lambda c: (
-        f'<path stroke="{c["rest"]}" d="M-24 9C-10 9-10-9 4-9H24"/><path d="M-24-9H-12C2-9 2 9 14 9H24"/><g fill="{c["tile"]}"><circle cx="-16" cy="-9" r="3.4"/><circle cx="15" cy="9" r="3.4"/></g>'
+        f'<path stroke="{c["rest"]}" d="M12 3A12.4 12.4 0 0 1-10.5 6.6M-11 12.5V6H-4.5"/>'
+        '<path d="M-12-3A12.4 12.4 0 0 1 10.5-6.6M11-12.5V-6H4.5"/>'
     ),
     50,
 )
@@ -739,7 +740,11 @@ LINKS = [
     ("estimate", "estimation.html", "Estimate coefficients from a survey."),
     ("goal-seek", "find-a-value.html", "Goal seek."),
     ("one-group", "one-group.html", "A policy for one group of people."),
-    ("roads", "extensions/aequilibrae.html", "Roads and transit."),
+    (
+        "aequilibrae",
+        "extensions/aequilibrae.html",
+        "AequilibraE loop: it assigns the trips to roads and transit, and its travel times come back.",
+    ),
 ]
 
 MOVES = ("why", "ai-chat")
