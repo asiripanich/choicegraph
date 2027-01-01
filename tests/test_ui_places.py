@@ -102,6 +102,7 @@ LATER = [  # each goes from here with the pull request that gives it a place
     ("calibration", r"parameters\.link\.(where|damping)", 729),
     ("summaries", r"summaries\.(python|reads|summaries)|targets.*", 729),
     ("parameters", r".*", 729),
+    ("validation", r".*", 1008),
 ]
 DATA = """
 inputs: {zones: {file: land_use.csv, python: data.py:build, args: {a: 1}}}
