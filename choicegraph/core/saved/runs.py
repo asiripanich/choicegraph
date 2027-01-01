@@ -331,6 +331,11 @@ def scenario_record(decl) -> dict:
     }
 
 
+def scenario_name(meta: dict) -> str:
+    """The scenario that a run ran, as people call it: `work_modes.by_cars`, also of a file given by its path; "" without one."""
+    return Path(str(meta.get("scenario") or "")).name.removesuffix(".yaml").removesuffix(".yml")
+
+
 def scenario_of(folder: str | Path, meta: dict, root: str | Path) -> str | None:
     """What gives the scenario of a saved run again to the project at `root` as it is now: its name; or, for a file that
     was given by its path (run.json's scenario_file), that file, and the copy in the run's config/ once the file is gone."""
