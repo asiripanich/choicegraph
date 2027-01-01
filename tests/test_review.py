@@ -71,7 +71,8 @@ def test_households_left_out_and_whose_findings(tmp_path):
     left = {"households": 3, "share": 0.0002}
     (found,) = review.findings(run(tmp_path / "a", skipped=left))
     assert found.says.startswith("3 households were left out of the run (0.02%)")
-    assert review.findings(tmp_path / "a", few=20)[0].says.startswith("A few households were left out")
+    few = review.findings(tmp_path / "a", few=20)[0].says  # no count, and no percentage that gives it away
+    assert few == "A few households were left out of the run, as a choice of theirs had no available alternative."
     assert review.findings(run(tmp_path / "b", skipped={"households": 0, "share": 0.0})) == []
     assert review.findings(run(tmp_path / "c", skipped=left, status="failed")) == []
     # of a study, its own run of the project as it is; of several seeds, each finding once, at its worst

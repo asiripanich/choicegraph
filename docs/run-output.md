@@ -136,7 +136,7 @@ what it finds and what to do. It says nothing when all three are fine, which is 
 | It finds | When | What to do |
 |---|---|---|
 | **Crowded zones** | 1% or more of a model's people are in zones that hold 20 or more, and over 3 times their fair share: see [why](models/shadow-pricing.md#crowded-zones-on-a-small-sample) | run more households, use the `expected` method, or switch shadow pricing off |
-| **A loop that stopped before it settled** | the loop has an `until:`, and its last pass did not meet it | raise `max_iterations:`, or loosen `until:` |
+| **A loop that stopped before it settled** | the loop has an `until:`, ran two passes or more, and its last did not meet it | raise `max_iterations:`, or loosen `until:` |
 | **Households left out** | a [choice had no available alternative](models/spec.md#when-a-chooser-cant-choose) | read `outputs/skipped_households.parquet` |
 
 You see them in the same words in four places:

@@ -63,8 +63,11 @@ def _left_out(meta: dict, few: int) -> list[Finding]:
     count, share = skipped.get("households") or 0, skipped.get("share") or 0.0
     if not count:
         return []
-    who = "A few households were" if count < few else f"{count:,} household{' was' if count == 1 else 's were'}"
-    says = f"{who} left out of the run ({100 * share:.2g}%), as a choice of theirs had no available alternative."
+    if count < few:  # the percentage would give the count away, as the households of the run are told too
+        who = "A few households were left out of the run"
+    else:
+        who = f"{count:,} household{' was' if count == 1 else 's were'} left out of the run ({100 * share:.2g}%)"
+    says = f"{who}, as a choice of theirs had no available alternative."
     do = "outputs/skipped_households.parquet in the run's folder lists them."
     return [Finding(LEFT_OUT, "", says, do, {"households": count, "share": share})]
 
