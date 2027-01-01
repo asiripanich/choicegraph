@@ -55,7 +55,8 @@ def calibrated(city, name="modes_to_shares", **more) -> cg.Calibration:
 def test_a_look_counts_the_survey_beside_the_run(made):
     its, tours = cg.Estimation(made / "city", "modes"), said(made / "city")
     table = its.look()
-    ran = pl.read_parquet(next((made / "city/runs/base").rglob("tours.parquet")))
+    kept = [pl.read_parquet(p) for p in (made / "city/runs/base").rglob("tours.parquet")]  # as it began, and as it ended
+    ran = next(tours_ for tours_ in kept if "tour_mode" in tours_.columns)
     for r in table.iter_rows(named=True):
         assert r["chose"] == (tours["said"] == r["choice"]).sum() and r["people"] == tours.height
         assert r["model"] == pytest.approx((ran["tour_mode"] == r["choice"]).mean())
