@@ -12,24 +12,25 @@ road faster, and a new suburb makes it slower.
 
 ## Do the times agree with what people said?
 
-**Yes, to about a minute, at every distance.** In a run of the whole region a trip of 10 to 20 km takes 23.6 minutes, and people said 24.6. In the morning peak a
-trip takes 1.36 times as long as on empty roads, and people said 1.33.
+**Yes for most of the day, and the morning is too slow.** In a run of the whole region a trip of 10 to 20 km takes 26.1 minutes, and people said 24.9.
+In the evening peak a trip takes 1.19 times as long as at night, and people said 1.18. In the middle of the day both are 1.08.
 
-![How many times as long as on empty roads a car trip takes, by the part of the day, and the minutes of a car trip by distance, as people of the survey said it and on the roads as the run fills them](_static/brisbane/own-times.svg)
+![How many times as long as at night a car trip takes, by the part of the day, and the minutes of a car trip by distance, as people of the survey said it and on the roads as the run fills them](_static/brisbane/own-times.svg)
 
-**Nothing here was moved to fit.** Two things come from the survey: at night, on nearly empty roads, a trip takes 1.14 times as long as the
-map says, and how the car trips of a period spread over its hours. Traffic makes the rest. The lanes of a road, what a lane can take and how a full road slows down come from the map and from
-handbooks. The chart adds the 3 minutes that people take to get in and out.
+**Nothing here was moved to fit.** Two things come from the survey: at night, on nearly empty roads, a trip takes 1.18 times as long as the
+map says, and how the car trips of a period spread over its hours. Traffic makes the rest. The lanes of a road, what it can take, the wait at traffic lights and how a full road slows down come from
+the map and from handbooks. The chart adds the 3 minutes that people take to get in and out.
 
-**In the middle of the day and the evening peak the run is too quick**: 1.15 and 1.27 times as long as on empty roads, where people said 1.27 and 1.38.
-We left it, because a number moved to fit would hide why. The [traffic counts](brisbane-calibration.md#what-is-left-to-check-against) can say whether cars are missing at these hours.
+**From 6 to 9 in the morning the run is too slow**: 1.28 times as long as at night, where people said 1.14. Nearly four fifths of the morning's extra time is on
+roads with more cars than they can take, and trips into the inner city are the slowest. So probably too many cars go there in the morning. We left it, because a number moved to fit would hide why.
+The [traffic counts](brisbane-calibration.md#what-is-left-to-check-against) can say how many cars there really are.
 
 ![Map of the main roads around Brisbane from 6 to 9 in the morning. The motorways and many main roads towards the city have more cars than they can take](_static/brisbane/full-roads.svg)
 
 ## What it takes
 
-**33 minutes and 4 GB of memory for all 3.78 million people**, on a machine with 4 cores and 16 GB. The run went round five times. 7.8% of the car trips changed
-in the second pass, 2.4% and 1.3% in the next two, and just under 1% in the last.
+**About an hour and 5 GB of memory for all 3.78 million people**, on a machine with 4 cores and 16 GB. The run went round seven times. 8.9% of the car trips changed
+in the second pass, 3.3% in the third, and just under 1% in the last. Putting the riders on their lines at the end is two and a half minutes of it.
 
 ```console
 $ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --name base
@@ -39,7 +40,7 @@ To run the models once, without the loop, add `--flow models`. They then read [t
 
 | In a pass | How |
 | --- | --- |
-| **The roads** | The map has 752,905 links, too many to search again and again. Most are streets that no quickest way uses. Without them, and with each road between two junctions as one link, 112,819 are left, and the quickest ways stay the same |
+| **The roads** | The map has 752,905 links, too many to search again and again. Most are streets that no quickest way uses. Without them, and with each road between two junctions as one link, 114,548 are left, and the quickest ways stay the same |
 | **Who goes where** | one car for each trip of the run that [somebody drives](brisbane-cars.md#on-the-roads), by period |
 | **The way** | [AequilibraE](extensions/aequilibrae.md) sends each car the way that is quickest in the traffic, tolls included, until nobody can save time |
 | **The new times** | the minutes by car change. Transit keeps to its timetable, and the drive to a station keeps the times that the survey gave |
@@ -60,7 +61,10 @@ long each one is red, so a handbook for such places gives it.
 After the last pass the run puts its riders on the lines of the timetable. `outputs/aequilibrae/transit.parquet` then says how many board and ride each
 bus, train, tram and ferry, piece by piece. Who parks at a station or is dropped off there rides from that station.
 
-RIDERS
+![Boardings on a weekday by kind of line. Bus: 353,000 by the tickets and 449,000 in the run. Train: 173,000 and 190,000. Tram: 44,000 and 11,000. Ferry: 22,000 and 3,000](_static/brisbane/riders.svg)
+
+**Trains come close to the tickets. Buses carry too many, and trams and ferries far too few.** The run weighs a minute the same on each of them, and takes the quickest way.
+The tickets are a check, so nothing was moved to match them.
 
 ## The traffic that no household makes
 
@@ -69,10 +73,10 @@ where you have better**. They are the same in every pass.
 
 | | Vehicles a day | Kilometres a day | Where it comes from |
 | --- | ---: | ---: | --- |
-| **The region's own cars** | 5,697,000 | 66.0 million | the run |
-| **Vans** | 547,000 | 10.1 million | How many for each job and home, and how far: a US handbook for places with no data of their own ([Quick Response Freight Manual](https://ops.fhwa.dot.gov/freight/publications/qrfm2/index.htm)). It has far more trips than Australia, so they are scaled to be 13% of all kilometres, as the ratio of vans to trucks in Sydney says |
+| **The region's own cars** | 5,676,000 | 63 million | the run |
+| **Vans** | 546,000 | 10.0 million | How many for each job and home, and how far: a US handbook for places with no data of their own ([Quick Response Freight Manual](https://ops.fhwa.dot.gov/freight/publications/qrfm2/index.htm)). It has far more trips than Australia, so they are scaled to be 13% of all kilometres, as the ratio of vans to trucks in Sydney says |
 | **Trucks** | 201,000 | 4.3 million | the same handbook, scaled to 5.5% of all kilometres, the share in Australia's large cities |
-| **Cars from outside** | 40,000 | 1.7 million | 728,000 people live in 68 towns and suburbs up to 200 km around, from Gympie to Byron Bay and Toowoomba. They are taken to visit the region as often as its own people make trips that long |
+| **Cars from outside** | 38,000 | 1.6 million | 728,000 people live in 68 towns and suburbs up to 200 km around, from Gympie to Byron Bay and Toowoomba. They are taken to visit the region as often as its own people make trips that long |
 
 Left out are those who drive through without a stop, visitors, taxis on their way to the next passenger, and lifts from outside the home.
 

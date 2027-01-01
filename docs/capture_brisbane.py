@@ -259,6 +259,18 @@ def own_times(check: pl.DataFrame) -> None:
     picture("own-times", 280, "How long a car trip takes, as people said and in the run", said, out)
 
 
+def riders(check: pl.DataFrame) -> None:
+    """How often people board each kind of line on a weekday, by the tickets and in the run."""
+    rows = check.filter(pl.col("measure") == "boardings by kind of line").select("group", "seen", "model").iter_rows()
+    both = {kind.capitalize(): (seen / 1000, model / 1000) for kind, seen, model in rows}
+    out = legend({"Tickets of October 2025": SEEN, "The run": MODEL})
+    out += pairs(16, 688, 84, 236, both, max(max(v) for v in both.values()), lambda v: f"{v:.0f}")
+    said = "How often people board on a weekday, in thousands, by the kind of line: " + ", ".join(
+        f"{kind} {seen:.0f} by the tickets and {model:.0f} in the run" for kind, (seen, model) in both.items()
+    )
+    picture("riders", 268, "Boardings on a weekday, in thousands", said, out)
+
+
 def full_roads(work: Path, run: Path, zones: pl.DataFrame) -> None:
     """The main roads within 30 km of the city centre in the morning, by how many of the cars that they can take are on them."""
     roads = next((run / "outputs").rglob("links.parquet"))
@@ -1059,6 +1071,7 @@ def main(work: Path) -> None:
     school_policies(CITY / "calibrated/runs")
     lights()
     own_times(after)
+    riders(after)
     full_roads(work, CITY / "calibrated/runs/base", zones)
     tasha(pl.read_csv(CITY / "tasha/runs/base/compare.csv"))
 
