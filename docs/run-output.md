@@ -130,6 +130,10 @@ To start again from the middle, a run must have saved [checkpoints](models/call.
 (a-run-that-looks-wrong)=
 ## A run that looks wrong
 
+```{raw} html
+:file: _generated/showcase/video-run-warnings.html
+```
+
 A run can finish and still give numbers that you should not use. choicegraph looks at three things that its saved files show, and says
 what it finds and what to do. It says nothing when all three are fine, which is no proof that the run is right.
 
