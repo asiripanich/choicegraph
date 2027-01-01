@@ -44,6 +44,7 @@ from choicegraph.core.project import Project
 from choicegraph.core.saved.runs import process
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.machine.files import insist
+from choicegraph.ui import own_folder
 from choicegraph.ui.network import Roads
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
@@ -4030,6 +4031,27 @@ def test_a_project_that_does_not_load_is_mended_on_the_files_page(app, page, cit
     page.get_by_role("button", name="Check and save").click()
     page.get_by_text("No problems found").first.wait_for()
     assert file.read_text(encoding="utf-8") == before
+
+
+def test_the_folder_of_the_project_is_opened_or_its_path_is_given(app, page, city, monkeypatch):
+    opened = []
+    monkeypatch.setattr(own_folder, "_why_not", lambda: "")
+    monkeypatch.setattr(own_folder, "opened", lambda folder: opened.append(folder) or {})
+    go(page, app, "run")
+    page.get_by_role("banner").get_by_role("button", name="Open folder").click()
+    once(page, lambda: opened == [city])
+    go(page, app, "project/files")
+    page.get_by_role("main").get_by_role("button", name="Open folder").click()
+    once(page, lambda: opened == [city, city])
+    page.get_by_role("main").get_by_role("button", name="Opened").wait_for()
+    monkeypatch.setattr(own_folder, "_why_not", lambda: "The app runs on another computer.")
+    page.reload()
+    page.get_by_role("main").get_by_role("button", name="Copy path").wait_for()
+    page.get_by_role("banner").get_by_role("button", name="Open folder").click()
+    sees(page, "The app runs on another computer.", "header .pop")
+    page.keyboard.press("Escape")
+    page.locator("header .pop").wait_for(state="detached")
+    assert len(opened) == 2
 
 
 def test_every_step_and_tab_of_the_mtc_starter_opens(starter, page):

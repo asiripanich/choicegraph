@@ -48,11 +48,11 @@ from ..spec_files import named_file, names_in_spec, with_named_specs
 from . import scenario_sheet as sheet
 from .edits import EditError
 from .files import plain, read, settings_files
+from .own_folder import shown
 from .promote import Turn, matched, turned
 from .same_numbers import every
 from .scenario_sheet import FOLDER, OPTIONS
 from .settings import GONE, held, value_at, with_key, with_note, without_key
-from .start import _shown
 from .swapped import PROJECT, Files, columns_of, outside
 
 INPUTS = "inputs"  # the folder of a project's input files, where local.yaml names no other
@@ -397,7 +397,7 @@ def lines(root: Path, out: Own) -> list[str]:
     was = Path(root).resolve().name
     rows = [("scenarios", few(out.along, 6))] if out.along else []
     if out.inputs is not None:
-        where = f"read where they are, in {_shown(out.inputs)}, by both projects (local.yaml)"
+        where = f"read where they are, in {shown(out.inputs)}, by both projects (local.yaml)"
         rows.append(("input files", where))
     elif out.copied is not None:
         its = out.copied
@@ -434,7 +434,7 @@ def asked(root: Path, name: str) -> dict:
     way_to(root, name)
     columns = columns_of(root)
     along = [c.name for c in columns if name in (b.name for b in sheet._starts_from(c, columns)) and c.name != name]
-    place = _shown(root.parent)
+    place = shown(root.parent)
     return {"as": default_name(root, name), "place": place, "along": along, "reads": _reads(root, [name, *along])}
 
 
@@ -451,4 +451,4 @@ def make(root: Path, args: Mapping) -> dict:
         raise EditError(f"{called!r} is a path: give a name" if called else "give the new project a name")
     folder = root.parent / called
     save(root, str(args.get("name") or ""), folder, bool(args.get("along", True)), bool(args.get("inputs")))
-    return {"as": called, "folder": str(folder), "shown": _shown(folder)}
+    return {"as": called, "folder": str(folder), "shown": shown(folder)}
