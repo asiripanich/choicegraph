@@ -168,7 +168,7 @@ class _Behind:
 
     def of_groups(self, inside: np.ndarray) -> np.ndarray:
         """The same of groups of rows, which add up their counts; inside: rows x groups."""
-        return _few(np.nan_to_num(self.grid.lines(self.tables)) @ inside) | (self.of_few @ inside > 0)
+        return np.logical_or(_few(np.nan_to_num(self.grid.lines(self.tables)) @ inside), self.of_few @ inside > 0)
 
 
 def _few(lines: np.ndarray) -> np.ndarray:

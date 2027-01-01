@@ -6328,11 +6328,11 @@ def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
     )
     button("Transit").click()
     inside.get_by_role("heading", name="How the ridership changes, PM").wait_for()
+    inside.get_by_role("note").get_by_text("fewer than 20 vehicles or riders").wait_for()  # the buses
     ground = inside.locator(".zm-items").bounding_box()
     assert ground is not None
-    # the middle of the piece from 12 to 13: 557 m to the east of the middle of a map that is 2 km high
-    east = 557 * (ground["height"] - 48) / 2000
-    page.mouse.click(ground["x"] + ground["width"] / 2 + east, ground["y"] + ground["height"] / 2)
+    # only the rail piece from 12 to 13 is left, so the map has it in its middle
+    page.mouse.click(ground["x"] + ground["width"] / 2, ground["y"] + ground["height"] / 2)
     foot.locator(".here button").first.click()
     foot.get_by_text("(+100%) boardings").wait_for()
     button("Base map").click()
