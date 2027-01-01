@@ -178,6 +178,7 @@ def test_as_a_scenario_the_project_stays(city, capsys):
     assert "already" in capsys.readouterr().err
 
 
+@pytest.mark.slow  # fits a model three times: about 3 s on a slow machine of GitHub's
 def test_in_place_of_the_projects_model_and_back(city, capsys):
     before = coefficients(ProjectDecl.load(city))
     (city / "scenarios").mkdir(exist_ok=True)
