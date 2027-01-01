@@ -1006,6 +1006,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "car-trips-on-roads",
+        "Car trips on the roads",
+        "0:54",
+        "ui-roads",
+        "One button puts a household's car trips on the roads, and a click shows the other ways that drivers took.",
+        "Recorded with the development version, January 2027",
+        commit="487e4dc182f40911a04d97a25b62376302ba4748",
+        section="#one-households-car-trips",
+        group="videos-app",
+    ),
+    Video(
         "find-a-value",
         "Find the value that meets a goal",
         "0:51",

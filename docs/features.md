@@ -79,6 +79,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | See a change on a map of zones | ○ | ✕ needs a screen | ✅ Results › Map | ○ |
 | Read every choice of a run | ✅ `ChoiceLog`, `LogQuery`, `Project.sample_rate` | ○ | ✅ Explain | ✕ never a household |
 | Follow a household through its day | ○ | ✕ needs a screen | ✅ Explain | ✕ never a household |
+| See the roads that a household's car trips take | ○ | ✕ needs a screen | ✅ Explain | ✕ never a household |
 | Ask why somebody chose something | ✅ `Project.explain`, `Explanation` | ✅ `explain` | ✅ Explain | ✕ never a household |
 | Explain a whole model | ✅ `Project.explain` | ✅ `explain` | ✅ Explain | ○ |
 | Ask what if a part of the utility counted more | ✅ `Project.explain` | ✅ `explain --what-if` | ✕ too rarely needed for a screen | ○ |
