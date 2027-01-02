@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from choicegraph.core.choices.skip_households import parse_skip_limit
+from choicegraph.core.editing.spec_edits import Change, EditError
 from choicegraph.core.reporting.progress import HEARTBEAT
 from choicegraph.core.settings.local import Local
 from choicegraph.core.settings.project_settings import ProjectDecl
@@ -18,7 +19,6 @@ from choicegraph.ui import settings, settings_pages
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.settings import GONE
-from choicegraph.ui.spec_edits import Change, EditError
 from citydata import copy_city
 
 DEMO = """# my project

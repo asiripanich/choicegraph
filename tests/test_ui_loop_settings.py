@@ -3,9 +3,9 @@ project.yaml where they stand, listed with the project's changes and taken back.
 
 import pytest
 
+from choicegraph.core.editing.spec_edits import EditError
 from choicegraph.ui.loop_settings import set_limit
 from choicegraph.ui.project_view import Workspace
-from choicegraph.ui.spec_edits import EditError
 from citydata import copy_loop
 
 HEAD = "name: p\n"

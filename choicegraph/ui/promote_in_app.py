@@ -16,11 +16,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.editing.spec_edits import EditError, Session
 from ..core.saved import runs
 from . import promote, promote_runs, scenario_sheet as sheet
 from .background_command import refuse_beside
 from .promote import Promoted, Turn
-from .spec_edits import EditError, Session
 from .swap_with_project import columns_of
 
 if TYPE_CHECKING:

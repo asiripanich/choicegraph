@@ -23,14 +23,14 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from ..core.editing.file_changes import _entries, _entry_without, _Unlike
+from ..core.editing.files import as_was, plain, read
+from ..core.editing.spec_edits import EditError
+from ..core.editing.step_edits import _comments, flow
 from ..core.settings.scenarios import EXTENDS
 from ..core.tables import constants
 from . import tables
-from .file_changes import _entries, _entry_without, _Unlike
-from .files import as_was, plain, read
 from .settings import GONE, REPLACED, STANDARD, changed, held, is_whole, kind_of, value_at, with_key, without_key
-from .spec_edits import EditError
-from .step_edits import _comments, flow
 
 if TYPE_CHECKING:
     from .project_view import Workspace, _Loaded

@@ -24,12 +24,12 @@ from typing import TYPE_CHECKING, Any
 from .. import schema
 from .._yaml import SOLVE_KEYS, load_yaml
 from ..benefit_units import UNITS
+from ..core.editing.files import plain, read
+from ..core.editing.spec_edits import EditError, change, own_change
 from ..core.packages.extensions import installed
 from ..errors import SpecError
-from .files import plain, read
 from .plain_names import plain_name, words_for
 from .settings import GONE, row_of, text_of, typed, value_at
-from .spec_edits import EditError, change, own_change
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import PackageDecl, StepDecl
@@ -542,7 +542,7 @@ def _reasons(value: Any) -> dict:
     elif share:
         way, text, box = "share", value.strip()[:-1].strip(), {"kind": "number", "unit": "%", "wrap": ["", "%"]}
     elif isinstance(value, dict):
-        from .step_edits import flow
+        from ..core.editing.step_edits import flow
 
         way, text, box = "these", flow(value), {"kind": "yaml"}
     else:
@@ -932,8 +932,8 @@ def _meant(value: Any, row: _Row) -> Any:
 
 
 def _set_spec(s: _Step, row: _Row, value: Any) -> None:
+    from ..core.editing.step_edits import set_value
     from .settings import with_key
-    from .step_edits import set_value
 
     path: tuple[str, ...] = row.at[1:]
     if path == ("sample", "size") and value is GONE:  # nobody samples: nothing of it is left
@@ -954,7 +954,7 @@ def _set_spec(s: _Step, row: _Row, value: Any) -> None:
 
 
 def _set_with(s: _Step, row: _Row, value: Any) -> dict:
-    from .step_edits import flow
+    from ..core.editing.step_edits import flow
 
     key, *inner = row.at[1:]
     text = "" if value is GONE or value is None else flow(value)
@@ -964,7 +964,7 @@ def _set_with(s: _Step, row: _Row, value: Any) -> dict:
 def _set_prices(s: _Step, row: _Row, value: Any) -> dict:
     """How shadow prices are found. Off is `shadow_pricing: null`. Another method starts from its own defaults, and the
     starter's method from the starter's; of the settings before, those that the user set stay where it takes them."""
-    from .step_edits import flow
+    from ..core.editing.step_edits import flow
 
     given = s.ws._prices(s.loaded, s.package, s.step)[0]
     now = s.step.options.get(PRICES) or {}
@@ -989,8 +989,8 @@ def _set_prices(s: _Step, row: _Row, value: Any) -> dict:
 
 def _set_step(s: _Step, row: _Row, value: Any) -> dict | None:
     """A key of the step itself: in the project's own file of the step, else in steps: of project.yaml."""
+    from ..core.editing.step_edits import set_value
     from .settings import with_key, without_key
-    from .step_edits import set_value
 
     key = row.at[1]
     place = _step_place(s, key)

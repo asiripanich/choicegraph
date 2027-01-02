@@ -18,8 +18,8 @@ import re
 from collections.abc import Collection, Iterator
 from pathlib import Path
 
-from ..errors import SpecError
-from ..machine.files import insist, write_whole
+from ...errors import SpecError
+from ...machine.files import insist, write_whole
 
 MARK = "\ufeff"  # what Excel writes in front of "CSV UTF-8"
 # the folders of a project that hold no settings, and the files elsewhere in it that are settings

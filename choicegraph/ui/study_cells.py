@@ -23,9 +23,11 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.editing.files import as_was, plain, read
+from ..core.editing.spec_edits import Change, EditError, still_shown
+from ..core.editing.step_edits import flow
 from ..core.settings import studies
 from ..errors import SpecError
-from .files import as_was, plain, read
 from .settings import (
     GONE,
     as_json,
@@ -39,8 +41,6 @@ from .settings import (
     with_key,
     without_key,
 )
-from .spec_edits import Change, EditError, still_shown
-from .step_edits import flow
 
 if TYPE_CHECKING:
     from .project_view import Workspace

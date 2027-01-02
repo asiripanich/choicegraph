@@ -22,11 +22,11 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import yaml
 
 from .._yaml import compose, load_yaml
+from ..core.editing.files import plain, read
+from ..core.editing.spec_edits import Change, EditError, change
+from ..core.editing.step_edits import _children, flow, ready_for_a_key, with_comments
 from ..core.packages.run_order import DEFAULT_FLOW, LoopDecl, LoopEntry, parse_flows
 from ..errors import SpecError
-from .files import plain, read
-from .spec_edits import Change, EditError, change
-from .step_edits import _children, flow, ready_for_a_key, with_comments
 
 if TYPE_CHECKING:
     from .project_view import Workspace, _Loaded

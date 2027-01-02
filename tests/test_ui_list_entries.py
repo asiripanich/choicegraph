@@ -3,8 +3,8 @@
 import pytest
 
 from choicegraph._yaml import load_yaml
+from choicegraph.core.editing.spec_edits import EditError
 from choicegraph.ui.list_entries import with_entry, without_entry
-from choicegraph.ui.spec_edits import EditError
 
 FILE = """# what it is for
 description: two

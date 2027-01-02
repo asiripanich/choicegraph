@@ -16,12 +16,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.editing.files import _hunks, plain, read
+from ..core.editing.spec_edits import EditError
 from ..core.packages.run_order import package_of
 from ..errors import SpecError
 from . import change_history, open_folder
-from .files import _hunks, plain, read
 from .settings import TEXTS, held, kind_of
-from .spec_edits import EditError
 
 if TYPE_CHECKING:
     from .project_view import Workspace

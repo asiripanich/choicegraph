@@ -43,12 +43,12 @@ from typing import Any, NamedTuple, cast
 
 import yaml
 
-from .._yaml import compose, load_yaml
-from ..core.settings.coefficient_rows import csv_lines
-from ..errors import SpecError
-from ..machine.files import insist
-from ..spec import split_terms
-from ..spec_expressions import one_line
+from ..._yaml import compose, load_yaml
+from ...errors import SpecError
+from ...machine.files import insist
+from ...spec import split_terms
+from ...spec_expressions import one_line
+from ..settings.coefficient_rows import csv_lines
 from . import files
 from .spec_reader import NOTE, TERM_KEYS, _term_spans, is_term, item_comment, off_items
 

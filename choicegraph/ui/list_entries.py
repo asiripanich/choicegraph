@@ -17,8 +17,17 @@ from typing import Any
 import yaml
 
 from .._yaml import compose, load_yaml
-from .spec_edits import EditError
-from .step_edits import _children, _indent, _join, _lines, _rewritten, flow, ready_for_a_key, with_comments
+from ..core.editing.spec_edits import EditError
+from ..core.editing.step_edits import (
+    _children,
+    _indent,
+    _join,
+    _lines,
+    _rewritten,
+    flow,
+    ready_for_a_key,
+    with_comments,
+)
 
 Path = tuple[str | int, ...]
 

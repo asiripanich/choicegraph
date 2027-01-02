@@ -23,14 +23,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .._yaml import load_yaml
+from ..core.editing.spec_edits import Change, EditError
+from ..core.editing.step_edits import _block, flow, set_value
 from ..core.settings.calibration import FILE, FOLDER, names
 from ..errors import ChoicegraphError
 from . import target_rows
 from .calibration_setup import from_page, light, of_goal, tables_of
 from .list_entries import with_entry, without_entry
 from .settings_folders import Kind, Op, Texts, main_file, raw as raw_of
-from .spec_edits import Change, EditError
-from .step_edits import _block, flow, set_value
 
 if TYPE_CHECKING:
     from ..core.project import Project
@@ -138,7 +138,7 @@ def _target(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> 
 
 def _with_target(text: str, name: str, goal: dict, under: str = "targets") -> str:
     """The text with a target after the others, one key to a line where the others are. under: the key that holds them."""
-    from .step_edits import _children, _indent, _join, _lines
+    from ..core.editing.step_edits import _children, _indent, _join, _lines
 
     out = set_value(text, (under, name), goal)
     lines, (first, last) = _lines(out), _children(out, (under,)).get(name, (0, 0))

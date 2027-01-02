@@ -21,11 +21,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
+from ..core.editing.files import plain, read
 from ..errors import ChoicegraphError, SpecError
 from . import number_table, parameter_notes, specification_terms, specifications
 from .calibration_results import _number, _rows, _shift_said
 from .calibration_setup import for_page, from_page, numbers, picked
-from .files import plain, read
 from .plain_names import Words, plain_name
 from .settings_folders import way
 

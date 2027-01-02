@@ -3,11 +3,11 @@
 import pytest
 import yaml
 
+from choicegraph.core.editing.spec_edits import EditError
 from choicegraph.core.settings.coefficient_rows import cells
 from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.ui import swap_with_project
 from choicegraph.ui.project_view import Workspace
-from choicegraph.ui.spec_edits import EditError
 from citydata import copy_city
 
 SPEC, CSV = "travel/models/tour_mode.yaml", "travel/models/tour_mode.csv"

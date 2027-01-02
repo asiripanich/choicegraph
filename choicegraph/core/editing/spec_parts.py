@@ -17,16 +17,16 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from .._yaml import compose
-from ..core.tables.table_formulas import AGGREGATES
-from ..core.world.links import relations_of
-from ..errors import SpecError
-from ..spec import ROOT
-from ..spec_expressions import ALT, LEGS, SKIM_NS, one_line
+from ..._yaml import compose
+from ...errors import SpecError
+from ...spec import ROOT
+from ...spec_expressions import ALT, LEGS, SKIM_NS, one_line
+from ..tables.table_formulas import AGGREGATES
+from ..world.links import relations_of
 
 if TYPE_CHECKING:
-    from ..core.packages.columns import ColumnDecl
-    from ..core.packages.declarations import Declarations
+    from ..packages.columns import ColumnDecl
+    from ..packages.declarations import Declarations
     from .spec_reader import Token
 
 ATTRIBUTES, AVAILABILITY, PREPARE, NESTS = "attributes", "availability", "prepare", "nests"

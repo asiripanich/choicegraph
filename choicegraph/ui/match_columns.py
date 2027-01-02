@@ -22,8 +22,8 @@ from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
+from ..core.editing.spec_edits import EditError
 from ..core.world.inputs import InputDecl, link_column, lost_renames
-from .spec_edits import EditError
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import Declarations

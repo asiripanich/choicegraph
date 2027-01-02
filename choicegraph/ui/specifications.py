@@ -23,6 +23,9 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from ..core.editing.file_changes import changes_between
+from ..core.editing.files import plain, read
+from ..core.editing.spec_edits import Change
 from ..core.estimation import (
     compare_specifications,
     estimate,
@@ -38,11 +41,8 @@ from ..core.settings import scenarios
 from ..core.settings.project_settings import ProjectDecl
 from ..errors import ChoicegraphError, SpecError
 from .calibration_results import _cell_said, _number, _rows
-from .file_changes import changes_between
-from .files import plain, read
 from .plain_names import Words, plain_name
 from .settings_folders import Texts
-from .spec_edits import Change
 
 if TYPE_CHECKING:
     from .project_view import Workspace, _Loaded

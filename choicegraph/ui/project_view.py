@@ -24,14 +24,14 @@ import yaml
 
 from .. import running_version
 from .._yaml import NOT_YAML, load_yaml, with_names
+from ..core.editing.files import plain, read, settings_files
+from ..core.editing.spec_edits import Change, EditError, NotRead, Session, change
 from ..core.packages.run_order import label_in, name_in_list, package_of
 from ..errors import ChoicegraphError, SpecError
 from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
-from .files import plain, read, settings_files
 from .plain_names import Words, plain_name, words_for
 from .settings import GONE
-from .spec_edits import Change, EditError, NotRead, Session, change
 from .step_settings import settings_of, starter_value
 
 PRICES = "shadow_pricing"  # the setting of a step that says how its spec's shadow prices are found
@@ -42,18 +42,18 @@ if TYPE_CHECKING:
     from ..core.check.graph import SystemGraph
     from ..core.check.missing_files import ToGet
     from ..core.check.problems import Problem
+    from ..core.editing import spec_parts
+    from ..core.editing.spec_parts import Meaning, Part
+    from ..core.editing.spec_reader import ModelView
     from ..core.packages.declarations import Declarations, PackageDecl, StepDecl
     from ..core.packages.step_changes import Names
     from ..core.project import Project
     from ..core.settings.project_settings import ProjectDecl
-    from . import spec_parts
     from .background_command import Child
     from .change_history import Item
     from .number_table import Naming
     from .project_coefficients import Given
     from .promote_in_app import Turned
-    from .spec_parts import Meaning, Part
-    from .spec_reader import ModelView
     from .specification_terms import Specified
 
 # the edits of what is no step's -> the module of this folder that has a function of that name: (workspace, step, file,
@@ -601,11 +601,11 @@ class Workspace:
     def step(self, step_id: str, file: str | None = None) -> dict:
         """One step: where it runs, what it reads and writes, whether it fits, its settings, and its model (the
         spec `file`, a path relative to the step's own spec, else the step's own spec)."""
+        from ..core.editing.spec_parts import sets_of
         from . import model_numbers
         from .formula_names import Vocabulary
         from .model_table import lay_out, nests_of
         from .option_formulas import option_formulas
-        from .spec_parts import sets_of
         from .step_description import io_tables, sentence
 
         state = self.state()
@@ -715,9 +715,9 @@ class Workspace:
     def opened(self, loaded: _Loaded, step_id: str, file: str | None, feeds: dict | None = None) -> _Opened | None:
         """The spec of a model step that the app shows, `file` or its own, read with what its names mean; None when the step
         has no such spec."""
+        from ..core.editing.spec_parts import Names, choosers, given_by
+        from ..core.editing.spec_reader import read_model, tokens
         from . import model_numbers
-        from .spec_parts import Names, choosers, given_by
-        from .spec_reader import read_model, tokens
 
         package, index = loaded.ids.get(step_id, ("", 0))
         pkg = loaded.declarations.packages.get(package)
@@ -805,7 +805,7 @@ class Workspace:
             raise EditError(f"{step_id} has no model spec to edit")
         own = spec = Path(step.target)
         if file and file != own.name:
-            from .spec_reader import read_model
+            from ..core.editing.spec_reader import read_model
 
             if file not in read_model(own, lambda name: None, "").related:
                 raise EditError(f"{step_id} reads no spec {file}")
@@ -823,8 +823,8 @@ class Workspace:
             return self._edit(step_id, file, op, args)
 
     def _edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
+        from ..core.editing.step_edits import LIST_OPS, SETTING_OPS
         from . import add_step, arrange, formula_edits, model_numbers
-        from .step_edits import LIST_OPS, SETTING_OPS
 
         if op in OPS:
             return getattr(import_module(f".{OPS[op]}", __package__), op)(self, step_id, file or "", args)
@@ -921,8 +921,8 @@ class Workspace:
 
     def _set_value(self, step_id: str, file: str | None, args: dict) -> dict:
         """One entry of the step's spec, or of the file of a step without one, set to a value ("" takes it out)."""
-        from .spec_edits import own_change
-        from .step_edits import entry_value, set_value
+        from ..core.editing.spec_edits import own_change
+        from ..core.editing.step_edits import entry_value, set_value
 
         path = tuple(str(k) for k in args.get("path") or ())
         value = entry_value(str(args.get("value") or ""), bool(args.get("text")))
@@ -1090,7 +1090,7 @@ class Workspace:
     def _listed_at(self, pkg: "PackageDecl", step: "StepDecl") -> tuple | None:
         """Where package.yaml lists the step: ("steps", i), or ("steps", stage, i) when the list is by stage; None
         when project.yaml's steps: adds it."""
-        from .step_edits import label_of
+        from ..core.editing.step_edits import label_of
 
         text = plain(read(self._list_file(pkg)))
         steps = (load_yaml(text) or {}).get("steps") or []
@@ -1177,8 +1177,8 @@ class Workspace:
         after the other entries. They apply in the order they are written, so a second move of a step may only come
         out right once the moves written after its first have been made. None when no entry of the step gives the
         order."""
+        from ..core.editing.step_edits import TAKE_OUT
         from ..core.packages import step_changes
-        from .step_edits import TAKE_OUT
 
         steps = loaded.declarations.packages[package].steps
         name = f"{package}.{step.label}"
@@ -1257,7 +1257,7 @@ class Workspace:
     def _entry_change(self, step_id: str, name: str, entry: object, last: bool = False) -> Change:
         """The step's entry in steps: of project.yaml set to this (step_edits.set_step_change), with the comments that
         it lost before."""
-        from .step_edits import set_step_change
+        from ..core.editing.step_edits import set_step_change
 
         def put(text: str) -> str:
             key, text = self._fuller(step_id, name, text) if entry is not None else (name, text)
@@ -1268,14 +1268,14 @@ class Workspace:
     def _fuller(self, step_id: str, name: str, text: str) -> tuple[str, str]:
         """(the key of the step's entry in steps:, project.yaml's text) with the comments that the entry lost to the
         app's edits, unless someone wrote in it since."""
-        from .file_changes import with_its_comments
+        from ..core.editing.file_changes import with_its_comments
 
         lost = self.session.lost.get(step_id)
         return with_its_comments(text, name, *lost) if lost else (name, text)
 
     def _loses(self, step_id: str, made: Change) -> tuple[str, str, str] | None:
         """What to keep in Session.lost of an edit of the step's entry; None when no comment of it goes."""
-        from .step_edits import _comments
+        from ..core.editing.step_edits import _comments
 
         loaded, after = self._current().loaded, plain(made.after or "")
         name = self._key(loaded, step_id) if loaded else step_id
@@ -1283,7 +1283,7 @@ class Workspace:
         return (key, fuller, after) if len(_comments(after)) < len(_comments(fuller)) else None
 
     def _plan_step_edit(self, step_id: str, op: str, args: dict) -> Change:
-        from .step_edits import (
+        from ..core.editing.step_edits import (
             keeping,
             merge_patch,
             parse_value,
@@ -1351,7 +1351,7 @@ class Workspace:
             if op == "take_out_step" and len(pkg.steps) == 1:
                 raise EditError(f"it is the only step of package {package}; take the package out of run: instead")
             if self._in_place(loaded, package):
-                from .step_edits import AS_A_BLOCK
+                from ..core.editing.step_edits import AS_A_BLOCK
 
                 at = self._listed_at(pkg, step)
                 if at is None:
@@ -1379,8 +1379,8 @@ class Workspace:
         """The project's own steps: entry of the step once how its shadow prices are found is set to value, taken out
         (`shadow_pricing: null`, no shadow prices) or put back. It goes there whoever owns the step's file: what the
         prices must fit stays in the spec."""
+        from ..core.editing.step_edits import keeping, merge_patch
         from ..core.packages.step_changes import afresh
-        from .step_edits import keeping, merge_patch
 
         own = self._own_changes(loaded).get(f"{package}.{step.label}") or {}
         entry = {k: v for k, v in own.items() if k != PRICES}
@@ -1400,12 +1400,12 @@ class Workspace:
         was null when the app started: the step runs where its files put it); or name it again in the project's own
         package.yaml. When its place cannot be had there, such as after a step that is out of the run too, the entry
         goes after the others, or says its settings alone."""
+        from ..core.editing.file_changes import as_it_stood
+        from ..core.editing.files import put_back
+        from ..core.editing.step_edits import put_last, set_step_change
         from ..core.packages.step_changes import PLACES
         from .change_history import entries_of, moved_beside
-        from .file_changes import as_it_stood
-        from .files import put_back
         from .removed_steps import left_out
-        from .step_edits import put_last, set_step_change
 
         loaded = self.state().loaded
         if loaded is None:

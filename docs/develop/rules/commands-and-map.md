@@ -68,6 +68,7 @@ choicegraph/core/check/                              # The model system as a gra
 choicegraph/core/check/graph_page/                   # the drawing of the model system: the page of `choicegraph graph -o page.html` and the Run screen of `choicegraph ui`
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
 choicegraph/core/compare_results/                    # The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
+choicegraph/core/editing/                            # Changing the files of a project in place: a few lines of a spec or a settings file, and every other line as it was.
 choicegraph/core/estimation/                         # Fitting the coefficients of a project's models to what the people of a survey chose.
 choicegraph/core/explain/                            # One household of a saved run: its people, their day, and every choice behind it.
 choicegraph/core/fit_checks/                         # What a developer looks at and tries on the way to a calibration or an estimation: the survey beside the model, what may move,
