@@ -124,7 +124,7 @@ $ choicegraph ui --mcp myregion
 
 It opens on **Project › Connect to AI**, which ticks each step once it is done:
 
-![The page Connect to AI: three numbered steps for the Claude desktop app. The first, Claude is connected to choicegraph, is ticked](ui-connect-to-ai.png)
+![The page Connect to AI: three numbered steps for the Claude desktop app. The first, choicegraph is in Claude’s settings, is ticked](ui-connect-to-ai.png)
 
 | You use | What you do, once | It works |
 | --- | --- | --- |
