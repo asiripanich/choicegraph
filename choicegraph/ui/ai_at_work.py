@@ -33,17 +33,20 @@ class AtWork:
         self._run, self._clock, self._lock = run, clock, threading.Lock()
         self._told: list[tuple[float, str]] = []  # from when, and what: the last two at most
         self._tool, self._since = "", 0.0  # what the AI has asked for and waits for, and since when
+        self._fits = ("", 0.0)  # the tool whose work goes on once it has answered, and when a chat last said so
         self._waits = self._looked = float("-inf")
         self._heard = float("-inf")  # when an AI last asked for something, or a run went
         self._goes, self._end = "", ("", float("-inf"))  # the run that goes; how the last one ended, and when
 
     def say(self, word: str, tool: str = "") -> dict:
-        """tool: the one that reads."""
+        """tool: the one that reads, or whose work goes."""
         if word not in LASTS and word not in ENDS:
             raise SpecError(f"what the AI does is one of {', '.join((*LASTS, *ENDS))}, not {word!r}")
         with self._lock:
             now = self._heard = self._clock()
             self._tool, self._since = tool if word == "reads" else "", now
+            if word == "runs" or word in ENDS:
+                self._fits = (tool, now)
             if word in ENDS:
                 if now - self._end[1] > SAME or self._end[0] != word:
                     self._end = (word, now + (AT_LEAST if self._told[-1:] and self._told[-1][1] == "reads" else 0))
@@ -54,9 +57,11 @@ class AtWork:
         return {}
 
     def tool(self) -> str:
-        """The tool that the AI still waits for after a moment; "" for none."""
+        """The tool that the AI still waits for after a moment, or whose work goes; "" for none."""
         with self._lock:
-            return self._tool if MOMENT <= self._clock() - self._since < LASTS["reads"] else ""
+            now, (fits, said) = self._clock(), self._fits
+            waits = self._tool if MOMENT <= now - self._since < LASTS["reads"] else ""
+            return waits or (fits if now - said < LASTS["runs"] else "")
 
     def wait_for_save(self) -> None:
         """Something on the page is not saved yet, so the AI could not take the person elsewhere."""

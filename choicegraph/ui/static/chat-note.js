@@ -1,6 +1,6 @@
 // A note of the AI chat in a corner of the app, beside Gumbel, the mascot, which is the assistant here: it comes in, thinks, hops and
 // speaks. The words are the AI's own and are shown as text alone. Closing it leaves the face, which shows it again. The notes before it are
-// a button away, until the page is loaded again: nothing is written down. Between the notes the face acts out what the AI does (gumbel.js). An open note folds into the face when the person scrolls the page, goes to another one, or moves the keyboard to what it covers.
+// a button away, until the page is loaded again: nothing is written down. Between the notes the face acts out what the AI does (gumbel.js). An open note folds into the face when the person scrolls the page, goes to another one, moves the keyboard to what it covers, or the AI points at that.
 import { html, render, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Doing, shows } from "./chat-doing.js";
 import { Figure } from "./chat-figure.js";
@@ -49,17 +49,18 @@ function Note({ notes, does, line }) {
     let far = 0;
     const on = pageOf(), left = () => { if (pageOf() !== on) fold(); };
     const large = () => all.current.querySelector("[data-large]"), fold = () => { if (!large()) setLook("tucked"); }, mine = (e) => all.current.contains(e.target);
+    const covers = (e) => {
+      const a = e.getBoundingClientRect(), b = all.current.querySelector(".cn-says").getBoundingClientRect();
+      return a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+    };
     const heard = {
+      points: (e) => { if (!mine(e) && covers(e.target)) { e.preventDefault(); fold(); } },
       wheel: (e) => { if (!mine(e) && (far += Math.abs(e.deltaY)) > SCROLLED) fold(); },
       touchmove: (e) => { if (!mine(e)) fold(); },
-      focusin: (e) => {
-        if (mine(e)) return;
-        const a = e.target.getBoundingClientRect(), b = all.current.querySelector(".cn-says").getBoundingClientRect();
-        if (a.width < innerWidth / 2 && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom) fold();
-      },
+      focusin: (e) => { if (!mine(e) && e.target.offsetWidth < innerWidth / 2 && covers(e.target)) fold(); },
       keydown: (e) => { if (e.key === "Escape" && !large() && !e.defaultPrevented && !e.target.closest("input, textarea, select, dialog")) { if (mine(e)) tuck(); else fold(); } },
     };
-    for (const [name, on] of Object.entries(heard)) document.addEventListener(name, on, { passive: true });
+    for (const [name, on] of Object.entries(heard)) document.addEventListener(name, on, { passive: name !== "points" });
     addEventListener("hashchange", left);
     return () => { removeEventListener("hashchange", left); for (const [name, on] of Object.entries(heard)) document.removeEventListener(name, on); };
   }, [look]);

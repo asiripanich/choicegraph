@@ -1,4 +1,4 @@
-# Calibrate and estimate with an AI chat
+# Calibrate, estimate and validate with an AI chat
 
 Connect your project to [an AI chat](ai-chat.md), and explore a [calibration](calibration.md) or an [estimation](estimation.md) together. The AI looks at the observed data with you, suggests, writes and runs. You decide.
 
@@ -27,7 +27,31 @@ others, and to say when it found one source alone. Open the links: an AI can mis
 - **It can take long**, as a calibration runs the model several times. Ask how far it is, or ask to stop it.
 - **To run the model with a specification**, keep it as a scenario first, with the command that the chat tells you. Then the chat can run it.
 - **Nothing is deleted.** A try that you don't want stays until you delete its file.
+- **Ask to see it.** *"Open the results of the calibration"*, or *"show me the specification rich"*, and [the app](ui.md) goes there. *"Show me by income"* puts a
+  chart of the model beside your survey in [Gumbel's note](ai-chat-guide.md#more-from-the-ai-inside-the-app): a dot for each gap, hollow where it could be chance.
 - **A result that is there is told, not made again.** Say "calibrate it again" for a new one, which takes its place.
+
+(how-near-is-the-model)=
+## How near is the model?
+
+Ask it of the [validation](validation.md), which holds your base run against data that nothing was fitted to:
+
+```{raw} html
+:file: _generated/showcase/video-gumbel-fits.html
+```
+
+![The validation in the app, opened at the measure Cars. Two of its rows are outside the limit. Gumbel, the choicegraph mascot, shows a note of the AI beside them that says where to look first](_static/chat-validation.png)
+
+| You could say | The chat |
+| --- | --- |
+| *How near is the model to our data?* | says how many measures are inside your limits, and what is outside, by how much and which way |
+| *Show me the cars* | opens that measure in the app, and explains its rows |
+| *Why could it be off?* | says what it thinks, as its own view |
+| *What is still missing?* | says so, and points at the button |
+
+- **You set the limits and press Compare.** The AI asks how near is near enough *before* it tells how near the model is. A limit that is set after the result proves nothing.
+- **Inside your limits is not "right".** The model is then near these data, and the chat is told to say no more than that.
+- **Data that the model was moved towards** are told apart, as they are [in the app](validation.md#data-that-were-used).
 
 (warnings)=
 ## When a number makes no sense
@@ -53,6 +77,7 @@ Shares and averages of the survey and the model, for groups that the project has
 - any group picked by a zone, a road or an id
 - what fewer than 20 people of the survey did. The next smallest share goes with it where the others would give it away
 - in the same way, the model's share where fewer than 20 of the saved run are behind it. In a calibration's targets and results, a share is told when 20 or more people of the survey are behind it
+- the rows of a validation that are single zones, roads or count sites. The app shows them
 - why one failed, as the message could quote your data. The chat tells you the command that shows it
 
 When something is left out, the chat is told why, so that it can tell you. Everything else of an [AI chat](ai-chat.md#what-the-ai-sees) is the same here.

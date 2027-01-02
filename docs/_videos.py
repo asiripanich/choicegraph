@@ -1300,6 +1300,17 @@ VIDEOS = (
         section="#who-gains-and-which-change-did-what",
     ),
     Video(
+        "gumbel-fits",
+        "Ask Gumbel how near your model is",
+        "0:57",
+        "ai-chat-fit",
+        "Your validation, a survey beside the model, a calibration and a specification, opened in the app as you ask for them.",
+        recorded="Recorded with the development version, January 2027",
+        commit="e6fe38a9bf43de6ebb44cac861cb09c34253f39f",
+        section="#how-near-is-the-model",
+        group="videos-app",
+    ),
+    Video(
         "calibrate-from-a-chat",
         "Calibrate and estimate in five steps",
         "1:36",

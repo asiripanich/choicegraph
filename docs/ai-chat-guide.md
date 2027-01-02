@@ -169,7 +169,7 @@ corner says what is going on, so you need not look at the chat:
 - **A run:** its name, how many of its runs are done, and about how long it still takes. **Stop** ends it. You see a time left only once a run of the same size has ended, as
   choicegraph takes it from there; before that, the time so far.
 - **The end of a run**, with a button that opens its results, or says why it failed.
-- **What the AI looks up**, when that takes longer than a second.
+- **What the AI looks up, or that it estimates**, when that takes longer than a second.
 - **That you have something to save first**, before the AI can open another page.
 
 More about the mascot:
@@ -191,8 +191,8 @@ Every tab of the app, by what you call it. You don't need the exact name. The ch
 | Project | the constants, the skims, the columns of a table, the disk space |
 | Models | a model at its coefficients, availability, nests or settings, the run order, a new step |
 | Scenarios | all of them side by side, or [goal seek](find-a-value.md) |
-| Run | run, calibrate, estimate or validate, and the page that sets each up |
-| Results | a run or one of its tables, as values or as a table, its [maps](ai-chat.md#straight-to-a-map), the alternatives, shadow pricing, a validation or a calibration, who gains, the effect of each change |
+| Run | run, calibrate, estimate or validate, the page that sets each up, and an estimation at its specifications or its result |
+| Results | a run or one of its tables, as values or as a table, its [maps](ai-chat.md#straight-to-a-map), the alternatives, shadow pricing, a validation or one of its measures, a calibration, who gains, the effect of each change |
 | Explain | a whole model, or the household whose number you give |
 
 </details>

@@ -39,6 +39,8 @@ from ..core.tables import table_formulas as cexpr
 from ..errors import ChoicegraphError, DataError, SpecError
 from ..ui import estimation_setup
 from ..ui.formula_names import skims_of
+from ..ui.plain_names import plain_name
+from . import note_figure
 from .calibrate_and_estimate import _among, _many, apart
 from .privacy_limits import PLACES
 from .results import FEW
@@ -76,6 +78,7 @@ NOT_SHARED = (
     "They can share them by writing ai_chat: {{share_surveys: [{name}]}} in project.yaml; the survey's agreement may forbid it, and it "
     "is theirs to decide: never write it for them unasked"
 )
+OF_THE_RUN = "The model's shares are of the people of the run. The result of an estimation has them for the people of the survey, so the two differ"
 NEXT = (
     "Nothing ran, and nothing of the project changed. Talk it over with the person before the next step: what would they like "
     "to look at or to change?"
@@ -141,12 +144,14 @@ class Explore:
 
     def look(
         self, model: str, by: str = "", survey: str = "", where: str = "", observed: str = "", run: str = ""
-    ) -> str:
-        """The choice of a model in the survey beside the saved run: by which columns they are furthest apart, or by one column."""
+    ) -> tuple[str, dict | None]:
+        """The choice of a model in the survey beside the saved run: by which columns they are furthest apart, or by one column; and
+        a chart of it, None where there is no run or nothing to show."""
         folder = self.survey_of(survey)
         shared = self.shares.why(folder)
         project = self.workspace._loaded().project()
         package, step = project._step(model)
+        observed = observed or self._observed(folder, step.label)
         listed = estimation_file._listed(
             project, estimation_file.Wanted(model, observed or None), package.name, step.label
         )
@@ -175,7 +180,29 @@ class Explore:
                 out += ["", *_misses(at.misses(lambda one: _nameable(one, bool(shared))))]
             else:
                 out += ["", f"Columns that they can be told apart by: {', '.join(offered)}"]
-        return "\n".join([*out, "", SHARED.format(why=shared) if shared else WHY, NEXT])
+            if at.run is not None:
+                out += ["", OF_THE_RUN]
+            rows = at.at(by) if by else whole
+            named = [_nameable(its, bool(shared)) for its in (rows, whole)]
+            chart = note_figure.beside(
+                named[0],
+                f"{plain_name(step.label)}: the model beside the survey",
+                everyone=named[1] if by else None,
+                left=any(told.height < _of_run(its).height for told, its in zip(named, (rows, whole), strict=True)),
+            )
+        return "\n".join([*out, "", SHARED.format(why=shared) if shared else WHY, NEXT]), chart
+
+    def _observed(self, survey: Path, model: str) -> str:
+        """The column of the survey that holds the choice, as an estimation of the project says it; "" where none does."""
+        chain = self.workspace._loaded().decl.chain
+        for name in estimation_file.names(chain):
+            with _passed_over():
+                its = estimation_file.read(chain, name)
+                if its.survey.resolve() == survey.resolve():
+                    found = [w.observed for w in its.models if w.model.rpartition(".")[2] == model and w.observed]
+                    if found:
+                        return found[0]
+        return ""
 
     # ---------------------------------------------------------------- records
     def records(
@@ -481,7 +508,8 @@ class Explore:
             )
         out += [
             "",
-            "One that was tried stays until the person deletes its folder: no tool here does. To run the model with one, the person types "
+            "One that was tried stays until the person deletes its folder: no tool here does. To run the model with one, the person presses "
+            "Try it in a run beside it in the app (open_app at set_up_estimation, part specifications; point_at), or types "
             f"`choicegraph estimate {name} --specification NAME --keep-as SCENARIO`, and run_scenario runs that scenario.",
         ]
         return "\n".join(out)
