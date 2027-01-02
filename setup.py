@@ -13,6 +13,7 @@ SHIPPED = (  # files and folders, at the same places under choicegraph/_examples
     "examples/brisbane/calibrated",
     "examples/brisbane/project",
     "examples/brisbane/survey",
+    "examples/brisbane/tasha",
     "examples/brisbane/survey_data.py",
     "examples/mtc/loop",
     "benchmarks/aequilibrae/network.py",
