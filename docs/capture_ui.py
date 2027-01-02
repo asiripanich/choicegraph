@@ -271,9 +271,35 @@ def assistant(camera: Camera, project: Path) -> None:
         its, claude_desktop.folder = claude_desktop.folder, lambda: Path(claude)
         camera.go("project/ai", height=800)
         camera.page.get_by_role("button", name="Connect", exact=True).click()
-        camera.page.get_by_text("Claude is set up").wait_for()
+        camera.page.get_by_text("choicegraph is in Claude’s settings").wait_for()
         camera.shoot("ui-connect-to-ai")
         claude_desktop.folder = its
+
+
+# the movements of the mascot in the corner (gumbel.js), and what each tells
+MOVES = {
+    "rest": "At rest", "reads": "Reads your project", "thinks": "Thinks", "points": "Looks where the AI points", "runs": "A run goes on",
+    "done": "The run is done", "clear": "A clear change", "chance": "Could be chance", "failed": "A run failed", "waits": "Waits for your Save",
+}  # fmt: skip
+GUMBELS = """async ([moves, css]) => {
+  const { html, render } = await import("/static/vendor/preact-htm.js"), { Gumbel } = await import("/static/gumbel.js");
+  const box = document.createElement("div"); box.id = "moves"; document.body.append(box);
+  const style = document.createElement("style"); style.textContent = css; document.head.append(style);
+  render(moves.map(([does, says]) => html`<figure class="chat-note"><${Gumbel} does=${does} /><figcaption>${says}</figcaption></figure>`), box);
+}"""
+GRID = """#moves { position: fixed; inset: 0; z-index: 99; display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px 12px; padding: 24px; background: #fff; }
+#moves figure { position: static; display: block; margin: 0; max-width: none; text-align: center; } #moves svg { width: 96px; height: 96px; overflow: visible; }
+#moves figcaption { margin-top: 10px; font: 500 14px Inter, sans-serif; color: #1b1426; }"""
+
+
+def gumbel(camera: Camera) -> None:
+    """Gumbel, the mascot, in each of its movements, as it stands still for those who ask for less motion."""
+    camera.go("project/ai", height=340)
+    camera.page.set_viewport_size({"width": 1000, "height": 340})
+    camera.page.emulate_media(reduced_motion="reduce")
+    camera.page.evaluate(GUMBELS, [list(MOVES.items()), GRID])
+    camera.shoot("_static/chat-gumbel")
+    camera.page.emulate_media(reduced_motion=None)
 
 
 def settings(camera: Camera, project: Path) -> None:
@@ -757,6 +783,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         edits(camera)
         settings(camera, project)
         assistant(camera, project)
+        gumbel(camera)
         saved_tables(camera, project)
         disk_space(camera, data, folder / "disk")
         who_changed_what(camera, data, folder / "log")

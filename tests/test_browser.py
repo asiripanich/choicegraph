@@ -6622,8 +6622,8 @@ def test_an_assistant_is_connected_step_by_step(city, serve, page, tmp_path, mon
     page.get_by_role("button", name="Connect", exact=True).click()
     expect(ticked).to_have_count(1)
     page.get_by_role("button", name="Claude’s settings file").click()
-    expect(page.locator(".ai-peek")).to_contain_text("choicegraph-city")
-    who_asked.Notes(folder_of(its), who_asked.COMMAND).heard("claude-ai", "results")
+    expect(page.locator(".ai-peek")).to_contain_text('"choicegraph"')
+    who_asked.Notes(who_asked.COMMAND).heard("claude-ai", "results")
     expect(ticked).to_have_count(3)
     expect(page.locator(".ai")).to_contain_text("Connected. Last question just now")
     page.get_by_role("button", name="Another assistant").click()
@@ -6869,7 +6869,28 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         page.keyboard.type("bus")
         assert "not saved" in asked(chat.open_app, page="scenarios")
         assert page.url.endswith("travel.tour_mode")
+        expect(face).to_have_attribute("title", "Gumbel waits for your Save")
         page.keyboard.press("Escape")
+        expect(face).to_have_attribute("title", "Gumbel rests")
+        pupil = face.locator(".gu-pupil").first
+        chat.app.at_work("thinks")
+        expect(face).to_have_attribute("title", "Gumbel thinks")
+        before = pupil.get_attribute("cx")
+        expect(pupil).not_to_have_attribute("cx", before)
+        # it steps aside from what can be pressed, and can be sent away until the next note
+        page.set_viewport_size({"width": 1280, "height": 800})
+        go(page, app, "run")
+        face.click(trial=True)
+        page.wait_for_function(
+            """() => { const a = document.querySelector(".cn-face").getBoundingClientRect();
+            return [...document.querySelectorAll("input, main button")].every((e) => { const b = e.getBoundingClientRect();
+              return !b.width || b.right < a.left || b.left > a.right || b.bottom < a.top || b.top > a.bottom; }); }"""
+        )
+        face.click()
+        page.get_by_role("button", name="Hide Gumbel").click()
+        expect(face).to_have_count(0)
+        assert "shows the note" in asked(chat.note_in_app, "It is back.")
+        expect(says).to_contain_text("It is back.")
 
 
 HELPED = {  # places of the app (their hash), and the topic that Help opens there

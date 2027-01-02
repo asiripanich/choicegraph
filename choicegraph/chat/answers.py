@@ -82,6 +82,7 @@ class Chat:
         self.fits = calibrate_and_estimate.Fits(self.workspace, wait, self.shares)
         self.explore = before_fitting.Explore(self.workspace, self.shares)
         self._chart: dict | None = None  # of the last answer that has one, for a note in the app
+        self._over: set[str] = set()  # the runs of this chat whose end the app was told
         self._failed: set[int] = set()  # the jobs of what did what whose failure the chat has heard of
 
     def clean(self, message: str) -> str:
@@ -120,6 +121,11 @@ class Chat:
 
     def results(self, run: str, against: str = "", table: str = "", segment: str = "") -> results.Told:
         return self._drawn(results.told(self.dashboard, run, against, table, segment))
+
+    @property
+    def chart(self) -> Mapping | None:
+        """The last one that choicegraph made for an answer."""
+        return self._chart
 
     def _drawn(self, told: Told) -> Told:
         self._chart = told.chart
@@ -669,6 +675,10 @@ class Chat:
         ws, row, it = self.workspace, self._row(run), self.workspace.runner.of(run)
         state = str(row["state"] if row else "running" if it["running"] else it["status"])
         seconds = f"{it['seconds']:.0f} s" if it["seconds"] is not None else ""
+        if row is not None:  # one that this chat started: its end is news once
+            if state in ("finished", "failed") and run not in self._over:
+                self.app.at_work("done" if state == "finished" else "failed")
+            (self._over.add if state in ("finished", "failed") else self._over.discard)(run)
         if state == "finished":
             return f"{run} finished in {seconds}. Read it with results."
         if state == "waiting":

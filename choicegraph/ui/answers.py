@@ -38,6 +38,7 @@ first page, which opens and makes projects, has answers of its own (first_page.p
     GET file?name=      one of them, line by line
     GET signature       changes when a file of the project changes; the page asks every two seconds
     POST here           a tab of the app says which page it shows; the answer may send it to another (open_tabs.py)
+    POST at_work        what an AI chat on this computer does now, for the mascot (ai_at_work.py)
     GET there           the page that the person looks at, for an AI chat on this computer (chat/open_page.py)
     POST go             take the tab in front to {place}, or put a ring around what {point} names, for the same chat
     GET changes         what the project changes in its models and steps, one change at a time (change_history.py)
@@ -147,6 +148,7 @@ from . import (
     validation_edit,
     validation_setup,
 )
+from .ai_at_work import AtWork
 from .background_command import refuse_beside
 from .connect_to_ai import Assistants
 from .open_tabs import OpenTabs
@@ -190,6 +192,7 @@ class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
         self.tabs = OpenTabs()
+        self.at_work = AtWork(workspace.runner.status)
         self._seen = ""  # the signature that the change log last looked at
         self.assistants = Assistants(workspace)
         self._read_anew()
@@ -353,15 +356,20 @@ class Answers:
             case "assistants":
                 return self.assistants.do(body)
             case "here":
-                return self.tabs.here(body)
+                return {**self.tabs.here(body), "does": self.at_work.now(bool(body.get("writes")))}
+            case "at_work":
+                return self.at_work.say(str(body.get("does") or ""))
             case "go":
                 figure = body.get("figure")
                 place, point, note, question, zoom, press = (
                     str(body.get(key) or "") for key in ("place", "point", "note", "question", "zoom", "press")
                 )
-                return self.tabs.go(
+                went = self.tabs.go(
                     place, point, note, question, zoom, press, figure if isinstance(figure, dict) else None
                 )
+                if went["why"] == "writes":
+                    self.at_work.wait_for_save()
+                return went
             case "calibration":
                 return calibration_edit.edit(ws, body)
             case "estimation":

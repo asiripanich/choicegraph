@@ -106,22 +106,25 @@ def noted(app: "App") -> Iterator[None]:
             _file(app).unlink(missing_ok=True)
 
 
-def find(project: Path, flow: str | None = None) -> Found | None:
-    """An app that runs and has this project open, with this flow of `run:`; None where there is none."""
+def running() -> Iterator[tuple[Found, str, str | None]]:
+    """Every project that an app on this computer has open: how to ask the app about it, its folder and its flow of `run:`."""
     for file in sorted(_folder().glob("*.json")):
         try:
             said = json.loads(file.read_text(encoding="utf-8"))
             projects, home, token, port = dict(said["projects"]), said["home"], str(said["token"]), int(file.stem)
         except (OSError, ValueError, TypeError, KeyError):  # it ends now
             continue
-        if str(project) not in projects or projects[str(project)] != flow:
-            continue
-        found = Found(port, token, "" if home == str(project) else str(project))
-        if _answers(found):
-            return found
-        with suppress(OSError):
-            file.unlink(missing_ok=True)
-    return None
+        have = [(Found(port, token, "" if home == root else root), root, flow) for root, flow in projects.items()]
+        if have and _answers(have[0][0]):
+            yield from have
+        elif have:
+            with suppress(OSError):
+                file.unlink(missing_ok=True)
+
+
+def find(project: Path, flow: str | None = None) -> Found | None:
+    """An app that runs and has this project open, with this flow of `run:`; None where there is none."""
+    return next((app for app, root, its in running() if root == str(project) and its == flow), None)
 
 
 def _answers(app: Found) -> bool:

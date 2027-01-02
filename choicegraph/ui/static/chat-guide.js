@@ -3,7 +3,7 @@
 // It says also the name of what the person clicked or rests the pointer on (chat-this.js). Nothing else leaves the page: what is typed here does not, only whether something is not saved yet.
 import { useEffect, useRef } from "./vendor/preact-htm.js";
 import { api, OTHERS, writes } from "./common.js";
-import { showNote } from "./chat-note.js";
+import { gumbelDoes, showNote } from "./chat-note.js";
 import { press } from "./chat-view.js";
 import { mapTo } from "./map-places.js";
 import { clearRings, pointAt } from "./chat-pointer.js";
@@ -32,8 +32,9 @@ export function useGuide(at, visit) {
       if (over) return;  // a page that closes may still be told that it is hidden
       front();
       try {
-        const { go, asks } = await api("here", { ...state(), ...more });
+        const { go, asks, does } = await api("here", { ...state(), ...more });
         points.heeds(Boolean(asks));
+        gumbelDoes(does);
         if (go) {
           if (go.number === last) return;
           acts = true;

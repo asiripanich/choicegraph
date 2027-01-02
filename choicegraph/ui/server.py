@@ -34,7 +34,7 @@ from ..core.reporting.colour import mark, show
 from ..errors import ChoicegraphError, SpecError
 from . import open_apps
 from .answers import Answers, error, said
-from .connect_to_ai import PAGE
+from .connect_to_ai import ADDRESS, PAGE
 from .first_page import PROJECT, Start
 from .project_view import Workspace
 
@@ -101,8 +101,6 @@ class App(ThreadingHTTPServer):
         return f"http://{HOST}:{self.port}/?token={self.token}"
 
     def server_close(self) -> None:
-        for answers in self.open.values():
-            answers.assistants.stop()
         super().server_close()
 
     def handle_error(self, request, client_address) -> None:
@@ -233,13 +231,11 @@ def serve(
     project: str | Path | None, port: int = 0, open_browser: bool = True, flow: str | None = None, mcp: bool = False
 ) -> int:
     """Run the app until Ctrl-C. Prints the address with its token. project: None, or a folder that holds no project, for the
-    first page, where one is opened or made. mcp: AI assistants can use the project at an address, for as long as the app runs."""
+    first page, where one is opened or made. mcp: AI assistants can use every open project at an address, for as long as the app runs."""
     here = Path(project or ".").resolve()
     first = here.is_dir() and not (here / PROJECT).exists()
     if first and flow:
         raise SpecError(f"--flow is of a project, and {here} holds none")
-    if first and mcp:
-        raise SpecError(f"--mcp connects AI assistants to a project, and {here} holds none")
     workspace = None if first else Workspace(here, flow=flow)
     try:
         app = App(workspace or here, port)
@@ -250,7 +246,7 @@ def serve(
     at = ""
     if mcp:
         try:
-            at = app.answers.assistants.serve()
+            at = ADDRESS.serve()
         except ChoicegraphError as exc:
             app.server_close()
             raise SpecError(f"--mcp: {exc} choicegraph ui without --mcp opens the page that does this") from None
@@ -264,19 +260,23 @@ def serve(
         show(f"AI assistants: {mark('next', at)}")
         show(
             mark(
-                "quiet", "Give it to your assistant once, or press Connect on the page that opens. Keep it to yourself."
+                "quiet",
+                "Give it to your assistant once, or press Connect on the page Connect to AI. Keep it to yourself.",
             )
         )
     show(mark("quiet", "Ctrl-C stops it. The files stay the truth: edit them by hand and the page follows."))
     if workspace is not None:  # read while the browser opens
         threading.Thread(target=workspace.state, name="choicegraph-ui-warm", daemon=True).start()
     if open_browser:
-        webbrowser.open(f"{app.url}#{PAGE}" if mcp and not app.answers.assistants.connected() else app.url)
+        webbrowser.open(
+            f"{app.url}#{PAGE}" if mcp and not first and not app.answers.assistants.connected() else app.url
+        )
     try:
         with open_apps.noted(app):
             app.serve_forever()
     except KeyboardInterrupt:
         print("stopped", file=sys.stderr)
     finally:
+        ADDRESS.stop()
         app.server_close()
     return 0

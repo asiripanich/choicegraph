@@ -52,10 +52,12 @@ def needs_sdk() -> None:
         raise SpecError(f"AI assistants need one more package. Install it and start choicegraph again: {how}")
 
 
-def command(root: Path, flow: str | None = None, name: str = "") -> list[str]:
-    """What an AI assistant starts."""
+def command(root: Path | None = None, flow: str | None = None, name: str = "") -> list[str]:
+    """What an AI assistant starts: for every project that is open in the app, or for the one in root alone."""
     own = shutil.which("choicegraph", path=str(Path(sys.executable).parent))
     words = [own] if own else [sys.executable, "-m", "choicegraph"]
+    if root is None:
+        return [*words, "mcp"]
     return [*words, "mcp", str(root), *(["--name", name] if name else []), *(["--flow", flow] if flow else [])]
 
 
@@ -64,14 +66,28 @@ def typed(argv: Sequence[str]) -> str:
     return subprocess.list2cmdline(argv) if sys.platform == "win32" else shlex.join(argv)
 
 
-def serve(project: str | Path, flow: str | None = None, name: str = "") -> int:
-    """Answer an AI assistant until it closes the input; a person who starts the command in a terminal reads how to connect one."""
+def serve(project: str | Path | None, flow: str | None = None, name: str = "") -> int:
+    """Answer an AI assistant until it closes the input; a person who starts the command in a terminal reads how to connect one.
+    project: None for every project that is open in the app."""
     try:
+        from .open_projects import OpenProjects
         from .server import build
     except ImportError as exc:
         raise SpecError(
             f'needs the Python SDK of the Model Context Protocol: pip install "choicegraph[mcp]" ({exc})'
         ) from None
+    if project is None:
+        if name or flow:
+            raise SpecError("--name and --flow are of one project: give its folder too")
+        if sys.stdin.isatty():
+            show(setup_every())
+            return 0
+        projects = OpenProjects()
+        try:
+            build(projects, heard=who_asked.Notes(who_asked.COMMAND).heard).run()
+        finally:
+            projects.close()
+        return 0
     if name and not _NAME.fullmatch(name):
         raise SpecError(f"--name {name}: up to 24 letters, digits, - and _, such as brisbane")
     root = Path(project).resolve()
@@ -83,10 +99,40 @@ def serve(project: str | Path, flow: str | None = None, name: str = "") -> int:
         show(setup(root, flow, name, shared, *household_shared(root), unknown))
     else:
         try:
-            build(chat, name, who_asked.Notes(root, who_asked.COMMAND).heard).run()
+            build(chat, name).run()
         finally:
             chat.app.close()
     return 0
+
+
+def setup_every() -> str:
+    """What a person sees who starts the command in a terminal without a folder."""
+    argv = command()
+    return "\n".join(
+        [
+            f"{mark('strong', 'choicegraph mcp')} lets an AI assistant on this computer use every project that is open in the app. Connect it once.",
+            f"The app does this for you: type {mark('next', 'choicegraph ui --mcp')}. Or by hand:",
+            "",
+            *_ways(NAME, argv),
+            "",
+            mark("strong", "One project, also when the app is closed")
+            + ": type choicegraph mcp PROJECT to read how to connect it alone.",
+        ]
+    )
+
+
+def _ways(called_so: str, argv: Sequence[str]) -> list[str]:
+    return [
+        mark("strong", "Claude desktop app")
+        + ": Settings > Developer > Edit Config, put this in the file, and start the app again",
+        json.dumps({"mcpServers": {called_so: {"command": argv[0], "args": list(argv[1:])}}}, indent=2),
+        "",
+        mark("strong", "Claude Code") + ": type this in the folder that you work in",
+        f"claude mcp add {called_so} -- {typed(argv)}",
+        "",
+        mark("strong", "Another AI assistant") + ": add a local (stdio) server with this command",
+        typed(argv),
+    ]
 
 
 def setup(
@@ -101,7 +147,6 @@ def setup(
     """How to connect an AI assistant: what a person sees who starts the command in a terminal. simulated, why_not: as
     household_in_words.shared has them. unknown: names of ai_chat: share_surveys: that no survey has."""
     argv = command(root, flow, name)
-    entry = {"command": argv[0], "args": argv[1:]}
     records = []
     for survey, why in (shared or {}).items():
         records += [
@@ -129,18 +174,10 @@ def setup(
         )
     return "\n".join(
         [
-            f"{mark('strong', 'choicegraph mcp')} lets an AI assistant on this computer use this project. The assistant starts it by itself.",
-            f"The app does this for you: type {mark('next', 'choicegraph ui --mcp')} in the project's folder. Or by hand:",
+            f"{mark('strong', 'choicegraph mcp PROJECT')} lets an AI assistant on this computer use this project alone, also when the app is closed.",
+            f"To connect once for every project that is open in the app, type {mark('next', 'choicegraph ui --mcp')}.",
             "",
-            mark("strong", "Claude desktop app")
-            + ": Settings > Developer > Edit Config, put this in the file, and start the app again",
-            json.dumps({"mcpServers": {called(name): entry}}, indent=2),
-            "",
-            mark("strong", "Claude Code") + ": type this in the folder that you work in",
-            f"claude mcp add {called(name)} -- {typed(argv)}",
-            "",
-            mark("strong", "Another AI assistant") + ": add a local (stdio) server with this command",
-            typed(argv),
+            *_ways(called(name), argv),
             "",
             mark("strong", "Several projects")
             + ": give each a short name with --name, such as --name brisbane, and add what each command prints. The AI sees the names.",

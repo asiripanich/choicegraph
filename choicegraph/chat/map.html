@@ -120,8 +120,9 @@ function Page({ data, dress }) {
   // the names of the largest, or of what was clicked, as a map without streets says little of where it is
   const scene = () => (one >= 0 ? [one] : line ? [] : m.largest).map((i) => ({ kind: "label", at: [(its.ax[i] + its.bx[i]) / 2, (its.ay[i] + its.by[i]) / 2], text: m.name(i), main: i === one }));
   const ends = useMemo(() => marked.flatMap((i) => [[its.ax[i], its.ay[i]], [its.bx[i], its.by[i]]]), [marked]), frame = aim && ends.length ? ends : null;
-  const given = { run: d.run, against: d.base, show: d.what, time: d.time, change: d.change };
-  const about = { run: d.run, against: d.base, time: d.time };
+  const whose = d.asks ? { project: d.project } : {};  // where the connection is to several projects
+  const given = { run: d.run, against: d.base, show: d.what, time: d.time, change: d.change, ...whose };
+  const about = { run: d.run, against: d.base, time: d.time, ...whose };
   useEffect(() => {  // the lines on the piece that was clicked
     setHere(null);
     if (!m.type || one < 0 || !able.serverTools) return;
