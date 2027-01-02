@@ -1,7 +1,8 @@
-"""The page Connect to AI of the Project tab: it connects an AI assistant on this computer to the project, in three steps.
+"""The page Connect to AI of the Project tab: it connects an AI assistant on this computer, once for every
+project that is open in the app, in three steps.
 
     Assistants(ws).shown()     what the page shows: how the Claude desktop app and any other assistant stand
-    Assistants(ws).do(body)    {do: connect | disconnect}: the project's entry in the settings of the Claude desktop app
+    Assistants(ws).do(body)    {do: connect | disconnect}: the entry in the settings of the Claude desktop app
                                {do: serve | stop | new_address}: the address that the app serves while it runs (`--mcp`)
                                {do: open}: the folder of Claude's settings, in Finder or the like
 
@@ -28,39 +29,62 @@ PAGE = "project/ai"  # its address in the app
 ADDED = "claude.json"  # when the page put the entry in
 
 
-class Assistants:
-    """The AI assistants of one open project."""
+class Address:
+    """The address for the AI assistants of this computer, as this app serves it, whichever of its projects asks."""
 
-    def __init__(self, workspace: "Workspace") -> None:
-        self.ws = workspace
+    def __init__(self) -> None:
         self._serving: Serving | None = None
         self._lock = threading.Lock()
 
-    # ------------------------------------------------------------------ the address
     def serve(self) -> str:
-        """Serve the project at its address, if it is not yet; the address."""
+        """Serve it, if it is not yet; the address."""
         from ..chat.serve_address import Serving
 
         with self._lock:
-            if self._serving is None:
-                self._serving = Serving(self.ws.root, self.ws.flow)
+            if self._serving is None or self._serving.over:
+                self._serving = Serving()
             return self._serving.url
 
     def stop(self) -> None:
+        """This app serves it no more. Another app that does goes on."""
         with self._lock:
             serving, self._serving = self._serving, None
         if serving is not None:
             serving.close()
 
-    def _new_address(self) -> None:
+    def turn_off(self) -> None:
+        """No app serves it any more."""
+        from ..chat.serve_address import turn_off
+
+        turn_off()
+        self.stop()
+
+    def renew(self) -> None:
         from ..chat.serve_address import new_address
 
         self.stop()
-        new_address(self.ws.root)
+        new_address()
         self.serve()
 
+    def url(self) -> str:
+        """Where it is served, by this app or another one; "" where it is not."""
+        from ..chat.serve_address import served
+
+        serving = self._serving
+        return serving.url if serving and not serving.over else served()
+
+
+ADDRESS = Address()
+
+
+class Assistants:
+    """The AI assistants of this computer, as the page of one open project shows them."""
+
+    def __init__(self, workspace: "Workspace") -> None:
+        self.ws = workspace
+
     def connected(self) -> bool:
-        """Whether an assistant has used the project at its address, or the Claude desktop app has."""
+        """Whether an assistant has come by the address, or the Claude desktop app has."""
         now = self.shown()
         return bool(now["other"]["last"] or now["claude"]["last"])
 
@@ -68,44 +92,42 @@ class Assistants:
     def shown(self) -> dict:
         from ..chat import connect, who_asked
 
-        root, name = self.ws.root, connect.name_of(self.ws.root)
-        argv = connect.command(root, self.ws.flow, name)
-        serving = self._serving
-        by_address = next(iter(who_asked.seen(root, who_asked.ADDRESS)), None)
+        argv, by_address = connect.command(), next(iter(who_asked.seen(who_asked.ADDRESS)), None)
         return {
-            "name": name,
+            "name": connect.name_of(self.ws.root),
             "missing": connect.missing_sdk(),
-            "claude": self._claude(name, argv),
+            "claude": self._claude(argv),
             "other": {
-                "url": serving.url if serving else "",
+                "url": ADDRESS.url(),
                 "last": _last(by_address),
                 "command": connect.typed(argv),
-                "json": {"mcpServers": {connect.called(name): _entry(argv)}},
+                "json": {"mcpServers": {connect.NAME: _entry(argv)}},
             },
         }
 
-    def _claude(self, name: str, argv: list[str]) -> dict:
+    def _claude(self, argv: list[str]) -> dict:
         """How the Claude desktop app stands. state: "", added, started (the app has been opened since) or asked."""
         from ..chat import claude_desktop, connect, who_asked
 
-        root, folder = self.ws.root, claude_desktop.folder()
-        found, wrong, entry_name = None, "", connect.called(name)
+        folder = claude_desktop.folder()
+        found, wrong, entry_name = claude_desktop.Found("", False, ()), "", connect.NAME
         if there := folder.is_dir():
             try:
-                found = claude_desktop.find(root)
-                entry_name = claude_desktop.free_name(entry_name, root)
+                found = claude_desktop.find()
+                entry_name = claude_desktop.free_name(entry_name)
             except SpecError as exc:
                 wrong = str(exc)
-        added = float(who_asked.read(who_asked.folder(root) / ADDED).get("added") or 0)
-        seen = next((a for a in who_asked.seen(root, who_asked.COMMAND) if is_claude(a.by)), None)
+        added = float(who_asked.read(who_asked.folder() / ADDED).get("added") or 0)
+        seen = next((a for a in who_asked.seen(who_asked.COMMAND) if is_claude(a.by)), None)
         state = ""
-        if found and found.works:
+        if found.works:
             since = seen if seen and seen.started > added else None
             state = "added" if since is None else "asked" if since.asked else "started"
         return {
             "there": there,
             "state": state,
-            "gone": bool(found and not found.works),
+            "gone": bool(found.name and not found.works),
+            "older": len(found.older),
             "wrong": wrong,
             "last": _last(seen) if state == "asked" else 0,
             "entry": {entry_name: _entry(argv)},
@@ -119,7 +141,6 @@ class Assistants:
     def do(self, body: dict) -> dict:
         from ..chat import claude_desktop, connect, who_asked
 
-        root = self.ws.root
         match body.get("do"):
             case "connect":
                 connect.needs_sdk()
@@ -127,19 +148,17 @@ class Assistants:
                     raise SpecError(
                         "The Claude desktop app is not on this computer, or was never opened. Open it once first."
                     )
-                name = connect.name_of(root)
                 with suppress(OSError):  # the page then waits for no later start of the app
-                    who_asked.write(who_asked.folder(root) / ADDED, {"added": time.time()})
-                entry = claude_desktop.free_name(connect.called(name), root)
-                claude_desktop.put(root, entry, _entry(connect.command(root, self.ws.flow, name)))
+                    who_asked.write(who_asked.folder() / ADDED, {"added": time.time()})
+                claude_desktop.put(claude_desktop.free_name(connect.NAME), _entry(connect.command()))
             case "disconnect":
-                claude_desktop.take_out(root)
+                claude_desktop.take_out()
             case "serve":
-                self.serve()
+                ADDRESS.serve()
             case "stop":
-                self.stop()
+                ADDRESS.turn_off()
             case "new_address":
-                self._new_address()
+                ADDRESS.renew()
             case "open":
                 open_folder.opened(claude_desktop.folder())
             case other:

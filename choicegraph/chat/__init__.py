@@ -1,4 +1,4 @@
-"""`choicegraph mcp`: a project for an AI chat on the same computer, over the Model Context Protocol.
+"""`choicegraph mcp`: the open projects, or one, for an AI chat on the same computer, over the Model Context Protocol.
 
 An AI assistant (the Claude desktop app, Claude Code, an editor) starts the command and talks to it over its standard input and
 output, so there is no address, no key and no sign-in. `choicegraph ui --mcp` gives the same tools at an address of this computer, for
@@ -6,8 +6,9 @@ as long as the app runs. An assistant gets a few tools, and each answers with a 
 
     connect.py   what the command does when it starts: it serves the tools, or tells a person how to connect an AI assistant
     serve_address.py  the tools at an address of this computer, which the app starts and stops
-    claude_desktop.py the settings file of the Claude desktop app: an entry for a project, put in or taken out
-    who_asked.py      which assistants reached a project and when, for the page Connect to AI of the app
+    open_projects.py  every project that is open in the app, behind one connection: which of them a question is about
+    claude_desktop.py the settings file of the Claude desktop app: the entry of choicegraph, put in or taken out
+    who_asked.py      which assistants came and when, for the page Connect to AI of the app
     server.py    the tools as the protocol wants them (the only module that needs choicegraph[mcp])
     answers.py      what is behind the tools, one method each, and what they share: the project as the app reads it
     project_summary.py     what a scenario can change, the scenarios and runs that are there, the coefficients of a model

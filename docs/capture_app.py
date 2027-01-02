@@ -110,7 +110,7 @@ def specifications(work: Path) -> None:
 GROUPS = {
     "app": Group(
         (("capture_ui.py", str(SMALL), "OUT"),),
-        """_static/ui-formula-phone _static/ui-many-numbers-phone _static/ui-phone ui ui-add-step ui-new-defaults ui-against ui-against-model ui-arrange ui-connect-to-ai ui-dark ui-edit ui-formula ui-graph
+        """_static/chat-gumbel _static/ui-formula-phone _static/ui-many-numbers-phone _static/ui-phone ui ui-add-step ui-new-defaults ui-against ui-against-model ui-arrange ui-connect-to-ai ui-dark ui-edit ui-formula ui-graph
         ui-graph-table ui-hours ui-loop ui-many-numbers ui-match ui-names ui-nests ui-nests-edit ui-open-folder ui-option-formula ui-project ui-project-data ui-project-disk ui-project-files ui-project-log
         ui-project-files-refused ui-project-keep ui-project-simulation ui-project-size ui-run ui-run-asked ui-run-done ui-run-failed ui-run-form
         ui-run-only-changed ui-run-rare ui-saved-tables ui-scenarios ui-scenarios-add ui-scenarios-numbers ui-scenarios-table ui-start ui-start-import ui-step-settings ui-steps
@@ -130,7 +130,8 @@ GROUPS = {
         ui-calibration-changed ui-calibration-row""",
     ),
     "validate": Group(
-        (("capture_validate_app.py", "OUT"),), "ui-validate ui-validate-setup ui-validate-map ui-validate-counts-map"
+        (("capture_validate_app.py", "OUT"),),
+        "ui-validate ui-validate-setup ui-validate-map ui-validate-counts-map _static/chat-validation",
     ),
     "counts": Group(
         (("capture_counts.py", str(SMALL.parent), "OUT", "WORK/counts/roads"),),

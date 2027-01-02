@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
-from collections.abc import Container, Iterator, Sequence
+from collections.abc import Callable, Container, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -38,6 +39,7 @@ if TYPE_CHECKING:
     from ..ui.project_view import Workspace
 
 LOOK = 0.25  # seconds between two looks at one that goes
+TELLS = 10.0  # seconds between two words to the app that one goes, which forgets it after 30 (ui/ai_at_work.py)
 MOST = 150  # coefficients or rows of a list
 _SHIFT = re.compile(r"the shift (.+?) rests on few observations")  # a line of `few`, of core/calibration/calibrate.py
 _PATTERN = re.compile(r"(?P<model>\w+): (?P<name>\w+)\[(?P<cells>.+)\](?: \{(?P<of>.+)\})?")
@@ -48,8 +50,11 @@ CHANGED = "Its file changed since, so this is what it found before the change."
 class Fits:
     """The calibrations and the estimations of a project, as an AI chat asks about them."""
 
-    def __init__(self, workspace: "Workspace", wait: float, shares: Shares) -> None:
-        self.workspace, self.wait, self.shares = workspace, wait, shares
+    def __init__(
+        self, workspace: "Workspace", wait: float, shares: Shares, tell: Callable[[str], None] = lambda word: None
+    ) -> None:
+        """tell: says to the open app what the AI does, for its mascot to act out."""
+        self.workspace, self.wait, self.shares, self.tell = workspace, wait, shares, tell
         self._had = False  # whether the calibration that goes has a result from before
         self._was: int | None = None  # when the result was written that was there before the estimation that goes
 
@@ -113,6 +118,7 @@ class Fits:
             calibration.read(ws._loaded().decl.chain, name)
         self._had = had
         ws.runner.start({"calibration": name, "sample": sample, "replace": [name] if had else []})
+        self._follow(name)
         return self.status(name)
 
     def estimate(self, name: str, specification: str = "", again: bool = False) -> str:
@@ -135,7 +141,34 @@ class Fits:
         self.refuse_beside()
         self._was = _written(self._file(name, specification))
         ws.estimating.start(name, specification)
+        self._follow(name)
         return self.status(name)
+
+    def _follow(self, name: str) -> None:
+        """Tell the app that one goes, until it ends, and how it ended."""
+
+        def follows() -> None:
+            last = float("-inf")
+            while self._goes(name):
+                if time.monotonic() - last >= TELLS:
+                    last = time.monotonic()
+                    self.tell("runs")
+                time.sleep(LOOK)
+            if ended := self._ended(name):
+                self.tell(ended)
+
+        threading.Thread(target=follows, name="choicegraph-follows", daemon=True).start()
+
+    def _ended(self, name: str) -> str:
+        """done, failed, or "" for one that was stopped."""
+        if not self._estimates(name):
+            row = self._row(name)
+            return {"finished": "done", "failed": "failed"}.get(row["state"], "") if row else ""
+        it = self.workspace.estimating
+        if it.status()["status"] == "stopped":
+            return ""
+        wrote = _written(self._file(name, it.specification))
+        return "done" if wrote is not None and wrote != self._was else "failed"
 
     def refuse_beside(self) -> None:
         """One goes at a time, as they share the memory of the computer."""

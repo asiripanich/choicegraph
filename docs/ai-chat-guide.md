@@ -9,7 +9,7 @@ to another one, moves its map, and points at the button that you need. Whatever 
 
 ![The Scenarios page of the app. A purple ring is around the cell of half_fares for the fare skims, and a note under it says: Your AI chat points here. All fares times this number](_static/chat-points.png)
 
-[Connect the chat](ai-chat.md#connect-it) to your project, open the app, and ask:
+[Connect the chat](ai-chat.md#connect-it) once, open your project in the app, and ask:
 
 | Ask | The chat |
 | --- | --- |
@@ -97,7 +97,7 @@ Say *"in the chat"* or *"in the app"* to have it the other way.
 ## More from the AI inside the app
 
 Keep your eyes on the app while you talk with your AI. Its answer is a sentence or two, and what you need to see for it, such as a table or the parts
-behind a number, stands in a corner of the page that you have open, beside the choicegraph logo with eyes.
+behind a number, stands in a corner of the page that you have open, beside Gumbel, the choicegraph mascot.
 
 ```{raw} html
 :file: _generated/showcase/video-ai-note.html
@@ -113,8 +113,25 @@ Ask for it in your own words:
 
 - **You see who it is from.** The last line says what the AI wrote, whether the numbers of a chart are the AI's, or choicegraph's own.
 - **Too much for a corner?** Press the two arrows to open it large. The arrow down beside them saves a table or a chart as a picture.
-- **It makes room.** Scroll, go to another page or press Esc, and it folds into the logo. Press the logo to read it again.
+- **It makes room.** Scroll, go to another page or press Esc, and it folds into Gumbel. Press Gumbel to read it again.
 - **Missed one?** The arrows at its foot go back to the notes before it. They are kept until you load the page again.
+
+## What Gumbel tells you
+
+```{raw} html
+:file: _generated/showcase/video-gumbel.html
+```
+
+Gumbel comes as soon as an AI works in your project, and goes some minutes after it has stopped. Without an AI you never see it. One look at the
+corner says what is going on, so you need not look at the chat:
+
+![Gumbel ten times, a tile with two eyes, a hill and a curve. It rests; reads your project; thinks, with the hill moved to the right; looks where the AI points; watches a run as dots fall on the hill; is glad that the run is done; has a second hill for a clear change; has a wide, flat hill for what could be chance; looks down, with a sunken hill, for a run that failed; and lifts the end of its curve as it waits for your Save](_static/chat-gumbel.png)
+
+- **The hill is a real Gumbel distribution**, the one that the random draws of a logit model come from. It is narrow for a sure result, and wide for one that could be chance.
+- **It waits for your Save** when the AI wants to take you to another page and something on this one is not saved yet.
+- **Point at it** to read in words what it does.
+- **It steps aside** from what you can press. To send it away until the next note, click it and press **Hide Gumbel**.
+- **Prefer less motion?** It stands still when your computer is set to reduce motion, and still changes with what is going on.
 
 ## Pages it can open
 
@@ -125,8 +142,8 @@ Every tab of the app, by what you call it. You don't need the exact name:
 | Project | the constants, the skims, the columns of a table, the disk space |
 | Models | a model at its coefficients, availability, nests or settings, the run order, a new step |
 | Scenarios | all of them side by side, or [goal seek](find-a-value.md) |
-| Run | run, calibrate, estimate or validate, and the page that sets each up |
-| Results | a run or one of its tables, as values or as a table, its [maps](ai-chat.md#straight-to-a-map), the alternatives, shadow pricing, a validation or a calibration, who gains, the effect of each change |
+| Run | run, calibrate, estimate or validate, the page that sets each up, and an estimation at its specifications or its result |
+| Results | a run or one of its tables, as values or as a table, its [maps](ai-chat.md#straight-to-a-map), the alternatives, shadow pricing, a validation or one of its measures, a calibration, who gains, the effect of each change |
 | Explain | a whole model, or the household whose number you give |
 
 The chat says so when your project has no such page, and why.

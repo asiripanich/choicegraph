@@ -281,7 +281,7 @@ $ ssh -L 8765:127.0.0.1:8765 big-machine choicegraph ui project --port 8765 --no
 |---|---|
 | `--port N` | the port (default: a free one) |
 | `--no-open` | print the address, but do not open a browser |
-| `--mcp` | let AI assistants on this computer use the project while the app runs, and open the page [that connects one](ai-chat.md#connect-it) |
+| `--mcp` | let AI assistants on this computer use every open project while the app runs, and open the page [that connects one](ai-chat.md#connect-it) |
 | `--flow NAME` | show another flow of `run:` (default: the first) |
 
 </details>

@@ -99,7 +99,14 @@ class OpenTabs:
             if found is None:
                 return {"open": False}
             tab = self._tabs[found]
-            return {"open": True, "place": tab.place, "at": tab.at, "shown": tab.shown, "writes": tab.writes}
+            return {
+                "open": True,
+                "place": tab.place,
+                "at": tab.at,
+                "shown": tab.shown,
+                "writes": tab.writes,
+                "away": self._clock() - tab.used,
+            }
 
     def go(
         self,

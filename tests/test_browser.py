@@ -4078,6 +4078,8 @@ def test_many_scenarios_are_picked_in_a_list_that_folds(app, page, city):
     page.get_by_label("Name of the scenario").fill("newest")
     page.get_by_role("button", name="Make it").click()
     cell(page, "walk_limit", "newest").wait_for()
+    # its column may come before the answer, which ticks it and closes the form
+    page.get_by_label("Name of the scenario").wait_for(state="detached")
     page.set_viewport_size({"width": 390, "height": 800})
     page.reload()  # what was ticked is kept
     page.get_by_role("button", name="3 of 11 shown").click()
@@ -6623,8 +6625,8 @@ def test_an_assistant_is_connected_step_by_step(city, serve, page, tmp_path, mon
     page.get_by_role("button", name="Connect", exact=True).click()
     expect(ticked).to_have_count(1)
     page.get_by_role("button", name="Claude’s settings file").click()
-    expect(page.locator(".ai-peek")).to_contain_text("choicegraph-city")
-    who_asked.Notes(folder_of(its), who_asked.COMMAND).heard("claude-ai", "results")
+    expect(page.locator(".ai-peek")).to_contain_text('"choicegraph"')
+    who_asked.Notes(who_asked.COMMAND).heard("claude-ai", "results")
     expect(ticked).to_have_count(3)
     expect(page.locator(".ai")).to_contain_text("Connected. Last question just now")
     page.get_by_role("button", name="Another assistant").click()
@@ -6795,6 +6797,53 @@ def test_a_chat_opens_what_a_calibration_and_a_validation_found(calibrated, page
         page.get_by_text(text).first.wait_for()
 
 
+def test_a_chat_opens_a_measure_and_a_tab_which_stay_as_they_are_when_asked_for_again(surveyed, page):
+    """The address has both, so that the chat knows what is open; and a row that is open already is not closed by asking for it."""
+    from playwright.sync_api import expect
+
+    from choicegraph.chat import app_pages
+    from choicegraph.ui.compare_results import Dashboard
+
+    city = folder_of(surveyed)
+    (city / "validation").mkdir()
+    (city / "validation" / "periods.csv").write_text("period,target\nAM,0.5\nIP,0.5\n")
+    (city / "validation" / "validation.yaml").write_text(
+        "measures:\n"
+        "  periods: {summary: {from: tours, share_of: period}, file: periods.csv, tolerance: 0.5, source: one}\n"
+        "  times: {summary: {from: tours, share_of: period}, file: periods.csv, tolerance: 0.4, source: two}\n"
+    )
+    home = city / "estimations/modes"
+    home.mkdir(parents=True)
+    (home / "estimation.yaml").write_text("survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n")
+    assert main(["run", str(city)]) == 0 and main(["validate", str(city)]) == 0
+    page.goto(surveyed.url)
+    board = Dashboard(Workspace(city))
+    to = lambda *at, **more: page.evaluate("place => { location.hash = place; }", app_pages.find(board, *at, **more)[0])
+    press = lambda what: page.evaluate(
+        "async what => (await (await import('/static/chat-view.js')).press(what)).why", what
+    )
+    times = page.get_by_role("button", name=re.compile("^Times"))
+    to("validation", named="times", run="base")
+    expect(times).to_have_attribute("aria-expanded", "true")
+    assert press("times") == "already"
+    expect(times).to_have_attribute("aria-expanded", "true")
+    assert press("close times") == ""
+    expect(times).to_have_attribute("aria-expanded", "false")
+    page.get_by_role("button", name=re.compile("^Periods")).click()
+    expect(page).to_have_url(re.compile("measure=periods"))
+    to("set_up_estimation", named="modes", part="specifications")
+    expect(page.get_by_role("button", name="+ Another specification")).to_be_visible()
+    page.get_by_role("button", name="Result", exact=True).click()
+    expect(page).to_have_url(re.compile("modes\\?tab=result"))
+    page.set_viewport_size({"width": 390, "height": 400})  # so low that a note is over whatever is pointed at
+    says = page.locator(".cn-says")
+    page.evaluate("async () => (await import('/static/chat-note.js')).showNote('', 'One line.\\n'.repeat(12))")
+    expect(says).to_be_visible()
+    page.evaluate("async () => (await import('/static/chat-pointer.js')).pointAt('Specifications', 'Here')")
+    expect(page.locator(".chat-points")).to_be_visible()
+    expect(says).to_have_count(0)
+
+
 def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(app, page, city, tmp_path, monkeypatch):
     """The whole way: the tool of the chat, the server of the app, and the tab in a browser."""
     from playwright.sync_api import expect
@@ -6864,6 +6913,10 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         page.keyboard.press("Escape")
         expect(page.locator(".cn-says[data-large]")).to_have_count(0)
         expect(says).to_be_visible()
+        assert "pressed 'Close the note'" in asked(chat.switch_view, "close the note")
+        expect(says).to_have_count(0)
+        face.click()
+        expect(says).to_be_visible()
         page.get_by_role("button", name="Results", exact=True).first.click()  # the note was of the page before
         expect(says).to_have_count(0)
         assert "still loading" not in asked(chat.open_app, page="results", run="base", named="tour_mode", part="table")
@@ -6915,7 +6968,28 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         page.keyboard.type("bus")
         assert "not saved" in asked(chat.open_app, page="scenarios")
         assert page.url.endswith("travel.tour_mode")
+        expect(face).to_have_attribute("title", "Gumbel waits for your Save")
         page.keyboard.press("Escape")
+        expect(face).to_have_attribute("title", "Gumbel rests")
+        pupil = face.locator(".gu-pupil").first
+        chat.app.at_work("thinks")
+        expect(face).to_have_attribute("title", "Gumbel thinks")
+        before = pupil.get_attribute("cx")
+        expect(pupil).not_to_have_attribute("cx", before)
+        # it steps aside from what can be pressed, and can be sent away until the next note
+        page.set_viewport_size({"width": 1280, "height": 800})
+        go(page, app, "run")
+        face.click(trial=True)
+        page.wait_for_function(
+            """() => { const a = document.querySelector(".cn-face").getBoundingClientRect();
+            return [...document.querySelectorAll("input, main button")].every((e) => { const b = e.getBoundingClientRect();
+              return !b.width || b.right < a.left || b.left > a.right || b.bottom < a.top || b.top > a.bottom; }); }"""
+        )
+        face.click()
+        page.get_by_role("button", name="Hide Gumbel").click()
+        expect(face).to_have_count(0)
+        assert "shows the note" in asked(chat.note_in_app, "It is back.")
+        expect(says).to_contain_text("It is back.")
 
 
 HELPED = {  # places of the app (their hash), and the topic that Help opens there

@@ -6,10 +6,15 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 
+import polars as pl
+
 from ..errors import SpecError
+from ..ui.plain_names import plain_name
+from . import privacy_limits
 
 MOST = 20  # bars that an AI may give
 LABEL = 60  # characters beside one bar
+GROUPS = 6  # of a survey beside the model that are drawn
 PARTS = 8  # of a utility that have a bar of their own, those that weigh most
 
 
@@ -21,6 +26,49 @@ def bars(given: Mapping[str, float]) -> dict:
         raise SpecError(f"a bar needs a number, and {bad[0][:LABEL]!r} has none")
     rows = [_bar(name.strip()[:LABEL], x, f"{x:,.6g}") for name, x in given.items()]
     return {"by": "ai", "parts": [{"title": "", "kind": "bars", "rows": rows}]}
+
+
+def beside(rows: pl.DataFrame, title: str, everyone: pl.DataFrame | None = None, left: bool = False) -> dict | None:
+    """How far the model is from a survey (before_fitting.look), for each group and choice: a dot for the gap in percentage points,
+    hollow where chance could make it. Of many groups the furthest apart, after everyone. left: some shares are not in rows, to protect
+    privacy, which the chart then says."""
+    groups = [(str(name), its) for (name,), its in rows.group_by(["group"], maintain_order=True)]
+    far = sorted(groups, key=lambda g: max(map(abs, g[1]["gap"].to_list()), default=0.0), reverse=True)[:GROUPS]
+    drawn = [(name, its) for name, its in groups if any(name == other for other, _ in far)]
+    if everyone is not None and everyone.height:
+        drawn.insert(0, ("Everyone", everyone))
+    parts = [
+        {
+            "title": name if len(drawn) > 1 else "",
+            "kind": "changes",
+            "rows": [
+                {
+                    "label": plain_name(r["choice"]),
+                    "x": 100 * r["gap"],
+                    "by": _points(100 * r["gap"]),
+                    "clear": bool(r["clear"]),
+                }
+                for r in its.head(MOST).iter_rows(named=True)
+            ],
+        }
+        for name, its in drawn
+    ]
+    about = "The model less the survey, in percentage points. Right of the line the model has more than people chose"
+    return (
+        {
+            "title": title,
+            "about": about,
+            "together": True,
+            "parts": parts,
+            "note": privacy_limits.LEFT_OUT if left else "",
+        }
+        if parts
+        else None
+    )
+
+
+def _points(x: float) -> str:
+    return f"{x:+.1f}".replace("-", "\u2212")
 
 
 def parts_of_utility(c: Mapping, its: Mapping) -> dict | None:

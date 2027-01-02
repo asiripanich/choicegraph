@@ -19,7 +19,7 @@ from urllib.parse import parse_qsl, unquote
 from .. import ui
 from ..core.settings import scenarios
 from ..core.settings.ai_chat import SHARED
-from . import app_pages, project_summary, who_is_shown
+from . import app_pages, project_summary, validation_in_words, who_is_shown
 
 if TYPE_CHECKING:
     from ..ui.households import Households
@@ -52,7 +52,11 @@ ASK = {
     "run": "run_status, with a run",
     "run/calibrate": "what_may_move and calibrate, with the calibration",
     "calibration": "what_may_move, with the calibration",
-    "estimation": "compare_tries, with the estimation",
+    "estimation": "estimate and compare_tries, with the estimation",
+    "run/validate": "validation",
+    "validation": "validation. Of limits that are not set yet, ask the person before you tell how near the model is",
+    "results/validation": "validation, with the measure that they ask about, or for all",
+    "results/calibration": "calibrate, with the calibration",
 }
 
 
@@ -131,6 +135,7 @@ class _Picks:
     """What an address has picked, each told only where the project has it."""
 
     def __init__(self, households: "Households", parts: Sequence[str], query: dict[str, str]) -> None:
+        self.dashboard = households.dashboard
         self.ws, self.parts, self.query = households.workspace, [*parts, "", "", "", ""], query
         self.model = ""  # a choice model whose page is open
         self.step: dict | None = None
@@ -173,6 +178,8 @@ class _Picks:
             out += _problems([str(p) for p in its.get("problems") or ()])
         elif first == "results":
             out += self._runs(query.get("base", ""), query.get("runs", ""))
+            if at == "results/validation" and query.get("measure") in validation_in_words.measures(self.dashboard):
+                out.append(f"The measure that was opened last: {query['measure']}")
             out += ["A place, a road or a row is picked there, which the chat is not told."] if "pick" in query else []
         elif first == "explain":
             out += self._runs(parts[1].partition("/")[0], "")
@@ -182,6 +189,8 @@ class _Picks:
             name = parts[2] if at == "run/calibrate" else parts[1]
             have = app_pages._estimations(self.ws) if first == "estimation" else app_pages._calibrations(self.ws)
             out += [f"The {'estimation' if first == 'estimation' else 'calibration'}: {name}"] if name in have else []
+            if (tab := app_pages.FITS.get(query.get("tab", ""))) and name in have:
+                out.append(f"Its tab: {tab}")
         elif at == "project/tables" and parts[2] in self.ws._loaded().declarations.entities:
             out.append(f"The table: {parts[2]}")
         elif at == "scenarios":
