@@ -2,6 +2,7 @@
 // and the files that hold them (project-files.js).
 import { html, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, Fold } from "./common.js";
+import { Always, ConnectToAI } from "./connect-to-ai.js";
 import { DataCheck } from "./data-check.js";
 import { DataPage, Fetches } from "./project-data.js";
 import { DiskSpace } from "./project-disk.js";
@@ -22,9 +23,11 @@ const GROUPS = [["Inputs", [
   ["size", "Run size and speed", "households, memory, cores"],
   ["keep", "Saved outputs", "choices, checkpoints, folder"],
   ["disk", "Disk space", "what runs take, free some"],
+]], ["AI assistant", window.inTab ? [] : [  // a tab has no server that an assistant could reach
+  ["ai", "Connect to AI", "setup, what it may read"],
 ]], ["Files", [
   ["files", "Settings files", "the files themselves"],
-]]];
+]]].filter(([, pages]) => pages.length);
 export const PAGES = GROUPS.flatMap(([, pages]) => pages);
 
 // name: the open page; file: of the Files page, the open file; visit: goes to an address; post: sends an edit; reads: the times the project was read; open: a step
@@ -64,12 +67,14 @@ export function ProjectScreen({ name, file, visit, changes, post, undo, reads, o
         ${top === "tables" ? html`<${TablePage} key=${here.table} page=${here} changes=${changes} post=${post} shown=${shown} undo=${undo} open=${open} visit=${(to) => visit(`project/${to}`)} said=${setError} />` : html`<div class="sheet settings">
           ${top === "data" || top === "skims" ? html`<${DataCheck} reads=${reads} />` : null}
           ${here.tables || here.skims || here.for_maps ? html`<${DataPage} page=${here} reads=${reads} changes=${changes} post=${post} shown=${shown} undo=${undo} set=${set} open=${open} again=${again} />` : null}
+          ${top === "ai" ? html`<${ConnectToAI} />` : null}
           ${here.groups.map((g) => html`<section key=${g.title}>
           ${g.title ? html`<div class="shead"><h2>${g.title}</h2><span class="mut sm">${g.says}</span></div>` : null}
+          ${here.always ? html`<${Always} says=${here.always} />` : null}
           <${Rows} rows=${g.rows} changes=${changes} set=${set} undo=${undo} open=${open} />
           ${g.add ? html`<${AddRow} key=${name} add=${g.add} names=${g.rows.map((r) => r.path[g.add.path.length])} page=${name} post=${post} shown=${shown} />` : null}</section>`)}
           ${here.fetches ? html`<${Fetches} rows=${here.fetches} changes=${changes} set=${set} undo=${undo} open=${open} post=${post} shown=${shown} />` : null}
-          <p class="mut sm sfile">Saved in ${files.map((f, i) => html`${i ? i === files.length - 1 ? " and " : ", " : ""}<span class="mono">${f}</span>`)}.</p></div>`}` : error ? null : html`<p class="loading">Reading the settings…</p>`}`}
+          <p class="mut sm sfile">Saved in ${files.map((f, i) => html`${i ? i === files.length - 1 ? " and " : ", " : ""}<span class="mono">${f}</span>`)}.${top === "ai" ? " Your assistant keeps the setup, on this computer." : ""}</p></div>`}` : error ? null : html`<p class="loading">Reading the settings…</p>`}`}
       ${name === "disk" ? null : bar}
     </main></div>`;
 }

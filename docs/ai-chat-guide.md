@@ -47,7 +47,7 @@ The chat says so when your project has no such page, and why.
 ## The household on your screen
 
 The chat is told that one household is open in [Explain](ui-results.md#explain), and **never which one or what it did**. Households that a model made up are often not
-confidential. Where yours may be told of, say so in the project:
+confidential. Where yours may be told of, turn on **Share simulated households** on [Project › Connect to AI](ui-project.md#connect-to-ai), which writes:
 
 ```yaml
 # project.yaml
@@ -63,7 +63,7 @@ It counts at once, in every AI program that you connect. Then ask *"Why did this
 | Every other household | nothing | nothing, until you open it |
 | Records of a survey | nothing | nothing: they have [a switch of their own](ai-chat-fit.md#records-of-a-survey) |
 
-**Who can turn it on?** You, in `project.yaml`. The tools of the chat can't write that file, a scenario can't hold the switch, and a project that
+**Who can turn it on?** You, in the app or in `project.yaml`. The tools of the chat can't write that file, a scenario can't hold the switch, and a project that
 [extends](concepts/changing-a-project.md#extending-another-project) this one doesn't get it. An AI that may edit your files, such as a coding assistant, can read your runs without it too.
 
 **Is it a survey?** Leave the switch out where the households are people who answered one. It doesn't count in a project that a calibration, an

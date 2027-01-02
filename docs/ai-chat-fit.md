@@ -64,8 +64,8 @@ When something is left out, the chat is told why, so that it can tell you. Every
 :file: _generated/showcase/video-chat-survey-records.html
 ```
 
-Before an estimation, the AI can look for miscoded values or days that can't be. For that it needs records, not only shares. Name the
-survey (its folder, which the chat lists) in the project:
+Before an estimation, the AI can look for miscoded values or days that can't be. For that it needs records, not only shares. Pick the
+survey on [Project › Connect to AI](ui-project.md#connect-to-ai), which writes its name (that of its folder) in the project:
 
 ```yaml
 # project.yaml
