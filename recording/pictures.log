@@ -1,0 +1,171 @@
+made myregion: extends mtc, and holds only what you change
+next: put the input files in myregion/inputs (see its README.md), then cd myregion and run choicegraph check
+agent skills (for writing specs and projects): choicegraph skills install myregion copies them to match this version
+memory: 13.8 GB (15.5 GB available at start, less a 10% margin of 1.7 GB on 16.8 GB); 5,000 households in one piece (about 0.5 GB): with so few, blocks on 4 cores would save little time
+kernels: compiling the 34 the cache lacks while the data loads
+kernels: 34 of 34 kernels compiled, 74 s from the start
+running myregion (micro)
+run order: activitysim
+activitysim, 45 steps
+    time      step                                   seconds       rows    memory      peak  engine  chunks
+    15:23:02    1  accessibility_peak                    0.0              0.21 GB   0.21 GB  numpy         
+    15:23:02    2  accessibility_offpeak                 0.0              0.21 GB   0.21 GB  numpy         
+    15:23:03    3  school_location                       0.7      1,633   0.24 GB   0.24 GB  kernel        
+    compiled the kernel of workplace_location in 0.4 s; it is kept, and `choicegraph compile` does this before a run
+    15:23:04    4  workplace_location                    0.7      4,361   0.27 GB   0.27 GB  kernel        
+    15:23:04    5  auto_ownership                        0.1      5,000   0.28 GB   0.28 GB  numpy         
+    15:23:04    6  free_parking                          0.0      4,361   0.28 GB   0.28 GB  numpy         
+    15:23:04    7  initialize_vehicles                   0.0              0.28 GB   0.28 GB                
+    15:23:04    8  vehicle_type_choice                   0.2      1,944   0.28 GB   0.31 GB  kernel        
+    15:23:04    9  cdap                                  0.1      8,212   0.28 GB   0.31 GB                
+    15:23:04   10  mandatory_tour_frequency              0.1      4,278   0.29 GB   0.31 GB  numpy         
+    15:23:05   11  mandatory_tour_scheduling_work        0.4      3,496   0.32 GB   0.32 GB  kernel        
+    15:23:05   12  mandatory_tour_scheduling_school      0.3        969   0.32 GB   0.32 GB  kernel        
+    15:23:05   13  school_escort_participants            0.0              0.32 GB   0.32 GB                
+    15:23:05   14  school_escorting_outbound             0.2        422   0.32 GB   0.32 GB  kernel        
+    15:23:05   15  school_escorting_inbound              0.2        422   0.32 GB   0.32 GB  kernel        
+    15:23:06   16  school_escorting_outbound_cond        0.3        422   0.32 GB   0.32 GB  kernel        
+    15:23:06   17  school_escort_tours                   0.0              0.32 GB   0.32 GB                
+    15:23:06   18  joint_tour_frequency                  0.1      1,585   0.32 GB   0.32 GB  numpy         
+    15:23:06   19  joint_tour_composition                0.1        108   0.32 GB   0.32 GB  numpy         
+    15:23:06   20  joint_tour_participation              0.1        327   0.32 GB   0.32 GB  numpy         
+    15:23:06   21  joint_tour_destination                0.1        108   0.32 GB   0.32 GB  numpy         
+    15:23:06   22  joint_tour_scheduling                 0.1        108   0.32 GB   0.32 GB  numpy         
+    15:23:07   23  non_mandatory_tour_frequency          0.2      6,855   0.32 GB   0.32 GB  kernel        
+    15:23:07   24  renumber_tours                        0.0              0.32 GB   0.32 GB                
+    compiled the kernel of non_mandatory_tour_destination in 0.4 s; it is kept, and `choicegraph compile` does this before a run
+    15:23:07   25  non_mandatory_tour_destination        0.6      4,514   0.32 GB   0.32 GB  kernel        
+    15:23:07   26  non_mandatory_tour_scheduling         0.3      4,902   0.32 GB   0.32 GB  kernel        
+    15:23:08   27  vehicle_allocation                    0.1              0.32 GB   0.32 GB  numpy         
+    15:23:08   28  tour_mode_choice                      0.2      9,475   0.32 GB   0.32 GB  kernel        
+    15:23:08   29  school_escort_tour_modes              0.0              0.32 GB   0.32 GB                
+    15:23:08   30  atwork_subtour_frequency              0.1      3,496   0.32 GB   0.32 GB  numpy         
+    15:23:08   31  atwork_subtour_destination            0.1        682   0.32 GB   0.32 GB  kernel        
+    15:23:08   32  atwork_subtour_scheduling             0.1        682   0.32 GB   0.32 GB  kernel        
+    15:23:08   33  atwork_subtour_mode_choice            0.1        682   0.32 GB   0.32 GB  numpy         
+    15:23:09   34  stop_frequency                        0.3     10,157   0.33 GB   0.33 GB  kernel        
+    15:23:09   35  school_escort_trips                   0.0              0.33 GB   0.33 GB                
+    15:23:09   36  trip_purpose                          0.0      3,594   0.33 GB   0.33 GB  numpy         
+    15:23:10   37  trip_destination                      0.9      3,594   0.33 GB   0.34 GB  kernel        
+    15:23:10   38  trip_purpose_and_destination          0.0              0.33 GB   0.34 GB                
+    15:23:10   39  trip_scheduling                       0.2     22,864   0.34 GB   0.34 GB                
+    15:23:10   40  trip_mode_choice                      0.3     24,118   0.37 GB   0.37 GB  kernel        
+    15:23:10   41  school_escort_trip_modes              0.0              0.37 GB   0.37 GB                
+    15:23:10   42  od_matrices.trip_matrices             0.0              0.37 GB   0.38 GB                
+    15:23:10   43  write_trip_matrices                   0.0              0.37 GB   0.38 GB                
+    15:23:10   44  trip_distances                        0.0              0.37 GB   0.38 GB                
+    15:23:11   45  write_tables                          0.3              0.41 GB   0.41 GB                
+done in 84.4 s: 161,796 choice rows, 0.41 GB peak
+slowest: trip_destination 0.9 s, school_location 0.7 s, workplace_location 0.7 s
+saved the world and the choice log and 9 tables, with steps.csv, to /home/runner/work/_temp/work/story/myregion/runs/base
+[01/02/27 15:23:24] INFO     Tool 'point_at' failed: "Error        server.py:542
+                             executing tool point_at: the page                  
+                             that is open has nothing called                    
+                             '*_FAR in free_transit' that can be                
+                             seen. Names are as the page writes                 
+                             them: the Help lines of current_page               
+                             name its buttons, about_project the                
+                             constants and scenarios, coefficients              
+                             those of a model"                                  
+---------- 1
+Took the app's open tab there, on Scenarios, side by side, and the uncertainty studies.
+Wrote the scenario free_transit. It changes, and nothing else:
+- skims/*_FAR is read times 0 (15 skims: DRV_COM_WLK_FAR, DRV_EXP_WLK_FAR, DRV_HVY_WLK_FAR, DRV_LOC_WLK_FAR ...)
+It has not run yet.
+Error executing tool point_at: the page that is open has nothing called '*_FAR in free_transit' that can be seen. Names are as the page writes them: the Help lines of current_page name its buttons, about_project the constants and scenarios, coefficients those of a model
+
+  + Exception Group Traceback (most recent call last):
+  |   File "/home/runner/work/choicegraph/choicegraph/docs/capture_gumbel_demo.py", line 171, in <module>
+  |     main(Path(sys.argv[1]), *sys.argv[2:])
+  |     ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/home/runner/work/choicegraph/choicegraph/docs/capture_gumbel_demo.py", line 167, in main
+  |     asyncio.run(record(mine, chromium))
+  |     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/home/runner/work/_temp/uv-python-dir/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 196, in run
+  |     return runner.run(main)
+  |            ~~~~~~~~~~^^^^^^
+  |   File "/home/runner/work/_temp/uv-python-dir/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 119, in run
+  |     return self._loop.run_until_complete(task)
+  |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  |   File "/home/runner/work/_temp/uv-python-dir/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+  |     return future.result()
+  |            ~~~~~~~~~~~~~^^
+  |   File "/home/runner/work/choicegraph/choicegraph/docs/capture_gumbel_demo.py", line 121, in record
+  |     async with async_playwright() as p, stdio_client(chat) as (said, heard), ClientSession(said, heard) as client:
+  |                                         ~~~~~~~~~~~~^^^^^^
+  |   File "/home/runner/work/_temp/uv-python-dir/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py", line 235, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/mcp/client/stdio.py", line 226, in stdio_client
+  |     async with anyio.create_task_group() as tg:
+  |                ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Exception Group Traceback (most recent call last):
+    |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/mcp/client/stdio.py", line 230, in stdio_client
+    |     yield read_stream, write_stream
+    |   File "/home/runner/work/choicegraph/choicegraph/docs/capture_gumbel_demo.py", line 121, in record
+    |     async with async_playwright() as p, stdio_client(chat) as (said, heard), ClientSession(said, heard) as client:
+    |                                                                              ~~~~~~~~~~~~~^^^^^^^^^^^^^
+    |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/mcp/client/session.py", line 537, in __aexit__
+    |     result = await self._task_group.__aexit__(exc_type, exc_val, exc_tb)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+    |     raise BaseExceptionGroup(
+    |         "unhandled errors in a TaskGroup", self._exceptions
+    |     ) from None
+    | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+    +-+---------------- 1 ----------------
+      | Traceback (most recent call last):
+      |   File "/home/runner/work/choicegraph/choicegraph/docs/capture_gumbel_demo.py", line 144, in record
+      |     scenes[no - 1]["ring"] = await ring_on(page, rings)
+      |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |   File "/home/runner/work/choicegraph/choicegraph/docs/capture_gumbel_demo.py", line 101, in ring_on
+      |     box = await page.locator(".chat-points" if points else its).first.bounding_box()
+      |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/playwright/async_api/_generated.py", line 17895, in bounding_box
+      |     await self._impl_obj.bounding_box(timeout=to_milliseconds(timeout))
+      |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/playwright/_impl/_locator.py", line 133, in bounding_box
+      |     return await self._with_element(
+      |            ^^^^^^^^^^^^^^^^^^^^^^^^^
+      |     ...<2 lines>...
+      |     )
+      |     ^
+      |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/playwright/_impl/_locator.py", line 114, in _with_element
+      |     handle = await self.element_handle(timeout=timeout)
+      |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/playwright/_impl/_locator.py", line 325, in element_handle
+      |     handle = await self._frame.wait_for_selector(
+      |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |         self._selector, strict=True, state="attached", **params
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |     )
+      |     ^
+      |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/playwright/_impl/_frame.py", line 395, in wait_for_selector
+      |     await self._channel.send(
+      |         "waitForSelector", self._timeout, locals_to_params(locals())
+      |     )
+      |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 76, in send
+      |     return await self._connection.wrap_api_call(
+      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |     ...<3 lines>...
+      |     )
+      |     ^
+      |   File "/home/runner/work/choicegraph/choicegraph/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 632, in wrap_api_call
+      |     raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+      | playwright._impl._errors.TimeoutError: Locator.bounding_box: Timeout 30000ms exceeded.
+      | Call log:
+      |   - waiting for locator(".chat-points").first
+      | 
+      +------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/choicegraph/choicegraph/recording/pictures.py", line 26, in <module>
+    subprocess.run([sys.executable, str(DOCS / "capture_gumbel_demo.py"), str(project)], check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/_temp/uv-python-dir/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/home/runner/work/choicegraph/choicegraph/.venv/bin/python', '/home/runner/work/choicegraph/choicegraph/docs/capture_gumbel_demo.py', '/home/runner/work/_temp/work/story/myregion']' returned non-zero exit status 1.
