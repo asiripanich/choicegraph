@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face { font-family: Outfit; src: url(fonts/outfit.woff2); font-weight: 100 900; }
+@font-face { font-family: Inter; src: url(fonts/inter.woff2); font-weight: 100 900; }
+* { box-sizing: border-box; } body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #fafafa; font-family: Inter; color: #17141f; }
+.abs { position: absolute; } .card { left: 0; right: 0; text-align: center; font-family: Outfit; font-weight: 600; letter-spacing: -.02em; }
+#head { left: 96px; top: 52px; display: flex; align-items: center; gap: 22px; font: 600 50px Outfit; letter-spacing: -.02em; }
+#head i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; color: #fff; font: 600 28px Inter; background: linear-gradient(45deg, #6925e4, #d9268b); }
+#frame { left: 312px; top: 142px; width: 1296px; height: 810px; border: 3px solid #cbc8d8; border-radius: 16px; overflow: hidden; background: #fff; }
+#frame canvas { display: block; width: 1290px; height: 804px; }
+#says { bottom: 18px; left: 0; right: 0; text-align: center; } #says span { display: inline-block; padding: 11px 30px; border-radius: 12px; background: #15121c; color: #fff; font-size: 30px; line-height: 38px; }
+#bar { left: 0; bottom: 0; width: 100%; height: 6px; background: #ebe9f0; } #bar i { display: block; height: 6px; background: #6925e4; }
+#logo { left: 0; right: 0; top: 285px; text-align: center; } #logo img { height: 174px; }
+#play { left: 864px; top: 444px; width: 192px; height: 192px; border: 6px solid #fff; border-radius: 50%; background: #6925e4; display: none; place-items: center; }
+</style>
+<div id="card"><div id="logo" class="abs"><img src="logo.svg"></div><div id="small" class="abs card" style="top:512px;font:400 34px Inter;color:#5d5a68"></div>
+<div id="title" class="abs card" style="top:568px;font-size:78px"></div><div class="abs card" style="top:728px;font-size:50px;color:#6925e4">cg.amarin.dev</div>
+<div id="note" class="abs card" style="top:874px;font:400 27px Inter;color:#5d5a68;letter-spacing:0"></div></div>
+<div id="show"><div id="head" class="abs"><i></i><span></span></div><div id="frame" class="abs"><canvas width="1935" height="1206"></canvas></div></div>
+<div id="says" class="abs"><span></span></div><div id="bar" class="abs"><i></i></div>
+<div id="play" class="abs"><svg width="80" height="90" viewBox="0 0 80 90"><path d="M8 4 76 45 8 86Z" fill="#fff"/></svg></div>
+<script>
+const $ = (q) => document.querySelector(q), pen = $("canvas").getContext("2d"); pen.imageSmoothingQuality = "high";
+let plan; const kept = new Map();
+const ease = (u) => (u = Math.max(0, Math.min(1, u)), u * u * (3 - 2 * u));
+async function picture(name) {
+  if (!kept.has(name)) { if (kept.size > 40) kept.delete(kept.keys().next().value); const im = new Image(); im.src = `frames/${name}`; await im.decode(); kept.set(name, im); }
+  return kept.get(name);
+}
+window.begin = async (p) => { plan = p; await document.fonts.load("600 50px Outfit"); await document.fonts.load("30px Inter"); await $("#logo img").decode(); };
+window.render = async (t, cover = false) => {
+  const part = plan.parts.findLast((p) => p.at <= t), u = t - part.at, left = part.at + part.lasts - t, last = plan.parts.at(-1) === part;
+  $("#card").style.display = part.title ? "" : "none"; $("#show").style.display = part.title ? "none" : "";
+  const seen = cover ? 1 : Math.min(ease(u / .35), last ? 1 : ease(left / .25));
+  ($("#card")).style.opacity = $("#show").style.opacity = part.at ? seen : Math.min(1, last ? 1 : ease(left / .25));
+  if (part.title) { $("#title").textContent = part.title; $("#small").textContent = part.small || ""; $("#note").textContent = part.note || ""; }
+  else {
+    $("#head i").textContent = part.no; $("#head span").textContent = part.head;
+    const shot = part.shots.findLast((s) => s.at <= t) || part.shots[0], clip = Math.min(shot.to, shot.from + (t - shot.at));
+    let name = plan.frames[0][1]; for (const [at, n] of plan.frames) { if (at > clip) break; name = n; }
+    const im = await picture(name), v = ease((t - shot.at - .5) / 1.1), [x, y, z] = shot.near || [.5, .5, 1], big = 1 + (z - 1) * v;
+    const w = im.width / big, h = im.height / big, sx = Math.max(0, Math.min(im.width - w, im.width * (.5 + (x - .5) * v) - w / 2)), sy = Math.max(0, Math.min(im.height - h, im.height * (.5 + (y - .5) * v) - h / 2));
+    pen.drawImage(im, sx, sy, w, h, 0, 0, 1935, 1206);
+  }
+  const line = plan.lines.find((l) => t >= l.at - .1 && t < l.to);
+  $("#says").style.display = line && !cover ? "" : "none"; if (line) $("#says span").textContent = line.says;
+  $("#bar").style.display = cover ? "none" : ""; $("#bar i").style.width = `${100 * t / plan.lasts}%`; $("#play").style.display = cover ? "grid" : "none";
+  await new Promise((r) => requestAnimationFrame(() => r()));
+};
+</script>

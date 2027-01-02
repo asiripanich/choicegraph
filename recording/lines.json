@@ -1,0 +1,6 @@
+{
+  "greet": ["Open choicegraph in your browser, and Gumbel, the mascot, greets you while it loads.", "It says what your AI assistant can do in the installed app."],
+  "ask": ["When the app is ready, Gumbel steps aside. Nothing plays until you ask.", "Press: see a recorded demo."],
+  "demo": ["Five questions, answered with pictures of the app. What if transit were free?", "What changes, and where do those people live?", "One person's day, and a change to an equation that only you can save."],
+  "try": ["To do this with your own model, Gumbel lists the steps.", "Or hide Gumbel, and it stays away."]
+}
