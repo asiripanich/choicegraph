@@ -21,6 +21,8 @@ if TYPE_CHECKING:
 
 LOOKS = 2.0  # seconds between two looks at the runs
 ENDED = 30.0  # seconds that the end of a run is told
+STARTS = 15.0  # seconds that the next of several runs has to begin
+ENDS = {"finished": "finished", "failed": "failed", "stopped": "was stopped"}
 LIKE = ("flow", "options")  # what two runs have in common that take about as long
 BATCHES = {"split": "Working out which change did what", "find": "Looking for the value that meets the goal"}
 # a tool of the AI chat -> what it does, for those that can take longer than a moment
@@ -68,8 +70,10 @@ class WorkLine:
         if run.get("running"):
             self._goes, self._end = str(run["name"]), ({}, now)
         elif self._goes and not run.get("going"):
-            how = run.get("status") if run.get("name") == self._goes else ""
-            if how == "failed" or how == "finished" and not self._after(self._goes):
+            how, after = run.get("status") if run.get("name") == self._goes else "", self._after(self._goes)
+            if how == "finished" and after:
+                self._end = ({"name": after[0], "status": "starts"}, now + STARTS)
+            elif how in ENDS:
                 self._end = (run, now + ENDED)
             self._goes = ""
 
@@ -81,19 +85,21 @@ class WorkLine:
             return None
         run = self.status()
         if does == "waits":
-            return _line("Waiting for you", "Save or undo what you are writing, then your AI can open another page")
+            return _line("Waiting for you", "Finish what you are writing first. Enter or Save keeps it, Esc leaves it")
         if run.get("running"):
             says, more = self._how(run)
             more = ", then ".join([more, *self._after(str(run["name"]))])
             return _line(says, more, run=str(run["name"]), stop=True)
         ended, until = self._end
         if self._clock() < until:
-            took = ended.get("seconds")
-            how = "finished" if ended["status"] == "finished" else "failed"
+            name, how = str(ended["name"]), ended["status"]
+            if how == "starts":
+                return _line(f"Starting {name}", "")
+            folder = runs.run_folder(self._runner.root, name)
+            took = None if seeds.is_seeds(folder) else ended.get("seconds")  # of several runs the page adds them up
             more = f"It took {span(took)}" if took and how == "finished" else ""
-            return _line(
-                f"{ended['name']} {how}", more, run=str(ended["name"]), see=how, base=self._base(ended["name"])
-            )
+            see = how if how != "stopped" else ""
+            return _line(f"{name} {ENDS[how]}", more, run=name, see=see, base=self._base(name) if see else "")
         return _line(TOOLS[tool], "") if tool in TOOLS else None
 
     def _after(self, name: str) -> list[str]:
@@ -154,18 +160,19 @@ def _line(says: str, more: str, run: str = "", stop: bool = False, see: str = ""
 
 
 def _far(done: int, of: int, left: float | None, so_far: str) -> str:
-    return f"{done} of {of} runs done, {f'about {span(left)} left' if left and left >= 1 else so_far}"
+    time = so_far if left is None else f"about {span(left)} left" if left >= 1 else "nearly finished"
+    return f"{done} of {of} runs done, {time}"
 
 
 def _left(there: list[dict], of: int) -> float | None:
     """The seconds that the others of several runs still take, as those that are over took; None before one is."""
     done = [m for m in there if m.get("status") == "finished" and m.get("seconds")]
     go = [m for m in there if runs.going(m)]
-    if not done or not go:
+    if not done:
         return None
     took, waiting = statistics.median(m["seconds"] for m in done), of - len(there)
     gone = [min(took, _seconds(m, True) or 0) for m in go]
-    return (took * (waiting + len(go)) - sum(gone)) / len(go)
+    return (took * (waiting + len(go)) - sum(gone)) / max(1, len(go))
 
 
 def span(seconds: float) -> str:

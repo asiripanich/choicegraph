@@ -46,11 +46,12 @@
 @media (min-width: 900px) { body:has(.help) .chat-note { right: 360px; } }
 @media (max-width: 600px) { .chat-note { right: 12px; gap: 12px; } }
 /* what the AI waits for, under its note */
-.cn-doing { box-sizing: border-box; display: flex; align-items: center; gap: 12px; max-width: min(380px, calc(100vw - 98px)); min-height: 52px; padding: 8px 14px; border: 1.5px solid var(--cn-edge); border-radius: 14px; background: var(--page); box-shadow: 0 10px 34px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .6)); font-size: var(--t-small); line-height: 1.4; overflow-wrap: anywhere; }
+.cn-doing { box-sizing: border-box; display: flex; align-items: center; gap: 12px; justify-content: space-between; min-width: min(260px, calc(100vw - 98px)); max-width: min(380px, calc(100vw - 98px)); min-height: 52px; padding: 8px 14px; border: 1.5px solid var(--cn-edge); border-radius: 14px; background: var(--page); box-shadow: 0 10px 34px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .6)); font-size: var(--t-small); line-height: 1.4; overflow-wrap: anywhere; }
 .cn-doing b { font-weight: 600; }
 .cn-doing small { display: block; color: var(--mut); font-size: inherit; font-variant-numeric: tabular-nums; }
 .cn-doing .btn { flex: none; white-space: nowrap; text-decoration: none; }
 .chat-note.busy :is(.cn-says, .cn-dots)::before { display: none; }
+@media (max-width: 600px) { body:has(.cn-doing) main { padding-bottom: 150px; } }  /* so that what it hides can be scrolled from under it */
 /* its tables and its chart */
 .cn-says .visual-tools { margin: 0; }
 .cn-says:not(:has(table, .chat-figure)) .visual-tools button:last-child { display: none; }

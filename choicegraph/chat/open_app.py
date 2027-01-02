@@ -17,6 +17,7 @@ from ..ui.server import App
 from .at_work import Teller
 
 BY_HAND = "The person can type `choicegraph ui .` in the project's folder."
+CHECKS_IN = 60.0  # seconds that the app has to check an edit: of a large project on a slow disk it reads every spec
 OPENS_IN = 30.0  # seconds that the computer has to open its browser
 # In a process of its own, as a browser may write to standard output, which here belongs to the protocol. The address holds the
 # app's token, so it goes in over standard input: the arguments of a process can be read by all who use the computer.
@@ -89,6 +90,22 @@ class Opened:
     def _tell(self, order: dict[str, object]) -> None:
         if there := open_apps.find(self.root, self.flow):
             there.ask("at_work", order)
+
+    def propose(self, edit: dict[str, object]) -> dict:
+        """Put an edit of a model on its page of the app, where the person decides (ui/proposed_edits.py): the proposal, or `refused`."""
+        there = open_apps.find(self.root, self.flow)
+        if there is None:
+            raise SpecError(f"the app does not run. {BY_HAND}")
+        return there.ask("propose", edit, within=CHECKS_IN)
+
+    def proposal(self) -> dict:
+        """The edit that was proposed last, and how it stands; {} where there is none, or no app runs."""
+        there = open_apps.find(self.root, self.flow)
+        try:
+            said = there.ask("proposal", within=CHECKS_IN) if there else {}
+        except SpecError:  # an app of another version
+            return {}
+        return said if said.get("number") else {}
 
     def _order(self, order: dict[str, object]) -> tuple[str, str]:
         there = open_apps.find(self.root, self.flow)

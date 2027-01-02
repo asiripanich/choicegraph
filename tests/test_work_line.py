@@ -80,7 +80,15 @@ def test_a_run_that_others_wait_for_names_them_and_its_end_is_no_news(tmp_path):
     assert shown and shown["more"] == "20 s so far, then half_fares"
     put(tmp_path, "base", 20, status="finished", seconds=21)
     now[0] = 3.0
-    assert it.now("runs") is None
+    shown = it.now("runs")
+    assert shown and shown["says"] == "Starting half_fares"
+    put(tmp_path, "half_fares", 1)
+    now[0] = 6.0
+    assert it.now("runs")
+    put(tmp_path, "half_fares", 1, status="stopped")
+    now[0] = 9.0
+    shown = it.now("rest")
+    assert shown and (shown["says"], shown["see"]) == ("half_fares was stopped", "")
 
 
 @pytest.mark.parametrize("does, tool, says", [
@@ -88,7 +96,7 @@ def test_a_run_that_others_wait_for_names_them_and_its_end_is_no_news(tmp_path):
     ("rest", "", None),
     ("reads", "who_gains", "Working out who gains"),
     ("reads", "a_tool_without_words", None),
-    ("waits", "", "Waiting for you | Save or undo what you are writing, then your AI can open another page"),
+    ("waits", "", "Waiting for you | Finish what you are writing first. Enter or Save keeps it, Esc leaves it"),
 ])  # fmt: skip
 def test_what_is_told_without_a_run(tmp_path, does, tool, says):
     (tmp_path / "runs").mkdir()

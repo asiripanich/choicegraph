@@ -5,11 +5,13 @@ import { api } from "./common.js";
 
 const onRun = () => location.hash.split("?")[0].startsWith("#run");
 const results = (run, base) => `#results?${new URLSearchParams(base ? { base, runs: run } : { base: run })}`;
-export const shows = (line) => line && !(line.run && onRun()) ? line : null;
+let seen = "";  // the run whose end was opened
+export const shows = (line) => line && !(line.run && (onRun() || line.see && line.run === seen)) ? line : null;
 
 export function Doing({ line }) {
   const [stopped, setStopped] = useState(""), [why, setWhy] = useState("");
   const { says, more, run, stop, see, base } = line, stopping = stop && stopped === run;
+  if (stop) seen = "";  // it goes again
   const halt = async () => {
     setStopped(run);
     setWhy("");
@@ -18,6 +20,6 @@ export function Doing({ line }) {
   return html`<section class="cn-doing" aria-label="What your AI assistant does">
     <span><b role="status">${says}</b>${why || more ? html` <small>${why || more}</small>` : null}</span>
     ${stop ? html`<button class="btn" disabled=${stopping} aria-label=${`Stop ${run}`} onClick=${halt}>${stopping ? "Stopping…" : "Stop"}</button>` : null}
-    ${see ? html`<a class="btn" href=${see === "failed" ? `#run?of=${encodeURIComponent(run)}` : results(run, base)}>${see === "failed" ? "See why" : "See the results"}</a>` : null}
+    ${see ? html`<a class="btn" onClick=${() => { seen = run; }} href=${see === "failed" ? `#run?of=${encodeURIComponent(run)}` : results(run, base)}>${see === "failed" ? "See why" : "See the results"}</a>` : null}
   </section>`;
 }
