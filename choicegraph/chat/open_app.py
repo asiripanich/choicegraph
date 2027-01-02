@@ -65,9 +65,9 @@ class Opened:
         """Put a ring around something on the open page, and a note beside it: the same answer, and the name of what has the ring."""
         return self._order({"point": at, "note": note})
 
-    def note(self, question: str, text: str) -> str:
-        """Show a note of the AI in a corner of the open app: "" once it is there, else why not."""
-        return self._order({"note": text, "question": question})[0]
+    def note(self, question: str, text: str, figure: dict | None = None) -> str:
+        """Show a note of the AI in a corner of the open app, with a chart (note_figure.py) or none: "" once it is there, else why not."""
+        return self._order({"note": text, "question": question, "figure": figure})[0]
 
     def propose(self, edit: dict[str, object]) -> dict:
         """Put an edit of a model on its page of the app, where the person decides (ui/proposed_edits.py): the proposal, or `refused`."""

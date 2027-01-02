@@ -28,9 +28,7 @@ PARTS = 8  # of the utility of an option, those that weigh most
 def told(households: "Households", run: str, home: Mapping, choice: str, number: int) -> str:
     """home: as Households.household has it. choice: the one that is open on the page, by its id; number: another one, by its place in the list of this answer."""
     key, chosen = home["id"], home["choices"]
-    if number and not 1 <= number <= len(chosen):
-        raise SpecError(f"the household on the screen has {len(chosen)} choices, so there is no number {number}")
-    picked = chosen[number - 1] if number else next((c for c in chosen if c["id"] == choice), None)
+    picked = picked_of(home, choice, number)
     places = home["places"]
     out = [
         f"The household on the screen, number {key} of the run {run}, one of {home['of']:,} simulated ones: {home['title']}"
@@ -48,6 +46,14 @@ def told(households: "Households", run: str, home: Mapping, choice: str, number:
     else:
         out += ["", "Ask again with the number of a choice for why it came out so."]
     return "\n".join([*out, *home["notes"]])
+
+
+def picked_of(home: Mapping, choice: str, number: int) -> Mapping | None:
+    """The choice that is meant: by its number in the answer, else the one that is open on the page."""
+    chosen = home["choices"]
+    if number and not 1 <= number <= len(chosen):
+        raise SpecError(f"the household on the screen has {len(chosen)} choices, so there is no number {number}")
+    return chosen[number - 1] if number else next((c for c in chosen if c["id"] == choice), None)
 
 
 def _facts(facts: Sequence[Mapping]) -> list[str]:
