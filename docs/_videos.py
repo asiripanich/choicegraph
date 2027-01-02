@@ -998,6 +998,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "shadow-pricing-tab",
+        "See whether shadow prices settled",
+        "0:53",
+        "ui-location",
+        "The Shadow pricing tab of a workplace or school model: a card for each run, each zone beside its target, and the zones furthest off.",
+        "Recorded with the development version, January 2027",
+        commit="6acba5f30bbebcfd13cf3dcfdf3a5de550b1df57",
+        group="videos-app",
+    ),
+    Video(
         "chart-pictures",
         "Open any chart large, or save it as a picture",
         "0:53",

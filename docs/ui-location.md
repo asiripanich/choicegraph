@@ -21,11 +21,15 @@ Each model keeps its own bands, and they stand in the address. They are counted 
 [Shadow prices](models/shadow-pricing.md) keep a zone from getting more workers than it has jobs, or more pupils than school places. Click a workplace or school
 model at the left, then **Shadow pricing**, to see whether they did. Tick several runs to compare them: each has its own colour and card.
 
+```{raw} html
+:file: _generated/showcase/video-shadow-pricing-tab.html
+```
+
 ![The Shadow pricing tab of workplace_location in two runs. Base, by simulation, did not settle and has a few zones far above the line. expected_demand settled after 24 rounds and keeps close to it. Under them, the share of zones still off after each round, and the zones furthest from their target](ui-shadow.png)
 
 | Look at | It says |
 |---|---|
-| **Settled after 24 rounds** | every zone came near enough to its target, by the method's own test. **Did not settle** means that it ran out of rounds |
+| **Settled after 24 rounds** | every zone came near enough to its target, by the method's own test. **Did not settle** means that the rounds ended before that |
 | the dots | a zone each. On the line, it got its target. Above it, too many chose it |
 | **Share of zones still off** | whether more rounds would help: a line that is still falling needs more, and a flat one has stopped getting better |
 | **Zones furthest from their target** | how many chose each zone in each run, and its price under that |
