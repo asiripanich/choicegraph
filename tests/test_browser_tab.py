@@ -314,11 +314,11 @@ def test_gumbel_greets_shows_its_demo_and_stays_away_when_it_is_told_to(opened, 
     face.click()
     note.get_by_role("button", name="Hide Gumbel").click()
     assert not face.count()
-    address = page.url
+    again = page.context.new_page()  # left while it still fetches, which WebKit calls errors of the page
     for more, comes in (("", False), ("?gumbel", True)):
-        page.goto(address.partition("#")[0] + more)
-        page.wait_for_selector(".in-tab button.get")
-        assert bool(page.locator(".tg-greets").count()) == comes
+        again.goto(page.url.partition("#")[0] + more)
+        again.wait_for_selector(".in-tab button.get")
+        assert bool(again.locator(".tg-greets").count()) == comes
 
 
 def test_data_with_an_address_of_their_own_are_fetched_once_and_not_on_a_phone(opened, tmp_path):
