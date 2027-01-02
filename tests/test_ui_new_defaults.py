@@ -222,3 +222,26 @@ def test_a_file_that_somebody_is_in_the_middle_of_is_counted_once_it_reads(tmp_p
         file.write_text(text)
         assert change_log.notice(root)  # as the app does, which looks at the files now and then
         assert ws.changes()["total"] == Workspace(root).changes()["total"] == total
+
+
+def test_a_change_that_another_thread_logs_in_the_middle_does_no_harm(tmp_path, monkeypatch):
+    """The app reads the project for several requests at once, and each may log what was changed by hand."""
+    copy_city(folder := tmp_path / "mine")
+    log = change_log.of(folder)
+    log.look()
+
+    def then_changed(read):
+        def reads():
+            out = read()
+            monkeypatch.undo()
+            with (folder / "project.yaml").open("a") as f:
+                f.write("method: eet\n")
+            log.look()
+            return out
+
+        return reads
+
+    for name in ("entries", "last"):
+        monkeypatch.setattr(log, name, then_changed(getattr(log, name)))
+    base = new_defaults.counted(log)
+    assert base is not None and base.mark is None
