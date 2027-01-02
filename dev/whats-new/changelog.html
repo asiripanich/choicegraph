@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c839954833a85ffc4c6033832aa85fc4f3000e8a">c839954</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/351d4688385446ed2dc77d45e1c629662fd9d524">351d468</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -485,6 +485,12 @@ What is on the main branch and not released yet is in <a class="reference extern
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span> <span class="pre">--mcp</span></code></strong> lets AI assistants on your computer use the project for as long as the app runs. The address stays the same, and only this computer can reach it (<a class="reference internal" href="../ui.html#safety"><span class="std std-ref">Options</span></a>).</p></li>
 <li><p><strong>The AI can show its answer in the app.</strong> The gist of it stands in a corner of the page that it is about, beside the choicegraph logo with eyes. It is marked as the AI's words, and is not kept (<a class="reference internal" href="../ai-chat-guide.html#its-answer-inside-the-app"><span class="std std-ref">A guide beside the app</span></a>).</p></li>
 <li><p><strong>Which surveys an AI chat may see records of is said in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></strong>, as <code class="docutils literal notranslate"><span class="pre">ai_chat:</span> <span class="pre">{share_surveys:</span> <span class="pre">[survey]}</span></code>, beside <code class="docutils literal notranslate"><span class="pre">share_simulated</span></code>. It holds in every AI program that you connect and counts at once. It takes the place of the option <code class="docutils literal notranslate"><span class="pre">--share-survey</span></code> of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> (<a class="reference internal" href="../ai-chat-fit.html#records-of-a-survey"><span class="std std-ref">Records of a survey</span></a>).</p></li>
+</ul>
+</section>
+<section id="tests">
+<h3>Tests<a class="headerlink" href="#tests" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>A browser test whose page crashes in Safari's engine on macOS runs once more.</strong> WebKit now and then crashes in code that it compiled itself while it runs Python in the tab. The warnings at the end of the run name the test. Every other failure, and a second crash, still fails at once.</p></li>
 </ul>
 </section>
 <section id="the-app">
@@ -2603,6 +2609,7 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#not-released-yet">Not released yet</a><ul>
 <li><a class="reference internal" href="#activitysim">ActivitySim</a></li>
 <li><a class="reference internal" href="#ai-chat">AI chat</a></li>
+<li><a class="reference internal" href="#tests">Tests</a></li>
 <li><a class="reference internal" href="#the-app">The app</a></li>
 <li><a class="reference internal" href="#validation">Validation</a></li>
 </ul>
