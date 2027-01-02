@@ -21,9 +21,9 @@ function Turn({ k, of, go }) {
 
 // How far from the foot of the window the face stands, so that it covers as little as can be of what can be pressed: the lowest such place
 const LOW = 58, STEP = 30, PRESSED = "button, a[href], input, select, textarea, summary, [role=button], [contenteditable=true]";
-function clearOf(face, most = Infinity) {  // most: px that it goes up
-  const { left, width, height } = face.getBoundingClientRect(), at = [-.1, .2, .5, .8, 1].map((u) => left + u * width), from = innerHeight - LOW - height;
-  const covers = (x, y) => { const under = document.elementsFromPoint(x, y).find((e) => !e.closest(".chat-note")); return !under || !under.closest(PRESSED) ? 0 : under.closest("table, .scn-table") ? .1 : 1; };  // a table can be scrolled from under it
+export function clearOf(face, most = Infinity) {  // most: px that it goes up
+  const all = face.parentElement, { left, width, height } = face.getBoundingClientRect(), at = [-.1, .2, .5, .8, 1].map((u) => left + u * width), from = innerHeight - LOW - height;
+  const covers = (x, y) => { const under = document.elementsFromPoint(x, y).find((e) => !all.contains(e)); return !under || !under.closest(PRESSED) ? 0 : under.closest("table, .scn-table") ? .1 : 1; };  // a table can be scrolled from under it
   let best = LOW, least = Infinity;
   for (let up = 0; from - up > innerHeight / 3 && up <= most && least; up += STEP) {
     const hides = [-.1, .2, .5, .8, 1.1].flatMap((v) => at.map((x) => covers(x, from - up + v * height))).reduce((a, b) => a + b);
