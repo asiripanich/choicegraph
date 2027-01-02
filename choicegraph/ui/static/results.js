@@ -255,7 +255,7 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
               : single && calibrated.length ? html`<button class="btn" onClick=${() => calibrate(((views[single] || {}).calibration || {}).name || single)}>Calibrate again</button>` : null}<//>
           ${single ? html`<${Facts} row=${folder(single)} more=${look === "validation" && compared.found && compared.found.when ? `compared ${compared.found.when.slice(0, 16).replace("T", " ")}` : ""} />` : null}
           ${Object.entries(toTick(runs, state)).map(([name, its]) => html`<p class="rsince" key=${name}>${and(its.map((n) => html`<span class="mono">${n}</span>`))} ${its.length === 1 ? "starts" : "start"} from <span class="mono">${name}</span>. <button class="link" onClick=${() => { focusNow(boxOf(name)); toggle(name); }}>Tick it too</button> to see what ${its.length === 1 ? "this one changes" : "they change"} there.</p>`)}
-          <${Found} names=${read} views=${views} open=${openStep} />
+          ${shadow ? null : html`<${Found} names=${read} views=${views} open=${openStep} />`}
           ${look === "how" ? null : html`<${Since} names=${ticked} views=${views} see=${() => go({ look: "how" })} />`}</div>` : null}
       ${state.none ? html`<section class="ccard cstate"><h2>No run is ticked</h2><p class="mut">Tick a run in the list to see its results, or several to compare them.</p></section>`
         : gone.includes(state.base) ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another in the list.</p></section>`
@@ -269,8 +269,9 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
       ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} changed=${changed} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} short=${onWhole !== "overview"} />` : null}
       ${ofOne && ready && view && !onWhole ? html`<${Tabs} tabs=${tabs} look=${look} without=${withoutTabs(current)} go=${(to) => go({ look: to === "chose" ? chose : to, open: current, row: "" })} />` : null}
-      ${shadow && ready && priced ? html`<${Shadow} found=${prices} slot=${(n) => n === state.base ? -1 : state.places.indexOf(n)} some=${some} />`
+      ${shadow && ready && !view && !failed ? html`<${Waiting} />` : shadow && ready && priced ? html`<${Shadow} found=${prices} slot=${(n) => n === state.base ? -1 : state.places.indexOf(n)} some=${some} />`
         : shadow && ready && answer ? html`<section class="ccard cstate"><h2>No shadow prices</h2><p class="mut">None of these runs has a model with shadow pricing.</p></section>` : null}
+      ${shadow && there ? html`<${Found} names=${read} views=${views} open=${openStep} />` : null}
       ${look === "chose" && ready && view && (banded && banded.cut || state.bands[state.open]) ? html`<${Bands} key=${state.open} unit=${banded && banded.bins ? banded.bins.unit : ""} now=${state.bands[state.open] || null} set=${setBands} />` : null}
       ${look === "chose" && fresh && !banded && state.bands[state.open] && view.left_out[state.open] ? html`<section class="ccard cstate"><h2 class="mono">${state.open}</h2><p>These bands can't be worked out: ${view.left_out[state.open]}.</p></section>` : null}
       ${(look === "chose" || gains && !state.on) && (fresh || wait) ? html`<${Same} state=${state} more=${gains ? ` --benefits${state.by ? ` --by ${state.by}` : ""}` : ""} view=${told} fresh=${fresh} segment=${segment} columns=${columns} here=${here} own=${own} some=${some} question=${key} wrong=${wrong.length > 0} askSave=${() => setSaving(true)} />` : null}

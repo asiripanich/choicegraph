@@ -1007,6 +1007,7 @@ details.summary summary { cursor: pointer; }
 .cdrawn-chart .line { fill: none; stroke-width: 2.2; stroke-linejoin: round; }
 .cdrawn-chart .ring { fill: none; stroke: var(--ink); stroke-width: 2.2; }
 .cshadow .ctable small { display: block; font-size: var(--t-small); }
+.cshadow .ctable tr > :first-child { position: sticky; left: 0; padding-right: 10px; background: var(--page); }  /* stays while the runs scroll sideways */
 
 /* what the studies take as uncertain, and a row in every run behind it */
 .cuncertain summary { cursor: pointer; }

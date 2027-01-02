@@ -110,7 +110,7 @@ function One({ run, slot, most, place, over, setOver, panel, seeded, reads }) {
       ${layers.map((d, i) => html`<path key=${i} class="dots" d=${d} stroke=${color} />`)}
       <line class="even" x1=${LEFT} y1=${H - UNDER} x2=${W - RIGHT} y2=${TOP} />
       ${over >= 0 && there(over) ? html`<circle class="ring" cx=${X(run.target[over])} cy=${Y(run.chose[over])} r="6" />` : null}</svg>`}</div>
-    <p class="csmall cshadow-reads" data-no-picture>${reads || html`<span class="mut">Point at a dot to see its ${place}.</span>`}</p>
+    <p class="csmall cshadow-reads">${reads || html`<span class="mut" data-no-picture>Point at a dot, or tap it, to see its ${place}.</span>`}</p>
   </article>`;
 }
 
@@ -129,9 +129,9 @@ function Rounds({ runs, slot, place, panel, each }) {
       ${[1, ...ticks.filter((t) => (t - 1) / (last - 1) > 0.05)].map((t) => html`<text key=${t} x=${X(t)} y=${H - UNDER + 15} text-anchor="middle">${t}</text>`)}
       <text x=${(LEFT + W - RIGHT) / 2} y=${H - 4} text-anchor="middle">Round</text>
       ${those.map((r) => { const color = slot(r.name) < 0 ? BASE : colorOf(slot(r.name)), n = r.off.length;
-        return html`<g key=${r.name}><title>${r.name}</title><path class="line" stroke=${color} stroke-dasharray=${slot(r.name) >= 4 ? "6 4" : null} d=${`M${r.off.map((v, i) => `${X(i + 1).toFixed(1)} ${Y(share(r, v)).toFixed(1)}`).join("L")}`} />
+        return html`<g key=${r.name}><title>${r.name}: ${Math.round(100 * share(r, r.off[n - 1]))}% off after ${plural(n, "round")}</title><path class="line" stroke=${color} stroke-dasharray=${slot(r.name) >= 4 ? "6 4" : null} d=${`M${r.off.map((v, i) => `${X(i + 1).toFixed(1)} ${Y(share(r, v)).toFixed(1)}`).join("L")}`} />
           <circle cx=${X(n)} cy=${Y(share(r, r.off[n - 1]))} r="4.5" fill=${color} /></g>`; })}</svg>`}</div>
-    <p class="mut csmall">Each method has its own test for when a ${place} is off.${each ? ` All but Simulation count a ${place}${each.slice(1)}.` : ""}</p>
+    <p class="mut csmall">Each method has its own test for when a ${place} is off.${those.some((r) => r.method === "expected") ? ` Expected demand settles once none is.` : ""}${each ? ` All but Simulation count a ${place}${each.slice(1)}.` : ""}</p>
   </article>`;
 }
 
@@ -139,7 +139,7 @@ function Furthest({ view, runs, slot, place, called, of, setOver }) {
   const same = view.furthest.every((k) => runs.every((r) => count(r.target[k]) === count(runs[0].target[k])));  // runs of other households have other targets
   const factor = runs.some((r) => r.method === "ctramp"), added = runs.some((r) => r.method !== "ctramp" && r.method !== "simulation"), closes = runs.some((r) => r.low.some((x, k) => x === null && r.target[k] > 0));
   const note = [added ? `Under each number is the ${place}'s price, which is added to its utility: below 0 turns people away.` : factor ? "" : `Under each number is how the ${place} ended.`,
-    factor ? `CTRAMP multiplies the ${place}'s size instead.` : "", closes ? `A closed ${place} takes nobody more.` : ""].filter(Boolean).join(" ");
+    factor ? `CTRAMP multiplies the ${place}'s size instead.` : "", closes && runs.some((r) => r.method === "simulation") ? `Simulation closes a ${place} once it is full. Those who are moved last all go to the few still open, which can then get far too many.` : closes ? `A closed ${place} takes nobody more.` : ""].filter(Boolean).join(" ");
   return html`<article class="ccard cshadow" data-visual aria-label=${`${first(place)}s furthest from their target`}>
     <div class="cpanel-head"><div><h2>${first(place)}s furthest from their target</h2></div><${Visual} name=${`${view.panel} furthest from target`}><p class="mono">${view.panel}</p><//></div>
     <div class="ctable"><table onPointerLeave=${() => setOver(-1)}>
