@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/351d4688385446ed2dc77d45e1c629662fd9d524">351d468</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/57ad22d19ba7e458fe0ec2333aa7a68d49d4fa33">57ad22d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -257,6 +257,7 @@
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../concepts/changing-a-project.html">Change a project without editing its models</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/change-log.html">The change log</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
@@ -485,6 +486,13 @@ What is on the main branch and not released yet is in <a class="reference extern
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span> <span class="pre">--mcp</span></code></strong> lets AI assistants on your computer use the project for as long as the app runs. The address stays the same, and only this computer can reach it (<a class="reference internal" href="../ui.html#safety"><span class="std std-ref">Options</span></a>).</p></li>
 <li><p><strong>The AI can show its answer in the app.</strong> The gist of it stands in a corner of the page that it is about, beside the choicegraph logo with eyes. It is marked as the AI's words, and is not kept (<a class="reference internal" href="../ai-chat-guide.html#its-answer-inside-the-app"><span class="std std-ref">A guide beside the app</span></a>).</p></li>
 <li><p><strong>Which surveys an AI chat may see records of is said in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></strong>, as <code class="docutils literal notranslate"><span class="pre">ai_chat:</span> <span class="pre">{share_surveys:</span> <span class="pre">[survey]}</span></code>, beside <code class="docutils literal notranslate"><span class="pre">share_simulated</span></code>. It holds in every AI program that you connect and counts at once. It takes the place of the option <code class="docutils literal notranslate"><span class="pre">--share-survey</span></code> of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> (<a class="reference internal" href="../ai-chat-fit.html#records-of-a-survey"><span class="std std-ref">Records of a survey</span></a>).</p></li>
+</ul>
+</section>
+<section id="projects">
+<h3>Projects<a class="headerlink" href="#projects" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Every change of a project's settings is kept, with who made it, and you can go back.</strong> Project › Change log in the app lists them: when, who, and the value before and after, for changes in the app, by hand, by an AI chat or by an accepted calibration. Go back on one change, or take the whole project to what it was before it (<a class="reference internal" href="../ui-project.html#change-log"><span class="std std-ref">Change log</span></a>).</p></li>
+<li><p><strong>The log is the folder <code class="docutils literal notranslate"><span class="pre">history/</span></code> of the project,</strong> small text files that Git can bring together from several people. A run notes the last line, so that a result leads to its settings (<a class="reference internal" href="../concepts/change-log.html"><span class="std std-doc">The change log</span></a>).</p></li>
 </ul>
 </section>
 <section id="tests">
@@ -2484,8 +2492,8 @@ runs on.</p></li>
 <section id="id24">
 <span id="010-2026-12-25"></span><h2>0.1.0 (2026-12-25)<a class="headerlink" href="#id24" title="Link to this heading">¶</a></h2>
 <p>First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.</p>
-<section id="projects">
-<h3>Projects<a class="headerlink" href="#projects" title="Link to this heading">¶</a></h3>
+<section id="id25">
+<span id="projects-1"></span><h3>Projects<a class="headerlink" href="#id25" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>A project is a folder of YAML and CSV files. <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> needs only <code class="docutils literal notranslate"><span class="pre">run:</span></code> (the packages, and loops over them) and
 <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> (which file in <code class="docutils literal notranslate"><span class="pre">inputs/</span></code> fills which table); <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code> holds what is about the machine: memory, cores, folders.</p></li>
@@ -2511,8 +2519,8 @@ the trips settle.</p></li>
 <li><p>Your own steps, in Python: a function in the project, or a pip package that imports from <code class="docutils literal notranslate"><span class="pre">choicegraph.extend</span></code>.</p></li>
 </ul>
 </section>
-<section id="id25">
-<span id="runs-3"></span><h3>Runs<a class="headerlink" href="#id25" title="Link to this heading">¶</a></h3>
+<section id="id26">
+<span id="runs-3"></span><h3>Runs<a class="headerlink" href="#id26" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> keeps a run inside a memory budget by running households in blocks, and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks at
 once. The choices are the same as in one piece.</p></li>
@@ -2609,6 +2617,7 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#not-released-yet">Not released yet</a><ul>
 <li><a class="reference internal" href="#activitysim">ActivitySim</a></li>
 <li><a class="reference internal" href="#ai-chat">AI chat</a></li>
+<li><a class="reference internal" href="#projects">Projects</a></li>
 <li><a class="reference internal" href="#tests">Tests</a></li>
 <li><a class="reference internal" href="#the-app">The app</a></li>
 <li><a class="reference internal" href="#validation">Validation</a></li>
@@ -2710,9 +2719,9 @@ the steps depend on each other and what an edit made stale.</p></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#id24">0.1.0 (2026-12-25)</a><ul>
-<li><a class="reference internal" href="#projects">Projects</a></li>
+<li><a class="reference internal" href="#id25">Projects</a></li>
 <li><a class="reference internal" href="#models">Models</a></li>
-<li><a class="reference internal" href="#id25">Runs</a></li>
+<li><a class="reference internal" href="#id26">Runs</a></li>
 <li><a class="reference internal" href="#checks-and-questions">Checks and questions</a></li>
 <li><a class="reference internal" href="#known-limits">Known limits</a></li>
 </ul>

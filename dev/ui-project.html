@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/351d4688385446ed2dc77d45e1c629662fd9d524">351d468</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/57ad22d19ba7e458fe0ec2333aa7a68d49d4fa33">57ad22d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -257,6 +257,7 @@
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/change-log.html">The change log</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
@@ -518,6 +519,10 @@ on each page of the tab, in <a class="reference internal" href="ui.html"><span c
 <tr class="row-even"><td><p><strong>Files</strong></p></td>
 <td><p><a class="reference internal" href="#settings-files">Settings files</a></p></td>
 <td><p>the files themselves</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p><a class="reference internal" href="#change-log">Change log</a></p></td>
+<td><p>who changed what, and going back</p></td>
 </tr>
 </tbody>
 </table>
@@ -862,6 +867,41 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p>Where the app runs on another computer, it can't open a window on yours, so it shows the path and <strong>Copy path</strong>.</p>
 </section>
 </section>
+<section id="change-log">
+<h2>Change log<a class="headerlink" href="#change-log" title="Link to this heading">¶</a></h2>
+<p><strong>Every change of a setting, a model or a scenario is one line: when, who, the value before and after.</strong> The log begins by itself.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/change-log.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/5dc6a0533c1b8f1d2c86ee645e59ad988436dcb1/videos/change-log.mp4" aria-label="Video: See who changed what, and go back, 0:55"></video>
+<figcaption><strong>Video, 0:55.</strong> The change log of a project: when, who, the value before and after, and going back on one change or on all since a day. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The page Change log: a line for each change with its time, who made it, the value before crossed out and the value after. Under it the app asks whether to go back to before 17 December, and lists the three values that would change" src="_images/ui-project-log.png" /></p>
+<p>Type a part of a name to find every change of one setting or model. <strong>By hand</strong> is a change made outside the app.</p>
+<section id="go-back">
+<h3>Go back<a class="headerlink" href="#go-back" title="Link to this heading">¶</a></h3>
+<p>Press <strong>Go back</strong> beside a line. The app lists what would change, and asks:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Button</p></th>
+<th class="head"><p>What goes back</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Only costPerMile, to 18.29</strong></p></td>
+<td><p>that one change. What was changed since stays</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>The whole project</strong></p></td>
+<td><p>every setting, to what it was just before that line</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Nothing is lost.</strong> Going back is one more line, so you can come back the same way. Inputs and runs stay. Where one change can't go back alone, the app says why.</p>
+<p>The log is the folder <code class="docutils literal notranslate"><span class="pre">history/</span></code> of your project. In Git, it holds the changes of everyone: <a class="reference internal" href="concepts/change-log.html"><span class="std std-doc">The change log</span></a>.</p>
+</section>
+</section>
 </section>
 
         </article>
@@ -937,6 +977,10 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><a class="reference internal" href="#connect-to-ai">Connect to AI</a></li>
 <li><a class="reference internal" href="#files">Settings files</a><ul>
 <li><a class="reference internal" href="#open-folder">Open the project's folder</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#change-log">Change log</a><ul>
+<li><a class="reference internal" href="#go-back">Go back</a></li>
 </ul>
 </li>
 </ul>

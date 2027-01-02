@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/351d4688385446ed2dc77d45e1c629662fd9d524">351d468</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/57ad22d19ba7e458fe0ec2333aa7a68d49d4fa33">57ad22d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -257,6 +257,7 @@
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/change-log.html">The change log</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
@@ -629,25 +630,31 @@
 <td><p>✅ Models › Arrange, Add a step</p></td>
 <td><p>✕ it never changes the project</p></td>
 </tr>
-<tr class="row-even"><td><p>Write your own step</p></td>
+<tr class="row-even"><td><p>See who changed what, and when, and go back</p></td>
+<td><p>○</p></td>
+<td><p>○</p></td>
+<td><p>✅ Project › Change log</p></td>
+<td><p>○</p></td>
+</tr>
+<tr class="row-odd"><td><p>Write your own step</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">StepContext</span></code>, <code class="docutils literal notranslate"><span class="pre">World</span></code>, <code class="docutils literal notranslate"><span class="pre">Snapshot</span></code>, <code class="docutils literal notranslate"><span class="pre">Project.attach</span></code></p></td>
 <td><p>✕ it is Python code</p></td>
 <td><p>✕ it is Python code</p></td>
 <td><p>✕ it is Python code</p></td>
 </tr>
-<tr class="row-odd"><td><p>Write a new kind of model</p></td>
+<tr class="row-even"><td><p>Write a new kind of model</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.extend</span></code>, <code class="docutils literal notranslate"><span class="pre">Kind</span></code>, <code class="docutils literal notranslate"><span class="pre">ExtensionStep</span></code>, <code class="docutils literal notranslate"><span class="pre">never</span></code>, <code class="docutils literal notranslate"><span class="pre">ChoiceResult</span></code></p></td>
 <td><p>✕ it is Python code</p></td>
 <td><p>✕ it is Python code</p></td>
 <td><p>✕ it is Python code</p></td>
 </tr>
-<tr class="row-even"><td><p>Compute a spec in your own code</p></td>
+<tr class="row-odd"><td><p>Compute a spec in your own code</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">parse_spec</span></code>, <code class="docutils literal notranslate"><span class="pre">ChoiceModel</span></code>, <code class="docutils literal notranslate"><span class="pre">compile_model</span></code>, <code class="docutils literal notranslate"><span class="pre">CompiledModel</span></code>, <code class="docutils literal notranslate"><span class="pre">BoundModel</span></code>, <code class="docutils literal notranslate"><span class="pre">Evaluator</span></code>, <code class="docutils literal notranslate"><span class="pre">RandomStreams</span></code>, <code class="docutils literal notranslate"><span class="pre">ShadowPrices</span></code></p></td>
 <td><p>✕ for your own code</p></td>
 <td><p>✕ for your own code</p></td>
 <td><p>✕ for your own code</p></td>
 </tr>
-<tr class="row-odd"><td><p>Read and write skims</p></td>
+<tr class="row-even"><td><p>Read and write skims</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">SkimStore</span></code>, <code class="docutils literal notranslate"><span class="pre">SkimStoreWriter</span></code>, <code class="docutils literal notranslate"><span class="pre">convert_omx</span></code>, <code class="docutils literal notranslate"><span class="pre">export_omx</span></code>, <code class="docutils literal notranslate"><span class="pre">sync_store</span></code>, <code class="docutils literal notranslate"><span class="pre">store_digest</span></code>, <code class="docutils literal notranslate"><span class="pre">TwoZoneSkims</span></code>, <code class="docutils literal notranslate"><span class="pre">SmallZonesWriter</span></code></p></td>
 <td><p>○</p></td>
 <td><p>○</p></td>
