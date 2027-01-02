@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ce50b9fc17b744e13fca7ac9bbeaf058e02598e8">ce50b9f</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -482,7 +482,7 @@ those two names, the one alternative of an <code class="docutils literal notrans
 <li><p><code class="docutils literal notranslate"><span class="pre">kernels/plan.py</span></code> is what the plans of both kernels share and <code class="docutils literal notranslate"><span class="pre">kernels/runtime.py</span></code> compiles and runs them; a loop with <code class="docutils literal notranslate"><span class="pre">numba.prange</span></code> is made with <code class="docutils literal notranslate"><span class="pre">kernels/every_core.py</span></code>, never with <code class="docutils literal notranslate"><span class="pre">parallel=True</span></code>; <code class="docutils literal notranslate"><span class="pre">*_plan.py</span></code> and <code class="docutils literal notranslate"><span class="pre">*_numba.py</span></code> add
 only what is their own. <code class="docutils literal notranslate"><span class="pre">zonesample.draw</span></code> is the only way to draw the sample of a model with <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, and
 <code class="docutils literal notranslate"><span class="pre">spec_files.load_sample_spec</span></code> the only way to get the model that draws it (<code class="docutils literal notranslate"><span class="pre">spec.own_sample</span></code> where <code class="docutils literal notranslate"><span class="pre">sample:</span></code> names no spec).</p></li>
-<li><p>Everything also runs without Numba, in NumPy, as it does in a browser tab. <code class="docutils literal notranslate"><span class="pre">kernels.worth.pays(n,</span> <span class="pre">least)</span></code> says whether a kernel computes n things:
+<li><p>Everything also runs without Numba, in NumPy, as it does in a browser tab. <code class="docutils literal notranslate"><span class="pre">kernels.when_to_use.pays(n,</span> <span class="pre">least)</span></code> says whether a kernel computes n things:
 ask it first, and import a module that needs Numba only after it said yes (<code class="docutils literal notranslate"><span class="pre">tests/test_without_numba.py</span></code>).</p></li>
 <li><p>Read a YAML file with <code class="docutils literal notranslate"><span class="pre">_yaml.read_yaml(path,</span> <span class="pre">kind=...)</span></code> inside <code class="docutils literal notranslate"><span class="pre">yaml_lines.at_file</span></code>: it is checked against its schema there, so the reader needs no
 guards against wrong types. A new key gets its type in <code class="docutils literal notranslate"><span class="pre">schema.py</span></code>. <code class="docutils literal notranslate"><span class="pre">at_file</span></code> goes inside a cache of what is read, never around it.</p></li>

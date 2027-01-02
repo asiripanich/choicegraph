@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ce50b9fc17b744e13fca7ac9bbeaf058e02598e8">ce50b9f</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -468,7 +468,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">BlocksError</span><span class="p">,</span> <span class="n">DataError</span><span class="p">,</span> <span class="n">SpecError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..kernels</span><span class="w"> </span><span class="kn">import</span> <span class="n">worth</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..kernels</span><span class="w"> </span><span class="kn">import</span> <span class="n">when_to_use</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..machine</span><span class="w"> </span><span class="kn">import</span> <span class="n">cores</span> <span class="k">as</span> <span class="n">_cores</span><span class="p">,</span> <span class="n">interrupt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..machine.files</span><span class="w"> </span><span class="kn">import</span> <span class="n">discard</span><span class="p">,</span> <span class="n">scratch</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..machine.limits</span><span class="w"> </span><span class="kn">import</span> <span class="n">most_processes</span>
@@ -482,9 +482,9 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.parallel.block_plan</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">make_plan</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.project</span><span class="w"> </span><span class="kn">import</span> <span class="n">Project</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reporting</span><span class="w"> </span><span class="kn">import</span> <span class="n">failure</span><span class="p">,</span> <span class="n">runlog</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.board</span><span class="w"> </span><span class="kn">import</span> <span class="n">Board</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.colour</span><span class="w"> </span><span class="kn">import</span> <span class="n">mark</span><span class="p">,</span> <span class="n">show</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.progress</span><span class="w"> </span><span class="kn">import</span> <span class="n">FILE</span> <span class="k">as</span> <span class="n">EVENTS</span><span class="p">,</span> <span class="n">parse_heartbeat</span><span class="p">,</span> <span class="n">rows_to</span><span class="p">,</span> <span class="n">working</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.run_status</span><span class="w"> </span><span class="kn">import</span> <span class="n">Board</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.screen</span><span class="w"> </span><span class="kn">import</span> <span class="n">wanted</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.words</span><span class="w"> </span><span class="kn">import</span> <span class="n">note</span><span class="p">,</span> <span class="n">said</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reuse</span><span class="w"> </span><span class="kn">import</span> <span class="n">Taken</span><span class="p">,</span> <span class="n">take</span>
@@ -1461,8 +1461,8 @@
 <span class="w">    </span><span class="sd">"""Start compiling the kernels the cache lacks, in the background, while the run loads its data</span>
 <span class="sd">    (`--no-compile` skips it). None when the store cannot be built or looked at: then the kernels</span>
 <span class="sd">    compile when a step first needs them. None too without Numba, which is said."""</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">worth</span><span class="o">.</span><span class="n">NUMBA</span><span class="p">:</span>
-        <span class="n">show</span><span class="p">(</span><span class="n">note</span><span class="p">(</span><span class="sa">f</span><span class="s2">"kernels: </span><span class="si">{</span><span class="n">worth</span><span class="o">.</span><span class="n">WITHOUT</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">when_to_use</span><span class="o">.</span><span class="n">NUMBA</span><span class="p">:</span>
+        <span class="n">show</span><span class="p">(</span><span class="n">note</span><span class="p">(</span><span class="sa">f</span><span class="s2">"kernels: </span><span class="si">{</span><span class="n">when_to_use</span><span class="o">.</span><span class="n">WITHOUT</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.compile_kernels</span><span class="w"> </span><span class="kn">import</span> <span class="n">start</span>  <span class="c1"># here: it loads Numba, 0.2 s that the commands which run no model do without</span>
 

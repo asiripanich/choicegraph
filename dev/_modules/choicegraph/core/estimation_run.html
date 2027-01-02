@@ -3,12 +3,12 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
-        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/core/estimating.html">
+        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/core/estimation_run.html">
         <link rel="prefetch" href="../../../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>choicegraph.core.estimating - choicegraph dev</title>
+        <title>choicegraph.core.estimation_run - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ce50b9fc17b744e13fca7ac9bbeaf058e02598e8">ce50b9f</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -450,7 +450,7 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <h1>Source code for choicegraph.core.estimating</h1><div class="highlight"><pre>
+          <h1>Source code for choicegraph.core.estimation_run</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""`choicegraph.Estimation.estimate`: `choicegraph estimate` from Python, and what a fit found as tables (core.estimation)."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -467,7 +467,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpecError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..machine</span><span class="w"> </span><span class="kn">import</span> <span class="n">cores</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.estimation</span><span class="w"> </span><span class="kn">import</span> <span class="n">bundle</span><span class="p">,</span> <span class="n">estimate</span> <span class="k">as</span> <span class="n">fits</span><span class="p">,</span> <span class="n">estimation</span> <span class="k">as</span> <span class="n">bundles</span><span class="p">,</span> <span class="n">overview</span><span class="p">,</span> <span class="n">specifications</span><span class="p">,</span> <span class="n">writing</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.estimation</span><span class="w"> </span><span class="kn">import</span> <span class="n">bundle</span><span class="p">,</span> <span class="n">estimate</span> <span class="k">as</span> <span class="n">fits</span><span class="p">,</span> <span class="n">estimation_file</span> <span class="k">as</span> <span class="n">bundles</span><span class="p">,</span> <span class="n">overview</span><span class="p">,</span> <span class="n">specifications</span><span class="p">,</span> <span class="n">writing</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.exploring</span><span class="w"> </span><span class="kn">import</span> <span class="n">sense</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.launch</span><span class="w"> </span><span class="kn">import</span> <span class="n">NotRun</span><span class="p">,</span> <span class="n">say_local</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.project</span><span class="w"> </span><span class="kn">import</span> <span class="n">Project</span>

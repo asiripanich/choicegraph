@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ce50b9fc17b744e13fca7ac9bbeaf058e02598e8">ce50b9f</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -494,8 +494,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.decl</span><span class="w"> </span><span class="kn">import</span> <span class="n">HOUSEHOLDS</span><span class="p">,</span> <span class="n">Declarations</span><span class="p">,</span> <span class="n">EntityDecl</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">ALL</span><span class="p">,</span> <span class="n">Names</span><span class="p">,</span> <span class="n">stored</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..tables.stack</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_empty</span><span class="p">,</span> <span class="n">mixes</span><span class="p">,</span> <span class="n">sort_of</span><span class="p">,</span> <span class="n">stack_scan</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.block_rows</span><span class="w"> </span><span class="kn">import</span> <span class="n">overlap</span><span class="p">,</span> <span class="n">share_keys</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.catalog</span><span class="w"> </span><span class="kn">import</span> <span class="n">SkimCatalog</span><span class="p">,</span> <span class="n">SkimSource</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.share</span><span class="w"> </span><span class="kn">import</span> <span class="n">overlap</span><span class="p">,</span> <span class="n">share_keys</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.snapshot</span><span class="w"> </span><span class="kn">import</span> <span class="n">Snapshot</span>
 
 <span class="c1"># A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)</span>
@@ -1272,7 +1272,7 @@
 <span class="w">        </span><span class="sd">"""A saved world. slice=(rank, blocks): only that block's households and what belongs to them, and in the first</span>
 <span class="sd">        block what belongs to no household; the other tables whole. saves: the folders of the worlds that hold a share of</span>
 <span class="sd">        the households each, when there are several, to read in place of `folder`: those that hold some of the block's</span>
-<span class="sd">        (core.world.share), and without a slice every one. households: only the households with these keys and what</span>
+<span class="sd">        (core.world.block_rows), and without a slice every one. households: only the households with these keys and what</span>
 <span class="sd">        belongs to them (to look at one: core.diary). only: the tables</span>
 <span class="sd">        to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables</span>
 <span class="sd">        are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is</span>
