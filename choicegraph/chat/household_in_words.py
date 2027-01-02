@@ -1,7 +1,9 @@
-"""The simulated household that is open in Explain, in words for an AI chat, where the person shares it (--share-simulated).
+"""The simulated household that is open in Explain, in words for an AI chat, where project.yaml shares it
+(`ai_chat: {share_simulated: true}`, core.settings.ai_chat).
 
 It is the one on the screen and no other: the chat can't ask for a household by itself. A project that another one uses as its
-survey holds people who answered, so the switch is refused there (`survey_of`), and only --share-survey tells of those.
+survey holds people who answered, so nothing is told there whatever its project.yaml says (`shared`), and only
+--share-survey tells of those.
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..core.settings import validation
+from ..core.settings import ai_chat, validation
 from ..core.settings.project_decl import ProjectDecl
 from ..errors import ChoicegraphError, SpecError
 from ..ui.day import clock
@@ -97,6 +99,25 @@ def _why(c: Mapping, its: Mapping) -> list[str]:
         else "An option is drawn by its probability, so a less likely one can be chosen."
     )
     return [*out, *its["notes"]]
+
+
+def shared(project: Path) -> tuple[bool, str]:
+    """Whether the chat may be told of the household on the screen; and where project.yaml says so but it may not, why."""
+    if not ai_chat.shares_simulated(project):
+        return False, ""
+    try:
+        by = survey_of(project)
+    except (ChoicegraphError, OSError):  # a project that can't be read: whose households they are is not known
+        return (
+            False,
+            f"{ai_chat.KEY}: counts once the project can be read: choicegraph check says what is wrong.",
+        )
+    if by:
+        return False, (
+            f"{ai_chat.KEY}: does not count here: the households of this project are records of a survey, as {by} says, and not "
+            "simulated ones."
+        )
+    return True, ""
 
 
 def survey_of(project: Path) -> str:

@@ -18,6 +18,7 @@ from urllib.parse import parse_qsl, unquote
 
 from .. import ui
 from ..core.settings import scenarios, segments
+from ..core.settings.ai_chat import SHARED
 from ..errors import ChoicegraphError
 from . import about, app_pages, limits
 
@@ -63,8 +64,9 @@ def topics() -> tuple[dict, ...]:
     return tuple(json.loads(line) for line in lines if line.startswith("{"))
 
 
-def told(households: "Households", page: dict, home: str = "") -> str:
-    """page: as OpenTabs.front has it. home: the household on the screen in words, where the person shares it."""
+def told(households: "Households", page: dict, home: str = "", why_not: str = "") -> str:
+    """page: as OpenTabs.front has it. home: the household on the screen in words, where the person shares it; why_not: what keeps a
+    permission of project.yaml from counting."""
     at = page["at"]
     head, _, query = page["place"].partition("?")
     picks = _Picks(households, [unquote(part) for part in head.split("/")], dict(parse_qsl(query)))
@@ -78,8 +80,12 @@ def told(households: "Households", page: dict, home: str = "") -> str:
         out += ["", home]
     elif at == "explain":
         out.append(
-            "One household is open there, or a list of them. Which one, and what it did, is not shown, to protect privacy. Tell the "
-            "person: where the households are simulated and may be told of, they can connect this chat with --share-simulated."
+            "One household is open there, or a list of them. Which one, and what it did, is not shown, to protect privacy. "
+            + (
+                why_not
+                or "Tell the person: where the households are simulated and may be told of, they can write "
+                f"{SHARED} in project.yaml. That is theirs to decide: never write it for them unasked."
+            )
         )
     of_app = [t for t in topics() if not t["docs"].startswith("ai-chat")]
     if helps := [t for t in of_app if at in t["at"]] or [t for t in of_app if at.partition("/")[0] in t["at"]]:

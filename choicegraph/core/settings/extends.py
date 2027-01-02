@@ -43,7 +43,7 @@ from ..steps.package_files import step_names
 from ..tables import constants
 from ..world.catalog import take_scaling
 from ..world.inputs import changed
-from . import coefficient_rows, fetch, groups, local, scenario_specs, zone_map
+from . import ai_chat, coefficient_rows, fetch, groups, local, scenario_specs, zone_map
 from .options import FLAGS
 
 if TYPE_CHECKING:
@@ -52,6 +52,8 @@ if TYPE_CHECKING:
 KEY = "extends"
 INPUTS = "inputs"
 MERGED = ("options", fetch.KEY, zone_map.KEY)  # these merge by name; every other but inputs: and steps: replaces whole
+# what a project is called, and is, and who may read of its households, holds for no project that extends it
+ITS_OWN = ("name", "description", ai_chat.KEY)
 OWN = "project.yaml"  # how a project's own project.yaml is named in messages
 
 
@@ -136,8 +138,8 @@ def resolve(folder: str | Path) -> Resolved:
     rows: coefficient_rows.Rows = []
     for layer, raw in zip(reversed(layers), reversed(raws)):
         for key, value in raw.items():
-            if key == KEY or (key in ("name", "description") and layer is not layers[0]):
-                continue  # what a project is called, and is, is its own
+            if key == KEY or (key in ITS_OWN and layer is not layers[0]):
+                continue
             if key == coefficient_rows.KEY:
                 rows = coefficient_rows.combine(rows, value, layer)
                 origins.update({f"{key}.{'.'.join(at)}": layer.label for at in _changed(value)})

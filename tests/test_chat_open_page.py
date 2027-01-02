@@ -6,7 +6,9 @@ import dashboard_project
 import toll_city
 from choicegraph.chat import household_in_words
 from choicegraph.chat.chat import Chat
-from choicegraph.chat.connect import serve, setup
+from choicegraph.chat.connect import setup
+from choicegraph.core.settings.ai_chat import SHARED
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import ChoicegraphError, SpecError
 
 HOME = "explain/base/3"
@@ -45,7 +47,7 @@ def test_the_page_is_told_with_what_is_picked_on_it_and_what_can_be_done_there(m
 def test_a_page_of_one_household_or_a_group_by_zone_is_not_told_further(made):
     chat = on(Chat(made), HOME, "explain")
     told = chat.current_page()
-    assert "--share-simulated" in told and "Run: base" in told
+    assert f"{SHARED} in project.yaml" in told and "Run: base" in told
     assert "number 3" not in told and "Person" not in told
     with pytest.raises(SpecError, match="none is"):
         chat.current_page(choice=2)
@@ -58,7 +60,10 @@ def test_a_page_of_one_household_or_a_group_by_zone_is_not_told_further(made):
 
 
 def test_a_shared_household_is_told_with_why_a_choice_came_out_so(made):
-    chat = Chat(made, simulated=True)
+    chat = Chat(made)
+    shares = made / "project.yaml"
+    was = shares.read_text(encoding="utf-8")
+    shares.write_text(f"{was}\n{SHARED}\n", encoding="utf-8")
     key = chat.households.list_of("base", "", 0, "")["rows"][0]["id"]
     chosen = chat.households.household("base", key)["choices"]
     mode = next(n for n, c in enumerate(chosen, 1) if c["model"] == "tour_mode")
@@ -69,6 +74,11 @@ def test_a_shared_household_is_told_with_why_a_choice_came_out_so(made):
     with pytest.raises(SpecError, match="no number 999"):
         chat.current_page(choice=999)
     assert "no household on the screen" in on(chat, "explain/base/987654", "explain").current_page()
+    assert "current_page tells of it" in chat.about_project()
+    shares.write_text(was, encoding="utf-8")  # taken out while the chat is open: it counts at once
+    told = on(chat, f"explain/base/{key}", "explain").current_page()
+    assert "Person 1" not in told and "to protect privacy" in told
+    assert "No single household" in chat.about_project()
 
 
 def test_what_the_app_points_at_is_not_told_on_a_page_of_few(made):
@@ -101,7 +111,26 @@ def test_the_households_of_a_survey_are_not_shared_as_simulated_ones(tmp_path):
     (tmp_path / "survey/project.yaml").write_text("name: survey\nextends: ../plain\n")
     (plain / "estimations/modes").mkdir(parents=True)
     (plain / "estimations/modes/estimation.yaml").write_text("survey: ../../../survey\nmodels: {tour_mode: {}}\n")
-    with pytest.raises(SpecError, match="records of a survey, as estimations/modes says"):
-        serve(tmp_path / "survey", simulated=True)
+    with (plain / "project.yaml").open("a", encoding="utf-8") as project:
+        project.write(f"\n{SHARED}\n")
+    assert household_in_words.shared(plain) == (True, "")
+    assert household_in_words.shared(tmp_path / "survey") == (False, ""), "a project that extends it does not get it"
+    (tmp_path / "survey/project.yaml").write_text(f"name: survey\nextends: ../plain\n{SHARED}\n")
+    yes, why_not = household_in_words.shared(tmp_path / "survey")
+    assert not yes and "records of a survey, as estimations/modes says" in why_not
+    assert why_not in setup(tmp_path / "survey", why_not=why_not)
     said = setup(plain, simulated=True)
-    assert "--share-simulated" in said and "people who answered a survey" in said
+    assert f"{SHARED}" in said and "people who answered a survey" in said
+
+
+def test_an_ai_chat_can_not_share_the_households_by_a_scenario(tmp_path):
+    root = dashboard_project.make(tmp_path / "plain")
+    (root / "scenarios").mkdir(exist_ok=True)
+    (root / "scenarios/sly.yaml").write_text(f"{SHARED}\n")
+    with pytest.raises(SpecError, match="said in project.yaml alone"):
+        ProjectDecl.load(root, scenario="sly")
+    assert household_in_words.shared(root) == (False, "")
+    (root / "project.yaml").write_text(f"{(root / 'project.yaml').read_text()}\nai_chat: {{share_simulated: 'yes'}}\n")
+    with pytest.raises(SpecError, match="share_simulated"):
+        ProjectDecl.load(root)
+    assert not household_in_words.shared(root)[0]

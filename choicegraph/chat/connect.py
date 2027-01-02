@@ -12,9 +12,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from ..core.reporting.colour import mark, show
+from ..core.settings.ai_chat import SHARED
 from ..errors import SpecError
 from .chat import Chat
-from .household_in_words import survey_of
+from .household_in_words import shared as household_shared
 from .sharing import MOST
 
 NAME = "choicegraph"  # what the AI assistant calls the server
@@ -27,9 +28,7 @@ def called(name: str) -> str:
     return f"{NAME}-{name}" if name else NAME
 
 
-def serve(
-    project: str | Path, flow: str | None = None, name: str = "", share: Sequence[str] = (), simulated: bool = False
-) -> int:
+def serve(project: str | Path, flow: str | None = None, name: str = "", share: Sequence[str] = ()) -> int:
     """Answer an AI assistant until it closes the input; a person who starts the command in a terminal reads how to connect one."""
     try:
         from .server import build
@@ -40,18 +39,13 @@ def serve(
     if name and not _NAME.fullmatch(name):
         raise SpecError(f"--name {name}: up to 24 letters, digits, - and _, such as brisbane")
     root = Path(project).resolve()
-    if simulated and (by := survey_of(root)):
-        raise SpecError(
-            f"--share-simulated: the households of this project are records of a survey, as {by} says, and not simulated ones. "
-            "--share-survey, in the project that uses the survey, shares some of its records without ids or places"
-        )
-    chat = Chat(root, flow, shares=share, simulated=simulated)
+    chat = Chat(root, flow, shares=share)
     have = {s["name"]: s["path"] for s in chat.explore.surveys()} if share or sys.stdin.isatty() else {}
     if unknown := [s for s in share if s not in have]:
         raise SpecError(f"--share-survey {unknown[0]}: no such survey. There is: {', '.join(have) or 'none'}")
     if sys.stdin.isatty():
         shared = {s: why for s, path in have.items() if (why := chat.shares.why((root / path).resolve()))}
-        show(setup(root, flow, name, share, shared, simulated))
+        show(setup(root, flow, name, share, shared, *household_shared(root)))
     else:
         try:
             build(chat, name).run()
@@ -67,13 +61,14 @@ def setup(
     share: Sequence[str] = (),
     shared: Mapping[str, str] | None = None,
     simulated: bool = False,
+    why_not: str = "",
 ) -> str:
-    """How to connect an AI assistant: what a person sees who starts the command in a terminal."""
+    """How to connect an AI assistant: what a person sees who starts the command in a terminal. simulated, why_not: as
+    household_in_words.shared has them."""
     own = shutil.which("choicegraph", path=str(Path(sys.executable).parent))
     command = [own] if own else [sys.executable, "-m", "choicegraph"]
     argv = [*command, "mcp", str(root), *(["--name", name] if name else []), *(["--flow", flow] if flow else [])]
     argv += [word for survey in share for word in ("--share-survey", survey)]
-    argv += ["--share-simulated"] if simulated else []
     typed = subprocess.list2cmdline(argv) if sys.platform == "win32" else shlex.join(argv)
     entry = {"command": argv[0], "args": argv[1:]}
     records = []
@@ -88,10 +83,11 @@ def setup(
             "",
             mark("strong", "The AI may read the simulated household that you have open in Explain")
             + ": its people, trips, places and choices, when you ask about the page.",
-            "Use it only where the households are made up by a model. If they are people who answered a survey, leave "
-            "--share-simulated out.",
+            f"project.yaml says so ({SHARED}). If they are people who answered a survey, take that line out.",
         ]
-    if records:
+    elif why_not:
+        records += ["", why_not]
+    if shared or simulated:
         records.append(
             "They go to the company behind your AI assistant. A survey's agreement may forbid that: read it before you connect."
         )

@@ -260,6 +260,20 @@ PROJECT = obj(
             "description": "of a survey: the share of its households, such as 1/3, that estimate and calibrate don't see, "
             "and that validate reads alone",
         },
+        "ai_chat": described(
+            obj(
+                {
+                    "share_simulated": described(
+                        BOOL,
+                        "true lets the AI read the household that is open in Explain: its people, trips and choices. Only for "
+                        "households that a model made up, never for people who answered a survey",
+                        "Share simulated households",
+                    )
+                }
+            ),
+            "what an AI chat (choicegraph mcp) may be told beyond totals; a project that extends this one does not get it",
+            "AI chat",
+        ),
         "seed": described(
             INT,
             "where the random draws start: the same seed makes the same choices again, another one shows how much of a result is random variation",

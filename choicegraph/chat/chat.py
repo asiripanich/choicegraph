@@ -59,13 +59,11 @@ class Chat:
         flow: str | None = None,
         wait: float = WAIT,
         shares: Sequence[str] = (),
-        simulated: bool = False,
     ) -> None:
         self.workspace = Workspace(Path(project).resolve(), flow=flow)
         self.dashboard = Dashboard(self.workspace)
         self.households = Households(self.dashboard)
         self.roads = Roads(self.dashboard, self.households)
-        self.simulated = simulated  # the household that is open in Explain is shared, as the person said
         self.wait = wait
         self.app = app.Opened(self.workspace)
         self.gains = gains.Gains(self.dashboard, wait)
@@ -81,10 +79,11 @@ class Chat:
 
     # ---------------------------------------------------------------- reading
     def about_project(self) -> str:
+        yes, why_not = self._household_shared()
         shared = (
             "The person shares the simulated household that they have open in Explain: current_page tells of it"
-            if self.simulated
-            else "No single household, simulated or not, is told of"
+            if yes
+            else f"No single household, simulated or not, is told of. {why_not}".strip()
         )
         return "\n".join([about.project(self.workspace), "", *self.fits.listed(), "", shared])
 
@@ -385,7 +384,7 @@ class Chat:
         why, name = self.app.point(what, note)
         if why == "none":
             raise SpecError("the app is behind another window: ask the person to bring it to the front, then ask again")
-        if why in ("", "missing") and open_page.of_few(page, self.simulated):
+        if why in ("", "missing") and open_page.of_few(page, self._household_shared()[0]):
             return f"The app puts a ring around {what!r} if the page has it. Whether it does is not told, to protect privacy."
         if why:
             raise SpecError(
@@ -402,11 +401,13 @@ class Chat:
         page = self.app.front()
         if page is None:
             return open_page.NOTHING
-        opened = open_page.household(page) if self.simulated else None
+        opened = open_page.household(page)
+        yes, why_not = self._household_shared() if opened else (False, "")
+        opened = opened if yes else None
         if opened is None:
             if choice:
                 raise SpecError("choice is of a household that is open in Explain and that the person shares: none is")
-            return open_page.told(self.households, page)
+            return open_page.told(self.households, page, why_not=why_not)
         run, key, picked = opened
         run = run or self.households.newest
         try:
@@ -415,6 +416,10 @@ class Chat:
             return open_page.told(self.households, page, f"There is no household on the screen: {exc}")
         home_in_words = household_in_words.told(self.households, run, home, picked, choice)
         return open_page.told(self.households, page, home_in_words)
+
+    def _household_shared(self) -> tuple[bool, str]:
+        """Asked each time, so that a change of project.yaml counts at once."""
+        return household_in_words.shared(Path(self.workspace.root))
 
     # ---------------------------------------------------------------- how a run goes
     def _row(self, run: str) -> dict | None:

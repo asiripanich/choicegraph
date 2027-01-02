@@ -47,22 +47,27 @@ The chat says so when your project has no such page, and why.
 ## The household on your screen
 
 The chat is told that one household is open in [Explain](ui-results.md#explain), and **never which one or what it did**. Households that a model made up are often not
-confidential. Where yours may be told of, connect the chat with one more word:
+confidential. Where yours may be told of, say so in the project:
 
-```console
-$ choicegraph mcp myregion --share-simulated
+```yaml
+# project.yaml
+ai_chat:
+  share_simulated: true    # false when left out
 ```
 
-Then ask *"Why did this person walk to work?"* with the household on your screen.
+It counts at once, in every AI program that you connect. Then ask *"Why did this person walk to work?"* with the household on your screen.
 
-| | Without `--share-simulated` | With it |
+| | Without `share_simulated` | With it |
 | --- | --- | --- |
 | The household on your screen | that one is open | its people, trips, places and choices, with what each alternative was worth |
 | Every other household | nothing | nothing, until you open it |
 | Records of a survey | nothing | nothing: they have [a switch of their own](ai-chat-fit.md#records-of-a-survey) |
 
-**Is it a survey?** Leave the switch out where the households are people who answered one. choicegraph refuses it for a project that a calibration, an
-estimation or a validation uses as its survey. It can't know of any other.
+**Who can turn it on?** You, in `project.yaml`. The tools of the chat can't write that file, a scenario can't hold the switch, and a project that
+[extends](concepts/changing-a-project.md#extending-another-project) this one doesn't get it. An AI that may edit your files, such as a coding assistant, can read your runs without it too.
+
+**Is it a survey?** Leave the switch out where the households are people who answered one. It doesn't count in a project that a calibration, an
+estimation or a validation uses as its survey. choicegraph can't know of any other.
 
 ## What the AI sees of a page
 

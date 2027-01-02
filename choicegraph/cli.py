@@ -959,21 +959,13 @@ def add_mcp(commands: argparse._SubParsersAction) -> None:
         help="let the AI see records of this survey, not only its shares (give it once for each survey). They go to the company "
         "behind the AI assistant, which the survey's agreement may forbid",
     )
-    p.add_argument(
-        "--share-simulated",
-        action="store_true",
-        help="let the AI read the household that you have open in Explain: its people, trips and choices. Only for simulated "
-        "households, never for records of a survey",
-    )
     p.set_defaults(fn=cmd_mcp)
 
 
 def cmd_mcp(args) -> int:
     from .chat.connect import serve  # here: the other commands do without it
 
-    return serve(
-        args.project or ".", flow=args.flow, name=args.name, share=args.share_survey, simulated=args.share_simulated
-    )
+    return serve(args.project or ".", flow=args.flow, name=args.name, share=args.share_survey)
 
 
 def add_check(commands: argparse._SubParsersAction) -> None:
