@@ -5,8 +5,8 @@
     "says": "I write a scenario in which every fare is 0. It stands beside your model, which stays as it is. Then I run it.",
     "does": "runs",
     "ring": [
-      0.2514,
-      0.319,
+      0.4736,
+      0.3212,
       0.2125,
       0.0449
     ]
@@ -55,9 +55,9 @@
     "does": "waits",
     "ring": [
       0.1736,
-      0.2386,
+      0.2376,
       0.8167,
-      0.3897
+      0.3877
     ]
   }
 ]
