@@ -2,7 +2,7 @@
 // what the chat points at, moves the map, presses a button that only shows something else, or shows a note of it, when the person asks the chat to (ui/open_tabs.py). Nothing else leaves the page: what is typed here does not, only whether something is not saved yet.
 import { useEffect, useRef } from "./vendor/preact-htm.js";
 import { api, OTHERS, writes } from "./common.js";
-import { showNote } from "./chat-note.js";
+import { gumbelDoes, showNote } from "./chat-note.js";
 import { press } from "./chat-view.js";
 import { mapTo } from "./map-places.js";
 import { clearRings, pointAt } from "./chat-pointer.js";
@@ -28,7 +28,8 @@ export function useGuide(at, visit) {
       if (over) return;  // a page that closes may still be told that it is hidden
       front();
       try {
-        const { go } = await api("here", { ...state(), ...more });
+        const { go, does } = await api("here", { ...state(), ...more });
+        gumbelDoes(does);
         if (go) {
           const did = go.zoom ? await mapTo(go.zoom) : go.press ? await press(go.press) : null, rings = go.point ? await pointAt(go.point, go.note) : null;
           const missing = rings && !rings.some((r) => r.name), name = did ? did.name : rings ? JSON.stringify(rings) : "";
