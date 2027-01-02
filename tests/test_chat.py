@@ -625,10 +625,10 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
         "estimate",
         "stop_run",
         "open_app",
-        "point_at",
         "zoom_map",
         "switch_view",
         "household_in_app",
+        "point_at",
         "note_in_app",
     ]
     assert page.mime_type == "text/html;profile=mcp-app" and "ui/initialize" in page.text
