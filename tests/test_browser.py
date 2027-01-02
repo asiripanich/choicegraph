@@ -120,17 +120,29 @@ def folder_of(app) -> Path:
     return Patient(app.answers.workspace.root)
 
 
-def served(project: Path, page=None):
-    """The app of a project while a fixture is in use, as `choicegraph ui` serves it. In a folder without one: its first page.
-    page: of a test that serves an app itself. It is left before the app stops, as an open page says each second where it is."""
+def served(project: Path):
+    """The app of a project while a fixture is in use, as `choicegraph ui` serves it. In a folder without one: its first page."""
     project = Path(project)
     server = App(Workspace(project) if (project / "project.yaml").exists() else project, 0, token="t0ken")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server
-    if page is not None:
-        page.goto("about:blank")
     server.shutdown()
     server.server_close()
+
+
+@pytest.fixture
+def serve():
+    """Serves the app of a project that the test makes itself. Name it before the page, so that the page closes before the app stops:
+    an open page says each second where it is, and once more as it is left."""
+    apps = []
+
+    def start(project: Path) -> App:
+        apps.append(served(project))
+        return next(apps[-1])
+
+    yield start
+    for app in apps:
+        next(app, None)
 
 
 @pytest.fixture(scope="module")
@@ -5110,41 +5122,41 @@ def test_explain_brings_the_shapes_that_its_map_lacks(unshaped, page, tmp_path):
     page.locator(".hh-map").wait_for()  # with no reload
 
 
-def test_car_trips_go_along_the_roads_when_asked(lived, page, tmp_path, monkeypatch):
+def test_car_trips_go_along_the_roads_when_asked(lived, serve, page, tmp_path, monkeypatch):
     day_project.on_roads(monkeypatch)
-    for app in served(day_project.with_nodes(shutil.copytree(lived, tmp_path / "project")), page):
-        go(page, app, address("base", day_project.FAMILY))
-        layers, map_ = page.get_by_role("button", name="Map layers"), page.locator(".zm-items")
-        switch = page.get_by_role("checkbox", name="Car trips on roads")
-        straight = "as straight lines between zones"
+    app = serve(day_project.with_nodes(shutil.copytree(lived, tmp_path / "project")))
+    go(page, app, address("base", day_project.FAMILY))
+    layers, map_ = page.get_by_role("button", name="Map layers"), page.locator(".zm-items")
+    switch = page.get_by_role("checkbox", name="Car trips on roads")
+    straight = "as straight lines between zones"
+    layers.click()
+    assert not switch.is_checked() and "roads" not in map_.get_attribute("aria-label")
+    switch.click()
+    sees(page, "They follow the roads most used between their zones", ".zm-layers")
+    page.locator(".zm-items[aria-label*='car trips along the roads']").wait_for()
+    assert f"car trips along the roads, the others {straight}" in map_.get_attribute("aria-label")
+    go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7101"))  # kept: the switch stays on
+    sees(
+        page,
+        "70% of the drivers between the two zones took the way in colour, and others the grey ones",
+        ".hh-panel",
+    )
+    sees(page, "1% took ways that are not drawn", ".hh-panel")
+    go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7103"))
+    sees(page, "the roads that all drivers between the two zones took", ".hh-panel")
+    # a household with no car trip: the switch says so, and keeps what was picked
+    go(page, app, address("base", day_project.AT_HOME))
+    if not switch.is_visible():
         layers.click()
-        assert not switch.is_checked() and "roads" not in map_.get_attribute("aria-label")
-        switch.click()
-        sees(page, "They follow the roads most used between their zones", ".zm-layers")
-        page.locator(".zm-items[aria-label*='car trips along the roads']").wait_for()
-        assert f"car trips along the roads, the others {straight}" in map_.get_attribute("aria-label")
-        go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7101"))  # kept: the switch stays on
-        sees(
-            page,
-            "70% of the drivers between the two zones took the way in colour, and others the grey ones",
-            ".hh-panel",
-        )
-        sees(page, "1% took ways that are not drawn", ".hh-panel")
-        go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7103"))
-        sees(page, "the roads that all drivers between the two zones took", ".hh-panel")
-        # a household with no car trip: the switch says so, and keeps what was picked
-        go(page, app, address("base", day_project.AT_HOME))
-        if not switch.is_visible():
-            layers.click()
-        sees(page, "This household has no car trips", ".zm-layers")
-        assert switch.is_disabled() and switch.is_checked()
-        go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7103"))
-        sees(page, "the roads that all drivers between the two zones took", ".hh-panel")
-        if not switch.is_visible():
-            layers.click()
-        switch.uncheck()
-        page.locator(".zm-items:not([aria-label*='roads'])").wait_for()
-        assert "all drivers" not in words(page, ".hh-panel")
+    sees(page, "This household has no car trips", ".zm-layers")
+    assert switch.is_disabled() and switch.is_checked()
+    go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7103"))
+    sees(page, "the roads that all drivers between the two zones took", ".hh-panel")
+    if not switch.is_visible():
+        layers.click()
+    switch.uncheck()
+    page.locator(".zm-items:not([aria-label*='roads'])").wait_for()
+    assert "all drivers" not in words(page, ".hh-panel")
 
 
 def told(app, route: str, run: str = "base", **query: object) -> dict:
@@ -5473,15 +5485,14 @@ def test_zones_are_drawn_in_their_shapes_or_else_as_circles(days, shaped, page):
     assert page.get_by_role("heading", name="Why this and not South").count() == 0
 
 
-def test_the_map_of_results_stays_where_it_was_moved_as_other_zones_are_counted(city, page):
+def test_the_map_of_results_stays_where_it_was_moved_as_other_zones_are_counted(city, serve, page):
     page.emulate_media(reduced_motion="reduce")
     zones = dashboard_city.tours(city / "runs" / "base")["home_zone"].unique().sort()
     (city / "inputs").mkdir(exist_ok=True)
     shape(city, {zone: (i % 8, i // 8, i % 8 + 1, i // 8 + 1) for i, zone in enumerate(zones)})
     with (city / "project.yaml").open("a", encoding="utf-8") as project:
         project.write("map: {zones: inputs/zones.geojson}\n")
-    server = served(city, page)
-    go(page, next(server), "results?base=base&show=map&area=zones")
+    go(page, serve(city), "results?base=base&show=map&area=zones")
     card = page.get_by_role("article", name="Map")
     card.locator(".cmap-list li").first.wait_for()
     drawn = lambda: page.locator(".zm-ground").evaluate("(c) => c.toDataURL()")
@@ -5493,7 +5504,6 @@ def test_the_map_of_results_stays_where_it_was_moved_as_other_zones_are_counted(
     moved = drawn()
     page.get_by_role("button", name="Show it all").click()
     once(page, drawn, lambda now: now != moved)  # it was not showing all of it
-    next(server, None)
 
 
 def picture(colour: tuple[int, int, int], mark: tuple[int, int] | None = None) -> bytes:
@@ -6692,33 +6702,33 @@ def test_help_leaves_the_keyboard_in_its_box_that_is_used_as_it_opens(app, helpe
 
 
 @pytest.mark.parametrize("width", [402, 360])
-def test_the_header_has_two_rows_on_a_phone_with_a_long_name_and_with_problems(ran, tmp_path, page, width):
+def test_the_header_has_two_rows_on_a_phone_with_a_long_name_and_with_problems(ran, tmp_path, serve, page, width):
     root = shutil.copytree(ran, tmp_path / "brisbane-with-every-zone")
     spec = root / "packages/travel/models/tour_mode.yaml"
     was = spec.read_text(encoding="utf-8")
     page.set_viewport_size({"width": width, "height": 700})
-    for app in served(root, page):
-        for wrong in (False, True):
-            if wrong:
-                spec.write_text(was.replace("p.b_pass * transit_pass", "p.b_pass * transit_past"), encoding="utf-8")
-                page.goto("about:blank")
-            go(page, app, "project")
-            helps = page.locator(".top .help-open")
-            helps.wait_for()
-            count = page.locator(".top .nofit")
-            if wrong:
-                count.wait_for()
-            assert count.count() == wrong and not page.locator(".top .fits").is_visible()
-            at, name, top = (one.bounding_box() for one in (helps, page.locator(".proj"), page.locator(".top")))
-            assert at["y"] < name["y"] + name["height"] / 2 < at["y"] + at["height"]  # side by side
-            assert name["width"] > 40 and top["height"] < 90 and at["x"] + at["width"] <= width
-            near = "([x, y]) => document.elementFromPoint(x, y).className"
-            assert page.evaluate(near, [at["x"] + 10, at["y"] - 5]) == "help-open"  # for a finger that is a little off
-        count.click()
-        listed = page.get_by_role("region", name="Problems")
-        assert "transit_past" in listed.inner_text()
-        at = listed.bounding_box()
-        assert at["x"] >= 0 and at["x"] + at["width"] <= width
+    app = serve(root)
+    for wrong in (False, True):
+        if wrong:
+            spec.write_text(was.replace("p.b_pass * transit_pass", "p.b_pass * transit_past"), encoding="utf-8")
+            page.goto("about:blank")
+        go(page, app, "project")
+        helps = page.locator(".top .help-open")
+        helps.wait_for()
+        count = page.locator(".top .nofit")
+        if wrong:
+            count.wait_for()
+        assert count.count() == wrong and not page.locator(".top .fits").is_visible()
+        at, name, top = (one.bounding_box() for one in (helps, page.locator(".proj"), page.locator(".top")))
+        assert at["y"] < name["y"] + name["height"] / 2 < at["y"] + at["height"]  # side by side
+        assert name["width"] > 40 and top["height"] < 90 and at["x"] + at["width"] <= width
+        near = "([x, y]) => document.elementFromPoint(x, y).className"
+        assert page.evaluate(near, [at["x"] + 10, at["y"] - 5]) == "help-open"  # for a finger that is a little off
+    count.click()
+    listed = page.get_by_role("region", name="Problems")
+    assert "transit_past" in listed.inner_text()
+    at = listed.bounding_box()
+    assert at["x"] >= 0 and at["x"] + at["width"] <= width
 
 
 def test_help_leaves_the_header_in_two_rows_on_a_phone_and_a_question_mark_in_a_box(app, helped):
@@ -6736,27 +6746,27 @@ def test_help_leaves_the_header_in_two_rows_on_a_phone_and_a_question_mark_in_a_
     expect(page.get_by_label("Find in help")).to_have_value("?")
 
 
-def test_a_scenarios_shadow_pricing_method_is_picked_on_a_phone_too(page, tmp_path):
+def test_a_scenarios_shadow_pricing_method_is_picked_on_a_phone_too(serve, page, tmp_path):
     from playwright.sync_api import expect
 
     root = shadow_project.make(tmp_path / "p", "method: simulation, max_iterations: 4")
     (root / "scenarios").mkdir()
     scenario = root / "scenarios" / "other.yaml"
     scenario.write_text("description: another method\n", encoding="utf-8")
-    for app in served(root, page):
-        go(page, app, "scenarios")
-        page.get_by_role("button", name="Change something", exact=True).click()
-        page.get_by_role("button", name="Shadow pricing", exact=True).click()
-        page.get_by_role("button", name=re.compile("^workplace_location")).click()
-        box = page.get_by_label("workplace_location in other", exact=True)
-        for width in (1440, 402):
-            page.set_viewport_size({"width": width, "height": 800})
-            box.select_option(label="Expected demand")
-            expect(page.locator(".scn-pick > span").first).to_have_text("Expected demand ▾")
-            assert "method: expected" in scenario.read_text(encoding="utf-8")
-            box.select_option(value="")
-            expect(page.locator(".scn-pick > span").first).to_have_text("As the project ▾")
-            assert "shadow_pricing" not in scenario.read_text(encoding="utf-8")
+    app = serve(root)
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="Change something", exact=True).click()
+    page.get_by_role("button", name="Shadow pricing", exact=True).click()
+    page.get_by_role("button", name=re.compile("^workplace_location")).click()
+    box = page.get_by_label("workplace_location in other", exact=True)
+    for width in (1440, 402):
+        page.set_viewport_size({"width": width, "height": 800})
         box.select_option(label="Expected demand")
-        page.get_by_role("button", name="Show changes").click()  # a long name takes a line, and crushes nothing
-        assert page.locator(".chl > .new").first.bounding_box()["width"] > 40
+        expect(page.locator(".scn-pick > span").first).to_have_text("Expected demand ▾")
+        assert "method: expected" in scenario.read_text(encoding="utf-8")
+        box.select_option(value="")
+        expect(page.locator(".scn-pick > span").first).to_have_text("As the project ▾")
+        assert "shadow_pricing" not in scenario.read_text(encoding="utf-8")
+    box.select_option(label="Expected demand")
+    page.get_by_role("button", name="Show changes").click()  # a long name takes a line, and crushes nothing
+    assert page.locator(".chl > .new").first.bounding_box()["width"] > 40
