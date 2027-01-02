@@ -53,3 +53,19 @@ def test_a_private_link_is_found_in_the_description_and_in_a_commit_and_is_not_r
 def test_ordinary_text_passes(tmp_path, body):
     done = check(tmp_path, body=body)
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_cover_that_shows_as_raw_text_fails_and_the_html_form_passes(tmp_path):
+    jpg, mp4 = "https://example.org/a.jpg", "https://example.org/a.mp4"
+    raw = [
+        f"`[[Title, 0:40]({jpg})]({mp4})`",
+        f"| `` [![Title]({jpg})]({mp4})<br>Ti `` tle |",
+        f'`[<img src="{jpg}">]({mp4})`',
+    ]
+    for body in raw:
+        done = check(tmp_path, body=body)
+        assert done.returncode == 1 and '<a href="VIDEO.mp4"><img' in done.stdout, body + done.stderr
+        assert "example.org" not in done.stdout and "Take it out" not in done.stdout
+    fine = f'<a href="{mp4}"><img src="{jpg}" width="640"></a>\n[![Title]({jpg})]({mp4})\nNever write `[![...](COVER.jpg)](VIDEO)`.'
+    done = check(tmp_path, body=fine)
+    assert done.returncode == 0, done.stdout + done.stderr

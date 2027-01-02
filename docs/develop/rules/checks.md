@@ -13,7 +13,7 @@ self-hosted one, because a PR from a fork runs them. The kernel cache comes from
 
 `main` can require three checks, which every pull request has: `tests passed` and `browser passed` (the last job of each workflow, green too when only documentation changed) and `sphinx build`. `rerun.yml` asks again for a Mac that GitHub did not give; it never runs a failed test again.
 
-`pr-text.yml` fails a pull request whose title, description or commit messages hold a private link or path (`scripts/check_pr_text.py` has the list), and runs again when the description is edited.
+`pr-text.yml` fails a pull request whose title, description or commit messages hold a private link or path (`scripts/check_pr_text.py` has the list), and runs again when the description is edited. Its job `no private links` also fails a description whose video cover shows as raw text: write a cover in HTML, `<a href="VIDEO"><img src="COVER" alt="..." width="640"></a>`, never in Markdown.
 
 `browser.yml` clicks through `choicegraph ui` in real browsers (`tests/test_browser.py`, marker `browser`): change a label or a screen of the app and run it with `--browser chrome`.
 
