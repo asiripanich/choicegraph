@@ -39,7 +39,7 @@ import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE; #scenarios (scenarios-screen.js), #scenarios/find/NAME (find.js), a new search with no name; #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate; #run/validate;
+// #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE, #project/log/WORDS to find; #scenarios (scenarios-screen.js), #scenarios/find/NAME (find.js), a new search with no name; #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate; #run/validate;
 // #validation, which sets up what the base run is compared with;
 // #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #estimation/NAME/SPECIFICATION/STEP/FILE, its terms (estimate-terms.js); #results?... (compare-state.js), #against and #against/MODEL (compare-activitysim.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
@@ -58,7 +58,7 @@ function placeFromHash() {
   } catch (e) { parts = [""]; }  // cut short
   const [head, run, part, n, choice] = parts;
   if (head === "models") return { screen: "models", id: null, file: null, tab: "" };
-  if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? part && run === "tables" ? `${run}/${part}` : run : PAGES[0][0], file: run === "files" ? parts.slice(2).join("/") : "" };
+  if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? part && run === "tables" ? `${run}/${part}` : run : PAGES[0][0], file: run === "files" || run === "log" ? parts.slice(2).join("/") : "" };
   if (head === "scenarios") return { screen: "scenarios", finds: run === "find", name: part || "" };
   if (head === "run" && run === "calibrate") return { screen: "run", calibrates: true, calibration: part || "", picked: n || "", of };
   if (head === "run" && run === "estimate") return { screen: "run", calibrates: false, estimates: true, calibration: "", picked: part || "", of };

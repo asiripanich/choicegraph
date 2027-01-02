@@ -5,10 +5,10 @@ import { GoBack, LogRows, useGoBack } from "./go-back.js";
 
 const STEP = 200;  // entries that are asked for at once
 
-export function ChangeLog({ reads, post }) {
+export function ChangeLog({ finds = "", reads, post }) {
   const [page, setPage] = useState(null);
   const [error, setError] = useState(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(finds);
   const [who, setWho] = useState("");
   const [most, setMost] = useState(STEP);
   const [times, setTimes] = useState(0);

@@ -28,6 +28,7 @@ from . import (
     before_fitting,
     calibrate_and_estimate,
     change_by_part,
+    change_log_in_words,
     household_in_words,
     maps,
     network,
@@ -101,6 +102,9 @@ class Chat:
             else f"No single household, simulated or not, is told of. {why_not}".strip()
         )
         return "\n".join([project_summary.project(self.workspace), "", *self.fits.listed(), "", shared])
+
+    def change_log(self, about: str = "", days: int = 0) -> str:
+        return change_log_in_words.told(self.workspace, about, days)
 
     def coefficients(self, model: str) -> str:
         said = project_summary.coefficients(self.workspace, model)
