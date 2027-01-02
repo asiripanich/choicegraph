@@ -10,8 +10,6 @@ from choicegraph.core.saved import runs
 from choicegraph.ui.run_queue import Runner
 from choicegraph.ui.work_line import WorkLine, span
 
-NOW = datetime.now(timezone.utc)
-
 
 def put(root: Path, name: str, ago: float, marker: str = "run.json", **said: object) -> None:
     """A run that began so many seconds ago; one without a status goes on, in this process."""
@@ -19,7 +17,7 @@ def put(root: Path, name: str, ago: float, marker: str = "run.json", **said: obj
     folder.mkdir(parents=True, exist_ok=True)
     meta = {
         "name": name,
-        "started": (NOW - timedelta(seconds=ago)).isoformat(),
+        "started": (datetime.now(timezone.utc) - timedelta(seconds=ago)).isoformat(),
         "flow": "default",
         "options": {"sample": 300},
     }
