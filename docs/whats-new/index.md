@@ -11,7 +11,6 @@ and a chat, compare runs from Python, car trips on the roads, traffic lights in 
 
 | Release | In one line |
 | --- | --- |
-| [**0.9**](0.9.md), not released yet | Keep some survey homes aside, and check the base model against homes it never saw. |
 | [**0.8**](0.8.md), 2 January 2027 | Validate your base model, and calibrate or estimate from Python and an AI chat. Compare runs from Python, see car trips on the roads, and give turns a wait. Brisbane has traffic lights. |
 | [**0.7**](0.7.md), 1 January 2027 | A scenario runs only what it changes, and large runs carry on from checkpoints. Commands time your project, tune it and free its disk. [In your browser](../in-your-browser.md), an example with traffic on its roads, and Brisbane with all its zones. |
 | [**0.6**](0.6.md), 30 December 2026 | A change can be for one group of people, one number of a coefficient or one model alone. Compare several ways to write a model, and calibrate to counted traffic. In the Brisbane example a parent really drives the child to school, and the day counts in half hours. Seven examples in your browser. A dark look and quiet maps in the app, and your roads and lines on a map in an AI chat. |
@@ -43,7 +42,6 @@ Watch what it is for in 90 seconds, then follow the [quickstart](../quickstart.m
 ```{toctree}
 :hidden:
 
-0.9 <0.9>
 0.8 <0.8>
 0.7 <0.7>
 0.6 <0.6>

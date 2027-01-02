@@ -36,7 +36,7 @@ extensions = [
 
 source_suffix = {".md": "markdown"}
 root_doc = "index"
-exclude_patterns = ["_build", "_generated", "bay_area_output"]  # the last is included in a page
+exclude_patterns = ["_build", "_generated", "bay_area_output", "whats-new/next-*"]  # the last two are parts of a page
 
 myst_enable_extensions = ["colon_fence", "deflist", "fieldlist", "dollarmath", "amsmath"]
 myst_heading_anchors = 4
@@ -107,9 +107,25 @@ import _videos
 
 _showcase.build(DOCS, ROOT)
 
+sys.path.insert(0, str(ROOT / "scripts"))
+import changes  # what is not released yet, one file per pull request
+
+_UNRELEASED = ("whats-new/index", "whats-new/next", "whats-new/changelog")
+if not changes.feature_files():
+    exclude_patterns.append("whats-new/next.md")
+
+
+def _unreleased(app, docname, source):
+    if docname in _UNRELEASED:
+        source[0] = changes.into_docs(docname, source[0])
+
 
 def setup(app):
     """Called by Sphinx: how code is coloured, the videos of "What's new", and the SVG pictures of a page put into the page, where its colours reach them."""
     _highlight.setup(app)
     _videos.setup(app)
+    app.connect("source-read", _unreleased)
+    app.connect(
+        "env-get-outdated", lambda app, env, added, changed, removed: [d for d in _UNRELEASED if d in env.found_docs]
+    )
     app.connect("doctree-resolved", _svg.inline)

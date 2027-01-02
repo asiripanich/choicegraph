@@ -2,16 +2,7 @@
 
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
-
-## Unreleased
-
-### Validation
-
-- **Keep some survey homes aside.** `keep_aside: 1/3` in a survey's `project.yaml` leaves a third of its homes out of `estimate` and `calibrate`, and `validate` reads those alone, with how far the rest of the survey is from them ([Keep some survey homes aside](docs/validation.md#keep-some-survey-homes-aside)).
-
-### The app
-
-- **A time of day that a model sets itself reads as a word.** Where level of service is read, MD is now **Midday** with a clock, grey as it is the same for everyone, and shows the same while you edit it. After it, the box offers the other times of day, not × + − /.
+What is on the main branch and not released yet is in [changes/](https://github.com/asiripanich/choicegraph/tree/main/changes), one file for each pull request.
 
 ## 0.8.0 (2027-01-02)
 

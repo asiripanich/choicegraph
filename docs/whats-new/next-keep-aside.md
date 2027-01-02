@@ -1,8 +1,3 @@
-# What's new in 0.9
-
-Version 0.9 is not released yet: all of this is on the main branch, and the [roadmap](../roadmap.md) says what else comes with it. [Every change](changelog.md) says which results can
-differ.
-
 ## Check your model against homes it never saw
 
 With one survey there is often nothing left to check a model against. Keep some of its homes aside: estimate and calibrate
