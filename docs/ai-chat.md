@@ -219,7 +219,7 @@ The chat is quick for a question. [The app](ui.md) shows what the chat never get
 - **It opens on what you talk about**: a run beside the one it is read against, a model at its coefficients, the scenarios, or [any other page](ai-chat-guide.md#pages-it-can-open).
 - **One app per project.** If `choicegraph ui` already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI assistant.
 - **Leave it open beside the chat**, and the AI is [your guide in it](ai-chat-guide.md). It is told which page you have open, and can take you to another.
-- **The AI can't press or type anything in the app.** An [edit that it proposes](ai-chat-edit.md) waits there for you.
+- **The AI can move what the app shows**, such as [a map to a place](ai-chat-guide.md#what-it-can-move-for-you). Whatever changes the project, you press.
 
 ### Straight to a map
 
@@ -261,7 +261,7 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 
 ## What it can't do
 
-- **It never changes your project by itself.** Every change, a coefficient's too, goes into a new file of `scenarios/`. An edit of a utility waits in the app [until you save it](ai-chat-edit.md). It can add a group of people to `segments.yaml`, which changes no result by itself.
+- **It never changes your project by itself.** Every change, a coefficient's too, goes into a new file of `scenarios/`. An edit of a utility [waits for you](ai-chat-edit.md). It can add a group of people to `segments.yaml`, which changes no result by itself.
 - **It never overwrites or deletes** a scenario or a finished run, and it stops only the runs that it started.
 - **It can't open the app on another computer.**
 - **It can't accept [a calibration or an estimation](ai-chat-fit.md).**

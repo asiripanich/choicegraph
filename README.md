@@ -183,6 +183,8 @@ Starters for ActivitySim's MTC and SANDAG examples ship with the package
 
 With AI, one person can now build what once needed a funded team, and fast models are within everyone's reach. The harder question is what the platform should be.
 
+I'm also deeply interested in how to design a UI for AI and humans to work together. You can connect Claude, or any AI assistant that supports MCP, to choicegraph and work in it together. Ask it to show you where to change something, explain a result, zoom to an area on a map, and so on.
+
 Matching ActivitySim's results is one of its goals, but it is not meant for production models. My plan runs to version 1.0, which I hope will be complete. I have no plan yet to maintain it after that. 🤷‍♂️
 
 **Written with AI.** Much of the code and documentation was written with Claude, an AI model, and

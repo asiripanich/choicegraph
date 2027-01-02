@@ -10,7 +10,7 @@
 <text x="614" y="166" fill="#6420d8" font-weight="600">You click and type</text>
 <text x="236" y="84">asks</text><text x="236" y="174">the page,</text><text x="236" y="192">its Help</text>
 <text x="475" y="84">go, point</text><text x="475" y="174">which page</text><text x="475" y="192">is open</text>
-<text x="360" y="226" fill="#5d5f6b">The AI can't press, type or see the screen</text></g>
+<text x="360" y="226" fill="#5d5f6b">The AI can't change the project or see the screen</text></g>
 <g stroke="#5d5f6b" stroke-width="1.5" fill="none">
 <path d="M200 98 L272 98m-7 -5l7 5-7 5M272 152 L200 152m7 -5l-7 5 7 5M430 98 L520 98m-7 -5l7 5-7 5M520 152 L430 152m7 -5l-7 5 7 5"/></g>
 </svg>
