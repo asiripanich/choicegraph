@@ -189,14 +189,16 @@ def test_what_the_project_said_nothing_of_shows_the_starters_value(tmp_path):
     said = """extends: activitysim/mtc
 seed: 7
 steps:
-  workplace_location: {with: {sample: 50}}
+  workplace_location: {shadow_pricing: null}
   write_trip_matrices: null
 coefficients:
   tour_mode_choice: {"coef_ivt[work]": -0.02}
 """
     (project / "project.yaml").write_text(said)
+    (project / "constants.yaml").write_text("costPerMile: 21\n")
     change = {c["name"]: (c["of"], c["was"], c["now"]) for c in ask(answers)["rows"][0]["changes"]}
     assert change["Random seed"] == ("Choice simulation", "0", "7")
-    assert change["sample"] == ("workplace_location", None, "50")
+    assert change["costPerMile"] == ("Constants and options", "18.29", "21")
+    assert change["shadow_pricing"] == ("workplace_location", None, "none")
     assert change["coef_ivt[work]"] == ("tour_mode_choice", "-0.0134", "-0.02")
     assert change["the step"] == ("write_trip_matrices", None, "taken out")

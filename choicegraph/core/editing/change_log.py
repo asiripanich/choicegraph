@@ -38,7 +38,7 @@ import subprocess
 import threading
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import ExitStack, contextmanager, suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -53,7 +53,7 @@ from ..packages.extensions import package_roots
 from ..settings import calibration, extends, local, scenarios
 from ..settings.fitted_values import ESTIMATE_MARK
 from ..world.skim_catalog import INPUTS_OPTION, SKIMS_OPTION
-from .file_changes import changes_between
+from .file_changes import Difference, changes_between
 from .files import plain, read, settings_files
 
 FOLDER = "history"
@@ -332,7 +332,7 @@ class ChangeLog:
         if alone and not 0 < len(found) <= NEW_FILE:
             return [whole]
         out = []
-        for c in found:
+        for c in (one for d in found for one in _each(d)):
             of, name = path.stem if path.parent.name == "models" else path.with_suffix("").as_posix(), c.name
             if c.kind == "entry" and c.at[0] == "coefficients" and len(c.at) > 2:  # of project.yaml and of a scenario
                 of, name = f"{of}/{c.at[1]}" if of != "project" else c.at[1], ".".join(c.at[2:])
@@ -448,6 +448,19 @@ def _stands_in_for(root: Path, rel: Path) -> str | None:
             if path.is_file() and not path.resolve().is_relative_to(root):
                 return plain(read(path))
     return None
+
+
+def _each(c: Difference) -> list[Difference]:
+    """A model whose values were all given, or taken out, between { and } is as many changes as it has values."""
+    if c.kind != "entry" or len(c.at) != 2 or c.at[0] != "coefficients" or None not in (c.was, c.now):
+        return [c]
+    held = load_yaml(c.now or c.was or "")
+    if not isinstance(held, dict) or not held:
+        return [c]
+    return [
+        replace(c, at=(*c.at, str(k)), was=None if c.was is None else str(v), now=None if c.now is None else str(v))
+        for k, v in held.items()
+    ]
 
 
 def _stamp(path: Path) -> tuple:

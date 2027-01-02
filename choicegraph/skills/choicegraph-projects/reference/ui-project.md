@@ -18,6 +18,7 @@ on each page of the tab, in [the app](ui.md).
 | | [Disk space](#disk-space) | what the runs take, and deleting some of it |
 | **AI assistant** | [Connect to AI](#connect-to-ai) | the setup of an AI assistant, and what it may read |
 | **Files** | [Settings files](#settings-files) | the files themselves |
+| | [Change log](#change-log) | who changed what, and going back |
 
 **Coming from ActivitySim:** the tab stands for `settings.yaml`, the `CONSTANTS:` of each model's YAML, and options such as `chunk_size`.
 
@@ -204,3 +205,24 @@ Your inputs, models and runs are files in one folder. Click the folder beside th
 **Settings files** has the same button with the path beside it. It opens the project that you are in and nothing else. In a narrow window only **Settings files** has it.
 
 Where the app runs on another computer, it can't open a window on yours, so it shows the path and **Copy path**.
+
+## Change log
+
+**Every change of a setting, a model or a scenario is one line: when, who, the value before and after.** The log begins by itself.
+
+![The page Change log: a line for each change with its time, who made it, the value before crossed out and the value after. Under it the app asks whether to go back to before 21 January, and lists the three values that would change](https://cg.amarin.dev/stable/_images/ui-project-log.png)
+
+Type a part of a name to find every change of one setting or model. **By hand** is a change made outside the app.
+
+### Go back
+
+Press **Go back** beside a line. The app lists what would change, and asks:
+
+| Button | What goes back |
+| --- | --- |
+| **Only costPerMile, to 18.29** | that one change. What was changed since stays |
+| **The whole project** | every setting, to what it was just before that line |
+
+**Nothing is lost.** Going back is one more line, so you can come back the same way. Inputs and runs stay. Where one change can't go back alone, the app says why.
+
+The log is the folder `history/` of your project. In Git, it holds the changes of everyone: [The change log](https://cg.amarin.dev/stable/concepts/change-log.html).

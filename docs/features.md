@@ -39,7 +39,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Change a constant or a setting | ✕ edit the files | ✕ edit the files | ✅ Project, Models | ✕ in a scenario only |
 | Copy a step's files to edit them | ✕ edit the files | ✅ `copy` | ✅ the first edit does it | ✕ it never changes the project |
 | Reorder the run, or add a step | ✕ edit the files | ✕ edit the files | ✅ Models › Arrange, Add a step | ✕ it never changes the project |
-| See who changed what, and when | ○ | ○ | ○ | ○ |
+| See who changed what, and when, and go back | ○ | ○ | ✅ Project › Change log | ○ |
 | Write your own step | ✅ `StepContext`, `World`, `Snapshot`, `Project.attach` | ✕ it is Python code | ✕ it is Python code | ✕ it is Python code |
 | Write a new kind of model | ✅ `cg.extend`, `Kind`, `ExtensionStep`, `never`, `ChoiceResult` | ✕ it is Python code | ✕ it is Python code | ✕ it is Python code |
 | Compute a spec in your own code | ✅ `parse_spec`, `ChoiceModel`, `compile_model`, `CompiledModel`, `BoundModel`, `Evaluator`, `RandomStreams`, `ShadowPrices` | ✕ for your own code | ✕ for your own code | ✕ for your own code |

@@ -24,7 +24,7 @@ from ..core.packages.run_order import label_in
 from ..core.settings import coefficient_rows
 from .change_history import GROUPS, _page_of
 from .settings import GONE, kind_of, schema_at, value_at
-from .settings_changed import group_of, said, said_of_none
+from .settings_changed import group_of, parents, said, said_of_none
 
 if TYPE_CHECKING:
     from .project_view import Workspace
@@ -158,6 +158,7 @@ class Words:
                         first = self._of_step(path[1], (*path[2:], *more))
                         was, now = (first if side is None else side for side in (was, now))
                         none = ["not set", "not set"]
+                        was, now = ("none" if side == "null" else side for side in (was, now))
             else:
                 group = group_of(rel, path)
                 page = _page_of(group)
@@ -176,7 +177,10 @@ class Words:
         if self._loaded is None:
             return side
         try:
-            return said(self._loaded, kind, path, GONE if side is None else load_yaml(side))
+            value = load_yaml(side) if side is not None else GONE
+            if value is GONE and kind == "constants":
+                value = value_at(parents(self._loaded), path)
+            return said(self._loaded, kind, path, value)
         except Exception:  # a log can hold what this version does not know
             return side
 

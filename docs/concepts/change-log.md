@@ -16,9 +16,11 @@ Somebody changed the seed in the app, and this line was added:
 | --- | --- |
 | `at` | the time, in UTC |
 | `by` | the name that is set in Git (`git config user.name`), else the computer's user |
-| `how` | `app`, `by hand`, `calibration accepted`, `estimation accepted`, `AI chat`, and so on |
+| `how` | `app`, `by hand`, `calibration accepted`, `estimation accepted`, `AI chat`, `went back`, and so on |
 | `changes` | what changed, by name. A long entry names the first 50, and `more` counts the others |
 | `files` | the lines that differ, comments and all |
+
+To see it and to go back, open [Project › Change log](../ui-project.md#change-log) in the app.
 
 ## What is in it
 

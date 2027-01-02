@@ -6808,3 +6808,29 @@ def test_a_scenarios_shadow_pricing_method_is_picked_on_a_phone_too(serve, page,
     box.select_option(label="Expected demand")
     page.get_by_role("button", name="Show changes").click()  # a long name takes a line, and crushes nothing
     assert page.locator(".chl > .new").first.bounding_box()["width"] > 40
+
+
+def test_the_change_log_shows_who_changed_what_and_goes_back(page, app, city):
+    go(page, app, "project/simulation")
+    page.get_by_role("textbox", name="Random seed").fill("7")
+    page.keyboard.press("Enter")
+    sees(page, "1 number changed")
+    page.get_by_role("button", name="Change log").click()
+    row = page.locator(".lentry", has_text="Random seed")
+    assert [row.locator(".old").inner_text(), row.locator(".new").inner_text()] == ["42", "7"]
+    sees(page, "The log begins")
+    page.get_by_role("searchbox", name="Find a setting").fill("fuel")
+    sees(page, "No change fits that.")
+    page.get_by_role("searchbox", name="Find a setting").fill("seed")
+    row.get_by_text("Go back…").click()
+    question = page.get_by_role("alertdialog", name="Go back")
+    question.get_by_role("button", name="Cancel").click()
+    page.wait_for_function("document.activeElement.textContent === 'Go back…'")  # the keyboard is where it was
+    page.get_by_text("Go back…").first.click()
+    question.get_by_role("button", name="Only Random seed, to 42").click()
+    sees(page, "Random seed is 42 again.")
+    assert "seed: 42" in (city / "project.yaml").read_text(encoding="utf-8")
+    sees(page, "went back on the change of")
+    page.get_by_role("status").get_by_role("button", name="Undo").click()
+    sees(page, "You are back where you were.")
+    assert "seed: 7" in (city / "project.yaml").read_text(encoding="utf-8")
