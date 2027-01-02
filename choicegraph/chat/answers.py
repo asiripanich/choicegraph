@@ -420,8 +420,7 @@ class Chat:
             )
         if why:
             raise SpecError("the app did not say that its map moved: ask the person what they see")
-        back = "" if name == "all" else " Show it all, a button on the map, goes back."
-        return f"The map shows {WHOLE_MAP.get(name, name)} now.{back}"
+        return f"The map shows {WHOLE_MAP.get(name, name)} now."
 
     def switch_view(self, button: str) -> str:
         """Press a button of the open page that only changes what is shown."""
@@ -446,18 +445,18 @@ class Chat:
                 f"the page that is open has no tab or view called {button!r}. Names are as the page writes them, and current_page tells of "
                 "the page. open_app goes to another one"
             )
-        return f"The app has pressed {name or button!r}. It changed what is shown and nothing else."
+        return f"Done: pressed {name or button!r}."
 
     def best_shown(self, drawn: bool) -> str:
         """Where the person sees numbers best: for the AI, with each answer that could be drawn. drawn: the chat draws it itself."""
-        if drawn:
-            return "WHERE TO SHOW: the chat shows it already. Do not open the same in the app, unless they ask."
         page = self.app.front()
         if page and page["shown"]:
             return (
-                "WHERE TO SHOW: the app is open. One number or a few: say them here. More, or a chart, a table or a map: open_app at that page, "
-                "and a summary of two sentences here."
+                "WHERE TO SHOW: the person looks at the app, not at this chat. Say the answer in one or two sentences. More than a few "
+                "numbers, a chart or a map: open_app at that page first."
             )
+        if drawn:
+            return "WHERE TO SHOW: the chat shows it already. Do not open the same in the app, unless they ask."
         return "WHERE TO SHOW: here, as no page of the app is open. Offer to open it there, and do so when they ask."
 
     def household_in_app(self, random: bool = False, choice: str = "") -> str:

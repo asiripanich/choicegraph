@@ -49,13 +49,14 @@ to another one, moves its map, and points at the button that you need. Whatever 
 
 ## Where the answer is
 
-| The answer is | You find it |
-| --- | --- |
-| short, or a few numbers | in the chat |
-| a map, a long table or a chart that the app has | in the app, with a line or two in the chat |
-| any of these, and no page of the app is open | in the chat |
+**Talk, and keep your eyes on the app.** With voice in your AI assistant it is like a call: you ask, it moves the app and says what you see.
 
-Say *"here"* or *"in the app"* to have it the other way.
+| | In the chat, or spoken | In the app |
+| --- | --- | --- |
+| A page of the app is open | the answer, in a sentence or two | what you need to see: the map, the table, the chart |
+| No page is open | everything | nothing, until you ask for it |
+
+Say *"in the chat"* or *"in the app"* to have it the other way.
 
 ## Its answer inside the app
 

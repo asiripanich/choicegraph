@@ -185,8 +185,9 @@ def test_a_button_that_shows_is_pressed_and_one_that_changes_the_project_is_not(
 
 def test_an_answer_says_where_it_is_best_shown(made):
     chat = on(Chat(made), "results?base=base", "results")
-    assert "the app is open" in chat.best_shown(False) and "the chat shows it already" in chat.best_shown(True)
+    assert all("looks at the app, not at this chat" in chat.best_shown(drawn) for drawn in (True, False))
     chat.app.front = lambda: None
+    assert "the chat shows it already" in chat.best_shown(True)
     assert "no page of the app is open" in chat.best_shown(False)
 
 
