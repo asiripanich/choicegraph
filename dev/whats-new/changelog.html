@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7f3489f2a40cb41f7b768d9f910e7fbed2800206">7f3489f</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -468,6 +468,12 @@ can change between releases, and no compatibility shims are kept.
 What is on the main branch and not released yet is in <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/changes">changes/</a>, one file for each pull request.</p>
 <section id="not-released-yet">
 <h2>Not released yet<a class="headerlink" href="#not-released-yet" title="Link to this heading">¶</a></h2>
+<section id="activitysim">
+<h3>ActivitySim<a class="headerlink" href="#activitysim" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>The functions that an imported spec asks for are named in full.</strong> Under <code class="docutils literal notranslate"><span class="pre">python:</span></code>, a spec writes <code class="docutils literal notranslate"><span class="pre">time_window_overlaps.household_overlaps</span></code> and <code class="docutils literal notranslate"><span class="pre">ride_hail_waits.ride_hail_draws</span></code>, which were <code class="docutils literal notranslate"><span class="pre">windows.</span></code> and <code class="docutils literal notranslate"><span class="pre">waits.</span></code>. A project that was made with an earlier version needs the new names in its specs, or a new import (<a class="reference internal" href="../extensions/activitysim/tours.html"><span class="std std-doc">Tours</span></a>).</p></li>
+</ul>
+</section>
 <section id="the-app">
 <h3>The app<a class="headerlink" href="#the-app" title="Link to this heading">¶</a></h3>
 <ul class="simple">
@@ -2579,6 +2585,7 @@ the steps depend on each other and what an edit made stale.</p></li>
             <ul>
 <li><a class="reference internal" href="#">Changelog</a><ul>
 <li><a class="reference internal" href="#not-released-yet">Not released yet</a><ul>
+<li><a class="reference internal" href="#activitysim">ActivitySim</a></li>
 <li><a class="reference internal" href="#the-app">The app</a></li>
 <li><a class="reference internal" href="#validation">Validation</a></li>
 </ul>

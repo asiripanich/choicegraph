@@ -77,7 +77,7 @@ After [the build of Brisbane](brisbane-reproduce.md), these lines make the table
 them with the survey and with the calibrated model:
 
 ```console
-$ uv run --extra aequilibrae --with access-parser==0.0.6 python examples/brisbane/tasha/days.py
+$ uv run --extra aequilibrae --with access-parser==0.0.6 python examples/brisbane/tasha/survey_days.py
 $ uv run choicegraph run examples/brisbane/tasha --name base --sample 100000
 $ uv run choicegraph run examples/brisbane/calibrated --name models --flow models
 $ uv run --extra aequilibrae python examples/brisbane/tasha/compare.py

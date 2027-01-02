@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7f3489f2a40cb41f7b768d9f910e7fbed2800206">7f3489f</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -623,7 +623,7 @@ as <code class="docutils literal notranslate"><span class="pre">households.point
 ActivitySim's hh_time_window_overlap gives it, from a prepare function the extension
 supplies:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">prepare</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">python</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">windows.household_overlaps</span>
+<span class="w">  </span><span class="nt">python</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">time_window_overlaps.household_overlaps</span>
 <span class="w">  </span><span class="nt">adds</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">time_window_overlap_adult</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">time_window_overlap_child</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">time_window_overlap_adult_child</span><span class="p p-Indicator">]</span>
 </pre></div>
 </div>
@@ -635,7 +635,7 @@ counts (<code class="docutils literal notranslate"><span class="pre">cdap_home_f
 Over 4 seeds on the full MTC sample, the choice shares were within noise of ActivitySim
 1.6.0 (largest gap 1.5 se, on 1_Eat).</p>
 <p><code class="docutils literal notranslate"><span class="pre">activitysim.joint_tour_composition</span></code> then picks each joint tour's party: adults,
-children or mixed (<code class="docutils literal notranslate"><span class="pre">tours.composition</span></code>). Its spec names <code class="docutils literal notranslate"><span class="pre">windows.tour_overlaps</span></code>, the
+children or mixed (<code class="docutils literal notranslate"><span class="pre">tours.composition</span></code>). Its spec names <code class="docutils literal notranslate"><span class="pre">time_window_overlaps.tour_overlaps</span></code>, the
 same overlaps for the household of the tour's person. ActivitySim's spec compares
 <code class="docutils literal notranslate"><span class="pre">tour_type</span></code> with <code class="docutils literal notranslate"><span class="pre">'eat'</span></code> and <code class="docutils literal notranslate"><span class="pre">'disc'</span></code>, which never match its purposes (<code class="docutils literal notranslate"><span class="pre">eatout</span></code>,
 <code class="docutils literal notranslate"><span class="pre">othdiscr</span></code>); the MTC spec keeps those terms as written, so it runs as ActivitySim does.
@@ -660,7 +660,7 @@ choices matched ActivitySim's create_joint_tours row for row.</p>
 Each member of the household of the tour's person is a candidate (adults only or children
 only rule the others out), as a <code class="docutils literal notranslate"><span class="pre">joint_tour_participants</span></code> row keyed <code class="docutils literal notranslate"><span class="pre">tour_id</span> <span class="pre">*</span> <span class="pre">100</span> <span class="pre">+</span> <span class="pre">PNUM</span></code>,
 linked to its tour and person. The project's spec has unit <code class="docutils literal notranslate"><span class="pre">joint_tour_participants</span></code> and names
-<code class="docutils literal notranslate"><span class="pre">windows.participant_overlaps</span></code>, each candidate's longest overlap with the rest of their
+<code class="docutils literal notranslate"><span class="pre">time_window_overlaps.participant_overlaps</span></code>, each candidate's longest overlap with the rest of their
 household by kind. A tour's draw stands once its party fits: two or more people, and for
 a mixed tour at least one adult and one child. The other tours draw again, from the same
 probabilities, up to <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code> times.</p>
@@ -691,7 +691,7 @@ Over 4 seeds the mean start was 12.3 here and 12.4 in ActivitySim and the mean d
 <code class="docutils literal notranslate"><span class="pre">nmtf_alts</span></code> (ActivitySim's alternatives file, loaded as a table), with every coefficient
 indexed by <code class="docutils literal notranslate"><span class="pre">chooser.ptype</span></code> in place of ActivitySim's eight segment files, and the step's
 <code class="docutils literal notranslate"><span class="pre">extend:</span></code> adds ActivitySim's extra escort and other tours. <code class="docutils literal notranslate"><span class="pre">max_window</span></code> comes from
-<code class="docutils literal notranslate"><span class="pre">windows.person_windows</span></code>: the person's longest run of free hours, counting the joint
+<code class="docutils literal notranslate"><span class="pre">time_window_overlaps.person_windows</span></code>: the person's longest run of free hours, counting the joint
 tours they go on. Over 4 seeds the share of choosers with a non-mandatory tour was 48.3%
 here and 47.6% in ActivitySim (about 2 se), and tours per chooser 0.669 and 0.658; the
 spec, coefficients, chooser columns and windows match ActivitySim's, so the <a class="reference internal" href="coverage.html"><span class="std std-doc">40-seed

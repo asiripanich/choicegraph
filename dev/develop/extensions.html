@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7f3489f2a40cb41f7b768d9f910e7fbed2800206">7f3489f</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -713,9 +713,9 @@ road assignment. It runs as a Python step:</p>
         <span class="s2">"(and, with transit:, the transit skims on those roads)"</span><span class="p">,</span>
         <span class="n">skims</span><span class="o">=</span><span class="n">_given_trips</span><span class="p">,</span>
         <span class="n">libraries</span><span class="o">=</span><span class="n">AEQUILIBRAE</span><span class="p">,</span>
-        <span class="n">follows</span><span class="o">=</span><span class="p">(</span><span class="s2">"links"</span><span class="p">,</span> <span class="n">start</span><span class="o">.</span><span class="n">PATHS</span><span class="p">),</span>
-        <span class="n">follow</span><span class="o">=</span><span class="n">follow</span><span class="o">.</span><span class="n">on_a_road</span><span class="p">,</span>
-        <span class="n">ways</span><span class="o">=</span><span class="n">ways</span><span class="o">.</span><span class="n">Ways</span><span class="p">,</span>
+        <span class="n">follows</span><span class="o">=</span><span class="p">(</span><span class="s2">"links"</span><span class="p">,</span> <span class="n">warm_start</span><span class="o">.</span><span class="n">PATHS</span><span class="p">),</span>
+        <span class="n">follow</span><span class="o">=</span><span class="n">trips_on_a_road</span><span class="o">.</span><span class="n">on_a_road</span><span class="p">,</span>
+        <span class="n">ways</span><span class="o">=</span><span class="n">driver_routes</span><span class="o">.</span><span class="n">Ways</span><span class="p">,</span>
         <span class="n">volumes</span><span class="o">=</span><span class="s2">"links.parquet"</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="s2">"free_flow"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
@@ -727,7 +727,7 @@ road assignment. It runs as a Python step:</p>
         <span class="n">libraries</span><span class="o">=</span><span class="n">AEQUILIBRAE</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="s2">"road_users"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
-        <span class="n">users</span><span class="o">.</span><span class="n">road_users</span><span class="p">,</span>
+        <span class="n">volumes_by_user</span><span class="o">.</span><span class="n">road_users</span><span class="p">,</span>
         <span class="n">_users_settings</span><span class="p">,</span>
         <span class="n">_reads</span><span class="p">,</span>
         <span class="k">lambda</span> <span class="n">opts</span><span class="p">:</span> <span class="p">[],</span>
@@ -743,7 +743,7 @@ road assignment. It runs as a Python step:</p>
         <span class="s2">"assign the transit trips to the lines and write each line's boardings and riders"</span><span class="p">,</span>
         <span class="n">libraries</span><span class="o">=</span><span class="n">AEQUILIBRAE</span><span class="p">,</span>
         <span class="n">follows</span><span class="o">=</span><span class="p">(</span><span class="s2">"transit_segments"</span><span class="p">,</span> <span class="s2">"transit.parquet"</span><span class="p">),</span>
-        <span class="n">follow</span><span class="o">=</span><span class="n">follow</span><span class="o">.</span><span class="n">on_lines</span><span class="p">,</span>
+        <span class="n">follow</span><span class="o">=</span><span class="n">trips_on_a_road</span><span class="o">.</span><span class="n">on_lines</span><span class="p">,</span>
     <span class="p">),</span>
 <span class="p">}</span>
 </pre></div>
@@ -762,7 +762,7 @@ road assignment. It runs as a Python step:</p>
 spec and tells <code class="docutils literal notranslate"><span class="pre">check</span></code> and the graph what it reads. Its <code class="docutils literal notranslate"><span class="pre">load(path,</span> <span class="pre">folders)</span></code> gets the folders of the spec's package,
 nearest first: find each file the spec names with <code class="docutils literal notranslate"><span class="pre">named_file(path,</span> <span class="pre">name,</span> <span class="pre">folders)</span></code>, so that a project can hold its own
 copy of one of them. The activitysim extension's <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">activitysim.joint</span></code> is the
-example, in <code class="docutils literal notranslate"><span class="pre">choicegraph/extensions/activitysim/joint.py</span></code>.</p>
+example, in <code class="docutils literal notranslate"><span class="pre">choicegraph/extensions/activitysim/joint_choice.py</span></code>.</p>
 </section>
 <section id="a-package-inside-an-extension">
 <h2>A package inside an extension<a class="headerlink" href="#a-package-inside-an-extension" title="Link to this heading">¶</a></h2>

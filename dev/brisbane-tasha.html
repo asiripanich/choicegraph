@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7f3489f2a40cb41f7b768d9f910e7fbed2800206">7f3489f</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -629,7 +629,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <h3>Beside the survey<a class="headerlink" href="#beside-the-survey" title="Link to this heading">¶</a></h3>
 <p>After <a class="reference internal" href="brisbane-reproduce.html"><span class="std std-doc">the build of Brisbane</span></a>, these lines make the tables that the planner draws from, run 100,000 households in about a minute, and compare
 them with the survey and with the calibrated model:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> <span class="na">--with</span> access-parser==0.0.6 python examples/brisbane/tasha/days.py
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> <span class="na">--with</span> access-parser==0.0.6 python examples/brisbane/tasha/survey_days.py
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/brisbane/tasha <span class="na">--name</span> base <span class="na">--sample</span> <span class="m">100000</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/brisbane/calibrated <span class="na">--name</span> models <span class="na">--flow</span> models
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> python examples/brisbane/tasha/compare.py

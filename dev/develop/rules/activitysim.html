@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7f3489f2a40cb41f7b768d9f910e7fbed2800206">7f3489f</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -467,7 +467,7 @@
 <section id="importing-and-porting">
 <h2>Importing and porting<a class="headerlink" href="#importing-and-porting" title="Link to this heading">¶</a></h2>
 <p>Importing ActivitySim configs: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span> <span class="pre">CONFIGS_DIR</span> <span class="pre">OUT_DIR</span></code> (<code class="docutils literal notranslate"><span class="pre">extensions/activitysim/importer/</span></code>: <code class="docutils literal notranslate"><span class="pre">spec.py</span></code> converts one spec, <code class="docutils literal notranslate"><span class="pre">model.py</span></code> one model, <code class="docutils literal notranslate"><span class="pre">project.py</span></code> a whole folder, <code class="docutils literal notranslate"><span class="pre">annotate.py</span></code> annotate and preprocessor CSVs,
-<code class="docutils literal notranslate"><span class="pre">tables.py</span></code> knows which columns each table has, <code class="docutils literal notranslate"><span class="pre">folder.py</span></code> holds the models' files until all are known and writes them once, <code class="docutils literal notranslate"><span class="pre">ties.py</span></code> says which cells are one ActivitySim coefficient and which it holds fixed (<code class="docutils literal notranslate"><span class="pre">&lt;model&gt;.parameters.yaml</span></code>),
+<code class="docutils literal notranslate"><span class="pre">tables.py</span></code> knows which columns each table has, <code class="docutils literal notranslate"><span class="pre">models_folder.py</span></code> holds the models' files until all are known and writes them once, <code class="docutils literal notranslate"><span class="pre">shared_coefficients.py</span></code> says which cells are one ActivitySim coefficient and which it holds fixed (<code class="docutils literal notranslate"><span class="pre">&lt;model&gt;.parameters.yaml</span></code>),
 <code class="docutils literal notranslate"><span class="pre">wiring.yaml</span></code> holds what ActivitySim's names and configs don't say). Porting one ActivitySim model: <code class="docutils literal notranslate"><span class="pre">benchmarks/activitysim/scripts/asim_spec.py</span></code> turns a spec
 CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
 column per alternative), and
