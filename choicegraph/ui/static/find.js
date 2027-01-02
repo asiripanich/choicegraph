@@ -159,7 +159,7 @@ function Form({ start, form, setForm, go, reads }) {
       <label class="fnd-again"><input type="checkbox" checked=${form.again} onChange=${(e) => put({ again: e.target.checked })} /> Make runs again that are there already</label>` : null}
     ${wrong && ask ? html`<div class="fit bad" role="alert">${minus(wrong)}</div>` : null}${error ? html`<div class="fit bad" role="alert">${error}</div>` : null}
     <div class="run-tools"><button class="btn strong" disabled=${off} onClick=${press}>Start the search</button></div>
-    ${would && ask && !wrong ? html`<div class="r-cmd">${plural(FIRST, "run")} at the same time, then one by one, ${would.runs} at most. The same from a shell: ${would.commands.map((c) => html`<code>${c}</code>`)}</div>` : null}</section>`;
+    ${would && ask && !wrong ? html`<p class="r-saves">${plural(FIRST, "run")} at the same time, then one by one, ${would.runs} at most.</p>` : null}</section>`;
 }
 const VALUES = { count: "How many", share: "Share", sum: "Sum", mean: "Average", min: "Least", max: "Most" };
 

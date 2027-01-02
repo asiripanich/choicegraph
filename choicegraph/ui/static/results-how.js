@@ -100,7 +100,7 @@ function One({ name, v, open, toRun, seeTimes, carryOn }) {
   const m = v.meta, finished = m.status === "finished" || m.outcome === "finished", going = m.status === "running";
   return html`
     ${finished ? html`<section class="ccard"><h2>Since this run</h2><${Stale} v=${v} open=${open} again=${carryOn(name)} />
-      <p class="mut sm rfrom">From <span class="mono">choicegraph status</span>: the specs, coefficients, code, constants and settings each step ran with. The inputs and skims are not checked.</p></section>`
+      <p class="mut sm rfrom">This looks at the specs, coefficients, code, constants and settings that each step ran with. The inputs and skims are not checked.</p></section>`
       : going ? html`<p class="mut">This run is still going: what its people chose is here once it has finished. <button class="link" onClick=${toRun}>Follow it on the Run screen</button></p>`
       : html`<p class="mut">This run did not finish, so there are no choices to show. Below is how far it got.</p>`}
     <section class="ccard"><div class="rhead"><h2>Time per step</h2>${v.steps.length ? html`<${Times} run=${name} see=${seeTimes} />` : null}</div>

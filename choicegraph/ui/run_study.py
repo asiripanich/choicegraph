@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from ..core.saved import study_runs
 from ..errors import ChoicegraphError
+from .without_commands import in_app
 
 if TYPE_CHECKING:
     from .project_view import Workspace
@@ -36,7 +37,7 @@ def ahead(ws: "Workspace", name: str) -> dict:
             "notes": plan.notes(),
         }
     except (ChoicegraphError, OSError) as exc:
-        return {"name": name, "error": str(exc)}
+        return {"name": name, "error": in_app(str(exc))}
 
 
 def goes(folder: Path, going: bool) -> dict:

@@ -52,6 +52,7 @@ from ..machine import cores
 from ..machine.memory import parse_memory
 from .continue_run import kept_places
 from .settings import text_of
+from .without_commands import in_app
 
 BASE = "base"  # the project as it is
 COLD = ":cold"  # of `start`: afresh, as the project's own run did
@@ -518,6 +519,6 @@ def _described(read, decl: ProjectDecl, name: str) -> dict:
     try:
         found = read(decl.chain, name)
     except (ChoicegraphError, OSError) as exc:
-        return {"says": "", "wrong": str(exc)}
+        return {"says": "", "wrong": in_app(str(exc))}
     more = {"runs": found.runs} if isinstance(found, studies.Study) else {"below": bool(found.below)}
     return {"says": found.description or "", "wrong": "", **more}

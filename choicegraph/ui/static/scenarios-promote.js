@@ -68,8 +68,7 @@ export function MakeProject({ c, sheet, asked, post, done, close }) {
     ${studies.length ? html`<p class="mut sm">The runs of the study ${few(studies)} are of the project as it is now, so it runs all of them again.</p>` : null}
     ${observed.length ? html`<p class="mut sm">${first(and(observed).join(""))} ${observed.length > 1 ? "compare" : "compares"} the project with what was observed. From then on ${observed.length > 1 ? "they" : "it"} would compare ${mono(c.name)} with that.</p>` : null}
     ${wrong ? html`<p class="ask-wrong" role="alert">${why(wrong)}</p>` : null}
-    <div class="ask-go"><button class="btn strong" onClick=${go}>Make it the project</button><button class="btn" onClick=${close}>Cancel</button>${going ? html`<span class="mut" role="status">Working…</span>` : null}
-      <code class="ask-cmd" title="The same from a shell">choicegraph promote ${c.name} --keep-as ${name || UNNAMED}${others === "follow" && its.length ? " --others follow" : ""}</code></div><//>`;
+    <div class="ask-go"><button class="btn strong" onClick=${go}>Make it the project</button><button class="btn" onClick=${close}>Cancel</button>${going ? html`<span class="mut" role="status">Working…</span>` : null}</div><//>`;
 }
 
 // Where it can't be: why. what: made the project, or the like

@@ -1,7 +1,7 @@
 // Validating, on the Run screen: where the comparison of the base run stands, the one thing to press now, and the measures
 // with their limits. `choicegraph validate` compares (run_validation.py), and validation.js sets the data up.
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
-import { api, coded, plural } from "./common.js";
+import { api, plural } from "./common.js";
 import { Next, Where } from "./next-steps.js";
 import { Comparing, useValidating } from "./run-validation.js";
 
@@ -28,7 +28,7 @@ export function ValidatePanel({ reads, setUp, runBase, results }) {
       <ul class="va-list">${measures.map((m) => html`<li key=${m.name}><b>${m.said}</b><span class="mut sm">${m.limit}</span>
         ${m.chip ? html`<span class="chip">${m.chip}: shown, not counted</span>` : null}</li>`)}</ul>
       <p><button class="btn" onClick=${setUp}>Change the data</button></p>` : null}
-    <p class="mut">${coded("Runs `choicegraph validate`, the same as from a shell.")}${state.file ? html` The data are in <span class="mono">${state.file}</span>.` : null}</p>
+    ${state.file ? html`<p class="mut">The data are in <span class="mono">${state.file}</span>.</p>` : null}
   </div>`;
 }
 

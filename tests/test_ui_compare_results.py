@@ -91,7 +91,7 @@ def test_the_view_has_the_boards_numbers_and_plain_words(app, city):
     status, view = ask(app, "", base="base", runs="dearer", filters=POOR)
     assert status == 200
     own = Board(city).view("base", ["dearer"], POOR)
-    assert view["levels"] == own["levels"] and view["command"] is None and own["command"] is None
+    assert view["levels"] == own["levels"]
     for mine, its in zip(view["panels"], own["panels"], strict=True):
         assert [r["values"] for r in mine["alternatives"]] == [r["values"] for r in its["alternatives"]]
         assert all(r["said"] for r in mine["alternatives"])
@@ -374,7 +374,7 @@ def test_a_segment_is_shown_before_it_is_written(app, segments_file):
     assert ask(app, "/segment", {**what, "seen": plan["seen"]})[0] == 200
     assert segments_file.read_text() == "poor:\n  description: poorer households\n  households: income < 60000\n"
     view = ask(app, "", base="base", runs="dearer", filters=POOR)[1]
-    assert view["segment"] == "poor" and view["command"] == "choicegraph compare dearer --base base --segment poor"
+    assert view["segment"] == "poor"
 
 
 def test_a_segment_gets_another_name_and_is_taken_out_with_no_file_opened(app, segments_file):

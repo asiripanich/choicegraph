@@ -17,7 +17,6 @@
                           table's rows is among the heads then
     heads, panels         the tables of one number, and the others: `_what` here, and their rows in core.compare_results.rows
     left_out              model or summary -> why it has no panel
-    command               the command that prints the same; None when the filters have no name yet
     tabs                  each panel -> `could` and `map` -> why the base can't show what its choosers could choose, or the panel on a
                           map, and `shadow` -> why none of the runs can show its shadow pricing; "" where it may
     network               each run beside another -> roads and transit, those that both have -> the distance driven and the boardings
@@ -66,7 +65,6 @@ from ..saved.compare_two_runs import (
     told_differently,
     types_in_all,
 )
-from ..saved.default_base_run import nearest
 from ..saved.results import Results
 from ..saved.study_ranges import FEW as FEW_DRAWS
 from ..settings import extends, segments
@@ -336,7 +334,6 @@ class Board:
             "heads": heads,
             "panels": panels_,
             "left_out": left_out,
-            "command": _command(beside, asked, named),
         }
         return View(said, first, ours, beside, without, warned, shown, rows)
 
@@ -1251,36 +1248,6 @@ def _levels(
             }
         )
     return out
-
-
-def _command(beside: Mapping[str, Beside], asked: Mapping[str, str], segment: str | None) -> str | None:
-    """The command that prints the same, a line for each run that others stand beside; one line without --base where each stands beside
-    the run that the command itself would pick."""
-    if not beside or (asked and segment is None):
-        return None
-
-    def line(names: Sequence[str], base: str | None) -> str:
-        flags = [f"--segment {segment}"] if asked else []
-        if not asked and len(names) == 1 and beside[names[0]].run.kind != STUDY:
-            flags.append("--models")  # which several runs, a segment and a study have by themselves
-        flags += ["--anyway"] if any(beside[n].anyway for n in names) else []
-        return " ".join([f"choicegraph compare {','.join(names)}", *([f"--base {base}"] if base else []), *flags])
-
-    of: dict[str, list[str]] = {}
-    for name, b in beside.items():
-        of.setdefault(b.base.name, []).append(name)
-    if len(of) > 1 and all(_usual(b) for b in beside.values()):
-        return line(list(beside), None)
-    return "\n".join(line(names, base) for base, names in of.items())
-
-
-def _usual(b: Beside) -> bool:
-    """Whether a run stands beside the one that `choicegraph compare` compares it with when nobody says which."""
-    try:
-        found = nearest(b.run.folder)
-    except WRONG:
-        return False
-    return found is not None and found == b.base.folder.resolve()
 
 
 # --------------------------------------------------------------------------- small things

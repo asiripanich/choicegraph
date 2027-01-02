@@ -31,11 +31,11 @@ let asked = 0;  // the questions so far, which goes on when the screen is left a
 
 // summary(name): the page of a summary, "" for a new one.
 // visit(address, replace): opens an address of the page; replace: in place of the one that is open. openStep(id): a step on the Models
-// screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; seeTimes(run): the times of a run there; carryOn(run): the form there, to run only what changed since a run;
+// screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; runThese(things): the form there, with these ticked; toScenarios(): the Scenarios screen; seeTimes(run): the times of a run there; carryOn(run): the form there, to run only what changed since a run;
 // against(): the page that holds the project against an ActivitySim run, null where there is none
 // validation(): the page that sets up what the base run is compared with
 // edits: {post}, for the settings that are changed here
-export function ResultsScreen({ hash, visit, signature, validation, summary, openStep, calibrate, accepted, toRun, seeTimes, carryOn, against, edits }) {
+export function ResultsScreen({ hash, visit, signature, validation, summary, openStep, calibrate, accepted, toRun, runThese, toScenarios, seeTimes, carryOn, against, edits }) {
   const state = readHash(hash);
   const shown = useRef([]);  // the runs that are asked for
   const { runs, saved, active, error: unlisted, look: readAgain } = useSavedRuns(shown);
@@ -259,7 +259,7 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
           ${look === "how" ? null : html`<${Since} names=${ticked} views=${views} see=${() => go({ look: "how" })} />`}</div>` : null}
       ${state.none ? html`<section class="ccard cstate"><h2>No run is ticked</h2><p class="mut">Tick a run in the list to see its results, or several to compare them.</p></section>`
         : gone.includes(state.base) ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another in the list.</p></section>`
-        : ready || there ? null : runs.length ? html`<${NoBase} />` : noRuns}
+        : ready || there ? null : runs.length ? html`<${NoBase} runThese=${runThese} />` : noRuns}
       ${look === "how" && there ? html`<${HowItRan} names=${ticked} studies=${ticked.filter(isStudy)} views=${views} size=${(n) => (folder(n) || {}).mb} slot=${(n) => n === state.base ? -1 : state.places.indexOf(n)} open=${openStep} toRun=${toRun} seeTimes=${seeTimes} carryOn=${(n) => (folder(n) || {}).places ? () => carryOn(n) : null} />` : null}
       ${look === "roads" ? html`<${OnRoads} base=${baseOf(onRoads)} first=${state.base} others=${networked} run=${onRoads} asks=${state} found=${roads} go=${go} slot=${(n) => state.places.indexOf(n)} anyway=${state.anyway.includes(onRoads)} />` : null}
       ${look === "validation" ? html`<${Validation} key=${single} found=${compared.found} maps=${state.maps} measure=${state.measure} go=${go} at=${(name) => visit(writeHash({ ...state, measure: name }), true)} again=${() => { compared.again(); readAgain(); }} />` : null}
@@ -274,7 +274,7 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
       ${shadow && there ? html`<${Found} names=${read} views=${views} open=${openStep} />` : null}
       ${look === "chose" && ready && view && (banded && banded.cut || state.bands[state.open]) ? html`<${Bands} key=${state.open} unit=${banded && banded.bins ? banded.bins.unit : ""} now=${state.bands[state.open] || null} set=${setBands} />` : null}
       ${look === "chose" && fresh && !banded && state.bands[state.open] && view.left_out[state.open] ? html`<section class="ccard cstate"><h2 class="mono">${state.open}</h2><p>These bands can't be worked out: ${view.left_out[state.open]}.</p></section>` : null}
-      ${(look === "chose" || gains && !state.on) && (fresh || wait) ? html`<${Same} state=${state} more=${gains ? ` --benefits${state.by ? ` --by ${state.by}` : ""}` : ""} view=${told} fresh=${fresh} segment=${segment} columns=${columns} here=${here} own=${own} some=${some} question=${key} wrong=${wrong.length > 0} askSave=${() => setSaving(true)} />` : null}
+      ${look === "chose" && (fresh || wait) ? html`<${Save} state=${state} view=${told} fresh=${fresh} segment=${segment} columns=${columns} here=${here} own=${own} some=${some} question=${key} wrong=${wrong.length > 0} askSave=${() => setSaving(true)} />` : null}
       ${numbers && !gains && !could && view.other_households.says ? html`<p class=${`mut chomes${fresh ? "" : " cdim"}`}>${named(sentence(view.other_households.says, columnNames), columnNames)}</p>` : null}
       ${failed && counts ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, names)}</p>
         <div class="row-gap">${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}<button class="btn" onClick=${() => { setError(null); setAgain((n) => n + 1); }}>Try again</button></div></section>` : null}
@@ -285,7 +285,7 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
         : gains ? html`<${Gains} base=${baseOf(worth)} runs=${others} run=${worth} asks=${state} found=${gained} go=${go} some=${some} clear=${clear} />`
         : parts ? html`<${WhatDidWhat} base=${state.base} runs=${scenarios} run=${apartRun} asks=${state} found=${did} going=${going} ended=${row && !going ? row : null} took=${took(apartRun)} go=${go} some=${some} clear=${clear} toRun=${toRun} askSave=${some && !view.segment ? () => setSaving(true) : null}
             start=${split} name=${nameParts} />` : html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
-        <${Numbers} view=${view} ask=${{ base: state.base, own, runs: here, filters: state.filters, anyway: state.anyway, bands: state.bands, made }} groups=${groups} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} summary=${summary} />
+        <${Numbers} view=${view} ask=${{ base: state.base, own, runs: here, filters: state.filters, anyway: state.anyway, bands: state.bands, made }} groups=${groups} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} summary=${summary} runThese=${runThese} toScenarios=${toScenarios} />
         ${columns.length && !state.open ? html`<${Beside} key=${state.base} baseOf=${baseOf} made=${made} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}
         ${state.open ? null : html`<${Written} names=${ticked.filter((n) => !isStudy(n))} views=${views} filtered=${some} />`}</div>`}
     </main>
@@ -304,23 +304,15 @@ function Title({ state, names, segment, own, runs, base, children }) {
   </header>`;
 }
 
-// The command that prints the numbers below it, and the button that writes them. view: the last answer; more: what the command says after that of the
-// view; fresh: it is the answer to this question; segment: the name of the filters
-function Same({ state, more, view, fresh, segment, columns, here, own, some, question, wrong, askSave }) {
-  const [copied, setCopied] = useState(false);
+// The button that writes the tables of the numbers below it. view: the last answer; fresh: it is the answer to this question; segment: the
+// name of the filters
+function Save({ state, view, fresh, segment, columns, here, own, some, question, wrong, askSave }) {
   const [saved, setSaved] = useState(null);
   const now = useRef(null);
   now.current = question;
-  useEffect(() => { setSaved(null); setCopied(false); }, [question]);  // it stays while the same tables are shown
+  useEffect(() => { setSaved(null); }, [question]);  // it stays while the same tables are shown
   if (!here.length) return null;
   const unnamed = view && some && !segment && !wrong;
-  // its row is there from the start: with "…" where no command was before, and not at all where no run could be put beside the base
-  const hoped = here.some((n) => !view || !(view.refused[n] || view.cannot[n]));
-  const printed = view && view.command && (more ? view.command.split("\n").map((line) => line.replace(" --models", "") + more).join("\n") : view.command);
-  const command = fresh ? printed : hoped ? columns.length && printed || "…" : "";
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(printed); setCopied(true); } catch (e) { setCopied(false); }
-  };
   const save = async () => {
     const say = (what) => { if (now.current === question) setSaved(what); };  // other tables may be shown by the time it is done
     setSaved({ text: "Saving…" });
@@ -330,12 +322,10 @@ function Same({ state, more, view, fresh, segment, columns, here, own, some, que
     } catch (e) { say({ text: String(e.message || e), bad: true }); }
   };
   return html`<div class="ctell">
-    <div>${unnamed ? html`<p class="sm cwarn">These filters have no name yet. <button class="link" onClick=${askSave}>Save these filters as a segment</button> to use them on the command line.</p>`
-        : command ? html`<p class=${`mut sm ccommand${fresh ? "" : " cdim"}`} inert=${!fresh}><span>The same numbers on the command line: <span class="mono">${command.split("\n").map((line, i) => html`${i ? html`<br />` : null}${line.split(" ").map((w) => w.startsWith("--") ? html`<span class="cflag">${w}</span> ` : `${w} `)}`)}</span></span>
-          <button class="link sm" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></p>` : null}
-      ${!more && Object.keys(state.bands).length && command ? html`<p class="mut csmall">The command and Save these tables keep the standard distance bands.</p>` : null}
+    <div>${unnamed ? html`<p class="sm cwarn">These filters have no name yet. <button class="link" onClick=${askSave}>Save these filters as a segment</button> to save these tables.</p>` : null}
+      ${Object.keys(state.bands).length && columns.length ? html`<p class="mut csmall">The saved tables keep the standard distance bands.</p>` : null}
       ${saved ? html`<p class=${`sm ${saved.bad ? "error" : "csaved"}`} role="status">${saved.text}</p>` : null}</div>
-    ${more ? null : html`<button class="btn" disabled=${!fresh || !columns.length || unnamed || wrong} title=${unnamed ? "Save the filters as a segment first" : null} onClick=${save}>Save these tables</button>`}
+    <button class="btn" disabled=${!fresh || !columns.length || unnamed || wrong} title=${unnamed ? "Save the filters as a segment first" : null} onClick=${save}>Save these tables</button>
   </div>`;
 }
 

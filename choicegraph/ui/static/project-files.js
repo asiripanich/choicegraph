@@ -13,7 +13,7 @@ export function Download() {
   const [busy, setBusy] = useState(false);
   if (!window.inTab) return null;
   const get = () => { setBusy(true); window.inTab.download().catch(() => {}).then(() => setBusy(false)); };
-  return html`<p class="say"><button class="btn" disabled=${busy} onClick=${get}>${busy ? "Making the zip…" : "Download this project"}</button> <span class="mut sm">A zip without the runs, for choicegraph ui on your computer</span></p>`;
+  return html`<p class="say"><button class="btn" disabled=${busy} onClick=${get}>${busy ? "Making the zip…" : "Download this project"}</button> <span class="mut sm">A zip without the runs, for choicegraph on your computer</span></p>`;
 }
 
 const stands = (f) => f.against ? f.changed ? `${plural(f.changed, "line")} not as in ${f.against}` : `As ${f.against} has it` :

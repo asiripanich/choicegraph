@@ -130,11 +130,6 @@ class Split:
             start = extra_run_files.folders(folder)[extra_run_files.START] if extra_run_files.is_batch(folder) else base
         return Board(self.root, {**there, called: start}), called
 
-    def called(self, base: str, segment: str | None = None) -> str:
-        """The command that prints the shares."""
-        flags = [f"--base {base}"] + ([f"--segment {segment}"] if segment else [])
-        return " ".join(["choicegraph compare", self.parts.scenario.given, "--parts", *flags])
-
 
 def out_of_reach(there: Mapping[str, Path], filters: Mapping[str, str]) -> str:
     """Why the filters can't be asked of the runs; empty where they can. Once a run of a batch was read, it keeps its numbers for everyone
@@ -169,10 +164,7 @@ def sums(names: Sequence[str], runs: Mapping[Those, str], detail: bool = False) 
 def look(board: Board, base: str, split: Split, filters: Mapping[str, str] | None = None) -> View:
     """What did what, as the Results screen has it: `columns` in place of runs, and how many in place of shares."""
     of = sums(split.names, {those: run for run, those in split.runs.items()}, detail=True)
-    view = board.look(base, list(split.runs), filters, sums=of, counts=True)
-    segment = view.said["segment"]
-    view.said["command"] = split.called(base, segment) if segment or not filters else None
-    return view
+    return board.look(base, list(split.runs), filters, sums=of, counts=True)
 
 
 def compared(board: Board, base: str, split: Split, segment: str | None = None) -> Compared:

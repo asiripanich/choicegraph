@@ -84,7 +84,6 @@ div.r-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap
 .r-asked small { grid-column: 2 / -1; color: var(--mut); font-size: var(--t-small); font-variant-numeric: tabular-nums; }
 .r-asked small > i { display: block; height: 5px; border-radius: 3px; background: var(--soft); margin: 2px 0 3px; overflow: hidden; }
 .r-asked small > i > i { display: block; height: 100%; border-radius: 3px; background: light-dark(#b9a3ee, #7a5fc4); }
-div.r-cmd { margin-top: 12px; }
 /* a study, which is many runs (study-run.js) */
 .rs-varies { border-collapse: collapse; width: 100%; margin: 4px 0 8px; font-size: var(--t-small); }
 .rs-varies th { text-align: left; font-weight: 500; color: var(--mut); padding: 2px 10px 3px 0; }
@@ -96,6 +95,7 @@ div.r-cmd { margin-top: 12px; }
 .rs-bar .bad { background: var(--bad); }
 .rs-bar .now { background: light-dark(#c9adf7, #7a5fc4); }
 .graph .rs .slink { color: var(--acc); }
+.r-saves { margin-top: 12px; }
 .r-cmd code { display: block; font: var(--t-code)/1.5 var(--mono); color: var(--ink); background: var(--soft); border-radius: 6px; padding: 6px 9px; margin: 4px 0; overflow-wrap: anywhere; }
 .g-panel li em, .r-cost em { font-style: normal; color: var(--mut); font-variant-numeric: tabular-nums; }
 .r-cost li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; }

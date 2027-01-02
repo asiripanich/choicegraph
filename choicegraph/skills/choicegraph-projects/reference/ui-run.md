@@ -38,8 +38,6 @@ and is compared with it. Several scenarios go [at the same time](https://cg.amar
 | **Memory, cores, checkpoints** | what this computer gives the runs. [A run picks it by itself](workers-memory-chunks.md#what-a-run-picks). **Checkpoints** keeps a [checkpoint](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) after every step |
 | **More settings** | [what scenarios start from, probabilities, the project's options](#more-settings) |
 
-Under the button stand the commands that it starts, the same as you would type.
-
 **When a run of that name is there**, the button asks once more, and says which runs it replaces. The old run is kept as `NAME.before` until the new one
 finishes, and stays when the new one fails. To keep both, run it alone and give it another name.
 
@@ -47,7 +45,7 @@ finishes, and stays when the new one fails. To keep both, run it alone and give 
 <summary>What is under More settings</summary>
 
 
-![the fold More settings, open: scenarios start from the run last_week, the result is probabilities, and the project's option people is empty. The command under the button says the same](https://cg.amarin.dev/stable/_images/ui-run-rare.png)
+![the fold More settings, open: scenarios start from the run last_week, the result is probabilities, and the project's option people is empty](https://cg.amarin.dev/stable/_images/ui-run-rare.png)
 
 | Box | What it does | In a terminal |
 |---|---|---|
@@ -68,13 +66,13 @@ the project's options.
 Start the run waits for two things:
 
 - **No problems found.** The app makes the check of [`choicegraph check`](https://cg.amarin.dev/stable/cli.html#check), and lists each problem with a link to its step.
-- **Everything the run needs is on this machine.** When a data file or a Python package is missing, the tab shows the command that brings it:
+- **Everything the run needs is on this machine.** When a data file or a Python package is missing, the tab says so, with a button that brings it:
 
-![the Run tab of a new project: its data files are missing, with the command that downloads them, and the buttons Get it and Copy under it](https://cg.amarin.dev/stable/_images/ui-to-get.png)
+![the Run tab of a new project: its data files are missing, and the button Get it stands under their names](https://cg.amarin.dev/stable/_images/ui-to-get.png)
 
-Press **Get it**, and the app runs the command. It asks first, as the command is the project's own, from
+Press **Get it**, and the app shows the command that brings them and asks before it runs. The command is the project's own, from
 [`fetch:`](inputs.md#say-where-the-files-come-from) in `project.yaml`: run it only if you trust who wrote it. The tab says how much has come, and the note goes
-away when the files are there. If the command stops half way, **Remove** takes away what it left. **Copy** is for a terminal, where Python packages are always installed.
+away when the files are there. If the command stops half way, **Remove** takes away what it left. A Python package is the exception: you install it in a terminal, with the command that the tab shows.
 
 ## While it runs
 
@@ -93,7 +91,7 @@ The graph follows the step that runs. Scroll, and it stays there; **Follow** tak
 of its time.
 
 **What it prints**, at the bottom, opens
-what a shell would show.
+everything that the run says as it goes.
 
 ### Several, one after the other
 

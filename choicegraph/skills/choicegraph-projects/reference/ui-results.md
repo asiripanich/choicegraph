@@ -53,8 +53,7 @@ The address holds all you picked.
 2. Under **Who and what to count**, add filters to look at a part of the population.
 3. Read the headline figures, then the panel of each choice model, in run order or the biggest change first.
 
-With two runs or more, the line above the headline figures has the [`choicegraph compare`](https://cg.amarin.dev/stable/cli.html#compare) command that prints the same numbers, and **Save these tables** writes the
-tables that it writes.
+With two runs or more, **Save these tables** writes the numbers to CSV files in the folder of the run, as [`choicegraph compare`](https://cg.amarin.dev/stable/cli.html#compare) does. With filters, save them as a segment first.
 
 ### Filters and segments
 

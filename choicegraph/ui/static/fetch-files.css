@@ -1,6 +1,7 @@
-/* What a run lacks, and the commands that bring it (fetch-files.js). */
+/* What a run lacks, and what brings it (fetch-files.js). */
 .toget p { margin: 4px 0; }
 .toget > div { margin-top: 10px; }
+.toget > div > .btn { margin-top: 6px; }
 .toget code { display: block; margin: 4px 0 8px; font-family: var(--mono); font-size: var(--t-code); background: var(--paper, transparent); border: 1px solid var(--edge); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
 .toget .sure { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .toget .sure p { margin-bottom: 8px; overflow-wrap: anywhere; }

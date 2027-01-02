@@ -54,6 +54,5 @@ export function OwnProject({ c, asked, done, close }) {
       ["there", "stay where they are", "Nothing is copied, and both projects read the same files. For work on this computer."],
       ["copy", "are copied into it", html`${many || "Counting them…"} To give it to somebody else, or for another computer.`]]} />`}
     ${copy && found && found.elsewhere.length ? html`<p class="mut sm">${and(found.elsewhere.map(mono))}: named by a whole path, and not copied.</p>` : null}
-    <div class="ask-go"><button class="btn strong" onClick=${go}>${inTab ? "Download it" : "Save it"}</button><button class="btn" onClick=${close}>Cancel</button>${going ? html`<span class="mut" role="status">${copy && found && found.bytes > 1e8 ? `Copying ${size(found.bytes)}…` : "Working…"}</span>` : null}
-      <code class="ask-cmd long" title="The same from a shell">choicegraph new ../${as || "…"} --from . --scenario ${c.name}${along || !its.length ? "" : " --alone"}${copy ? " --with-inputs" : ""}</code></div><//>`;
+    <div class="ask-go"><button class="btn strong" onClick=${go}>${inTab ? "Download it" : "Save it"}</button><button class="btn" onClick=${close}>Cancel</button>${going ? html`<span class="mut" role="status">${copy && found && found.bytes > 1e8 ? `Copying ${size(found.bytes)}…` : "Working…"}</span>` : null}</div><//>`;
 }
