@@ -9,7 +9,7 @@
 //     open    open(id) opens a step to edit it (the panel has no button for it without this)
 //     opens   opens(id): whether this step has that button; every one has without it
 //     marks   {step id: words}: steps with something wrong
-//     parts   the page's own elements in the drawing: bar (above it), end (of the line with the search box), under (the line about the loop), home (the panel while
+//     parts   the page's own elements in the drawing: bar (above it), under (the line about the loop), home (the panel while
 //             nothing is picked), says (in the panel of a step), foot (below it)
 //   graph.pick(id), graph.update(data, marks), graph.stop()
 //   graph.run(times)  what a run says of its steps, each on its row: Map of step id -> {is, text, share, title}; is: wait,
