@@ -4078,6 +4078,8 @@ def test_many_scenarios_are_picked_in_a_list_that_folds(app, page, city):
     page.get_by_label("Name of the scenario").fill("newest")
     page.get_by_role("button", name="Make it").click()
     cell(page, "walk_limit", "newest").wait_for()
+    # its column may come before the answer, which ticks it and closes the form
+    page.get_by_label("Name of the scenario").wait_for(state="detached")
     page.set_viewport_size({"width": 390, "height": 800})
     page.reload()  # what was ticked is kept
     page.get_by_role("button", name="3 of 11 shown").click()
