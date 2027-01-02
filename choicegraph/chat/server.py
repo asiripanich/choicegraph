@@ -66,7 +66,7 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
 - What a calibration or an estimation finds waits in a scenario. No tool makes it the project's own: the person does. Say so, and
   never that the project is calibrated because a target is met in a scenario.
 - When an answer leaves something out to protect the people of a survey, and the person asked for it, say so and why.
-- A change of a time or a cost may need its total changed too: a skim of a whole trip (TOTIVT) does not follow its parts.
+- A change of a time or a cost may need its total changed too: a skim that is the total of a whole trip does not follow its parts.
 - You see totals only, but for what the person shares: records of a survey (about_project says which; survey_records) and the simulated
   household on their screen (current_page). Tell the
   person how many records you were sent, and never put one, or a number of a small group, into a web search.
@@ -124,7 +124,7 @@ class OneChange(BaseModel):
     id: Annotated[
         str,
         Field(
-            description="As about_project or coefficients has it: constants/costPerMile, skims/*_FAR, coefficients/tour_mode_choice/coef_ivt[*]"
+            description="As about_project or coefficients has it: constants/NAME, skims/NAME, skims/*_NAME or coefficients/MODEL/NAME[*]"
         ),
     ]
     value: Annotated[str | float, Field(description="A share with its sign, such as +50% or -20%, or the new number")]
@@ -171,7 +171,7 @@ class OneMove(BaseModel):
     rows: Annotated[
         list[str],
         Field(
-            description="The coefficients, as what_may_move has them: coef_ivt, or ASC_*[work/WALK|BIKE] (* is any text, | is or; in the "
+            description="The coefficients, as what_may_move has them: NAME, or NAME_*[INDEX/ALT_A|ALT_B] (* is any text, | is or; in the "
             "brackets the index, a slash and the alternatives)"
         ),
     ]
@@ -286,7 +286,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         changes: Annotated[
             list[OneChange],
             Field(
-                description='Such as [{"id": "constants/costPerMile", "value": "+50%"}]. The id is constants/NAME, skims/NAME or '
+                description='Such as [{"id": "constants/NAME", "value": "+50%"}]. The id is constants/NAME, skims/NAME or '
                 "coefficients/MODEL/NAME. The value is a share with its sign, or the new number; of skims, what they are multiplied by"
             ),
         ],
@@ -334,7 +334,9 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
 
     @said
     def look(
-        model: Annotated[str, Field(description="The model whose choice is looked at, such as tour_mode_choice")],
+        model: Annotated[
+            str, Field(description="The model whose choice is looked at, by the name that about_project has")
+        ],
         by: Annotated[
             str, Field(description="A column to tell people apart by, as an answer without it lists. Empty: everyone")
         ] = "",
@@ -635,8 +637,8 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         what: Annotated[
             str,
             Field(
-                description="Its name as the page writes it: a button or a tab (New scenario, Nests), a constant (costPerMile), a coefficient "
-                "(p.walk_ASC), a row, or a cell by its row and column (costPerMile in half_fares; Taxi, Walk). Any words of the name, in any order"
+                description="Its name as the page writes it: a button or a tab (New scenario, Nests), a constant, a coefficient, "
+                "a row, or a cell by its row and column (Taxi, Walk). Any words of the name, in any order"
             ),
         ],
         note: Annotated[
