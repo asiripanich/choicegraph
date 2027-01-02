@@ -151,7 +151,7 @@ export function Panel({ panel, groups, columns: all, base, view, open, onOpen, a
     ${panel.not_narrowed_by.length ? html`<p class="sm mut">${notNarrowed(panel)}</p>` : null}
     ${without.length && !none ? html`<p class="sm mut">Without <span class="mono">${without.join(", ")}</span>, which ${without.length === 1 ? "has" : "have"} no such table.</p>` : null}
     ${none ? html`<p class="mut cnone">No rows of this kind pass the filters.</p>` : html`<${Body} panel=${panel} rows=${rows} groups=${groups} columns=${columns} base=${base} open=${open} each=${each} />`}
-    ${!none && more ? html`<p class="sm cmore" data-no-picture>${more}</p>` : null}
+    ${!none && more ? html`<p class="sm cmore">${more}</p>` : null}
     ${!none && gone.length ? html`<p class="mut csmall">Not shown, as no run has any: ${gone.slice(0, NAMED).map((r) => rowName(panel, r)).join(", ")}${gone.length > NAMED ? ` and ${whole(gone.length - NAMED)} more` : ""}.</p>` : null}
   </article>`;
 }

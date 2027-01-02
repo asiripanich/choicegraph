@@ -5189,6 +5189,9 @@ def test_a_chart_is_opened_large_and_saved_as_a_picture(shaped, page):
         assert page.evaluate("!!document.activeElement.closest('[data-large]')")
     page.mouse.click(2, 2)  # beside it
     page.locator("[data-large]").wait_for(state="detached")
+    card.get_by_role("button", name="Open tour_mode_choice large").click()
+    page.go_back()  # closes it, and leaves the page where it is
+    page.locator("[data-large]").wait_for(state="detached")
     assert page.url.endswith("view=values")
 
     page.get_by_role("button", name="Map", exact=True).click()

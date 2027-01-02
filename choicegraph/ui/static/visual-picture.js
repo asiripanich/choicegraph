@@ -71,13 +71,15 @@ export function drawn(part) {
   const rules = [], page = getComputedStyle(document.body), whole = document.createElement("div");
   part.setAttribute("data-picture", "");  // what is for the picture alone is there while it is copied
   const beyond = (e) => /auto|scroll/.test(getComputedStyle(e).overflowX) ? e.scrollWidth - e.clientWidth : 0, was = part.style.width, most = part.style.maxWidth;
+  const at = part.style.alignSelf;
   let box, its;
   try {
+    if (getComputedStyle(part.parentElement).display === "grid") part.style.alignSelf = "start";  // not as tall as the card beside it
     const more = Math.max(...[part, ...part.querySelectorAll("*")].map(beyond));
     if (more > 1) { part.style.width = `${part.offsetWidth + more}px`; part.style.maxWidth = "none"; }  // a wide table, which scrolls on the page
     box = { width: part.offsetWidth, height: Math.max(part.offsetHeight, part.scrollHeight) };
     its = copy(part, rules);
-  } finally { part.removeAttribute("data-picture"); part.style.width = was; part.style.maxWidth = most; }
+  } finally { part.removeAttribute("data-picture"); part.style.width = was; part.style.maxWidth = most; part.style.alignSelf = at; }
   for (const [p, v] of [["position", "static"], ["inset", "auto"], ["margin", "0"], ["transform", "none"], ["box-sizing", "border-box"], ["width", `${box.width}px`], ["height", "auto"], ["min-height", `${box.height}px`], ["max-width", "none"], ["max-height", "none"], ["overflow", "visible"], ["box-shadow", "none"]]) its.style.setProperty(p, v);
   const width = box.width + 2 * MARGIN, height = box.height + 2 * MARGIN;
   whole.setAttribute("style", `box-sizing:border-box;width:${width}px;height:${height}px;padding:${MARGIN}px;background:${ground()};color:${page.color};font-family:${page.fontFamily.replaceAll('"', "'")}`);

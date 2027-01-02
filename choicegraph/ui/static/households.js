@@ -315,7 +315,7 @@ function Day({ h, n, choice, zones, roads, clock, open, again, came }) {
     return html`<div class="hh-map">${there ? html`<${DayMap} ...${its} drawing=${drawing} zones=${seen.zones} none=${none} tools=${tools} />` : null}</div>`;
   };
   return html`<div class="hh-body">
-    <div class="hh-left" data-visual="fill"><div class="visual-more"><h2>${choice ? choice.title : h.title}</h2></div>${there && there.points ? null : tools}${map()}${h.timed && h.trips.length ? html`<${Timeline} key=${house} ...${its} skip=${() => panel.current.focus()} />` : null}</div>
+    <div class="hh-left" data-visual="fill"><div class="visual-more"><h2>${choice ? choice.title : h.title}</h2><p class="mut sm">A simulated household of the run <span class="mono">${h.run}</span></p></div>${there && there.points ? null : tools}${map()}${h.timed && h.trips.length ? html`<${Timeline} key=${house} ...${its} skip=${() => panel.current.focus()} />` : null}</div>
     <aside class=${`hh-panel${choice ? " hh-choice" : ""}`} ref=${panel} tabindex="-1" aria-label=${choice ? "The choice" : n ? "The person" : "The household"}>
       ${choice ? html`<${HouseholdChoice} ...${its} />` : n ? html`<${OnePerson} ...${its} person=${person} />` : html`<${Everyone} ...${its} />`}
     </aside>

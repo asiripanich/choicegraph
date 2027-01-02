@@ -243,6 +243,7 @@ export function List({ entries, paint, words, pinned, pin, over, on }) {
       <p>${words.own(own)}</p></div>` : null}
     <ol onPointerLeave=${() => over(-1)}>${shown.map((e) => html`<li key=${`${e.i} ${e.name}`}><button class=${e.clear ? "" : "cchance"} aria-pressed=${e.i === pinned && e.i >= 0} disabled=${e.i < 0} title=${words.tip(e)} onPointerEnter=${() => over(e.i)} onClick=${() => pin(e.i === pinned ? -1 : e.i)}>
       <i style=${{ background: onPage(paint.of(e)) }}></i><span>${e.name}</span><b>${words.value(e)}</b>${alone ? null : html`<small>${e.clear ? words.range(e) : words.unclear || "could be chance"}</small>`}</button></li>`)}</ol>
+    ${shown.length < sorted.length ? html`<p class="picture-only mut sm">The first ${shown.length} of ${whole(sorted.length)}</p>` : null}
     ${sorted.length > LISTED ? html`<button class="link sm" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? `Show the first ${LISTED} only` : sorted.length > MOST ? `Show the first ${MOST} of ${whole(sorted.length)}` : `Show all ${sorted.length}`}</button>` : null}
   </div>`;
 }

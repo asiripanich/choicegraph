@@ -5,7 +5,7 @@
 // data-visual marks what is shown large and is in the picture; <Visual> stands anywhere in it, once. A chart that measures its own width says
 // data-visual="fill": it gets the room in place of larger letters, as a card with a map does. name: the picture's file name, and what the buttons say.
 // What <Visual> holds (a title, a key that else stands outside the card) is seen only when it is large and in the picture.
-// data-no-picture: a control, which a picture has no use for.
+// data-no-picture: a control, which a picture has no use for; class picture-only: what is in the picture alone.
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { savePicture } from "./visual-picture.js";
 
@@ -40,7 +40,10 @@ function size(card) {
 // side: it stands at the right of the heading that comes after it, where that is no row of its own
 export function Visual({ name, side, children }) {
   const own = useRef(null), [large, setLarge] = useState(false), [saving, setSaving] = useState(""), card = () => own.current.closest("[data-visual]");
-  const shut = () => { setLarge(false); };
+  // large is an entry of the browser's own, so that Back closes it, as it does on a phone; the app keeps its number in the state (app.js)
+  const isEntry = () => !!(history.state && history.state.large);
+  const open = () => { history.pushState({ ...history.state, large: true }, ""); setLarge(true); };
+  const shut = () => isEntry() ? history.back() : setLarge(false);
   useLayoutEffect(() => {
     if (!large) return;
     // the card itself goes over the page, as it is: what was picked in it stays, and a map goes on from where it was
@@ -63,12 +66,13 @@ export function Visual({ name, side, children }) {
     addEventListener("keydown", keys);
     addEventListener("click", beside, true);
     addEventListener("resize", turned);
-    addEventListener("hashchange", shut);
+    const back = () => { if (!isEntry()) setLarge(false); };
+    addEventListener("popstate", back);
     return () => {
       removeEventListener("keydown", keys);
       removeEventListener("click", beside, true);
       removeEventListener("resize", turned);
-      removeEventListener("hashchange", shut);
+      removeEventListener("popstate", back);
       for (const a of ["popover", "data-large", "role", "aria-modal"]) its.removeAttribute(a);
       for (const p of ["--visual-wide", "--visual-high", "--visual-zoom"]) its.style.removeProperty(p);
       for (const [e, top] of scrolled) e.scrollTop = top;
@@ -82,7 +86,7 @@ export function Visual({ name, side, children }) {
   };
   return html`<div class=${side ? "visual-tools visual-side" : "visual-tools"} ref=${own} data-no-picture>
     ${saving && saving !== "…" ? html`<span class="error sm" role="alert">${saving}</span>` : null}
-    <button type="button" aria-label=${large ? `Close ${name}` : `Open ${name} large`} title=${large ? "Close (Esc)" : "Open large"} onClick=${() => setLarge(!large)}>${icon(large ? SHUT : GROW)}</button>
+    <button type="button" aria-label=${large ? `Close ${name}` : `Open ${name} large`} title=${large ? "Close (Esc)" : "Open large"} onClick=${large ? shut : open}>${icon(large ? SHUT : GROW)}</button>
     <button type="button" aria-label=${`Save ${name} as a picture`} title="Save as a picture" disabled=${saving === "…"} onClick=${save}>${icon(SAVE)}</button></div>
     ${children ? html`<div class="visual-more">${children}</div>` : null}`;
 }
