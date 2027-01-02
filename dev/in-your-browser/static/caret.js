@@ -100,7 +100,7 @@ export function paste(names, ed, text) {
 
 // what is chosen from the list takes the place of the draft
 export function accept(names, ed, item) {
-  const now = { ...(ed.all ? { left: [], right: [] } : ed), ...START };
+  const now = { ...(ed.all || item.whole ? { left: [], right: [] } : ed), ...START };  // whole: it takes the place of all that is written
   if (item.kind === "place") return { ...now, draft: item.insert };
   if (item.kind === "function") {  // before a bracket that is there it takes that one
     const has = now.right[0]?.t === "(", { left, right, ...more } = put(names, now, [{ k: "name", t: item.insert }, ...(has ? [] : [op("(")])]);
