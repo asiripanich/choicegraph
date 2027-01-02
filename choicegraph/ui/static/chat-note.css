@@ -17,7 +17,11 @@
 .cn-says p { margin: 6px 0 0; }
 .cn-says header { display: flex; align-items: center; gap: 8px; color: var(--acc); font-size: var(--t-small); }
 .cn-says header b { flex: 1; font-weight: 600; }
-.cn-says small { display: block; margin-top: 8px; color: var(--mut); font-size: var(--t-small); }
+.cn-says footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.cn-turn { flex: none; display: flex; align-items: center; color: var(--mut); font-size: var(--t-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cn-turn button { min-width: 28px; min-height: 28px; border: 0; background: none; color: var(--acc); font-size: var(--t-head); line-height: 1; cursor: pointer; }
+.cn-turn button[aria-disabled] { color: var(--mut); opacity: .45; cursor: default; }
+.cn-says small { color: var(--mut); font-size: var(--t-small); }
 .cn-x { min-width: 28px; min-height: 28px; border: 0; background: none; color: var(--mut); font-size: var(--t-head); line-height: 1; cursor: pointer; }
 .cn-says::before, .cn-dots::before { content: ""; position: absolute; right: -8px; bottom: 19px; width: 13px; height: 13px; border: solid var(--cn-edge); border-width: 1.5px 1.5px 0 0; background: var(--page); transform: rotate(45deg); }
 .cn-dots { display: flex; gap: 6px; align-items: center; justify-content: center; width: 76px; height: 44px; margin-bottom: 4px; border-radius: 12px; }
