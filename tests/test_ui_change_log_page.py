@@ -151,7 +151,7 @@ def test_the_page_lists_the_entries_and_goes_back_with_one_more(city):
 
     first = page["rows"][1]["id"]
     would = json.loads(answers.to_order("log/back", {"id": first, "dry": True})[1])
-    assert [(c["was"], c["now"]) for c in would["whole"]["changes"]] == [("8", "42")] and not would["one"]["why"]
+    assert [(c["was"], c["now"]) for c in would["whole"]["changes"]] == [("8", "42")] and "one" not in would
     status, text = answers.to_order("log/back", {"id": first, "one": True, "head": "another"})
     assert status == 409 and "changed since" in text
     done = post(answers, "log/back", {"id": first, "head": would["head"]})
@@ -199,6 +199,6 @@ coefficients:
     change = {c["name"]: (c["of"], c["was"], c["now"]) for c in ask(answers)["rows"][0]["changes"]}
     assert change["Random seed"] == ("Choice simulation", "0", "7")
     assert change["costPerMile"] == ("Constants and options", "18.29", "21")
-    assert change["shadow_pricing"] == ("workplace_location", None, "none")
+    assert change["shadow_pricing"] == ("workplace_location", None, "off")
     assert change["coef_ivt[work]"] == ("tour_mode_choice", "-0.0134", "-0.02")
     assert change["the step"] == ("write_trip_matrices", None, "taken out")

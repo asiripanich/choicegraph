@@ -12,7 +12,7 @@ export function ChangeLog({ reads, post }) {
   const [who, setWho] = useState("");
   const [most, setMost] = useState(STEP);
   const [times, setTimes] = useState(0);
-  const back = useGoBack(post, () => setTimes((n) => n + 1));
+  const back = useGoBack(post, () => { setTimes((n) => n + 1); document.querySelector(".page .head").scrollIntoView({ block: "nearest" }); document.querySelector(".logp").scrollTop = 0; });
   useEffect(() => {
     let stop = false;
     api(`log?q=${encodeURIComponent(q)}&who=${encodeURIComponent(who)}&n=${most}`).then((p) => { if (!stop) { setPage(p); setError(null); } },
@@ -28,5 +28,5 @@ export function ChangeLog({ reads, post }) {
       ${page.rows.length ? html`<${LogRows} rows=${page.rows} ask=${back.ask} on=${back.asking && back.asking.entry.id} />` : html`<p class="mut lnone">${page.total ? "No change fits that." : "Nothing is in the log yet."}</p>`}
       ${page.older ? html`<p class="lnone"><button class="link" onClick=${() => setMost(most + STEP)}>Show older changes</button></p>` : null}
     </div>
-    <${GoBack} back=${back} idle="Everything is saved. The log keeps every change, and going back is one more line in it." />`;
+    <${GoBack} back=${back} idle="Everything is saved, and going back is one more line in the log. What is for this computer only is not in it." />`;
 }

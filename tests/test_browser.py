@@ -6827,10 +6827,10 @@ def test_the_change_log_shows_who_changed_what_and_goes_back(page, app, city):
     question.get_by_role("button", name="Cancel").click()
     page.wait_for_function("document.activeElement.textContent === 'Go back…'")  # the keyboard is where it was
     page.get_by_text("Go back…").first.click()
-    question.get_by_role("button", name="Only Random seed, to 42").click()
-    sees(page, "Random seed is 42 again.")
+    question.get_by_role("button", name="Go back").click()
+    sees(page, "1 change went back.")
     assert "seed: 42" in (city / "project.yaml").read_text(encoding="utf-8")
-    sees(page, "went back on the change of")
+    sees(page, "went back to before")
     page.get_by_role("status").get_by_role("button", name="Undo").click()
     sees(page, "You are back where you were.")
     assert "seed: 7" in (city / "project.yaml").read_text(encoding="utf-8")

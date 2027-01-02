@@ -102,7 +102,7 @@ def _lines_back(before: str, after: str, now: str, suffix: str) -> str | _No:
     clear = put_back(before, after, now, apart=suffix != ".csv")
     if clear is not None:
         return clear
-    same_lines = _No("The same lines were changed since")
+    same_lines = _No("The lines beside it were changed again since, so go back on that first. They are")
     base = lines_of(after)
     ours, since = _apart(hunks(base, lines_of(before))), _apart(hunks(base, lines_of(now)))
     stay = []

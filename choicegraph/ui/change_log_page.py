@@ -10,6 +10,7 @@ Going back is an edit like any other: refused when the project would not load wi
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -25,6 +26,7 @@ from ..core.settings import coefficient_rows
 from .change_history import GROUPS, _page_of
 from .settings import GONE, kind_of, schema_at, value_at
 from .settings_changed import group_of, parents, said, said_of_none
+from .settings_pages import METHODS
 
 if TYPE_CHECKING:
     from .project_view import Workspace
@@ -43,16 +45,21 @@ def shown(ws: "Workspace", query: Mapping[str, str]) -> dict:
     most = int(query.get("n") or MOST)
     rows: list[dict] = []
     words = Words(ws)
+    minutes = Counter(e.at[:16] for e in entries)
+    exact = {e.id for e in entries if minutes[e.at[:16]] > 1}  # the seconds tell them apart
     for e in entries:
         if who and e.by != who:
             continue
         row = _row(words, e, by_id)
+        if row["to"]:
+            row["to"]["exact"] = e.said["back"] in exact
         if wanted:
             row["changes"] = [c for c in row["changes"] if wanted in " ".join((c["of"], c["name"], c["at"])).lower()]
             if not row["changes"] and wanted not in f"{row['title']} {e.note}".lower():
                 continue
         if len(rows) == most:
             return {"rows": rows, "older": True, "people": _people(entries), "total": len(entries)}
+        row["exact"] = e.id in exact
         row["back"] = not (e.id in last and go_back.is_point(e)) and bool(e.after or go_back.is_point(e))
         rows.append(row)
     return {"rows": rows, "older": False, "people": _people(entries), "total": len(entries)}
@@ -72,6 +79,8 @@ def would(ws: "Workspace", body: Mapping[str, Any]) -> dict:
             "changes": [words.change(c) for c in named[: change_log.NAMED]], "more": max(0, len(named) - change_log.NAMED),
             "why": found.why, "stays": found.stays, "same": found.state == now,
         }  # fmt: skip
+    if not point and ways["one"].state == ways["whole"].state:  # one question, and not two with the same answer
+        del out["one"]
     return out
 
 
@@ -157,8 +166,8 @@ class Words:
                     if name != "the step":
                         first = self._of_step(path[1], (*path[2:], *more))
                         was, now = (first if side is None else side for side in (was, now))
-                        none = ["not set", "not set"]
-                        was, now = ("none" if side == "null" else side for side in (was, now))
+                        none = ["as the model has it"] * 2
+                        was, now = ("off" if side == "null" else side for side in (was, now))
             else:
                 group = group_of(rel, path)
                 page = _page_of(group)
@@ -180,7 +189,8 @@ class Words:
             value = load_yaml(side) if side is not None else GONE
             if value is GONE and kind == "constants":
                 value = value_at(parents(self._loaded), path)
-            return said(self._loaded, kind, path, value)
+            text = said(self._loaded, kind, path, value)
+            return METHODS.get(text or "", text) if path == ("method",) else text
         except Exception:  # a log can hold what this version does not know
             return side
 
