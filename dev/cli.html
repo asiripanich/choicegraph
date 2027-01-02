@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5537168ede7ea8899d3e8df613f6490b5eb005fc">5537168</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3383a187e552e30e2f9c39501dbbaf7a16750be6">3383a18</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -2377,13 +2377,16 @@ other skills alone; a link of the same name is refused. <code class="docutils li
 </section>
 <section id="mcp">
 <h2>mcp<a class="headerlink" href="#mcp" title="Link to this heading">¶</a></h2>
-<p>Lets an AI assistant on the same computer use a project, over the <a class="reference external" href="https://modelcontextprotocol.io">Model Context Protocol</a>. It needs
+<p>Lets an AI assistant on the same computer use every project that is open in <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a>, over the <a class="reference external" href="https://modelcontextprotocol.io">Model Context Protocol</a>. It needs
 <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;choicegraph[mcp]&quot;</span></code>.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">mcp</span> my_city
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">mcp</span>            <span class="c"># every open project: connect once</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">mcp</span> my_city    <span class="c"># this project alone, also while the app is closed</span>
 </pre></div>
 </div>
 <p>Typed in a terminal, it prints how to connect the Claude desktop app, Claude Code or another program, and ends. The program then starts the
-same command by itself and talks to it over standard input and output. Nothing listens on a port until the chat opens the app.</p>
+same command by itself and talks to it over standard input and output. It listens on no port.</p>
+<p>For every open project, each tool takes one argument more, <code class="docutils literal notranslate"><span class="pre">project</span></code>. Left out, it is the project that you looked at last. A tool that writes
+or runs something needs it where several are open.</p>
 <p>To connect an assistant from the app in its place, by a button or an address, start <a class="reference internal" href="ui.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span> <span class="pre">--mcp</span></code></span></a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -2459,10 +2462,10 @@ same command by itself and talks to it over standard input and output. Nothing l
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">NAME</span></code></p></td>
-<td><p>what you call the project in the chat, such as <code class="docutils literal notranslate"><span class="pre">brisbane</span></code>, when you connect <a class="reference internal" href="ai-chat.html#several-projects"><span class="std std-ref">several</span></a>: up to 24 letters, digits, <code class="docutils literal notranslate"><span class="pre">-</span></code> and <code class="docutils literal notranslate"><span class="pre">_</span></code></p></td>
+<td><p>with a folder: what you call the project in the chat, such as <code class="docutils literal notranslate"><span class="pre">brisbane</span></code>, when you connect several by their folders: up to 24 letters, digits, <code class="docutils literal notranslate"><span class="pre">-</span></code> and <code class="docutils literal notranslate"><span class="pre">_</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">NAME</span></code></p></td>
-<td><p>another <a class="reference internal" href="concepts/packages.html#the-order-of-the-run"><span class="std std-ref">flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code></span></a> than the first</p></td>
+<td><p>with a folder: another <a class="reference internal" href="concepts/packages.html#the-order-of-the-run"><span class="std std-ref">flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code></span></a> than the first</p></td>
 </tr>
 </tbody>
 </table>

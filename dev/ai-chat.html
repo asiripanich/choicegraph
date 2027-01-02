@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5537168ede7ea8899d3e8df613f6490b5eb005fc">5537168</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3383a187e552e30e2f9c39501dbbaf7a16750be6">3383a18</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -469,9 +469,9 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="ask-from-an-ai-chat">
 <h1>Ask from an AI chat<a class="headerlink" href="#ask-from-an-ai-chat" title="Link to this heading">¶</a></h1>
-<p><strong>Ask your AI assistant what a change would do, and it runs your model and shows you the result.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> connects a project on
-your computer to the Claude desktop app, Claude Code, an editor or any other AI assistant that speaks the
-<a class="reference external" href="https://modelcontextprotocol.io">Model Context Protocol</a>. There is no key to get and no website to sign in to.</p>
+<p><strong>Ask your AI assistant what a change would do, and it runs your model and shows you the result.</strong> Connect it once, and it reaches every project
+that you have open in choicegraph on your computer. It works with the Claude desktop app, Claude Code, an editor or any other AI assistant that speaks the
+<a class="reference external" href="https://modelcontextprotocol.io">Model Context Protocol</a>.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/ask-from-an-ai-chat.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/187e30dfe8039c96ad1ef6ad720ecb2e43b1dd01/videos/ask-from-an-ai-chat.mp4" aria-label="Video: Ask your model from an AI chat, 1:51"></video>
@@ -661,17 +661,17 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 <h2>Connect it<a class="headerlink" href="#connect-it" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/connect-to-ai.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/f18c39185974901efe9d0c7978f3e5668aa24388/videos/connect-to-ai.mp4" aria-label="Video: Connect an AI assistant to your project, 1:00"></video>
-<figcaption><strong>Video, 1:00.</strong> Press Connect for the Claude desktop app, or give another assistant an address. Then choose what the AI may read. Recorded with the development version, January 2027; the voice is computer-generated,
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/65f6d26100a4ca00d6e747049d6d82542324b73f/videos/connect-to-ai.mp4" aria-label="Video: Connect an AI assistant once, 0:59"></video>
+<figcaption><strong>Video, 0:59.</strong> Press Connect for the Claude desktop app, or give another assistant an address. It then reaches every project that you open. Recorded with the development version, January 2027; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p>Install one more package, and start the app with your project:</p>
+<p>You do this once, for all your projects. Install one more package, and start the app:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">pip</span> <span class="k">install</span> <span class="s">"choicegraph[mcp]"</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">ui</span> <span class="na">--mcp</span> myregion
 </pre></div>
 </div>
 <p>It opens on <strong>Project › Connect to AI</strong>, which ticks each step once it is done:</p>
-<p><img alt="The page Connect to AI: three numbered steps for the Claude desktop app. The first, Claude is set up for this project, is ticked" src="_images/ui-connect-to-ai.png" /></p>
+<p><img alt="The page Connect to AI: three numbered steps for the Claude desktop app. The first, choicegraph is in Claude’s settings, is ticked" src="_images/ui-connect-to-ai.png" /></p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -683,11 +683,11 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <tbody>
 <tr class="row-even"><td><p>The Claude desktop app</p></td>
 <td><p>press <strong>Connect</strong>, then quit Claude and open it again</p></td>
-<td><p>always</p></td>
+<td><p>with every project that is open in choicegraph</p></td>
 </tr>
 <tr class="row-odd"><td><p>Another assistant, such as Claude Code or an editor</p></td>
 <td><p>add the address on the page as an MCP server by URL</p></td>
-<td><p>while the app is open</p></td>
+<td><p>the same, while the switch on the page is on</p></td>
 </tr>
 </tbody>
 </table>
@@ -696,41 +696,39 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <details>
 <summary>What Connect writes, and who can reach the address</summary>
 <ul class="simple">
-<li><p><strong>Connect</strong> adds one entry to the settings file of the Claude desktop app. Your other entries stay, and a copy of the file is kept beside it. <strong>Disconnect</strong> takes the entry out.</p></li>
-<li><p><strong>The address</strong> is the same each time, for each project. Only programs on this computer can reach it, and only with the key in it, so keep it to yourself. <strong>Make a new address</strong> ends the old one.</p></li>
-<li><p><strong>It stops with the app.</strong> If another program has its port, choicegraph says so and doesn't move by itself.</p></li>
+<li><p><strong>Connect</strong> adds one entry to the settings file of the Claude desktop app. Your other entries stay, and a copy of the file is kept beside it. Entries that connect one project each go, as the AI would see every tool twice. <strong>Disconnect</strong> takes the entry out.</p></li>
+<li><p><strong>The address</strong> is the same each time, and for all projects. Only programs on this computer can reach it, and only with the key in it, so keep it to yourself. <strong>Make a new address</strong> ends the old one.</p></li>
+<li><p><strong>It stops with the app.</strong> With several apps open, another one that has the switch on takes over. If another program has the port, choicegraph says so and doesn't move by itself.</p></li>
 <li><p>Without <code class="docutils literal notranslate"><span class="pre">--mcp</span></code>, a switch on the page does the same.</p></li>
 </ul>
 </details>
 <details>
-<summary>Without the app, or for an assistant that wants a command</summary>
-<p>Type this in a terminal. It prints what to paste, with the paths of your computer filled in:</p>
+<summary>By hand, or for one project alone</summary>
+<p>Type <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> in a terminal. It prints what to paste, with the paths of your computer filled in. With a folder, it connects that
+project alone, and the AI can use it while the app is closed:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">mcp</span> myregion
 </pre></div>
 </div>
-<p>The assistant then starts that command by itself, whether the app is open or not.</p>
 </details>
 </section>
 <section id="several-projects">
 <h2>Several projects<a class="headerlink" href="#several-projects" title="Link to this heading">¶</a></h2>
-<p>Connect each, and one chat can use them all:</p>
+<p>Open each in choicegraph. There is nothing more to connect:</p>
 <div class="cg-figure">
-<svg role="img" aria-label="You ask what happens in brisbane if transit costs half as much. The chat goes to choicegraph-brisbane alone, which runs the project in models/brisbane. choicegraph-bay-area, beside it, is not asked. Every answer starts with the name of its project" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 174" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-  <text class="cg-title" x="0" y="16">One chat</text><text class="cg-title" x="262" y="16">A connection for each project</text><text class="cg-title" x="560" y="16">Your projects</text>
+<svg role="img" aria-label="One chat and one connection, which reaches every project that is open. You ask what happens in brisbane if transit costs half as much, and the connection asks brisbane alone. Every answer starts with the name of its project" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 174" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+  <text class="cg-title" x="0" y="16">One chat</text><text class="cg-title" x="262" y="16">One connection</text><text class="cg-title" x="560" y="16">Your open projects</text>
   <rect x="0.5" y="32" width="200" height="140" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
-  <text x="16" y="62">“In <tspan font-weight="600">brisbane</tspan>, what if</text><text x="16" y="80">transit cost half as</text><text x="16" y="98">much?”</text><text x="16" y="132">Name none, and the chat</text><text x="16" y="150">asks which one</text>
-  <rect x="262" y="32" width="236" height="64" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
-  <text class="cg-name" x="278" y="59">choicegraph-brisbane</text><text x="278" y="80">“Project brisbane: ...”</text>
-  <rect x="262" y="108" width="236" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
-  <text class="cg-name" x="278" y="135">choicegraph-bay-area</text><text x="278" y="156">is not asked</text>
+  <text x="16" y="62">“In <tspan font-weight="600">brisbane</tspan>, what if</text><text x="16" y="80">transit cost half as</text><text x="16" y="98">much?”</text><text x="16" y="132">Open another project,</text><text x="16" y="150">and it is there</text>
+  <rect x="262" y="32" width="236" height="140" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="278" y="90">choicegraph</text><text x="278" y="111">“Project brisbane: ...”</text>
   <path d="M212 56H243" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M250 56l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
   <path d="M250 74H219" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M212 74l8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
   <path d="M510 56H541" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M548 56l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
   <path d="M548 74H517" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M510 74l8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
   <rect x="560" y="32" width="199.5" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
-  <text class="cg-name" x="576" y="59">models/brisbane</text><text x="576" y="80">its own scenarios and runs</text>
+  <text class="cg-name" x="576" y="59">brisbane</text><text x="576" y="80">its own scenarios and runs</text>
   <rect x="560" y="108" width="199.5" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
-  <text class="cg-name" x="576" y="135">models/bay-area</text><text x="576" y="156">stays as it is</text>
+  <text class="cg-name" x="576" y="135">bay-area</text><text x="576" y="156">is not asked</text>
 </svg>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -744,29 +742,24 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <tr class="row-even"><td><p>In brisbane, what if transit cost half as much?</p></td>
 <td><p>runs that project only</p></td>
 </tr>
-<tr class="row-odd"><td><p>Try the same in both</p></td>
+<tr class="row-odd"><td><p>What am I looking at?</p></td>
+<td><p>answers for the project that you looked at last</p></td>
+</tr>
+<tr class="row-even"><td><p>Try the same in both</p></td>
 <td><p>runs one after the other, and compares the changes</p></td>
 </tr>
-<tr class="row-even"><td><p>What if transit cost half as much?</p></td>
-<td><p>asks which project you mean</p></td>
+<tr class="row-odd"><td><p>What if transit cost half as much?</p></td>
+<td><p>asks which project you mean, as it writes and runs something</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <details>
-<summary>Names, the settings file and memory</summary>
-<ul>
-<li><p><strong>The name</strong> is the one that the app shows, or what you say with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span> <span class="pre">PROJECT</span> <span class="pre">--name</span> <span class="pre">NAME</span></code>. It is on everything: the connection, each answer and each chart. Scenarios and runs stay in their own project.</p></li>
-<li><p>In the settings file of the Claude desktop app, the projects stand side by side inside one <code class="docutils literal notranslate"><span class="pre">mcpServers</span></code>:</p>
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
-<span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nt">"choicegraph-brisbane"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"..."</span><span class="p">]},</span>
-<span class="w">    </span><span class="nt">"choicegraph-bay-area"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"..."</span><span class="p">]}</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-</pre></div>
-</div>
-</li>
+<summary>What it reaches, and names</summary>
+<ul class="simple">
+<li><p><strong>It reaches what is open, and only that.</strong> A project that you open later is there at once. Once you stop choicegraph, the AI can't reach its projects any more.</p></li>
+<li><p><strong>Every answer and every chart has the name of its project</strong>, the one that the app shows.</p></li>
+<li><p><strong>What the AI may read beyond totals</strong> is a setting of <a class="reference internal" href="ai-chat-guide.html#id1"><span class="std std-ref">each project</span></a>.</p></li>
 <li><p><strong>Runs share the memory of your computer</strong>, so the AI is told to run one project at a time.</p></li>
 </ul>
 </details>
@@ -838,7 +831,6 @@ whether it understood you.</p>
 <p><img alt="The app on the results of half_fares beside base: vehicle miles fall by 5.9%, and the runs and the choice models are listed on the left" src="_images/chat-open-app.png" /></p>
 <ul class="simple">
 <li><p><strong>It opens on what you talk about</strong>: a run beside the one it is read against, a model at its coefficients, the scenarios, or <a class="reference internal" href="ai-chat-guide.html#pages-it-can-open"><span class="std std-ref">any other page</span></a>.</p></li>
-<li><p><strong>One app per project.</strong> If <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI assistant.</p></li>
 <li><p><strong>Leave it open beside the chat</strong>, and the AI is <a class="reference internal" href="ai-chat-guide.html"><span class="std std-doc">your guide in it</span></a>. It is told which page you have open, and can take you to another.</p></li>
 <li><p><strong>The AI can move what the app shows</strong>, such as <a class="reference internal" href="ai-chat-guide.html#what-it-can-move-for-you"><span class="std std-ref">a map to a place</span></a>. Whatever changes the project, you press.</p></li>
 </ul>
@@ -910,7 +902,6 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 <ul class="simple">
 <li><p><strong>It never changes your project by itself.</strong> Every change, a coefficient's too, goes into a new file of <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>. An edit of a utility <a class="reference internal" href="ai-chat-edit.html"><span class="std std-doc">waits for you</span></a>. It can add a group of people to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, which changes no result by itself.</p></li>
 <li><p><strong>It never overwrites or deletes</strong> a scenario or a finished run, and it stops only the runs that it started.</p></li>
-<li><p><strong>It can't open the app on another computer.</strong></p></li>
 <li><p><strong>It can't accept <a class="reference internal" href="ai-chat-fit.html"><span class="std std-doc">a calibration or an estimation</span></a>.</strong></p></li>
 <li><p><strong>It can't change what belongs to one zone, road or person</strong>, such as a parking price.</p></li>
 </ul>
@@ -978,7 +969,7 @@ can't make it.</p>
 <summary>What else goes along, and what the limits don't do</summary>
 <p><strong>What goes along.</strong> The AI also reads what you wrote or named in your project: the descriptions of constants, scenarios, segments and summaries, the comments
 beside constants, the notes of the change log, the words of coefficients and steps, the labels and codes of your input columns, the formulas of segments, and the names
-of places on a map. Ask your organisation first if any of this is confidential. The AI knows a project only by the <code class="docutils literal notranslate"><span class="pre">--name</span></code> that you gave it.</p>
+of places on a map. Ask your organisation first if any of this is confidential. The AI also hears the name of each project that you have open.</p>
 <p><strong>What the limits don't do.</strong> They keep answers to totals. They are <strong>not a guarantee of privacy</strong>:</p>
 <ul class="simple">
 <li><p>Two groups that differ by a few people can be taken from each other, and a row that is not shown can sometimes be worked out from the others and the total.</p></li>
