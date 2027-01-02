@@ -11,6 +11,7 @@ import { onPage } from "./light-dark.js";
 import { change, Key, kindsOf, LESS, looks, MORE, OTHER, percent, step, strip, topOf } from "./network-look.js";
 import { BAND, drawing, network } from "./network-map.js";
 import { ZoneMap } from "./zone-map.js";
+import { Visual } from "./visual.js";
 
 const HEAVY = 90;  // percent: a road that is this full is listed
 // how a group's share of a road compares with its share of all of them: from which on the next colour holds
@@ -183,8 +184,8 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
     </div>
     ${compared && view.households ? html`<p class="mut chomes">${sentence(view.households, [base, run])}</p>` : null}
     ${view.refused ? html`<div class="cwarned" role="note"><p>${sentence(view.refused, [base, wanted])} <button class="link" onClick=${() => go({ anyway: [...asks.anyway, wanted] })}>Show ${wanted} all the same</button></p></div>` : null}
-    <article class="ccard cmap" aria-label="Map of the network">
-      <div class="cpanel-head"><h2>Loaded network</h2></div>
+    <article class="ccard cmap" data-visual aria-label="Map of the network">
+      <div class="cpanel-head"><h2>Loaded network</h2><${Visual} name="loaded network"><p><span class="mono">${shown}</span>${compared ? ` beside ${base}` : ""}, ${time < 0 ? "the whole day" : view.periods[time].said}</p><//></div>
       <div class="cmap-both"><div>
         <div class="cmap-box"><${ZoneMap} zones=${zones} lines=${lines} ...${onHomes} pad=${sight ? PAD_ONE : PAD} frame=${sight} frameKey=${live && drawn ? "homes" : aim ? aim.key : ""}
           says=${live ? `Map of where the people on ${called} live ${words.when}. The list beside it says the same.` : `Map of the ${onLines ? "transit lines" : "roads"}: ${compared ? `how ${run} differs from ${base}` : group ? `where ${group.said} is of the people on them in ${shown}` : `what they carry in ${shown}`} ${words.when}. The list beside it says the same.`}>
@@ -284,7 +285,7 @@ function FullRoads({ view, words, time, it, picture, pick }) {
   const every = it.id.map((_, i) => i), heavy = every.filter((i) => full[i] >= HEAVY), was90 = shown !== base ? it.of(base, "full", time) : null;
   return html`<h2 class="cnet-say">${heavy.length ? `${distance(length(heavy), unit) || whole(heavy.length)} of road ${heavy.length && !unit ? "links " : ""}at least ${HEAVY}% full ${when}` : `No road is ${HEAVY}% full ${when}`}</h2>
     <p class="mut sm">In ${shown}${was90 ? `. In ${base}: ${distance(length(every.filter((i) => was90[i] >= HEAVY)), unit) || whole(every.filter((i) => was90[i] >= HEAVY).length)}` : ""}</p>
-    <h3>The longest full stretches</h3><${Rows} rows=${rows} none="Every road has room left." /><p class="mut sm">Click any road for its numbers.</p>`;
+    <h3>The longest full stretches</h3><${Rows} rows=${rows} none="Every road has room left." /><p class="mut sm" data-no-picture>Click any road for its numbers.</p>`;
 }
 
 const everywhere = (onLines) => onLines ? "all boardings" : "the distance that residents drive";
@@ -304,7 +305,7 @@ function TheirRoads({ view, words, time, it, picture, pick, theirs, found, day }
   if (picture.none) return html`<${TooFew} ...${{ view, words, time, theirs, found, day }} at=${it.at} />`;
   const { far, rows } = rowsOf({ words, it, picture, theirs });
   return html`<h2 class="cnet-say">${theirs.said}: ${part(theirs.average)} of ${everywhere(false)} ${when}</h2><p class="mut sm">In ${shown}. The colour says where their share is higher or lower than that.</p>
-    <h3>${far && unit ? `Their share is highest, on ${unit === "feet" ? "0.6 mi" : "1 km"} or more` : "Their share is highest"}</h3><${Rows} rows=${going(rows, pick)} none="Their share is about the same on every road with enough sampled trips to tell." /><p class="mut sm">Click any road to see who uses it.</p>`;
+    <h3>${far && unit ? `Their share is highest, on ${unit === "feet" ? "0.6 mi" : "1 km"} or more` : "Their share is highest"}</h3><${Rows} rows=${going(rows, pick)} none="Their share is about the same on every road with enough sampled trips to tell." /><p class="mut sm" data-no-picture>Click any road to see who uses it.</p>`;
 }
 
 function TheirLines({ view, words, time, it, pick, theirs, found, day }) {
@@ -314,7 +315,7 @@ function TheirLines({ view, words, time, it, pick, theirs, found, day }) {
   const rows = lines.id.map((_, i) => i).filter((i) => own.sampled[i] >= ENOUGH).sort((a, b) => share(b) - share(a)).slice(0, MOST + 1)
     .map((i) => ({ id: lines.id[i], name: lines.name[i], colour: SHARES[step(SHARE_ENDS, share(i) / theirs.average)], much: part(share(i)), more: `${it.types[lines.type[i]]}, ${whole(own.part[i])} of ${whole(own.all[i])} boardings`, go: () => pick(`line:${lines.id[i]}`) }));
   return html`<h2 class="cnet-say">${theirs.said}: ${part(theirs.average)} of ${everywhere(true)} ${when}</h2><p class="mut sm">In ${shown}. The colour says where their share is higher or lower than that.</p>
-    <h3>The lines where their share is highest</h3><${Rows} rows=${rows} none="" /><p class="mut sm">Click any line, or a place on the map, to see who uses it.</p>`;
+    <h3>The lines where their share is highest</h3><${Rows} rows=${rows} none="" /><p class="mut sm" data-no-picture>Click any line, or a place on the map, to see who uses it.</p>`;
 }
 
 function BusyLines({ view, words, time, it, kinds, pick }) {
@@ -327,7 +328,7 @@ function BusyLines({ view, words, time, it, kinds, pick }) {
   }));
   const all = totalOf(view, shown, "boardings", time < 0 ? "all" : view.periods[time].name) || 0;
   return html`<h2 class="cnet-say">${compared && by !== null ? `${percent(by)} boardings ${when}` : `${whole(all)} boardings ${when}`}</h2><p class="mut sm">${compared ? `${run} beside ${base}` : `In ${shown}`}</p>
-    <h3>${compared ? "The lines that changed most" : "The busiest lines"}</h3><${Rows} rows=${rows} none="No line carries anybody." /><p class="mut sm">Click any line, or a place on the map, for its numbers.</p>`;
+    <h3>${compared ? "The lines that changed most" : "The busiest lines"}</h3><${Rows} rows=${rows} none="No line carries anybody." /><p class="mut sm" data-no-picture>Click any line, or a place on the map, for its numbers.</p>`;
 }
 
 // ---------------------------------------------------------------------- the cards

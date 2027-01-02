@@ -1334,3 +1334,30 @@ details.summary summary { cursor: pointer; }
   .cparts .cpanel-head > div:first-child { flex-basis: 100%; }
   .cnames li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
+
+/* a chart or a map opened large, and saved as a picture (visual.js) */
+.visual-tools { display: flex; flex: none; align-items: center; gap: 2px; margin-left: auto; }
+[data-visual] > .cpanel-head > .visual-tools { flex: none; margin: -2px -6px 0 auto; }
+.visual-side { float: right; margin: -4px -6px 0 12px; }
+.visual-tools button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--mut); }
+.visual-tools button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.visual-tools svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+@media (pointer: coarse) { .visual-tools button { width: 36px; height: 36px; } }
+.visual-more { display: none; }
+[data-large] .visual-more, [data-picture] .visual-more { display: grid; gap: 6px; }
+[data-visual] > .cpanel-head > .visual-more { flex: 1 1 100%; order: 9; }
+[data-large] > .cpanel-head, [data-picture] > .cpanel-head { flex-wrap: wrap; }
+[data-large] > .cpanel-head > div:first-child { flex: 1 1 220px; }
+[data-large] [data-visual] .visual-tools, [data-large] [data-visual] .visual-more, [data-picture] [data-visual] .visual-more { display: none; }
+[data-visual][data-large] {
+  position: fixed; inset: 0; margin: auto; box-sizing: border-box; width: var(--visual-wide); height: fit-content; max-width: none; max-height: var(--visual-high);
+  padding: 20px; overflow: auto; zoom: var(--visual-zoom, 1); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background-color: var(--page);
+}
+[data-large] > * { flex-shrink: 0; }
+[data-large]::backdrop { background: rgb(23 23 28 / .5); }
+[data-large] .cnote, [data-picture] .cnote, [data-large] > .cpanel-head > .btn { display: none; }
+[data-large] .cmap-box { height: max(320px, calc(var(--visual-high) - 250px)); }
+.zm-side > .visual-tools { flex-direction: column; gap: 0; margin: 0; }
+.zm-side > .visual-tools button { width: 32px; height: 32px; }
+.zm-thanks[hidden] { display: none; }
+[data-picture] .zm-thanks { display: block; }

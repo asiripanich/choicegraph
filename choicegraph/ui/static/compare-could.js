@@ -4,9 +4,10 @@
 import { html, useState } from "./vendor/preact-htm.js";
 import { percent, soft } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
-import { levelName, rowsOf, whole } from "./compare-numbers.js";
+import { filtersSaid, levelName, rowsOf, whole } from "./compare-numbers.js";
 import { LEASTS } from "./compare-state.js";
 import { wholeAddress } from "./whole-model.js";
+import { Visual } from "./visual.js";
 
 const FEW = 100;  // a group of fewer choosers than this is faded: a few of them make its shares
 const least = (n) => `a probability of ${n}% or more`;  // what an alternative had, where only the likely ones count
@@ -70,10 +71,11 @@ function Card({ view, run, filters, likely, some, clear }) {
   if (!groups[0].rows) return html`<section class="ccard cstate"><h2>Nobody is left</h2><p class="mut">None of the ${of} that make this choice pass${some ? " these filters" : ""}.</p>${some ? html`<button class="btn strong" onClick=${clear}>Clear filters</button>` : null}</section>`;
   const [read, homes] = view.homes;
   const why = (row) => row.option === null || row.option === undefined ? row.said : html`<a class="cwhy" href=${`#${wholeAddress({ run, model: view.model, option: row.option, filters })}`} title=${`Who chose it, and who did not: ${row.said}`}>${row.said}</a>`;
-  return html`<article class="ccard ccould" aria-label=${view.panel}>
+  return html`<article class="ccard ccould" data-visual aria-label=${view.panel}>
     <div class="cpanel-head"><div><h2>What they could choose, and what they chose</h2>
       <p class="mut sm"><span class="mono">${soft(view.panel)}</span>${view.said ? `: ${view.said}` : ""}</p></div>
-      <p class="ckey"><span><i class="had"></i>${had}</span><span><i class="took"></i>Chosen</span></p></div>
+      <p class="ckey"><span><i class="had"></i>${had}</span><span><i class="took"></i>Chosen</span></p>
+      <${Visual} name=${`${view.panel} alternatives`}><p><span class="mono">${run}</span>${likely ? `, alternatives with ${least(likely)}` : ""}</p>${filtersSaid(filters) ? html`<p class="mut sm">${filtersSaid(filters)}</p>` : null}<//></div>
     <div class="ctable"><table>
       <caption class="sr-only">For each alternative, the share of ${of} in ${run} ${likely ? `for which it had ${least(likely)}` : "that it was available to"}, and the share that chose it</caption>
       <thead><tr><th scope="col">${by ? html`<span class="csmall">by ${by.said.split(",")[0].toLowerCase()}</span>` : ""}</th>${shown.map((g) => html`<th key=${g.k} scope="col" class=${g.rows < FEW ? "few" : ""}><strong>${g.k ? g.said : "Everyone"}</strong><span>${whole(g.rows)} ${of}</span></th>`)}

@@ -12,6 +12,7 @@ import { Filters } from "./compare-filters.js";
 import { rowsOf, whole } from "./compare-numbers.js";
 import { Changed, Curve, percent, points, saidOf } from "./what-if-curve.js";
 import { ended } from "./day-timeline.js";
+import { Visual } from "./visual.js";
 
 export const WHOLE = "model";  // what stands in the address where a household's number would
 const AT = "explain.at";  // where the other half was left, for each: {household, model}
@@ -120,7 +121,7 @@ function Chosen({ its, place, go, many, query, again }) {
   return html`<div class="wm-alts" role="group" aria-label="Alternative">${its.lines.map((l, i) => html`<button key=${l.key} class="wm-alt" aria-pressed=${i === its.line} title=${l.says} onClick=${() => pick(i)}>
       <span>${l.says}</span><b>${percent(l.share)}</b><small>${whole(l.chosen)}</small><i style=${{ width: `${100 * l.share / most}%` }}></i></button>`)}</div>
     ${!its.groups.length ? html`<section class="ccard wm-card"><h3>Who chose ${line.says}</h3><p class="mut">${line.share > 0.9995 ? `All ${many} chose it.` : line.share ? "No group of them chose it more than another." : `None of the ${many} chose it.`}</p></section>`
-    : html`<div class="wm-two"><section class="ccard wm-card"><h3>Who chose ${line.says}</h3><div class="wm-groups">${its.groups.map((g) => html`<div key=${g.by}>
+    : html`<div class="wm-two"><section class="ccard wm-card" data-visual><${Visual} name=${`who chose ${line.says}`} side /><h3>Who chose ${line.says}</h3><div class="wm-groups">${its.groups.map((g) => html`<div key=${g.by}>
         ${g.moves ? html`<button class="wm-by" aria-pressed=${curve === g.by} title=${`If only ${g.says.toLowerCase()} changed`} onClick=${() => show(curve === g.by ? { curve: "" } : { curve: g.by, by: "", group: "" })}>${g.says}<${Line} /></button>` : html`<h4>${g.says}</h4>`}
         ${g.groups.map((x, i) => x.of ? html`<button key=${i} class="wm-g" aria-pressed=${!curve && g === by && i === at} title=${`${x.says}: ${whole(x.of)} ${many}`} onClick=${() => show({ by: g.by, group: i, curve: "" })}>
           <span>${x.says}${x.of < 100 ? html` <small class="mut">of ${whole(x.of)}</small>` : null}</span><span class="wm-track"><i style=${{ width: `${100 * x.share / top}%` }}></i><u style=${{ left: `${100 * line.share / top}%` }}></u>${curve === g.by ? html`<em style=${{ left: `${100 * x.share / top}%` }}></em>` : null}</span><span class="cnum">${percent(x.share)}</span></button>` : null)}</div>`)}</div>
@@ -133,7 +134,7 @@ function Chosen({ its, place, go, many, query, again }) {
 function Why({ its, line, by, at, query, again }) {
   const got = useAnswer("why", asks("model/why", { ...query, option: line.key, by: by.by, group: at }), again), why = got.fresh ? got.answer : null;
   const [open, setOpen] = useState(-1), group = by.groups[at];
-  const card = (body) => html`<section class="ccard wm-card wm-why" aria-busy=${!why && !got.error}><h3>Why ${percent(group.share)}, not ${percent(line.share)}</h3>${body}</section>`;
+  const card = (body) => html`<section class="ccard wm-card wm-why" data-visual aria-busy=${!why && !got.error}>${why && !why.why ? html`<${Visual} name=${`why ${by.says} ${group.says} chose ${line.says}`} side><p>${by.says}: ${group.says}, ${line.says}</p><//>` : null}<h3>Why ${percent(group.share)}, not ${percent(line.share)}</h3>${body}</section>`;
   if (got.error) return card(html`<p class="error" role="alert">${ended(got.error)}</p>`);
   if (!why) return card(html`<${Working}>Working out what each part of the utility adds…<//>`);
   if (why.why) return card(html`<p>This can't be worked out again. ${ended(why.why)}</p>`);
@@ -159,7 +160,7 @@ const Terms = ({ r }) => html`<ul class="wm-terms">${r.terms.map((t) => html`<li
 // ---------------------------------------------------------------------- if only one thing changed
 function Moved({ its, line, curve, query, again, go, pick }) {
   const got = useAnswer("curve", asks("model/curve", { ...query, by: curve }), again), view = got.answer && got.answer.model === its.model ? got.answer : null, wait = !got.fresh && !got.error;
-  const card = (body) => html`<section class="ccard wm-card wm-why" aria-busy=${wait}>${body}</section>`;
+  const card = (body) => html`<section class="ccard wm-card wm-why" data-visual="fill" aria-busy=${wait}>${view && !view.why && !got.error ? html`<${Visual} name=${`if only ${saidOf(view)} changed`} side />` : null}${body}</section>`;
   if (got.error) return card(html`<p class="error" role="alert">${ended(got.error)}</p>`);
   if (!view || wait && !view.x.length) return card(html`<${Working}>Asking the model again, for one value after another…<//>`);
   const left = its.groups.some((g) => g.by === view.by);

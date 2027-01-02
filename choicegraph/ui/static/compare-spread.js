@@ -3,6 +3,7 @@
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { api, plural, soft } from "./common.js";
 import { axis, colorOf, delta, isShare, Mark, rowName, shown, signed, whole } from "./compare-numbers.js";
+import { Visual } from "./visual.js";
 
 const said = (text) => text.replace(/-(?=\d)/g, "\u2212");
 const several = (column) => column.kind !== "run";
@@ -23,8 +24,8 @@ export function Uncertain({ studies, columns }) {
   const height = Math.max(26, there.length * LANE + 10);
   const one = there.length === 1;
   const line = (i, study, k) => i && i.low !== null ? html`<b style=${{ top: `${(height - there.length * LANE) / 2 + k * LANE + 3}px`, left: `${at(100 * i.low)}%`, width: `${at(100 * i.high) - at(100 * i.low)}%`, background: colorOf(study.column.slot) }}></b>` : null;
-  return html`<details class="ccard cuncertain" open>
-    <summary><h2>What is uncertain</h2><span class="mut sm">${one ? "What the study draws anew for each of its runs." : "What each study draws anew for each of its runs."} All else is as the project has it.</span></summary>
+  return html`<details class="ccard cuncertain" data-visual open>
+    <summary><${Visual} name="what is uncertain" side /><h2>What is uncertain</h2><span class="mut sm">${one ? "What the study draws anew for each of its runs." : "What each study draws anew for each of its runs."} All else is as the project has it.</span></summary>
     <div class="cchart" style=${{ "--studies": there.length }} role="table" aria-label="What is uncertain">
       <div class="crow first" role="row"><span role="columnheader"><span class="sr-only">Input</span></span><span class="mut cdrawn" role="columnheader">The range drawn, in percent of the project's own value</span>
         ${there.map((s) => html`<span class="cstudy" role="columnheader"><${Mark} slot=${s.column.slot} /> <span class="mono">${soft(s.name)}</span><br /><span class="mut">${s.description ? `${s.description} ` : ""}${plural(s.column.n, "draw")}</span></span>`)}</div>

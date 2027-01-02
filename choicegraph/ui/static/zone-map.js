@@ -4,7 +4,7 @@
 //     <${ZoneMap} zones layers stays frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
 //     <${MiniMap} zones shade frame ring width height />
 //
-// `layers`: the switches of what else can be drawn, which stand in the menu with the base maps.
+// `tools`: buttons of its own, under those of the zoom. `layers`: the switches of what else can be drawn, which stand in the menu with the base maps.
 // `lines` is a network that lies on the ground, {draw(c, v, r), at(v, x, y, slack)} (network-map.js): it is drawn over the zones, which then
 // have no lines between them, and `at` answers what is at a pixel as an item does, {says, go}, or null. Another object is another drawing.
 //
@@ -1350,17 +1350,18 @@ export function ZoneMap(props) {
     <canvas class="zm-ground" aria-hidden="true"></canvas>
     <canvas class="zm-items" tabindex="0" role="application" aria-roledescription="map" aria-label=${props.says}></canvas>
     <div class="zm-over">${props.children}</div>
-    <div class="zm-side">
+    <div class="zm-side" data-no-picture>
     <${GroundPicker} layers=${props.layers} choice=${choice} choose=${choose} globe=${globe} kinds=${props.grounds} why=${chosen.kind ? "" : without} />
     <div class="zm-zoom" role="group" aria-label="Zoom">
       ${button("Zoom in", "M8 3v10M3 8h10", () => map.current.zoom(1.5), { class: "zm-by" })}
       ${button("Zoom out", "M3 8h10", () => map.current.zoom(1 / 1.5), { class: "zm-by" })}
       ${button("Show it all", "M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3", () => map.current.all(), ALL)}
     </div>
+    ${props.tools}
     </div>
     <div class="zm-foot">
       ${foot.length || said.length ? html`<div class="zm-credit">${foot.map((line) => html`<div>${line}</div>`)}
-        ${minor && told ? html`${credit ? html`<div>${credit}</div>` : null}${said.some(({ thanks }) => thanks) ? html`<div>Map: ${links(said.filter(({ thanks }) => thanks))}</div>` : null}` : null}
+        ${minor ? html`<div class="zm-thanks" hidden=${!told}>${credit ? html`<div>${credit}</div>` : null}${said.some(({ thanks }) => thanks) ? html`<div>Map: ${links(said.filter(({ thanks }) => thanks))}</div>` : null}</div>` : null}
         ${said.length ? html`<div>${links(said.filter(({ thanks }) => !thanks))}${minor ? html` <button type="button" aria-label="All credits" title="All credits" aria-expanded=${told ? "true" : "false"} onClick=${() => tell(!told)}>${icon("M8 1.8a6.2 6.2 0 1 0 0 12.4A6.2 6.2 0 0 0 8 1.8M8 7.2v4M8 4.5v.7")}</button>` : null}</div>` : null}</div>` : null}
       <span class="zm-scale" aria-hidden="true" hidden=${unit !== "metres" && unit !== "feet"}></span>
     </div>

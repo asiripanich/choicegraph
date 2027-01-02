@@ -2,6 +2,7 @@
 // survey, each number with how sure it is, and what stayed as it was and why. The numbers come from ui/estimation_setup.py.
 import { html, useState } from "./vendor/preact-htm.js";
 import { api, first, plural, soft } from "./common.js";
+import { Visual } from "./visual.js";
 
 export const MINUS = "\u2212";
 export const group = (x, d = 0) => x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -61,7 +62,7 @@ export function Shares({ s, names = ["as it was", "fitted"] }) {
   const [all, setAll] = useState(false);
   const rare = s.rows.filter((r) => [r.observed, r.now, r.fitted].every((x) => x < RARE)), shown = all || rare.length < 3 ? s.rows : s.rows.filter((r) => !rare.includes(r));
   const top = Math.max(...s.rows.flatMap((r) => [r.observed, r.now, r.fitted]), 0.01) * 1.04, at = (x) => `${100 * x / top}%`;
-  return html`<section class="card wide" aria-label=${`Shares of ${s.said}`}><h2>${first(s.said)}: what people chose</h2>
+  return html`<section class="card wide" data-visual aria-label=${`Shares of ${s.said}`}><${Visual} name=${`shares of ${s.said}`} side /><h2>${first(s.said)}: what people chose</h2>
     <div class="clegend"><span><i class="es-saw"></i>in the survey</span><span><i class="es-was"></i>${soft(names[0])}</span><span><i class="es-is"></i>${soft(names[1])}</span></div>
     <table class="es-shares"><thead><tr><th><span class="sr-only">Alternative</span></th><th></th><th class="r">survey</th><th class="r">${soft(names[0])}</th><th class="r">${soft(names[1])}</th></tr></thead>
       <tbody>${shown.map((r) => html`<tr><th scope="row">${first(r.said)}</th><td class="es-plot" aria-hidden="true"><span><i class="es-saw" style=${{ width: at(r.observed) }}></i><i class="es-was" style=${{ left: at(r.now) }}></i><i class="es-is" style=${{ left: at(r.fitted) }}></i></span></td>
@@ -75,7 +76,7 @@ function Numbers({ rows, many }) {
   const [all, setAll] = useState(false);
   const shown = all || rows.length <= LONG + 2 ? rows : rows.slice(0, LONG);
   const unsure = (r) => r.error !== null && r.t !== null && Math.abs(r.t) < SURE;
-  return html`<section class="card wide" aria-label="The coefficients"><h2>The coefficients</h2>
+  return html`<section class="card wide" data-visual aria-label="The coefficients"><${Visual} name="the coefficients" side /><h2>The coefficients</h2>
     <p class="mut sm es-band">Each band is where the coefficient could be, 95 times of 100, by the chance of who was asked. The ring is where it was. When the ring is outside its band, the survey asks for the change.</p>
     <div class="es-wide"><table class="es-numbers"><thead><tr><th>coefficient</th><th class="es-band"></th><th class="r">was</th><th class="r">fitted</th><th class="r" title="Two standard errors, about">give or take</th></tr></thead>
       <tbody>${shown.map((r, i) => html`${many && r.model !== (shown[i - 1] || {}).model ? html`<tr class="es-of"><th colspan="5" scope="colgroup">${first(r.model.replace(/_/g, " "))}</th></tr>` : null}<tr><td title=${r.name}>${soft(first(r.said))}${r.cells > 1 ? html` <span class="mut sm">${r.cells} cells</span>` : null}

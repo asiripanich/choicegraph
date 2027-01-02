@@ -8,6 +8,7 @@ import {
 
 import { EveryRun, hasRuns } from "./compare-spread.js";
 import { rowId } from "./compare-state.js";
+import { Visual } from "./visual.js";
 
 const LONG = 12;  // a panel with more rows than this shows those that changed most
 const FIRST = 8;
@@ -67,7 +68,7 @@ function divided(head, levels) {
 let tell = () => {};
 
 export function Tip() {
-  const [tip, setTip] = useState(null);
+  const [tip, setTip] = useState(null), its = useRef(null);
   useEffect(() => {
     tell = setTip;
     const hide = () => setTip(null);
@@ -75,12 +76,14 @@ export function Tip() {
     addEventListener("hashchange", hide);
     return () => { tell = () => {}; removeEventListener("scroll", hide, true); removeEventListener("hashchange", hide); };
   }, []);
+  // over a panel that is open large too (visual.js), which lies over the whole page
+  useLayoutEffect(() => { if (tip) { its.current.hidePopover(); its.current.showPopover(); } }, [tip]);
   if (!tip) return null;
   const { box, panel, row, columns, groups } = tip;
   const width = 320;
   const above = box.top > 60 + 46 * columns.length + 24 * groups.length + 36;
   const left = Math.max(8, Math.min(innerWidth - width - 8, box.left + box.width * 0.4));
-  return html`<div class="ctip" role="tooltip" style=${{ left: `${left}px`, top: `${above ? box.top - 6 : box.bottom + 6}px`, width: `${width}px`, transform: above ? "translateY(-100%)" : "none" }}>
+  return html`<div class="ctip" ref=${its} popover="manual" role="tooltip" style=${{ left: `${left}px`, top: `${above ? box.top - 6 : box.bottom + 6}px`, width: `${width}px`, transform: above ? "translateY(-100%)" : "none" }}>
     <strong>${rowName(panel, row)}${panel.bins ? ` ${measure(panel)}` : ""}</strong>
     ${groups.map((g) => html`<p class="mut">${shown(row.values[g.name], panel)} in ${g.label}</p>
     ${g.columns.filter((c) => columns.includes(c)).map((c) => {
@@ -125,8 +128,8 @@ function useRows(panel, open) {
 }
 
 // row, onRow: the row that shows every run behind it, by its name in the address, and what opens another; ask: the question that
-// the panel is an answer to
-export function Panel({ panel, groups, columns: all, base, view, open, onOpen, ask, row, onRow, summary }) {
+// the panel is an answer to; over: what it has above it where it stands alone, large or in a picture: the runs and the key
+export function Panel({ panel, groups, columns: all, base, view, open, onOpen, ask, row, onRow, summary, over }) {
   const { rows, gone, more } = useRows(panel, open);
   const columns = all.filter((c) => [...panel.alternatives, ...panel.groups].some((r) => c.name in r.changes || c.name in r.values));
   const without = [...new Set(all.filter((c) => !columns.includes(c)).map((c) => c.run))];
@@ -137,17 +140,18 @@ export function Panel({ panel, groups, columns: all, base, view, open, onOpen, a
   const none = panel.rows === 0 || !rows.length;
   const each = open && hasRuns(columns) ? { ask, row, onRow } : null;
   const Body = view === "change" ? Changes : view === "values" ? Values : Numbers;
-  return html`<article id=${`panel-${panel.name}`} class=${`ccard cpanel${open ? " open" : ""}`} aria-label=${panel.name}>
+  return html`<article id=${`panel-${panel.name}`} class=${`ccard cpanel${open ? " open" : ""}`} data-visual aria-label=${panel.name}>
     <div class="cpanel-head"><div>
       <h2 class="mono">${soft(panel.name)}</h2>
       <p class="mut sm">${says}</p></div>
-      ${step ? null : html`<button class="link sm" onClick=${() => summary(panel.name)} aria-label=${`Change ${panel.name}`}>Change</button>`}
-      ${open ? null : html`<button class="btn" onClick=${onOpen} aria-label=${`Open ${panel.name}`}>Open</button>`}</div>
+      ${step ? null : html`<button class="link sm" onClick=${() => summary(panel.name)} data-no-picture aria-label=${`Change ${panel.name}`}>Change</button>`}
+      ${open ? null : html`<button class="btn" onClick=${onOpen} data-no-picture aria-label=${`Open ${panel.name}`}>Open</button>`}
+      ${none ? null : html`<${Visual} name=${panel.name}>${over}<//>`}</div>
     ${panel.few && !none ? html`<p class="sm cwarn">${few(view === "change" && columns.length)}</p>` : null}
     ${panel.not_narrowed_by.length ? html`<p class="sm mut">${notNarrowed(panel)}</p>` : null}
     ${without.length && !none ? html`<p class="sm mut">Without <span class="mono">${without.join(", ")}</span>, which ${without.length === 1 ? "has" : "have"} no such table.</p>` : null}
     ${none ? html`<p class="mut cnone">No rows of this kind pass the filters.</p>` : html`<${Body} panel=${panel} rows=${rows} groups=${groups} columns=${columns} base=${base} open=${open} each=${each} />`}
-    ${!none && more ? html`<p class="sm cmore">${more}</p>` : null}
+    ${!none && more ? html`<p class="sm cmore" data-no-picture>${more}</p>` : null}
     ${!none && gone.length ? html`<p class="mut csmall">Not shown, as no run has any: ${gone.slice(0, NAMED).map((r) => rowName(panel, r)).join(", ")}${gone.length > NAMED ? ` and ${whole(gone.length - NAMED)} more` : ""}.</p>` : null}
   </article>`;
 }
