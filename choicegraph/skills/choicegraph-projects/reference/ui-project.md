@@ -67,7 +67,7 @@ Every column is matched when the row says so in green. The file itself never cha
 
 | Also on the page | What it does |
 |---|---|
-| **Before a run** | the files that are not there yet, each with [the command that brings it](inputs.md#say-where-the-files-come-from). [**Get it**](ui-run.md#when-the-button-is-grey) runs it |
+| **Before a run** | the files that are not there yet. [**Get it**](ui-run.md#when-the-button-is-grey) brings them, with [the project's own command](inputs.md#say-where-the-files-come-from) |
 | **More about this file** | Python that reads it, lines to pass over, and numbers for rows that have no ids |
 | **Folder** | where the files are on this computer, when they are not in the project. A folder that is not there says so |
 | **Data from Python** | a function that fills tables itself, for data that is in no file |

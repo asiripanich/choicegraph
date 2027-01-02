@@ -371,8 +371,9 @@ function App() {
     <p class="unseen" role="status">${stopped ? "" : status}</p>
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
+  const runThese = (things) => { setForm({ ...form, things, name: "", from: "", asked: true }); visit("run"); };  // the form with these ticked
   if (place.screen === "results") return frame(html`<${ResultsScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} summary=${(name) => visit(setUpAddress("summary", name))}
-    validation=${() => visit("validation")} openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} carryOn=${(run) => { setForm({ ...form, from: run, name: "", asked: true }); visit("run"); }} against=${OTHERS && order.steps.some((s) => s.package === "activitysim") ? () => visit("against") : null}
+    validation=${() => visit("validation")} openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} runThese=${runThese} toScenarios=${() => visit("scenarios")} seeTimes=${(run) => visit(runAddress("", run))} carryOn=${(run) => { setForm({ ...form, from: run, name: "", asked: true }); visit("run"); }} against=${OTHERS && order.steps.some((s) => s.package === "activitysim") ? () => visit("against") : null}
     edits=${{ post: settingEdit }} />`);
   if (place.screen === "explain" && place.whole) return frame(html`<${WholeModel} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
   if (place.screen === "explain") return frame(html`<${ExplainScreen} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
@@ -386,7 +387,7 @@ function App() {
   if (place.screen === "estimation" && place.one) return frame(html`<${SpecificationTerms} key=${`${place.name}|${place.one}`} name=${place.name} one=${place.one} id=${place.step} file=${place.file} signature=${signature}
     visit=${(id, file) => visit(setUpAddress("estimation", place.name, place.one, id, file))} back=${() => visit(setUpAddress("estimation", place.name))} model=${open} saved=${written} />`);
   if (place.screen === "estimation") return frame(html`<${EstimationPage} terms=${(one, step) => visit(setUpAddress("estimation", place.name, one, step))} toRun=${() => visit("run")} compare=${(runs) => visit(writeHash(runs).slice(1))} name=${place.name} part=${place.part} show=${(part) => visit(`${setUpAddress("estimation", place.name)}?tab=${part}`, true)} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
-    go=${(name) => visit(name === null ? "run/estimate" : setUpAddress("estimation", name))} runs=${(scenario) => { setForm({ ...form, things: [`scenario/${scenario}`], name: "", from: "", asked: true }); visit("run"); }} />`);
+    go=${(name) => visit(name === null ? "run/estimate" : setUpAddress("estimation", name))} runs=${(scenario) => runThese([`scenario/${scenario}`])} />`);
   if (place.screen === "summary") return frame(html`<${SummaryPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(setUpAddress("summary", name))} see=${(run, name) => visit(`${resultsAddress(run)}${name ? `&open=${name}` : ""}`)} />`);
   if (place.screen === "against") return frame(html`<${AgainstPage} model=${place.model} steps=${order.steps} signature=${signature} open=${open} see=${(name) => visit(setUpAddress("against", name))} back=${() => visit("results")} />`);
@@ -395,7 +396,7 @@ function App() {
   const bar = (group, idle, says, aside) => html`<${ChangeBar} aside=${aside} changes=${unread ? NO_CHANGES : changes} turns=${turning} step=${group} says=${says} saving=${saving > 0} post=${settingEdit} reads=${reads} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
   if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} file=${place.file} visit=${visit} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
     notices=${notices} bar=${bar(`page:${place.page.split("/")[0]}`, "No changes. What you change here is saved at once.")} />`);
-  const runColumn = (c) => { setForm({ ...form, things: [`${c.kind}/${c.name}`], name: "", from: "", asked: true }); visit("run"); };  // a scenario or a study
+  const runColumn = (c) => runThese([`${c.kind}/${c.name}`]);  // a scenario or a study
   if (place.screen === "scenarios" && place.finds) return frame(html`<${FindPage} name=${place.name} reads=${reads} post=${settingEdit} notices=${notices} run=${(name) => runColumn({ kind: "scenario", name })}
     go=${(name) => visit(name === null ? "scenarios" : findAddress(name))} toRuns=${() => visit("run")} />`);
   if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} folder=${(project.folder || {}).path || project.name} changes=${changes} post=${settingEdit} promote=${promote} undo=${undo} reads=${reads} open=${open} run=${runColumn}

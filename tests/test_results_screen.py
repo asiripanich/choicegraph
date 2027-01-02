@@ -114,7 +114,7 @@ def test_a_filter_that_keeps_nobody_has_no_shares_and_no_changes(two_runs):
 
 def test_no_run_beside_the_base(two_runs):
     view = Board(two_runs).view("base", [])
-    assert view["columns"] == [] and view["command"] is None and view["segment"] is None
+    assert view["columns"] == [] and view["segment"] is None
     assert rows(view, "tour_mode")["walk"]["changes"] == {}
     was = shares(tours(two_runs / "runs" / "base"), "mode")
     assert rows(view, "tour_mode")["walk"]["values"] == pytest.approx({"": was["walk"]})
@@ -132,13 +132,13 @@ def test_a_run_that_is_not_there_says_why_and_the_others_are_shown(city):
 def test_a_mistake_in_the_segments_does_not_stop_a_question(city):
     board = Board(city)
     view = board.view("base", ["short_walks"], {"households": "income<60000"})
-    assert view["segment"] == "low_income" and view["command"].endswith("--segment low_income")  # however it is spaced
+    assert view["segment"] == "low_income"  # however it is spaced
     assert [s["name"] for s in view["segments"]] == ["low_income", "morning"]
     (city / "segments.yaml").write_text("low:\n  households: income < 1 & cars > 0\n")
     view = board.view("base", ["short_walks"])
     assert view["segments"] == [] and len(view["columns"]) == 1
     assert "segments.yaml:2: low: households: write and, not &" in view["warned"]["base"]
-    assert board.view("base", ["short_walks"], LOW)["command"] is None  # filters without a name
+    assert board.view("base", ["short_walks"], LOW)["segment"] is None  # filters without a name
 
 
 def test_other_people_are_refused_or_shown_with_a_warning_that_stays(city):
@@ -149,7 +149,6 @@ def test_other_people_are_refused_or_shown_with_a_warning_that_stays(city):
     assert view["refused"] == {"short_walks": why} and view["columns"] == [] and view["warned"] == {}
     view = board.view("base", ["short_walks"], {}, anyway=["short_walks"])
     assert view["refused"] == {} and view["warned"]["short_walks"].startswith(why)
-    assert view["command"] == "choicegraph compare short_walks --base base --models --anyway"
     assert view["columns"][0]["about"] == "20% of households, seed 42"
 
 
@@ -602,7 +601,6 @@ def test_a_study_has_a_base_of_its_own(city, monkeypatch):
     ]
     view = board.view("how_sure/base_000", ["how_sure", "short_walks"], LOW)
     assert [c["name"] for c in view["columns"]] == ["how_sure", "short_walks"]
-    assert view["command"].startswith("choicegraph compare how_sure,short_walks --base how_sure/base_000")
     with pytest.raises(
         SpecError, match="how_sure is a study, which can't be the base: .*how_sure/base_000, its run of"
     ):

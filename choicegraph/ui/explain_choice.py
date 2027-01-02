@@ -14,6 +14,7 @@ from .compare_results import plain_value
 from .household_day import id_of, look, number, sentence, took_in_words
 from .plain_names import Words, plain_name
 from .project_view import shorter
+from .without_commands import in_app
 
 if TYPE_CHECKING:
     from ..core.explain.choices import Choice
@@ -140,7 +141,7 @@ def because(model: str, exc: BaseException, root: Path) -> str:
         return "Steps after this model changed what it read"
     lines = [line.strip(" -") for line in str(exc).splitlines()] or [""]
     said = " ".join(lines[: 1 + lines[0].endswith(":")])  # some errors have the reason on a line of its own
-    return sentence(shorter(said.removeprefix(f"{model}: "), root))
+    return sentence(in_app(shorter(said.removeprefix(f"{model}: "), root)))
 
 
 def _finite(value: float | None) -> float | None:

@@ -101,13 +101,12 @@ def test_the_shares_add_up_and_are_the_mean_of_first_and_last(city, app):
         assert c["low"] <= c["change"] <= c["high"]
         moved += abs(both)
     assert moved > 0
-    assert found["view"]["command"] == "choicegraph compare pricing --parts --base base"
 
 
 def test_a_segment_is_reached_and_another_filter_is_not(city, app, capsys):
     low = {"households": "income < 60000"}
     found = parts(app, filters=low)["view"]
-    assert found["segment"] == "low_income" and found["command"].endswith("--segment low_income")
+    assert found["segment"] == "low_income"
     assert main(["compare", "pricing", str(city), "--parts", "--segment", "low_income"]) == 0
     assert "effect of each change: pricing beside base, for low_income" in capsys.readouterr().out
     other = parts(app, filters={"households": "income < 50000"})

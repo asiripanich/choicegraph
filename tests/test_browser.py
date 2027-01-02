@@ -1835,7 +1835,7 @@ def test_a_term_that_is_saved_stays_open_with_two_spaces_in_a_text(app, page, ci
 def test_a_run_is_started_followed_and_opened(app, page, city):
     go(page, app, "run")
     page.get_by_label("Save it as").fill("from_the_app")
-    sees(page, "choicegraph run . --name from_the_app")
+    sees(page, "runs/from_the_app", ".r-saves")
     page.get_by_role("button", name="Start the run").click()
     page.get_by_role("heading", name="from_the_app finished").wait_for(timeout=90 * SECONDS)
     # each step has its time in the graph, and in the panel once it is picked
@@ -1976,7 +1976,7 @@ def ticks(page, *names: str) -> None:
 def test_what_is_ticked_goes_one_after_the_other_and_is_compared(app, page, city):
     go(page, app, "run")
     ticks(page, "short_walks")
-    sees(page, "choicegraph run . --scenario short_walks")
+    sees(page, "They go one after the other, while the app is open.")
     start, warning = page.get_by_role("button", name="Start 2 runs"), page.locator(".g-panel [role=alert]")
     start.click()  # both are saved already: it says what a second click deletes
     assert "saved in runs/base and runs/short_walks are deleted" in words(page, ".g-panel [role=alert]")
@@ -2109,21 +2109,24 @@ def test_the_form_of_a_run_says_what_it_would_do_before_it_does(app, page, city)
     assert start.is_disabled()
     page.get_by_role("textbox", name="Households").fill("25%")
     page.get_by_role("textbox", name="Runs with other seeds").fill("3")
-    sees(page, "choicegraph run . --sample 25% --seeds 3", ".r-cmd")
     page.get_by_role("button", name="Start 3 runs").wait_for()
     page.get_by_role("button", name="Memory, cores, checkpoints").click()
     page.get_by_role("textbox", name="Memory").fill("8")
-    page.get_by_label("Checkpoints").select_option("all")
-    sees(page, "choicegraph run . --sample 25% --seeds 3 --memory 8 --checkpoint all", ".r-cmd")
+    whole = lambda r: r.url.endswith("/api/run") and r.post_data_json.get("checkpoint") == "all"
+    with page.expect_request(whole) as sent:
+        page.get_by_label("Checkpoints").select_option("all")
+    asked = sent.value.post_data_json
+    assert (asked["sample"], asked["seeds"], asked["memory"]) == ("25%", "3", "8")
 
 
 def test_a_click_on_start_waits_while_an_edit_is_looked_at(app, page, city):
     """After an edit the server is asked again what a run would do. That is held here, as long as a click takes."""
     go(page, app, "run")
-    sees(page, "choicegraph run . --name run-2", ".r-cmd")
-    page.evaluate("""() => { const f = fetch; window.held = []; window.fetch = async (u, o) => {
-        if (o && o.body && JSON.parse(o.body).dry) await new Promise((go) => held.push(go));
-        return f(u, o); }; }""")
+    sees(page, "runs/run-2", ".r-saves")
+    page.evaluate("""() => { const f = fetch; window.held = []; window.answers = 0; window.fetch = async (u, o) => {
+        if (!(o && o.body && JSON.parse(o.body).dry)) return f(u, o);
+        await new Promise((go) => held.push(go));
+        const answer = await f(u, o); answers += 1; return answer; }; }""")
     edit = city / "packages/travel/models/tour_mode.csv"
     first, start = edit.read_text(encoding="utf-8"), page.get_by_role("button", name="Start the run")
     for cost in ("-0.8", "-0.9"):
@@ -2135,18 +2138,21 @@ def test_a_click_on_start_waits_while_an_edit_is_looked_at(app, page, city):
             page.wait_for_function("held.length === 2")
         page.evaluate("held.splice(0).forEach((go) => go())")
         if cost == "-0.8":
-            sees(page, "--sample 300", ".r-cmd")
+            page.wait_for_function("answers === 2")
             assert not (city / "runs/run-2").exists()
     page.get_by_role("heading", name="run-2 finished").wait_for(timeout=90 * SECONDS)
 
 
 def test_after_an_edit_only_what_changed_runs_again_and_stands_beside_the_run_it_came_from(app, page, city):
+    from playwright.sync_api import expect
+
     go(page, app, "run")
     changed = page.get_by_role("radio", name=re.compile("^Only what changed"))
     changed.wait_for()
     assert changed.is_disabled()  # no saved run kept a place to carry on from
     page.get_by_role("button", name="Keep checkpoints in the next run").click()
-    sees(page, "choicegraph run . --name run-2 --checkpoint all", ".r-cmd")
+    expect(page.get_by_label("Checkpoints")).to_have_value("all")
+    sees(page, "runs/run-2", ".r-saves")
     page.get_by_role("button", name="Start the run").click()
     page.get_by_role("heading", name="run-2 finished").wait_for(timeout=90 * SECONDS)
 
@@ -2159,7 +2165,7 @@ def test_after_an_edit_only_what_changed_runs_again_and_stands_beside_the_run_it
     kept = page.get_by_role("button", name=re.compile("^make tours"))
     again = page.get_by_role("button", name=re.compile("^tour mode,"))
     assert (kept.get_attribute("data-run"), again.get_attribute("data-run")) == ("never", "again")
-    sees(page, "choicegraph run --from runs/run-2 --name run-3", ".r-cmd")
+    sees(page, "runs/run-3", ".r-saves")
     page.set_viewport_size({"width": 390, "height": 800})
     assert page.evaluate("document.documentElement.scrollWidth") == 390
     page.set_viewport_size({"width": 1440, "height": 900})
@@ -2342,12 +2348,11 @@ def test_on_a_phone_a_term_is_written_on_a_page_of_its_own(app, browser, city):
 def test_on_a_phone_the_top_of_results_uses_the_whole_width(app, page):
     page.set_viewport_size({"width": 402, "height": 700})
     go(page, app, "results?base=base&runs=short_walks&show=chose")
-    command = page.locator(".ccommand")
-    command.get_by_text("choicegraph compare").wait_for()
-    title, save = page.locator(".ctitle"), page.get_by_role("button", name="Save these tables")
-    at = {name: of.bounding_box() for name, of in (("title", title), ("command", command), ("save", save))}
-    assert at["command"]["width"] == pytest.approx(at["title"]["width"], abs=1)
-    assert at["save"]["y"] >= at["command"]["y"] + at["command"]["height"]
+    save = page.get_by_role("button", name="Save these tables")
+    save.wait_for()
+    title, under = page.locator(".ctitle").bounding_box(), save.bounding_box()
+    assert title["width"] == pytest.approx(page.locator(".ctell").bounding_box()["width"], abs=1)
+    assert under["x"] == pytest.approx(title["x"], abs=1) and under["y"] >= title["y"] + title["height"]
     assert page.locator(".fold b").evaluate("e => e.getClientRects().length") == 1  # its name is on one line
 
 
@@ -2368,8 +2373,10 @@ def lacking(tmp_path):
 def test_a_file_that_is_not_there_is_said_before_a_run_until_it_comes(lacking, page, tmp_path):
     go(page, lacking, "run")
     note = page.get_by_role("status").filter(has_text="Before a run")
-    note.get_by_text("Missing: inputs/zones.csv. To bring the zones, run:").wait_for()
-    note.get_by_text("get-zones --all", exact=True).wait_for()
+    note.get_by_text("Missing: inputs/zones.csv.").wait_for()
+    assert "get-zones" not in note.inner_text()
+    note.get_by_role("button", name="Get it").click()
+    note.get_by_text("get-zones --all", exact=True).wait_for()  # shown before it runs
     start = page.get_by_role("button", name="Start the run")
     assert start.is_disabled()
     (tmp_path / "inputs").mkdir()
@@ -3001,7 +3008,6 @@ def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
     card.get_by_role("columnheader", name="Income", exact=True).wait_for()
     page.get_by_label("Group by").select_option("households.cars")
     card.get_by_role("columnheader", name="Cars").wait_for()
-    assert "compare toll --base base --benefits --by households.cars" in words(page, ".ccommand")
     rows = card.locator("tbody tr")
     for row, group in zip(rows.all(), said["groups"], strict=True):
         money, minutes = group["money"]["value"], group["minutes"]["value"]
@@ -3470,7 +3476,6 @@ def test_run_leads_to_the_data_check_which_says_what_it_found(app, page):
     card = page.get_by_role("region", name="Check the data")
     card.get_by_role("button", name="Check the data").click()
     expect(card.get_by_role("status")).to_contain_text("No problems in the data", timeout=90 * SECONDS)
-    expect(card).to_contain_text("choicegraph check . --data")
     expect(card.get_by_role("button", name="Check again")).to_be_visible()
 
 
@@ -3638,11 +3643,7 @@ def test_a_value_is_found_and_kept_as_a_scenario(app, page, city):
     page.get_by_label("Is", exact=True).fill("-40%")
     page.get_by_role("button", name="How near, and how many runs").click()
     page.get_by_label("Near enough").fill("15%")
-    sees(
-        page,
-        "choicegraph find constants/walk_limit --between 1 9 --until 'tour_mode[walk]' --is -40% --within 15%",
-        ".r-cmd",
-    )
+    sees(page, "3 runs at the same time, then one by one")
     page.get_by_role("button", name="Start the search").click()
     page.get_by_role("button", name="Keep it as a scenario").click(timeout=120_000)
     page.get_by_label("Name of the scenario").fill("fewer_walks")
@@ -4316,7 +4317,7 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
     said = " ".join(what.inner_text().split())
     assert "7 target rows" in said and "in 3 groups" in said
     assert page.locator("[data-run=again]").count() == 1  # tour_mode, the last step and the one that reads the numbers
-    page.get_by_text("choicegraph calibrate modes,").wait_for()
+    sees(page, "It saves to")
     page.get_by_label("Passes, at most").fill("1")
     page.get_by_role("button", name="Start the calibration").click()
     page.get_by_role("button", name="Carry on from pass 1").click(timeout=60_000)  # it used up its pass
@@ -6322,6 +6323,9 @@ def build(world, **_):
 
 
 def test_without_a_run_or_with_nobody_in_it_the_way_on_is_the_run_screen(nobody, page):
+    go(page, nobody, "results")
+    page.get_by_role("button", name="Go to Run").click()
+    page.get_by_role("button", name="Start the run").wait_for()
     go(page, nobody, "explain")
     page.get_by_role("heading", name="No finished runs yet").wait_for()
     page.get_by_role("button", name="Make the first run on the Run screen").click()
@@ -6332,6 +6336,27 @@ def test_without_a_run_or_with_nobody_in_it_the_way_on_is_the_run_screen(nobody,
     sees(page, "The run base has no households to look at.")
     page.get_by_role("button", name="Make another on the Run screen").click()
     page.get_by_role("button", name="Start the run").wait_for()
+
+
+def test_results_of_one_run_lead_to_a_scenario_that_could_stand_beside_it(app, page, city):
+    shutil.rmtree(city / "runs/short_walks")
+    other, mine = city / "scenarios/long_walks.yaml", city / "scenarios/short_walks.yaml"
+    other.write_text("constants: {walk_limit: 12}\n", encoding="utf-8")
+    for gone, name in ((None, "Choose a scenario to run"), (other, "Run short_walks"), (mine, "Add a scenario")):
+        if gone:
+            gone.unlink()
+        go(page, app, "results")
+        page.reload()
+        page.get_by_role("heading", name="Only base is here").wait_for()
+        assert "choicegraph" not in words(page, ".cstate")
+        page.get_by_role("button", name=name).click()
+        if gone is None:
+            page.get_by_role("button", name="Tick what to run").wait_for()
+        elif gone is other:
+            page.get_by_role("button", name="Start the run").wait_for()
+            assert page.get_by_role("checkbox", name=re.compile("^short_walks")).is_checked()
+            assert not page.get_by_role("checkbox", name="The project as it is").is_checked()
+    page.wait_for_url("**#scenarios")
 
 
 @pytest.fixture

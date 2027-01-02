@@ -56,7 +56,7 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, hol
     </div>
     <${Rare} ...${{ form, put: (more) => { setAsking(null); setForm({ ...form, ...more }); }, holds, calibrates: true }} />
     ${wrong ? html`<div class="fit bad why" role="alert">${wrong}</div>` : null}
-    <p class="mut">${would && !wrong ? html`Runs <span class="mono">${would.commands[0]}</span>, the same as from a shell. ` : ""}It saves to <span class="mono">runs/${to}</span>${replaces ? html`, <strong>replacing the result saved there</strong>` : ""}.</p>
+    <p class="mut">It saves to <span class="mono">runs/${to}</span>${replaces ? html`, <strong>replacing the result saved there</strong>` : ""}.</p>
   </div>`;
 }
 

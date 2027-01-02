@@ -90,21 +90,6 @@ def test_as_many_households_may_be_others(city):
     assert same_households(other) is None and same_households(Results.of(runs / POLICY, "a test")) == "2050"
 
 
-def test_the_command_says_which_run_each_stands_beside(four):
-    command = lambda runs, bases=None, **more: Board(four).view("base", runs, bases=bases, **more)["command"]
-    every = ["2050", POLICY, "short_walks"]
-    assert command(every, OWN) == f"choicegraph compare 2050,{POLICY},short_walks"  # which picks the same by itself
-    assert command(every) == f"choicegraph compare 2050,{POLICY},short_walks --base base"
-    assert command([POLICY]) == f"choicegraph compare {POLICY} --base base --models"
-    # one that it would not pick: a line for each run that others stand beside
-    assert command(every, {**OWN, "short_walks": POLICY}).splitlines() == [
-        "choicegraph compare 2050 --base base --models",
-        f"choicegraph compare {POLICY} --base 2050 --models",
-        f"choicegraph compare short_walks --base {POLICY} --models",
-    ]
-    assert command(every, OWN, filters={"households": "income < 60000"}).endswith("short_walks --segment low_income")
-
-
 def test_who_gains_is_told_only_of_the_same_people(four):
     """The city has no model that says what a dollar is, which is asked after the people."""
     gains = lambda run, bases=None: Board(four).gains("base", ["2050", POLICY], run=run, bases=bases)

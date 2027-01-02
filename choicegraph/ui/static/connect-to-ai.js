@@ -60,8 +60,7 @@ function Claude({ page, send, busy, last }) {
 function Other({ page, send, busy, last }) {
   const { other, name } = page, on = Boolean(other.url);
   return html`<ol class="ai-do">
-      <${Step} done=${on}><div class="ai-line"><b id="ai-serve">Let assistants on this computer connect</b><button class="switch" role="switch" aria-checked=${on ? "true" : "false"} aria-labelledby="ai-serve" disabled=${busy || Boolean(page.missing)} onClick=${() => send(on ? "stop" : "serve")}><i></i></button><span>${on ? "On" : "Off"}</span></div>
-        <p class="mut sm">The same from a terminal: <span class="mono">choicegraph ui --mcp</span></p><//>
+      <${Step} done=${on}><div class="ai-line"><b id="ai-serve">Let assistants on this computer connect</b><button class="switch" role="switch" aria-checked=${on ? "true" : "false"} aria-labelledby="ai-serve" disabled=${busy || Boolean(page.missing)} onClick=${() => send(on ? "stop" : "serve")}><i></i></button><span>${on ? "On" : "Off"}</span></div><//>
       <${Step} done=${on && Boolean(other.last)} later=${!on}><div class="ai-line"><b>Give your assistant this address</b></div>
         ${on ? html`<p>In its settings, add an MCP server by URL (also called HTTP).</p><${Command} text=${other.url} what="the address" strong=${!other.last} />
           <p class="mut sm">It works only for an assistant on this computer, and while choicegraph is open. Keep it to yourself.</p>

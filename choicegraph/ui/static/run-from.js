@@ -70,8 +70,7 @@ export function OnlyChanged({ runs, what, form, setForm, holds, reads, send, sto
     ${asking && way ? html`<div class="fit bad" role="alert">The results saved in ${run(`runs/${to}`)} are deleted once the new run finishes. To keep them, give the new run another name, such as ${run(would.free)}.
       <button class="slink" onClick=${() => setAsking(false)}>Keep them</button></div>` : null}
     <div class="run-tools"><button class="btn strong" disabled=${off} onClick=${press}>${asking && way ? `Replace runs/${to}` : ready ? `Run ${plural(what.again.length, "step")} again` : "Nothing to start"}</button></div>
-    ${would && ask && !wrong ? html`<div class="r-cmd">The same as this from a shell: ${would.commands.map((c) => html`<code>${c}</code>`)}
-      It saves to ${run(`runs/${to}`)}${way ? html`, <strong>replacing the run saved there</strong>` : ""}.</div>` : null}`;
+    ${would && ask && !wrong ? html`<p class="r-saves">It saves to ${run(`runs/${to}`)}${way ? html`, <strong>replacing the run saved there</strong>` : ""}.</p>` : null}`;
 }
 
 // Under how a run went: that it took steps from another. compare(): the two beside each other in Results; null when the other is gone

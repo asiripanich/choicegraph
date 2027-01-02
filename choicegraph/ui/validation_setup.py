@@ -31,6 +31,7 @@ from .calibration_results import _key_said
 from .calibration_setup import _run, _value_of, for_page, from_page, light, own, what_it_is
 from .plain_names import plain_name
 from .target_rows import Rows
+from .without_commands import in_app
 
 if TYPE_CHECKING:
     from ..core.compare_results.results_screen import Board
@@ -91,7 +92,7 @@ def _ready(loaded: "_Loaded", run: str) -> tuple[bool, str | None]:
     try:
         validate._saved(loaded.decl, validation.Validation(Path(), None, run, ()), folder)
     except ChoicegraphError as exc:
-        return False, str(exc)
+        return False, in_app(str(exc))
     return True, None
 
 
@@ -634,7 +635,7 @@ def results(ws: "Workspace", loaded: "_Loaded", board: "Board", households: "Hou
         "when": about.get("validated"),
         "started": finished,
         "stale": stale,
-        "warnings": about.get("warnings", []),
+        "warnings": [in_app(w) for w in about.get("warnings", ())],
         "cannot": [{**c, "said": plain_name(c["measure"])} for c in about.get("could_not_compare", ())],
         "measures": measures,
         "roads": roads,

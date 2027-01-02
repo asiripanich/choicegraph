@@ -60,6 +60,7 @@ is a face on it, and nothing can be done only in the app.
     estimation_edit.py    every edit of an estimation's file, and accepting what one found
     specifications.py     the specifications of an estimation: the list, two beside each other, and writing one to the project
     specification_terms.py  the terms of one, on a page like that of a step
+    without_commands.py    a message that names a command to type, as the app says it: what the button of the page starts
     background_command.py              starting, watching and stopping a command that is no run: an estimation, a comparison, a data check
     run_estimation.py         `choicegraph estimate` from the app
     compare_activitysim.py            `choicegraph compare activitysim` from the app, and what the last one found

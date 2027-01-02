@@ -1,7 +1,7 @@
 // The numbers of the Results screen (results.js): the list of decisions, a panel for each of them (compare-panels.js) under the headline
 // figures, what no filter reaches, and what is said while there are no numbers to show.
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
-import { api, plural, sentence, soft, stageName } from "./common.js";
+import { api, sentence, soft, stageName } from "./common.js";
 import { drawnWords, filtersSaid, largest, Mark, signed, whole } from "./compare-numbers.js";
 import { byChange, Heads, Legend, Panel } from "./compare-panels.js";
 import { Uncertain } from "./compare-spread.js";
@@ -65,7 +65,7 @@ export function Decisions({ panels, columns, rank, order, current, open, faded, 
 
 // ---------------------------------------------------------------------- the numbers
 // groups: the runs that others stand beside, with their columns (compare-state.js)
-export function Numbers({ view, ask, groups, columns, rank, base, state, go, open, charts, runs, clear, summary }) {
+export function Numbers({ view, ask, groups, columns, rank, base, state, go, open, charts, runs, clear, summary, runThese, toScenarios }) {
   const alone = !columns.length;
   const top = view.levels.find((l) => !l.parent);
   const nobody = view.levels.length > 0 && view.levels.every((l) => l.kept === 0) || top && top.kept === 0;
@@ -81,7 +81,7 @@ export function Numbers({ view, ask, groups, columns, rank, base, state, go, ope
   const panel = (p) => html`<${Panel} key=${p.name + (one ? "|open" : "")} panel=${p} groups=${groups} columns=${columns} base=${base} view=${shows} open=${!!one} onOpen=${() => open(p.name)} ask=${ask} row=${state.row} onRow=${(row) => go({ row })} summary=${summary}
     over=${html`${legend(true)}${filtersSaid(state.filters) ? html`<p class="mut sm">${filtersSaid(state.filters)}</p>` : null}`} />`;
   const left = Object.entries(view.left_out);
-  return html`${!one && alone && (runs.filter((r) => !r.study).length < 2 || refused) ? html`<section class="ccard cstate"><${Alone} base=${base} runs=${runs} refused=${refused} /></section>` : null}
+  return html`${!one && alone && (runs.filter((r) => !r.study).length < 2 || refused) ? html`<section class="ccard cstate"><${Alone} base=${base} runs=${runs} refused=${refused} runThese=${runThese} toScenarios=${toScenarios} /></section>` : null}
     <${Uncertain} studies=${view.studies} columns=${columns} />
     ${one ? null : html`<${Heads} heads=${view.heads} groups=${groups} levels=${view.levels} summary=${summary} />`}
     <div ref=${charts}></div>
@@ -113,29 +113,29 @@ export function Wrong({ wrong, levels, filters, drop }) {
     ${lost.map(([table, why]) => html`<p class="error" key=${table}><span class="mono">${table}: ${filters[table]}</span><br />${sentence(why)} <button class="btn" onClick=${() => drop(table)}>Take it off</button></p>`)}</section>`;
 }
 
-function Alone({ base, runs, refused }) {
+// runThese(things): the Run screen with these ticked, as its form names them; toScenarios(): the Scenarios screen
+function Alone({ base, runs, refused, runThese, toScenarios }) {
   const others = runs.filter((r) => !r.study).length > 1;
-  const [scenarios, setScenarios] = useState([]);
+  const [scenarios, setScenarios] = useState(null), one = scenarios && scenarios.length === 1 ? scenarios[0] : "";
   useEffect(() => { if (!others) api("runs").then((d) => setScenarios(d.scenarios), () => {}); }, [others]);
   if (others) return html`<h2>${refused ? "No other run is shown" : "Pick a run to compare"}</h2>
     <p class="mut">${refused ? "The list of runs says why." : "Tick one or more in the list of runs. Each keeps its colour on every chart."} Below are ${base}'s own numbers.</p>`;
   return html`<h2>Only ${base} is here</h2>
-    <p class="mut">To compare, make another run: ${scenarios.length ? html`the project has ${plural(scenarios.length, "scenario")} to run.` : html`put what changes in <span class="mono">scenarios/dearer.yaml</span> and run it.`}</p>
-    <pre class="ccode">choicegraph run . --scenario ${scenarios[0] || "dearer"}</pre>
-    <p class="mut">The Run screen does the same. Below are ${base}'s own numbers.</p>`;
+    <p class="mut">${!scenarios ? "" : !scenarios.length ? "To compare, add a scenario: what would be different, such as a higher fare. Then run it. " :
+      one ? html`To compare, run the scenario <span class="mono">${one}</span>. ` : `To compare, run one of the project's ${scenarios.length} scenarios. `}Below are ${base}'s own numbers.</p>
+    ${!scenarios ? null : html`<button class="btn strong" onClick=${!scenarios.length ? toScenarios : () => runThese(one ? [`scenario/${one}`] : [])}>${!scenarios.length ? "Add a scenario" : one ? `Run ${one}` : "Choose a scenario to run"}</button>`}`;
 }
 
-export function NoBase() {
+export function NoBase({ runThese }) {
   return html`<section class="ccard cstate"><h2>There is nothing to compare with</h2>
-    <p class="mut">No run of the project as it is keeps its tables. Make a base run, here or on the Run screen:</p>
-    <pre class="ccode">choicegraph run . --name base</pre></section>`;
+    <p class="mut">No run of the project as it is keeps its tables. Run it once more, and the others can stand beside it.</p>
+    <button class="btn strong" onClick=${() => runThese(["base"])}>Go to Run</button></section>`;
 }
 
 export function NoRuns({ error, some, toRun }) {
   return html`<section class="ccard cstate"><h2>No finished runs yet</h2>
     ${error ? html`<p class="error">${error.text}</p>` : null}
-    <p class="mut">What a run gave is here once it has finished.${some ? " Click a run in the list to see how far it got." : ""} To make the first one, go to the Run screen, or type:</p>
-    <pre class="ccode">choicegraph run . --name base</pre>
+    <p class="mut">What a run gave is here once it has finished.${some ? " Click a run in the list to see how far it got." : ""}</p>
     <div class="row-gap"><button class="btn strong" onClick=${toRun}>Go to Run</button></div></section>`;
 }
 

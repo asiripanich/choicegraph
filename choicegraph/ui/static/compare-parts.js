@@ -147,11 +147,9 @@ function Start({ label, make, going, children }) {
 
 function Card({ view, parts, base, asks, go }) {
   const { panels, panel, rows, at } = picked(view, asks), n = parts.length;
-  const [copied, setCopied] = useState(false);
   if (!panel) return html`<section class="ccard cstate"><h2 class="mono">${soft(asks.open)}</h2><p>This table has no number that every run has. Pick another table.</p></section>`;
   const row = at.row, c = row.changes, all = c[ALL], each = parts.map((p) => ({ name: p, ...c[p] }));
   const steps = c[TOGETHER] && c[TOGETHER].change ? [...each, { name: TOGETHER, ...c[TOGETHER] }] : each;
-  const copy = async () => { try { await navigator.clipboard.writeText(view.command); setCopied(true); } catch (e) { setCopied(false); } };
   const heads = panels.filter(isOne), others = panels.filter((p) => !isOne(p));
   const choose = (value) => { const [name, id] = JSON.parse(value); go({ open: name, pick: id }); };
   const value = (p, id) => JSON.stringify([p.name, id]);
@@ -168,7 +166,6 @@ function Card({ view, parts, base, asks, go }) {
     <p class="mut">${eachOther({ panel, row, n })}${steps.length > n ? " The step Together is what three or more of them do only when they are all there, which no change has for itself." : ""}</p>
     <${Alone} parts=${each} c=${c} panel=${panel} n=${n} />
     <p class="mut csmall">${steps.some((s) => s.low !== null) ? "± is chance: the average share of many runs, with other random numbers and other households like these, lies that close 95 times in 100. " : "There is no range for this number, as the households alone can't tell it. "}A share is what a change does on average, whichever order the changes come in. It is a fair way to split what they do together, and not the only one.</p>
-    ${view.command ? html`<p class="mut sm ccommand"><span>The same numbers on the command line: <span class="mono">${view.command}</span></span> <button class="link sm" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></p>` : null}
   </article>`;
 }
 

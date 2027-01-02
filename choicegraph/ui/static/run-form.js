@@ -133,6 +133,6 @@ function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy
     <div class="run-tools"><button class="btn strong" disabled=${off} onClick=${press}>${
       !ask ? "Tick what to run" : asks ? way.length > 1 ? `Replace these ${way.length} runs` : `Replace ${run(way[0])}` : !would || would.runs === 1 ? "Start the run" : would.runs ? `Start ${would.runs.toLocaleString("en")} runs` : "All its runs are there"}</button></div>
     ${would && would.expected && ask && !wrong ? html`<${Expected} ...${would.expected} runs=${would.runs} />` : null}
-    ${would && ask && !wrong ? html`<div class="r-cmd">The same as this from a shell: ${would.commands.map((c) => html`<code>${c}</code>`)}
-      ${would.commands.length > 1 ? "They go one after the other, while the app is open." : alone ? html`It saves to <span class="mono">${run(would.saves[things[0].id])}</span>${way.length ? html`, <strong>replacing the run saved there</strong>` : ""}.` : null}</div>` : null}`;
+    ${!would || !ask || wrong ? null : would.commands.length > 1 ? html`<p class="r-saves">They go one after the other, while the app is open.</p>`
+      : alone ? html`<p class="r-saves">It saves to <span class="mono">${run(would.saves[things[0].id])}</span>${way.length ? html`, <strong>replacing the run saved there</strong>` : ""}.</p>` : null}`;
 }

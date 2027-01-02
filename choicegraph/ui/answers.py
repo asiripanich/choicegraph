@@ -158,6 +158,7 @@ from .connect_to_ai import Assistants
 from .open_tabs import OpenTabs
 from .project_view import Workspace
 from .proposed_edits import Proposed
+from .without_commands import in_app
 from .work_line import WorkLine
 
 # the orders that change settings files of the project: each is an entry of its change log
@@ -186,7 +187,7 @@ def said(answer: Callable[[str, Any], object], route: str, given: Any) -> tuple[
         value = answer(route, given)
         text = json.dumps(value, default=str)
     except ChoicegraphError as exc:
-        return error(HTTPStatus.CONFLICT, str(exc))
+        return error(HTTPStatus.CONFLICT, in_app(str(exc)))
     except Exception as exc:
         return error(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
     if value is None:

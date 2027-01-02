@@ -308,12 +308,9 @@
 .ask .ask-promise { margin-top: 14px; padding: 9px 12px; border-radius: 9px; background: var(--good-bg); color: var(--good); }
 .ask .ask-promise.care { background: var(--bad-bg); color: var(--bad); }
 .ask-promise + p.sm { margin-top: 9px; }
-.ask-cmd { flex: 1 1 200px; font: var(--t-small)/1.45 var(--mono); color: var(--mut); text-align: right; overflow-wrap: anywhere; }
-.ask-cmd.long { flex-basis: 100%; text-align: left; }
 @media (max-width: 600px) {
   .ask > div { padding: 18px 16px 16px; }
   .ask-go .btn { min-height: 40px; }
   .ask-trees { grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 12px 0; }
   .ask-trees > b { transform: rotate(90deg); }
-  .ask-cmd { flex-basis: 100%; text-align: left; }
 }

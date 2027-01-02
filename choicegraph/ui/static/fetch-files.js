@@ -1,5 +1,5 @@
-// What a run needs and does not find on this machine, each with the command that brings it. A command of the project's own (fetch: of
-// project.yaml) can be run from here (ui/fetch_files.py), after one more question; one that installs a Python package is only shown.
+// What a run needs and does not find on this machine, each with a button that brings it: a command of the project's own (fetch: of
+// project.yaml, ui/fetch_files.py), which the question after the press shows. The command that installs a Python package is only for a terminal.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, OTHERS, sentence } from "./common.js";
 import { useAsked, Why } from "./folders.js";
@@ -52,30 +52,30 @@ const bytes = (n) => n < 1e3 ? `${n} bytes` : n < 1e6 ? `${Math.round(n / 1e3)} 
 // head, says: other words than those for what a run needs
 export function ToGet({ items, head = "Before a run", says, getting }) {
   const { it, goes, unread, busy, why, ask } = getting, [asks, setAsks] = useState(null);  // the command that waits for a yes
-  const left = items.filter((t) => !((goes || unread) && t.get && (it.all || t.get.name === it.name))), one = left.length === 1, commands = left.filter((t) => t.command), can = OTHERS && left.some((t) => t.get);
+  const left = items.filter((t) => !((goes || unread) && t.get && (it.all || t.get.name === it.name))), one = left.length === 1, gets = (t) => OTHERS && t.get, typed = left.filter((t) => t.command && !gets(t));
   if (!left.length) return null;
   if (window.inTab && window.inTab.looks) return html`<div class="fit care toget" role="status"><b>${head}</b><p>This example is too large to run on a phone. Open this page on a computer to run it. Its saved run is under Results.</p></div>`;
   if (window.inTab) return html`<div class="fit care toget" role="status"><b>${head}</b>${left.map((t) => html`<p key=${t.text}>${sentence(t.text)}</p>`)}
     <p>This no-install version can't get ${one ? "it" : "them"}. Take the project home and run it in choicegraph on a computer.</p><${Download} /></div>`;
-  const how = !commands.length ? "" : `${can ? "Press Get it, or run" : "Run"} ${commands.length > 1 ? "each command" : "the command"} ${can ? "yourself " : ""}in a terminal, in any folder. `;
+  const how = `${left.some(gets) ? "Press Get it. " : ""}${typed.length ? `Run ${typed.length > 1 ? "each command" : "the command"} in a terminal, in any folder. ` : ""}`;
   const run = (t) => { setAsks(null); ask({ name: t.get.name, command: t.command }); };
   return html`<div class="fit care toget" role="status"><b>${head}</b>
     <p>${says || `A run needs ${one ? "this, and it is" : "these, and they are"} not on this machine yet.`} ${how}This note goes away once ${one ? "it is" : "they are"} there.</p>
-    ${left.map((t) => html`<div key=${t.text}><div>${sentence(t.text)} ${t.command ? `${t.how}:` : ""}</div>
-      ${t.command ? html`<${Command} text=${t.command}>${OTHERS && t.get && asks !== t.command ? html`<button class="btn strong" disabled=${busy || goes} onClick=${() => setAsks(t.command)}>Get it</button>` : null}<//>` : null}
-      ${asks === t.command && t.get ? html`<${Sure} whose=${t.get.whose} yes=${() => run(t)} no=${() => setAsks(null)} />` : null}</div>`)}
+    ${left.map((t) => html`<div key=${t.text}><div>${sentence(t.text)} ${typed.includes(t) ? `${t.how}:` : ""}</div>
+      ${typed.includes(t) ? html`<${Command} text=${t.command} />` : !t.command ? null : asks === t.command ? html`<${Sure} command=${t.command} whose=${t.get.whose} yes=${() => run(t)} no=${() => setAsks(null)} />`
+        : html`<button class="btn strong" disabled=${busy || goes} onClick=${() => setAsks(t.command)}>Get it</button>`}</div>`)}
     <${Why} text=${why} /></div>`;
 }
 
-function Sure({ whose, yes, no }) {
+function Sure({ command, whose, yes, no }) {
   const box = useRef(null);
   useEffect(() => { box.current.querySelector("button").focus(); }, []);
-  return html`<div class="sure" ref=${box} role="group" aria-label="Run this command?" onKeyDown=${(e) => { if (e.key === "Escape") no(); }}><p><b>Run this command now?</b> It is the project's own, from <span class="mono">${whose}</span>. Run it only if you trust who wrote it.</p>
+  return html`<div class="sure" ref=${box} role="group" aria-label="Run this command?" onKeyDown=${(e) => { if (e.key === "Escape") no(); }}><p><b>Run this command now?</b></p><code>${command}</code><p>It is the project's own, from <span class="mono">${whose}</span>. Run it only if you trust who wrote it.</p>
     <div class="row-gap"><button class="btn strong" onClick=${yes}>Run it</button><button class="btn" onClick=${no}>Cancel</button></div></div>`;
 }
 
-function Command({ text, children }) {
+function Command({ text }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch (e) { setCopied(false); } };
-  return html`<div class="cmd"><code>${text}</code><div class="row-gap">${children}<button class="btn" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></div></div>`;
+  return html`<div class="cmd"><code>${text}</code><button class="btn" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></div>`;
 }

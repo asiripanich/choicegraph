@@ -74,8 +74,7 @@ function Report({ it: { going, report, at, changed } }) {
     <div class=${`fit ${bad ? "bad" : warnings.length ? "care" : "good"}`} role="status"><b>${bad ? "" : "✓ "}${lead}</b><div class="dc-about">${about}</div></div>
     ${changed ? html`<div class="fit care">The project's files changed since this check. Check again.</div>` : null}
     ${KINDS.map(([kind, title, says]) => report[kind].length ? html`<div class="dc-kind" key=${kind}><h3>${title} <small class="mut">${says}</small></h3>
-      <ul>${report[kind].map((line, k) => html`<li key=${k}>${kind === "notes" ? html`<${Note} line=${line} loaded=${loaded} />` : line}</li>`)}</ul></div>` : null)}
-    <div class="r-cmd">The same as this from a shell: <code>${going.command}</code></div></div>`;
+      <ul>${report[kind].map((line, k) => html`<li key=${k}>${kind === "notes" ? html`<${Note} line=${line} loaded=${loaded} />` : line}</li>`)}</ul></div>` : null)}</div>`;
 }
 
 // a note begins with the name of its table, which leads to that table's columns, where something can be said of them
