@@ -323,6 +323,7 @@ ui-estimate
 ui-results
 ui-whole-model
 ui-summaries
+ui-location
 ui-map
 ui-roads
 ui-base-map

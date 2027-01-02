@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/57ad22d19ba7e458fe0ec2333aa7a68d49d4fa33">57ad22d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/4664e8226a9b598c92d0c4ca719684dcf6eb12dd">4664e82</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -297,6 +297,7 @@
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Results and Explain</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-whole-model.html">Explain a whole model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-location.html">How far people go</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-base-map.html">A map under the results</a></li>
@@ -480,31 +481,34 @@
 <tr class="row-odd"><td><p>what a scenario changes, and for whom</p></td>
 <td><p><a class="reference internal" href="#compare">Overview</a></p></td>
 </tr>
-<tr class="row-even"><td><p>where it changes something</p></td>
+<tr class="row-even"><td><p>how far people go</p></td>
+<td><p><a class="reference internal" href="ui-location.html"><span class="std std-doc">Distance bands</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>where it changes something</p></td>
 <td><p><a class="reference internal" href="ui-map.html"><span class="std std-doc">Map</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>the effect of each change</p></td>
+<tr class="row-even"><td><p>the effect of each change</p></td>
 <td><p><a class="reference internal" href="what-did-what.html"><span class="std std-doc">Effect of each change</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>who gains, in dollars and minutes</p></td>
+<tr class="row-odd"><td><p>who gains, in dollars and minutes</p></td>
 <td><p><a class="reference internal" href="who-gains.html"><span class="std std-doc">Who gains</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>which roads are full</p></td>
+<tr class="row-even"><td><p>which roads are full</p></td>
 <td><p><a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>why few people take the bus</p></td>
+<tr class="row-odd"><td><p>why few people take the bus</p></td>
 <td><p><a class="reference internal" href="#what-people-could-choose">What people could choose</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>how long each step took, and what an edit makes out of date</p></td>
+<tr class="row-even"><td><p>how long each step took, and what an edit makes out of date</p></td>
 <td><p><a class="reference internal" href="#run-details">Run details</a></p></td>
 </tr>
-<tr class="row-even"><td><p>whether a calibration met its targets</p></td>
+<tr class="row-odd"><td><p>whether a calibration met its targets</p></td>
 <td><p><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>why one person chose this</p></td>
+<tr class="row-even"><td><p>why one person chose this</p></td>
 <td><p><a class="reference internal" href="#explain">Explain</a></p></td>
 </tr>
-<tr class="row-even"><td><p>why few choose an alternative</p></td>
+<tr class="row-odd"><td><p>why few choose an alternative</p></td>
 <td><p><a class="reference internal" href="ui-whole-model.html"><span class="std std-doc">A whole model</span></a></p></td>
 </tr>
 </tbody>
@@ -546,7 +550,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </tbody>
 </table>
 </div>
-<p>A choice model has the tabs that can show it: <strong>Choices</strong>, <a class="reference internal" href="#what-people-could-choose"><strong>Options</strong></a>, <a class="reference internal" href="ui-map.html"><span class="std std-doc"><strong>Map</strong></span></a> and <a class="reference internal" href="what-did-what.html"><span class="std std-doc"><strong>Effect of each change</strong></span></a>.</p>
+<p>A choice model has the tabs that can show it: <strong>Choices</strong>, <a class="reference internal" href="#what-people-could-choose"><strong>Alternatives</strong></a>, <a class="reference internal" href="ui-map.html"><span class="std std-doc"><strong>Map</strong></span></a> and <a class="reference internal" href="what-did-what.html"><span class="std std-doc"><strong>Effect of each change</strong></span></a>.</p>
 <p><strong>Tick the runs that you want to see</strong>: one for its own results, or two and more for what each changes, in its own colour.</p>
 <ul class="simple">
 <li><p><strong>Click the name of a run</strong> to see that run and no other.</p></li>
@@ -573,7 +577,7 @@ tables that it writes.</p>
 the <code class="docutils literal notranslate"><span class="pre">where:</span></code> of a summary. The columns come from the inputs, from the zones (such as the county a household lives in), and from the models, where each run
 uses its own.</p>
 <p><img alt="the filter on the counties that households live in: a tick for each county, with how many households live there" src="_images/ui-compare-filter.png" /></p>
-<p>A filter keeps the rows on its own level and what belongs to them on the levels after it. A filter on trips leaves the households whole.</p>
+<p>A filter keeps the rows on its own level and what belongs to them on the next ones. One on trips keeps all households.</p>
 <p><strong>Save as segment</strong> gives the filters a <a class="reference internal" href="segments.html"><span class="std std-doc">name</span></a> for the command line too, and <a class="reference internal" href="ui-summaries.html#save-a-group"><span class="std std-ref"><strong>Change</strong></span></a> renames or deletes it.
 A study can show everyone, and the segments saved before its runs.</p>
 <p>Where a scenario changes something <a class="reference internal" href="one-group.html"><span class="std std-doc">for one group of people</span></a>, a line names the group, and <strong>See these people</strong> counts them alone.</p>
@@ -606,8 +610,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p>For how far the coefficients and the inputs could move a result, tick a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>, or several. Read <strong>What is uncertain</strong> before the ranges: it says what each study takes as unsure, and how far its runs went from the
 project's own value. A study that varies less has narrower ranges, and is no surer for it.</p>
 <p><img alt="two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving" src="_images/ui-compare-uncertain.png" /></p>
-<p>In the panels, the line of a study is how far the uncertain inputs move a number, with the input that moves it most under it. It says nothing about
-chance, as every draw has the same households and random numbers. A filled dot goes the same way in every draw (in nearly every
+<p>In the panels, the line of a study is how far the uncertain inputs move a number, with the input that moves it most under it. It leaves out
+chance, as every draw has the same random numbers. A filled dot goes the same way in every draw (in nearly every
 one, where there are 20 or more), and a hollow one up in some and down in others.</p>
 <p><img alt="tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most" src="_images/ui-compare-study.png" /></p>
 <details>
@@ -619,8 +623,8 @@ study: how far the result goes when that input goes from low to high, and its sh
 </section>
 </section>
 <section id="what-people-could-choose">
-<span id="options-what-people-could-choose"></span><h2>Options: what people could choose<a class="headerlink" href="#what-people-could-choose" title="Link to this heading">¶</a></h2>
-<p>Few people take the bus. Is there none for them, or do they prefer something else? Click a choice model at the left, then <strong>Options</strong>. The light
+<span id="alternatives-what-people-could-choose"></span><h2>Alternatives: what people could choose<a class="headerlink" href="#what-people-could-choose" title="Link to this heading">¶</a></h2>
+<p>Few people take the bus. Is there none for them, or do they prefer something else? Click a choice model at the left, then <strong>Alternatives</strong>. The light
 bar is how many an alternative was <strong>available</strong> to, and the dark bar on it how many <strong>chose</strong> it.</p>
 <p><img alt="tour_mode_choice by person type: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group" src="_images/ui-could.png" /></p>
 <ul class="simple">
@@ -631,13 +635,13 @@ bar is how many an alternative was <strong>available</strong> to, and the dark b
 <p>An alternative can be available and still too slow or dear. Under <strong>Count alternatives with a probability of</strong>, pick <strong>5%+</strong> to count only those the model gave 5% or more (<strong>1%+</strong> where there are many):</p>
 <p><img alt="the same tours, with only the alternatives counted that had a probability of 5% or more: the light bars of cycling and transit are much shorter" src="_images/ui-could-likely.png" /></p>
 <p><strong>Group by</strong> splits the choosers by any column of their own, or of their person or household. Filters work here too; buttons pick the run.</p>
-<p>Working them out takes a few seconds a model.</p>
+<p>This takes some seconds.</p>
 <details>
 <summary>Its limits</summary>
 <ul class="simple">
 <li><p>Of more than 100,000 households it reads 100,000, evenly picked, and says so.</p></li>
 <li><p>When a later step changed what a choice had read, a line counts the choices that do not fit any more.</p></li>
-<li><p>Some models have no <strong>Options</strong>: a choice of a zone, as every zone has its own answer (follow it on <a class="reference internal" href="#explain">Explain</a>), one with more than
+<li><p>Some models have no <strong>Alternatives</strong> tab: a choice of a zone, as every zone has its own answer (follow it on <a class="reference internal" href="#explain">Explain</a>), one with more than
 64 alternatives, and one that chooses several times for the same chooser.</p></li>
 <li><p>A fractional run, and one saved without its tables, have none either.</p></li>
 </ul>
@@ -972,7 +976,7 @@ project, so run it again after you change one.</p>
 <li><a class="reference internal" href="#how-sure-the-numbers-are">How sure the numbers are</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#what-people-could-choose">Options: what people could choose</a></li>
+<li><a class="reference internal" href="#what-people-could-choose">Alternatives: what people could choose</a></li>
 <li><a class="reference internal" href="#how-it-ran">Run details</a></li>
 <li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a><ul>
 <li><a class="reference internal" href="#accept-its-numbers">Accept its coefficients</a></li>

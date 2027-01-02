@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/57ad22d19ba7e458fe0ec2333aa7a68d49d4fa33">57ad22d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/4664e8226a9b598c92d0c4ca719684dcf6eb12dd">4664e82</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -297,6 +297,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and Explain</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-whole-model.html">Explain a whole model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-location.html">How far people go</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-base-map.html">A map under the results</a></li>
@@ -493,6 +494,14 @@ What is on the main branch and not released yet is in <a class="reference extern
 <ul class="simple">
 <li><p><strong>Every change of a project's settings is kept, with who made it, and you can go back.</strong> Project › Change log in the app lists them: when, who, and the value before and after, for changes in the app, by hand, by an AI chat or by an accepted calibration. Go back on one change, or take the whole project to what it was before it (<a class="reference internal" href="../ui-project.html#change-log"><span class="std std-ref">Change log</span></a>).</p></li>
 <li><p><strong>The log is the folder <code class="docutils literal notranslate"><span class="pre">history/</span></code> of the project,</strong> small text files that Git can bring together from several people. A run notes the last line, so that a result leads to its settings (<a class="reference internal" href="../concepts/change-log.html"><span class="std std-doc">The change log</span></a>).</p></li>
+</ul>
+</section>
+<section id="results">
+<h3>Results<a class="headerlink" href="#results" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Pick the distance bands of a location or destination choice.</strong> Open such a model in Results and press <strong>Even steps</strong>: give a maximum and a step, and everyone beyond the maximum is in one last band, such as &quot;&gt;100&quot; (<a class="reference internal" href="../ui-location.html"><span class="std std-doc">How far people go</span></a>).</p></li>
+<li><p><strong>The tab &quot;Options&quot; of a choice model is now &quot;Alternatives&quot;</strong>, the word that the rest of the app uses (<a class="reference internal" href="../ui-results.html#what-people-could-choose"><span class="std std-ref">Alternatives</span></a>).</p></li>
+<li><p>The last distance band is now called &quot;&gt;50&quot;, where it was &quot;50 and more&quot;.</p></li>
 </ul>
 </section>
 <section id="tests">
@@ -2618,6 +2627,7 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#activitysim">ActivitySim</a></li>
 <li><a class="reference internal" href="#ai-chat">AI chat</a></li>
 <li><a class="reference internal" href="#projects">Projects</a></li>
+<li><a class="reference internal" href="#results">Results</a></li>
 <li><a class="reference internal" href="#tests">Tests</a></li>
 <li><a class="reference internal" href="#the-app">The app</a></li>
 <li><a class="reference internal" href="#validation">Validation</a></li>
