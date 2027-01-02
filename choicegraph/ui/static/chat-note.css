@@ -1,28 +1,30 @@
 /* A note of the AI chat in a corner of the app (chat-note.js). It stands over the bar of changes, and lets clicks beside it through */
+/* the colours of the logo, the same on a dark page */
+.chat-note { --cn-violet: #7b2ff7; --cn-pink: #ff2e7e; --cn-sun: #ffb21e; --cn-pupil: #2a1052; --cn-edge: light-dark(#c02ac0, #d95ad9); }
 .chat-note { position: fixed; right: 20px; bottom: 58px; z-index: 25; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 14px; max-width: calc(100vw - 32px); pointer-events: none; }
 .chat-note > * { pointer-events: auto; }
-.cn-face { flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 14px; background: none; cursor: pointer; transform-origin: 50% 100%; filter: drop-shadow(0 6px 12px #7b2ff755); }
+.cn-face { flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 14px; background: none; cursor: pointer; transform-origin: 50% 100%; filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--cn-violet) 33%, transparent)); }
 .cn-face svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .cn-eyes { transform-origin: 21px 19px; }
 .cn-hump { transform-origin: 50% 100%; }
 .cn-curve { stroke-dasharray: 1.1; stroke-dashoffset: 0; }
-.cn-says, .cn-dots { position: relative; box-sizing: border-box; border: 1.5px solid #c02ac0; background: var(--page); box-shadow: 0 10px 34px #0003; transform-origin: 100% 100%; }
+.cn-says, .cn-dots { position: relative; box-sizing: border-box; border: 1.5px solid var(--cn-edge); background: var(--page); box-shadow: 0 10px 34px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .6)); transform-origin: 100% 100%; }
 .cn-says { width: 380px; max-width: calc(100vw - 98px); padding: 10px 16px 14px; border-radius: 16px; line-height: 1.5; overflow-wrap: anywhere; }
 /* a shadow at the edge where there is more to scroll to: the covers move with the text, the shadows stay */
 .cn-text { max-height: 40vh; overflow: auto; background: linear-gradient(var(--page) 30%, transparent) 0 0 / 100% 28px no-repeat local, linear-gradient(transparent, var(--page) 70%) 0 100% / 100% 28px no-repeat local,
-  radial-gradient(farthest-side at 50% 0, #7b2ff766, transparent) 0 0 / 100% 10px no-repeat, radial-gradient(farthest-side at 50% 100%, #7b2ff766, transparent) 0 100% / 100% 10px no-repeat; }
+  radial-gradient(farthest-side at 50% 0, color-mix(in srgb, var(--cn-violet) 40%, transparent), transparent) 0 0 / 100% 10px no-repeat, radial-gradient(farthest-side at 50% 100%, color-mix(in srgb, var(--cn-violet) 40%, transparent), transparent) 0 100% / 100% 10px no-repeat; }
 .cn-asked { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cn-says p { margin: 6px 0 0; }
 .cn-says header { display: flex; align-items: center; gap: 8px; color: var(--acc); font-size: var(--t-small); }
 .cn-says header b { flex: 1; font-weight: 600; }
 .cn-says small { display: block; margin-top: 8px; color: var(--mut); font-size: var(--t-small); }
-.cn-x { min-width: 28px; min-height: 28px; border: 0; background: none; color: var(--mut); font-size: 18px; line-height: 1; cursor: pointer; }
-.cn-says::before, .cn-dots::before { content: ""; position: absolute; right: -8px; bottom: 19px; width: 13px; height: 13px; border: solid #c02ac0; border-width: 1.5px 1.5px 0 0; background: var(--page); transform: rotate(45deg); }
+.cn-x { min-width: 28px; min-height: 28px; border: 0; background: none; color: var(--mut); font-size: var(--t-head); line-height: 1; cursor: pointer; }
+.cn-says::before, .cn-dots::before { content: ""; position: absolute; right: -8px; bottom: 19px; width: 13px; height: 13px; border: solid var(--cn-edge); border-width: 1.5px 1.5px 0 0; background: var(--page); transform: rotate(45deg); }
 .cn-dots { display: flex; gap: 6px; align-items: center; justify-content: center; width: 76px; height: 44px; margin-bottom: 4px; border-radius: 12px; }
 .cn-dots::before { bottom: 14px; }
-.cn-dots i { width: 9px; height: 9px; border-radius: 50%; background: #7b2ff7; }
-.cn-dots i:nth-child(2) { background: #ff2e7e; }
-.cn-dots i:nth-child(3) { background: #ffb21e; }
+.cn-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--cn-violet); }
+.cn-dots i:nth-child(2) { background: var(--cn-pink); }
+.cn-dots i:nth-child(3) { background: var(--cn-sun); }
 @media (prefers-reduced-motion: no-preference) {
   .cn-face { animation: cn-arrive .8s cubic-bezier(.3, 1.5, .5, 1); }
   .cn-eyes { animation: cn-blink 5s 2s 3; }

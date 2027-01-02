@@ -6638,6 +6638,11 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         expect(says).to_have_count(0)
         face.click()
         expect(says).to_be_visible()
+        page.mouse.move(400, 300)
+        page.mouse.wheel(0, 100)  # the page moves, so the note makes room
+        expect(says).to_have_count(0)
+        face.click()
+        expect(says).to_be_visible()
         face.click()
         go(page, app, "travel.tour_mode")
         page.locator(".tabs, nav").get_by_role("button", name="Alternatives").first.click()
