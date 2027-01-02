@@ -54,11 +54,11 @@ export function readHash(hash) {
     view: VIEWS[p.get("view")] ? p.get("view") : "change", order: p.get("order") === "moved" ? "moved" : "run", open: p.get("open") || "", row: p.get("open") && p.get("row") || "",
     look: LOOKS.includes(p.get("show")) ? p.get("show") : "", none: p.get("none") === "1", by: p.get("by") || "", likely: LEASTS.includes(Number(p.get("likely"))) ? Number(p.get("likely")) : 0, of: p.get("of") || "",
     on: p.get("on") === "map" ? "map" : "", pick: p.get("pick") || "", at: p.get("at") || "", area: p.get("area") || "", unit: p.get("unit") === "percent" ? "percent" : "",
-    maps: names("maps").filter(Boolean), what: p.get("what") === "transit" ? "transit" : "", see: ["change", "who"].includes(p.get("see")) ? p.get("see") : "", who: p.get("who") || "", live: p.get("live") === "1" ? "1" : "", time: p.get("time") || "",
+    maps: names("maps").filter(Boolean), measure: p.get("measure") || "", what: p.get("what") === "transit" ? "transit" : "", see: ["change", "who"].includes(p.get("see")) ? p.get("see") : "", who: p.get("who") || "", live: p.get("live") === "1" ? "1" : "", time: p.get("time") || "",
   };
 }
 
-export function writeHash({ base = "", all = false, places = [], anyway = [], filters = {}, bands = {}, view = "change", order = "run", open = "", row = "", look = "", none = false, by = "", likely = 0, of = "", on = "", pick = "", at = "", area = "", unit = "", what = "", see = "", who = "", time = "", live = "", maps = [] }) {
+export function writeHash({ base = "", all = false, places = [], anyway = [], filters = {}, bands = {}, view = "change", order = "run", open = "", row = "", look = "", none = false, by = "", likely = 0, of = "", on = "", pick = "", at = "", area = "", unit = "", what = "", see = "", who = "", time = "", live = "", maps = [], measure = "" }) {
   const p = new URLSearchParams();
   if (base) p.set("base", base);
   const last = places.reduce((n, r, i) => r ? i + 1 : n, 0);
@@ -74,7 +74,7 @@ export function writeHash({ base = "", all = false, places = [], anyway = [], fi
   if (open && row) p.set("row", row);
   if (none) p.set("none", "1");
   if (look) p.set("show", look);
-  const own = { validation: { maps: maps.join(",") }, could: { of, by, likely: likely || "" }, map: { of, pick, at, area, unit }, parts: { of, pick }, gains: { of, on, by: on ? "" : by, area: on ? area : "" }, roads: { of, what, see, who: see === "who" || live ? who : "", time, pick, live: pick ? live : "", area: live ? area : "" } }[look] || {};
+  const own = { validation: { maps: maps.join(","), measure }, could: { of, by, likely: likely || "" }, map: { of, pick, at, area, unit }, parts: { of, pick }, gains: { of, on, by: on ? "" : by, area: on ? area : "" }, roads: { of, what, see, who: see === "who" || live ? who : "", time, pick, live: pick ? live : "", area: live ? area : "" } }[look] || {};
   for (const [k, v] of Object.entries(own)) if (v) p.set(k, v);
   const said = p.toString().replace(/%2C/g, ",").replace(/%27/g, "'");
   return `#results${said ? `?${said}` : ""}`;

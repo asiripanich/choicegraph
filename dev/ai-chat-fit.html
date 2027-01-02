@@ -9,7 +9,7 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Calibrate and estimate with an AI chat - choicegraph dev</title>
+        <title>Calibrate, estimate and validate with an AI chat - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3383a187e552e30e2f9c39501dbbaf7a16750be6">3383a18</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8cd2c1442ec5d87494c2ef772a5e805a6dd9be2e">8cd2c14</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -213,7 +213,7 @@
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat-guide.html">A guide beside the app</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat-edit.html">Change a utility from an AI chat</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Calibrate and estimate with an AI chat</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Calibrate, estimate and validate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -467,8 +467,8 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <section class="tex2jax_ignore mathjax_ignore" id="calibrate-and-estimate-with-an-ai-chat">
-<h1>Calibrate and estimate with an AI chat<a class="headerlink" href="#calibrate-and-estimate-with-an-ai-chat" title="Link to this heading">¶</a></h1>
+          <section class="tex2jax_ignore mathjax_ignore" id="calibrate-estimate-and-validate-with-an-ai-chat">
+<h1>Calibrate, estimate and validate with an AI chat<a class="headerlink" href="#calibrate-estimate-and-validate-with-an-ai-chat" title="Link to this heading">¶</a></h1>
 <p>Connect your project to <a class="reference internal" href="ai-chat.html"><span class="std std-doc">an AI chat</span></a>, and explore a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> or an <a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> together. The AI looks at the observed data with you, suggests, writes and runs. You decide.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/calibrate-from-a-chat.jpg"
@@ -519,8 +519,49 @@ others, and to say when it found one source alone. Open the links: an AI can mis
 <li><p><strong>It can take long</strong>, as a calibration runs the model several times. Ask how far it is, or ask to stop it.</p></li>
 <li><p><strong>To run the model with a specification</strong>, keep it as a scenario first, with the command that the chat tells you. Then the chat can run it.</p></li>
 <li><p><strong>Nothing is deleted.</strong> A try that you don't want stays until you delete its file.</p></li>
+<li><p><strong>Ask to see it.</strong> <em>&quot;Open the results of the calibration&quot;</em>, or <em>&quot;show me the specification rich&quot;</em>, and <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a> goes there. <em>&quot;Show me by income&quot;</em> puts a
+chart of the model beside your survey in <a class="reference internal" href="ai-chat-guide.html#more-from-the-ai-inside-the-app"><span class="std std-ref">Gumbel's note</span></a>: a dot for each gap, hollow where it could be chance.</p></li>
 <li><p><strong>A result that is there is told, not made again.</strong> Say &quot;calibrate it again&quot; for a new one, which takes its place.</p></li>
 </ul>
+<section id="how-near-is-the-model">
+<span id="id1"></span><h2>How near is the model?<a class="headerlink" href="#how-near-is-the-model" title="Link to this heading">¶</a></h2>
+<p>Ask it of the <a class="reference internal" href="validation.html"><span class="std std-doc">validation</span></a>, which holds your base run against data that nothing was fitted to:</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/gumbel-fits.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/e6fe38a9bf43de6ebb44cac861cb09c34253f39f/videos/gumbel-fits.mp4" aria-label="Video: Ask Gumbel how near your model is, 0:57"></video>
+<figcaption><strong>Video, 0:57.</strong> Your validation, a survey beside the model, a calibration and a specification, opened in the app as you ask for them. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The validation in the app, opened at the measure Cars. Two of its rows are outside the limit. Gumbel, the choicegraph mascot, shows a note of the AI beside them that says where to look first" src="_images/chat-validation.png" /></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You could say</p></th>
+<th class="head"><p>The chat</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><em>How near is the model to our data?</em></p></td>
+<td><p>says how many measures are inside your limits, and what is outside, by how much and which way</p></td>
+</tr>
+<tr class="row-odd"><td><p><em>Show me the cars</em></p></td>
+<td><p>opens that measure in the app, and explains its rows</p></td>
+</tr>
+<tr class="row-even"><td><p><em>Why could it be off?</em></p></td>
+<td><p>says what it thinks, as its own view</p></td>
+</tr>
+<tr class="row-odd"><td><p><em>What is still missing?</em></p></td>
+<td><p>says so, and points at the button</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>You set the limits and press Compare.</strong> The AI asks how near is near enough <em>before</em> it tells how near the model is. A limit that is set after the result proves nothing.</p></li>
+<li><p><strong>Inside your limits is not &quot;right&quot;.</strong> The model is then near these data, and the chat is told to say no more than that.</p></li>
+<li><p><strong>Data that the model was moved towards</strong> are told apart, as they are <a class="reference internal" href="validation.html#data-that-were-used"><span class="std std-ref">in the app</span></a>.</p></li>
+</ul>
+</section>
 <section id="warnings">
 <span id="when-a-number-makes-no-sense"></span><h2>When a number makes no sense<a class="headerlink" href="#warnings" title="Link to this heading">¶</a></h2>
 <p>choicegraph itself looks at every result, so the chat, Python and the command line warn of the same things:</p>
@@ -563,6 +604,7 @@ others, and to say when it found one source alone. Open the links: an AI can mis
 <li><p>any group picked by a zone, a road or an id</p></li>
 <li><p>what fewer than 20 people of the survey did. The next smallest share goes with it where the others would give it away</p></li>
 <li><p>in the same way, the model's share where fewer than 20 of the saved run are behind it. In a calibration's targets and results, a share is told when 20 or more people of the survey are behind it</p></li>
+<li><p>the rows of a validation that are single zones, roads or count sites. The app shows them</p></li>
 <li><p>why one failed, as the message could quote your data. The chat tells you the command that shows it</p></li>
 </ul>
 <p>When something is left out, the chat is told why, so that it can tell you. Everything else of an <a class="reference internal" href="ai-chat.html#id2"><span class="std std-ref">AI chat</span></a> is the same here.</p>
@@ -673,7 +715,8 @@ one of its tables, and it is off.</p></li>
         <div class="toc-tree-container">
           <div class="toc-tree">
             <ul>
-<li><a class="reference internal" href="#">Calibrate and estimate with an AI chat</a><ul>
+<li><a class="reference internal" href="#">Calibrate, estimate and validate with an AI chat</a><ul>
+<li><a class="reference internal" href="#how-near-is-the-model">How near is the model?</a></li>
 <li><a class="reference internal" href="#warnings">When a number makes no sense</a></li>
 <li><a class="reference internal" href="#what-the-ai-sees">What the AI sees</a></li>
 <li><a class="reference internal" href="#records-of-a-survey">Records of a survey, if you choose</a></li>

@@ -1,6 +1,6 @@
 // What `choicegraph validate` found of the base run, on the Results screen: how many measures are inside their limits,
 // a bar for each, and its rows, as a table, a grid by area or dots of counts. The numbers come from ui/validation_setup.py.
-import { html, useEffect, useState } from "./vendor/preact-htm.js";
+import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { apart, value } from "./calibration.js";
 import { api, coded, first, focusNow } from "./common.js";
 import { Comparing, useValidating } from "./run-validation.js";
@@ -47,10 +47,12 @@ const widened = (r, m) => m.kind === "shares" && typeof m.limits.tolerance === "
 const percent = (x) => `${(100 * x).toFixed(1).replace(/\.0$/, "")}%`;
 
 // ---------------------------------------------------------------------- the whole
-// maps: the measures that show as a map, which the address keeps; show(name, on) changes them; go: goes to another page of Results
-export function Validation({ found, again, maps, go }) {
+// measure: the one that was opened last, which the address keeps; at(name): puts it there. maps: the measures that show as a map, which it keeps too; show(name, on) changes them; go: goes to another page of Results
+export function Validation({ found, again, maps, measure, at, go }) {
   const job = useValidating(again);
   const [open, setOpen] = useState(null);  // the measures that are open; null: as at first
+  const ready = Boolean(found && !found.failed), clicked = useRef("");  // the measure that a click here put in the address
+  useEffect(() => { if (ready && measure && measure !== clicked.current && found.measures.some((m) => m.name === measure)) see(measure); clicked.current = ""; }, [ready, measure]);
   if (!found) return html`<p class="mut" aria-busy="true">Reading what was compared…</p>`;
   if (found.failed) return html`<p class="error" role="alert">${found.failed}</p>`;
   const own = found.measures.filter((m) => m.group !== "used");  // the homes a survey keeps aside count too
@@ -61,11 +63,16 @@ export function Validation({ found, again, maps, go }) {
   const shown = open || new Set([...(worst ? [worst.name] : []), ...maps]);  // those that show a map are open
   const show = (name, on) => go({ maps: on ? [...maps, name] : maps.filter((n) => n !== name) });
   const drawn = { run: found.run, made: found.when, roads: found.roads, maps, show, go };
-  const toggle = (name) => setOpen(new Set(shown.has(name) ? [...shown].filter((n) => n !== name) : [...shown, name]));
-  const see = (name) => {
+  const toggle = (name) => {
+    const on = !shown.has(name), now = on ? name : measure === name ? "" : measure;
+    setOpen(new Set(on ? [...shown, name] : [...shown].filter((n) => n !== name)));
+    clicked.current = now;
+    at(now);
+  };
+  function see(name) {  // also from the effect above
     setOpen(new Set([...shown, name]));
     requestAnimationFrame(() => { const row = document.getElementById(`va-${name}`); if (row) { row.scrollIntoView({ block: "start" }); focusNow(row.querySelector("button")); } });
-  };
+  }
   const outs = own.filter((m) => !m.inside).flatMap(outsideOf).sort((a, b) => b.ratio - a.ratio);
   const estimated = used.every((m) => m.used_because.every((why) => why.includes("estimations/")));
   return html`<div class="calib vres">
@@ -175,7 +182,7 @@ function Rows({ m }) {
   const grouped = m.area ? [...m.rows].sort((a, b) => a.said[0].localeCompare(b.said[0])) : m.rows;
   const rows = long && !all ? [...m.rows].sort(furthest).slice(0, LONG) : grouped;
   return html`<${Table} m=${m} rows=${rows} />
-    ${long ? html`<p class="sm"><button class="link" onClick=${() => setAll(!all)}>${all ? "Show the furthest off" : `Show all ${m.rows.length} rows`}</button></p>` : null}`;
+    ${long ? html`<p class="sm"><button class="link" aria-expanded=${all ? "true" : "false"} onClick=${() => setAll(!all)}>${all ? "Show the furthest off" : `Show all ${m.rows.length} rows`}</button></p>` : null}`;
 }
 
 function Worst({ m }) {
@@ -205,7 +212,7 @@ function Grid({ m }) {
         return r ? html`<td class=${r.inside === false ? "r va-out" : "r"} title=${`${amount(r.observed, m)} observed`}>${amount(r.model, m)}<small>${r.gap === null ? "" : m.kind === "shares" ? points(r.gap) : signed(r.gap)}</small></td>`
           : html`<td class="r mut">–</td>`;
       })}</tr>`)}</tbody></table></div>
-    ${ordered.length > AREAS ? html`<p class="sm"><button class="link" onClick=${() => setAll(!all)}>${all ? "Show fewer" : `and ${ordered.length - AREAS} more`}</button></p>` : null}`;
+    ${ordered.length > AREAS ? html`<p class="sm"><button class="link" aria-expanded=${all ? "true" : "false"} onClick=${() => setAll(!all)}>${all ? "Show fewer" : `and ${ordered.length - AREAS} more`}</button></p>` : null}`;
 }
 
 // ---------------------------------------------------------------------- counts one by one: the model against what was counted

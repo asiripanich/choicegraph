@@ -12,15 +12,16 @@ import { Specifications } from "./estimate-specifications.js";
 
 const EMPTY = { name: "", description: "", survey: "", models: [] };  // models: [{name, written: {observed, weight, sample}}]
 const OTHER = "\u0000other";
+const PARTS = ["setup", "specifications", "result"];  // the tabs of one, as the address has them
 const ask = (route, query = {}) => api(`estimation/${route}?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]))}`);
 const listed = (x) => x === undefined || x === null ? [] : Array.isArray(x) ? x : [x];
 const single = (list) => list.length ? list.length === 1 ? list[0] : list : null;
 const unused = (name, taken) => { let out = name, k = 2; while (taken.includes(out)) out = `${name}_${k++}`; return out; };
 
 // name: the estimation of the address, "" for a new one; signature: changes with the project's files; go(name): to another's page,
-// null: to the list; saved(changes): an edit was written; runs(scenario): to the Run screen, to run it; terms(one, step), toRun, compare: estimate-specifications.js
-export function EstimationPage({ name, signature, go, saved, runs, terms, toRun, compare }) {
-  return name ? html`<${Made} key=${name} ...${{ name, signature, go, saved, runs, terms, toRun, compare }} />` : html`<${New} signature=${signature} go=${go} saved=${saved} />`;
+// null: to the list; part: the tab that the address asks for, or ""; show(part): puts another in the address; saved(changes): an edit was written; runs(scenario): to the Run screen, to run it; terms(one, step), toRun, compare: estimate-specifications.js
+export function EstimationPage({ name, part, show, signature, go, saved, runs, terms, toRun, compare }) {
+  return name ? html`<${Made} key=${name} ...${{ name, part, show, signature, go, saved, runs, terms, toRun, compare }} />` : html`<${New} signature=${signature} go=${go} saved=${saved} />`;
 }
 
 // ---------------------------------------------------------------------- the list, on the Run screen
@@ -84,11 +85,13 @@ function New({ signature, go, saved }) {
 }
 
 // ---------------------------------------------------------------------- one of the project's
-function Made({ name, signature, go, saved, runs, terms, toRun, compare }) {
+function Made({ name, part, show, signature, go, saved, runs, terms, toRun, compare }) {
   const [error, setError] = useState(null);
   const [key, again] = useReadOnce(signature), left = useRef(null);  // left: the files as the last edit here left them
   const [going, setGoing] = useState(false);  // whether it is asked to be taken away
-  const [tab, setTab] = useKept(`estimation|${name}|tab`, null);
+  const [tab, keepTab] = useKept(`estimation|${name}|tab`, PARTS.includes(part) ? part : null);
+  const setTab = (id) => { keepTab(id); show(id); };
+  useEffect(() => { if (PARTS.includes(part)) keepTab(part); else if (tab) show(tab); }, [part]);
   const [fit, setFit] = useState(null);  // the one that the app started
   const ended = fit && fit.name === name && fit.status !== "running" ? `${fit.status} ${fit.specification} ${fit.seconds}` : "";
   const got = useAsked(key, () => ask("setup", { name }));

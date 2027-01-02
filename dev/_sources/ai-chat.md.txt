@@ -192,7 +192,7 @@ Open each in choicegraph. There is nothing more to connect:
 | How sure is that? | [runs each side several times](#how-sure-is-it), with other random numbers |
 | Who gains from that, and who loses? | says [what a day is worth](#who-gains-and-which-change-did-what) to each group, in dollars and minutes |
 | Which of the changes mattered? | splits the change [between them](#who-gains-and-which-change-did-what), making the runs that it needs |
-| Calibrate to our targets. Estimate from the survey. | runs [what you have set up](ai-chat-fit.md), and tells how well it fits |
+| Calibrate to our targets. Estimate from the survey. Is it validated? | [runs what you have set up, and tells how near it is](ai-chat-fit.md) |
 | How far is it? Stop it. | follows a long run, or stops one that the chat started |
 | Open it in the app | starts [the app](ui.md) on your computer and opens your browser on the results of that run |
 | Which roads are full? Which lines gain riders? | shows [a map in the chat](#roads-and-lines-on-a-map) |
