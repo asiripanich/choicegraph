@@ -29,7 +29,7 @@ NOTHING = (
     "The person has no page of this project open in the app. open_app opens one: offer it, or ask what they look at. "
     "An app that runs an older version, or another project, does not say."
 )
-ANSWER, QUESTION = 600, 200  # characters of a note in the corner of the app, and of the question over it
+ANSWER, QUESTION = 1500, 200  # characters of a note in the corner of the app, and of the question over it
 NOTE = 160  # characters of a note beside what the chat points at
 RINGS = 4  # that it has at once (ui/static/chat-pointer.js)
 PROBLEMS = 5  # of one page that are told

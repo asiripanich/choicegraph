@@ -26,7 +26,7 @@ export function findNamed(what, root = document, allowed = () => true, begins = 
   if (!words.length) return null;
   let best = null;
   for (const e of root.querySelectorAll(NAMED)) {
-    if (e.closest(".chat-points-says, .help, .skip")) continue;
+    if (e.closest(".chat-points-says, .cn-says table, .help, .skip")) continue;
     if (!allowed(e)) continue;
     const fits = names(e).filter((n) => words.every((w) => begins ? ` ${n}`.includes(` ${w}`) : n.includes(w)));
     if (!fits.length || !seen(e)) continue;
@@ -48,7 +48,7 @@ const pairs = (s) => new Set([...s].slice(1).map((c, i) => s[i] + c));
 function near(what) {
   const want = pairs(plain(what)), have = new Map();
   for (const e of document.querySelectorAll(NAMED)) {
-    if (e.closest(".chat-points-says, .help, .skip")) continue;
+    if (e.closest(".chat-points-says, .cn-says table, .help, .skip")) continue;
     const name = called(e), its = pairs(plain(name));
     if (!name || have.has(name) || !seen(e)) continue;
     have.set(name, 2 * [...its].filter((p) => want.has(p)).length / (its.size + want.size));

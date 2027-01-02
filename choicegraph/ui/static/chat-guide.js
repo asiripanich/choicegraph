@@ -38,7 +38,7 @@ export function useGuide(at, visit) {
             now.current.visit(go.place);
             if (!await drawn(DRAWS)) why = "loading";
           }
-          if (!go.place && !go.point && !did) showNote(go.question, go.note);
+          if (!go.place && !go.point && !did) showNote(go.question, go.note, go.figure);
           setTimeout(() => report({ did: go.number, why, name }), 50);  // once the page has the new address
           return;
         }

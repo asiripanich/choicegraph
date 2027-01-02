@@ -1163,12 +1163,12 @@ VIDEOS = (
     ),
     Video(
         "ai-note",
-        "Read your AI's answer inside the app",
-        "0:40",
+        "See more from your AI inside the app",
+        "0:55",
         "ai-chat-guide",
-        "The gist of an answer comes to the page that you look at, beside the logo with eyes. Scroll, and it folds away.",
+        "The parts behind an answer come to the page that you look at, as a chart or a table. Open it large, or scroll, and it folds away.",
         "Recorded with the development version, January 2027",
-        commit="acc7c21e2dded6ba4f884886631d3d307f33e6d1",
+        commit="ac18693e10cf303d640017a771e79171039c6dc9",
         group="videos-app",
     ),
     Video(

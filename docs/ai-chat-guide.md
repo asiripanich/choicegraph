@@ -68,17 +68,27 @@ to another one, moves its map, and points at the button that you need. Whatever 
 
 Say *"in the chat"* or *"in the app"* to have it the other way.
 
-## Its answer inside the app
+## More from the AI inside the app
 
-The gist of an answer can stand in a corner of the app, beside the choicegraph logo with eyes, so that you needn't go back to the chat for it.
+Keep your eyes on the app while you talk with your AI. Its answer is a sentence or two, and what you need to see for it, such as a table or the parts
+behind a number, stands in a corner of the page that you have open, beside the choicegraph logo with eyes.
 
 ```{raw} html
 :file: _generated/showcase/video-ai-note.html
 ```
 
-- **The AI wrote it**, and the note says so. The numbers on the page are choicegraph's own.
-- **It makes room.** Scroll the page or press Esc, and it folds into the logo. Press the logo to read it again.
-- **Only the latest note is kept**, until you load the page again. The whole answer stays in your chat.
+Ask for it in your own words:
+
+| Ask | The note |
+| --- | --- |
+| Why did they go to Albion? Show the parts of the utility | has a bar for each part of the chosen option, beside the likeliest other one, where you [share the household](#the-household-on-your-screen) |
+| What does the fare change do? Show the chart in the app | has the chart of the results, with the range that chance leaves |
+| Compare the cost of the modes in a table | has the table |
+
+- **You see who it is from.** The last line says what the AI wrote, whether the numbers of a chart are the AI's, or choicegraph's own.
+- **Too much for a corner?** Press the two arrows to open it large. The arrow down beside them saves a table or a chart as a picture.
+- **It makes room.** Scroll, go to another page or press Esc, and it folds into the logo. Press the logo to read it again.
+- **Missed one?** The arrows at its foot go back to the notes before it. They are kept until you load the page again.
 
 ## Pages it can open
 

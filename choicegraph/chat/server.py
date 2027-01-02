@@ -80,8 +80,8 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
 - While a page of the app is open, the person looks at it and hears you, as on a call: they don't look at this chat. So answer here in one or
   two sentences that can be said aloud. Say at most once that you are checking, then call the tools with no words in between. Put what
   they need to see in the app: its page (open_app, zoom_map, switch_view), rings around the rows that you speak of (point_at), or
-  note_in_app for what no page shows, such as the parts behind a number. The note adds to what you say and never repeats it. Move the
-  app first, then speak.
+  note_in_app for what no page shows, such as a table, a chart or the parts behind a number. The note adds to what you say and never
+  repeats it. Move the app first, then speak.
 - With no page of the app open, the whole answer goes here. When the person says where, do that.
 - Where the person shares a simulated household, current_page tells of the one on their screen. Its people are made up. Speak of it, not
   of what households do in general: one is no result.
@@ -691,17 +691,29 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         text: Annotated[
             str,
             Field(
-                description=f"The answer in plain words, up to {open_page.ANSWER} characters, without Markdown. Numbers as the tools gave them, "
-                "with what could be chance"
+                description=f"What it adds, in plain words, up to {open_page.ANSWER} characters. A table as rows of | a | b |. Numbers as the "
+                "tools gave them, with what could be chance"
             ),
         ],
         question: Annotated[
             str, Field(description=f"What the person asked, in up to {open_page.QUESTION} characters, as they put it")
         ] = "",
+        chart: Annotated[
+            bool,
+            Field(
+                description="true: with choicegraph's own chart of what results, who_gains, what_did_what or a choice of current_page told last"
+            ),
+        ] = False,
+        bars: Annotated[
+            dict[str, float] | None,
+            Field(
+                description='Other numbers as a bar chart, such as {"Travel time": -1.2, "Cost": -0.4}, where chart has none'
+            ),
+        ] = None,
     ) -> str:
-        """Show a short answer in a corner of the app, beside the page that it is about, where the person sees it without coming back to
-        this chat. Use it when they ask about the page that is open, or when you have opened a page for them, once for each answer."""
-        return chat.note_in_app(text, question)
+        """Show something on the page that is open in the app, where the person looks: a table, a chart, the parts behind a number. What they
+        need to see goes there, not in this chat. Not the words of your answer again, and no note where the page shows it already."""
+        return chat.note_in_app(text, question, bars, chart)
 
     @said
     @drawn
