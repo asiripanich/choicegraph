@@ -22,13 +22,13 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import load_yaml, with_names
+from ..core.editing.files import plain, read
+from ..core.editing.spec_edits import Change, EditError, change
+from ..core.editing.step_edits import add_to_stage, flow, set_step_change
 from ..core.packages.run_order import label_in, package_of
 from ..spec_files import named_file
 from .change_history import _named, _raw
-from .files import plain, read
 from .removed_steps import _loads
-from .spec_edits import Change, EditError, change
-from .step_edits import add_to_stage, flow, set_step_change
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import Declarations, EntityDecl, StepDecl

@@ -20,13 +20,13 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import yaml
 
 from .._yaml import load_yaml
+from ..core.editing.files import plain, read
+from ..core.editing.spec_edits import Change, EditError, change
+from ..core.editing.step_edits import _children, _indent, _join, _lines, flow as inline, shifted, with_comments
 from ..core.packages.run_order import DEFAULT_FLOW, FLOW_NAME, LoopEntry, RunEntry, label_in, package_of, parse_flows
 from ..errors import SpecError
 from . import loop_settings
-from .files import plain, read
 from .list_entries import _block, _list_at, _node, _spans, with_entry, without_entry
-from .spec_edits import Change, EditError, change
-from .step_edits import _children, _indent, _join, _lines, flow as inline, shifted, with_comments
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import Declarations

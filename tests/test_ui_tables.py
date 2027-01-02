@@ -3,9 +3,9 @@
 import pytest
 import yaml
 
+from choicegraph.core.editing.spec_edits import EditError
 from choicegraph.ui import settings_pages
 from choicegraph.ui.project_view import Workspace
-from choicegraph.ui.spec_edits import EditError
 from citydata import child_of, copy_city
 
 FILE = "packages/travel/entities.yaml"

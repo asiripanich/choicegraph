@@ -202,7 +202,7 @@ def _group(row: dict, path: tuple[str, ...], now: dict, starter: Any, said: dict
 
 def _setting(row: dict, path: tuple[str, ...], now: Any, starter: Any, said: dict, pair: bool = False) -> dict:
     """One setting. pair: a value that may be two, `[DRV_LOC_WLK_DDIST, 0.01]`, with a cell for each."""
-    from .step_edits import flow
+    from ..core.editing.step_edits import flow
 
     def cell(now: Any, starter: Any) -> dict:
         return {
@@ -230,7 +230,7 @@ def _two(value: Any) -> tuple[Any, Any]:
 
 def matrix_groups(raw: dict, said: dict, file: str, starter: dict | None) -> list[dict]:
     """The settings of a trip matrices step: how trips are counted, and its classes."""
-    from .step_edits import flow
+    from ..core.editing.step_edits import flow
 
     base = starter if starter is not None else raw
 

@@ -36,18 +36,18 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.compare_results.row_kinds import begins_of
+from ..core.editing.files import plain, read
+from ..core.editing.spec_parts import ATTRIBUTES, PREPARE, sets_of
+from ..core.editing.spec_reader import ModelView, Row, Term
 from ..data import key_text
 from ..engine import ANY, _covers, _wildness, index_patterns
 from ..errors import ChoicegraphError, SpecError
 from .coefficient_effect import Effect, effect_of, is_coefficient, untouched
-from .files import plain, read
 from .plain_names import Words, plain_name
 from .schedule_hours import BY, Lane, Value, by_hour_of, hours_of, lane, reads_of, shape_of
-from .spec_parts import ATTRIBUTES, PREPARE, sets_of
-from .spec_reader import ModelView, Row, Term
 
 if TYPE_CHECKING:
-    from .spec_parts import Names
+    from ..core.editing.spec_parts import Names
 
 NO_CELL = -1
 ALL_ROWS = "all"  # the column of the coefficients that no key picks, when most of them are such

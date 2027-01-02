@@ -5,11 +5,11 @@ import polars as pl
 import pytest
 
 import filecity
+from choicegraph.core.editing.spec_edits import EditError
 from choicegraph.errors import SpecError
 from choicegraph.ui import match_columns
 from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.settings_pages import page
-from choicegraph.ui.spec_edits import EditError
 
 GUESSED = {"hh_id": "hhno", "home_zone": "home_taz", "cars": "autos", "income": "hh_income"}
 

@@ -13,13 +13,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .._yaml import load_yaml
+from ..core.editing.files import plain, read
+from ..core.editing.spec_edits import EditError, own_copy
+from ..core.editing.step_edits import set_value
 from ..errors import SpecError
 from .calibration_setup import tables_of
-from .files import plain, read
 from .list_entries import with_entries, with_entry
 from .settings_folders import Texts, main_file, raw
-from .spec_edits import EditError, own_copy
-from .step_edits import set_value
 
 if TYPE_CHECKING:
     from ..core.project import Project

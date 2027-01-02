@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..core.choices.reasons import parse_reasons
 from ..core.choices.skip_households import parse_skip_limit
+from ..core.editing.files import plain, read
 from ..core.packages.declarations import DEFAULT_CHUNK_MB, HOUSEHOLDS
 from ..core.settings import local
 from ..core.settings.options import named
@@ -38,7 +39,6 @@ from ..errors import ChoicegraphError, SpecError
 from ..machine import cores
 from . import data_page, settings_changed, tables
 from .change_history import ORDER, _raw
-from .files import plain, read
 from .settings import GONE, STANDARD, held, is_whole, kind_of, note_at, row_of, schema_at, text_of, value_at
 
 if TYPE_CHECKING:

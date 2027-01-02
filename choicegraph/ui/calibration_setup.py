@@ -25,11 +25,11 @@ from typing import TYPE_CHECKING, Any
 import polars as pl
 
 from .._yaml import load_yaml
+from ..core.editing.files import plain, read
 from ..core.tables.road_counts import VALUE
 from ..data import key_text
 from ..errors import ChoicegraphError, SpecError
 from .calibration_results import _bins_of, _cell_said, _key_said, _shift_said
-from .files import plain, read
 from .plain_names import Words, plain_name
 
 if TYPE_CHECKING:

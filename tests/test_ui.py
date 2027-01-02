@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from choicegraph.core.editing import spec_reader as ui_model
 from choicegraph.errors import SpecError
-from choicegraph.ui import spec_reader as ui_model
 from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import SHARED, STATIC, App, serve
 from citydata import copy_city

@@ -18,6 +18,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.editing.files import plain, read
 from ..core.packages.step_changes import combine, label_of
 from ..core.settings import extends, groups
 from ..core.settings.coefficient_rows import FILE, Given, Named, each_row, edited, parse
@@ -27,14 +28,13 @@ from ..core.world.skim_catalog import Scaling, held_skims, store_folders
 from ..engine import KEY_SEP, index_patterns
 from ..errors import SpecError
 from . import scenario_files, scenario_sheet as sheet
-from .files import plain, read
 from .scenario_sheet import COEFFICIENTS, CONSTANTS, FOLDER, INPUTS, OPTIONS, SKIMS, STEPS, TIMES, Column
 from .settings import GONE, held, note_at, value_at, with_key, with_note, without_key
 
 if TYPE_CHECKING:
+    from ..core.editing.spec_edits import Change
     from ..core.packages.declarations import PackageDecl
     from .project_view import Workspace
-    from .spec_edits import Change
 
 Place = tuple[str, Path, str, tuple[str, ...]]  # one number: a package, its file, the name there and the keys of a row
 HEAD = "name,index,value\n"

@@ -28,12 +28,8 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import compose, load_yaml, split_step, with_names
-from ..errors import SpecError
-from ..spec import ROOT, ChoiceModel, parse_spec
-from ..spec_expressions import one_line
-from ..utility_labels import names_to_label
-from .files import plain, read
-from .spec_edits import (
+from ..core.editing.files import plain, read
+from ..core.editing.spec_edits import (
     Change,
     EditError,
     _comment,
@@ -44,8 +40,12 @@ from .spec_edits import (
     with_column,
     without_column,
 )
-from .spec_parts import ATTRIBUTES, AVAILABILITY, NESTS, PREPARE, SINGLE, sets_of
-from .step_edits import _children, _comments, entry_value, flow, set_value
+from ..core.editing.spec_parts import ATTRIBUTES, AVAILABILITY, NESTS, PREPARE, SINGLE, sets_of
+from ..core.editing.step_edits import _children, _comments, entry_value, flow, set_value
+from ..errors import SpecError
+from ..spec import ROOT, ChoiceModel, parse_spec
+from ..spec_expressions import one_line
+from ..utility_labels import names_to_label
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import PackageDecl

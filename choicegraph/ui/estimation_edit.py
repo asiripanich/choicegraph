@@ -29,6 +29,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.editing.spec_edits import Change, EditError
+from ..core.editing.step_edits import _block, _children, _join, _lines, flow, set_value
 from ..core.estimation import estimate, estimation_file, specifications as core
 from ..errors import ChoicegraphError, SpecError
 from . import number_table, specifications
@@ -37,8 +39,6 @@ from .estimation_setup import folder_of, models as offered
 from .list_entries import with_entry, without_entry
 from .parameter_notes import every, here, items, told
 from .settings_folders import OPS as OF_ANY, Kind, Op, Texts, main_file, raw, way
-from .spec_edits import Change, EditError
-from .step_edits import _block, _children, _join, _lines, flow, set_value
 
 if TYPE_CHECKING:
     from .project_view import Workspace, _Loaded

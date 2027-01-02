@@ -21,6 +21,8 @@ from dataclasses import asdict, dataclass, field
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, TypeAlias
 
+from ..core.editing.files import plain, read
+from ..core.editing.spec_parts import ATTRIBUTES, PREPARE, alternatives_of, covers, sets_of
 from ..core.packages.run_order import label_in
 from ..core.packages.step_dependencies import stored
 from ..core.tables import constants
@@ -28,15 +30,13 @@ from ..core.tables.table_formulas import AGGREGATES
 from ..errors import SpecError
 from ..spec_expressions import ALT, LEGS, SKIM_NS, ZONE_NS
 from ..time_windows import FEATURES
-from .files import plain, read
 from .plain_names import Words, plain_name
 from .settings import note_at
-from .spec_parts import ATTRIBUTES, PREPARE, alternatives_of, covers, sets_of
 from .step_description import meaning
 
 if TYPE_CHECKING:
+    from ..core.editing.spec_parts import Meaning, Names, Part
     from .project_view import Workspace, _Loaded
-    from .spec_parts import Meaning, Names, Part
 
 ZONES = "zones"
 SKIMS, CONSTANTS, HERE = "skims", "constants", ""  # whose data a name is, where that is no table's

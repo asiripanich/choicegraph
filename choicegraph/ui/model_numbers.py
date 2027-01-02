@@ -19,12 +19,27 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.editing.file_changes import Difference
+from ..core.editing.files import plain, read
+from ..core.editing.spec_edits import (
+    ROW_OPS,
+    Change,
+    EditError,
+    _line,
+    _number,
+    _rows,
+    _written,
+    edit_cells,
+    edit_rows,
+    own_change,
+    plan_edit,
+    still_shown,
+)
+from ..core.editing.spec_reader import Row, read_rows, rows_in
 from ..core.settings.coefficient_rows import KEY
 from ..core.settings.fitted_values import joined, unused
 from ..engine import ALT_COLUMN, KEY_SEP, index_patterns, load_coefficients
 from ..errors import SpecError
-from .file_changes import Difference
-from .files import plain, read
 from .project_coefficients import (
     PROJECT,
     At,
@@ -43,21 +58,6 @@ from .project_coefficients import (
     starter_of,
     written,
 )
-from .spec_edits import (
-    ROW_OPS,
-    Change,
-    EditError,
-    _line,
-    _number,
-    _rows,
-    _written,
-    edit_cells,
-    edit_rows,
-    own_change,
-    plan_edit,
-    still_shown,
-)
-from .spec_reader import Row, read_rows, rows_in
 
 if TYPE_CHECKING:
     import polars as pl

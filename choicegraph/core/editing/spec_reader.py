@@ -21,10 +21,10 @@ from typing import NamedTuple
 
 import yaml
 
-from .._yaml import load_yaml, with_names
-from ..core.settings.coefficient_rows import csv_lines
-from ..spec_expressions import CONSTANT, PARAM, one_line
-from ..yaml_lines import key_lines
+from ..._yaml import load_yaml, with_names
+from ...spec_expressions import CONSTANT, PARAM, one_line
+from ...yaml_lines import key_lines
+from ..settings.coefficient_rows import csv_lines
 from .files import header_at, plain, read
 from .spec_parts import Names, Part, alternatives_of, nest_tree, read_parts
 

@@ -3,8 +3,8 @@ its rule (ui/formula_edits.py add_gain), listed with the changes, and taken back
 
 import pytest
 
+from choicegraph.core.editing.spec_edits import EditError
 from choicegraph.ui.project_view import Workspace
-from choicegraph.ui.spec_edits import EditError
 
 pytestmark = pytest.mark.slow  # each reads the whole starter, which takes about 3 s of CPU time on GitHub
 
