@@ -25,7 +25,7 @@ from ..core.packages.depends import stored
 from ..core.tables import constants
 from ..core.tables.expr import AGGREGATES
 from ..errors import SpecError
-from ..spec_tree import LEGS, SKIM_NS, ZONE_NS
+from ..spec_tree import ALT, LEGS, SKIM_NS, ZONE_NS
 from ..timetable import FEATURES
 from .files import plain, read
 from .page import meaning
@@ -39,11 +39,13 @@ if TYPE_CHECKING:
 
 ZONES = "zones"
 SKIMS, CONSTANTS, HERE = "skims", "constants", ""  # whose data a name is, where that is no table's
+FIXED = "fixed"  # nobody's: a time of day that the spec says itself
 _KEPT = {  # these look the same in every project
     ZONES: {"word": "zone", "icon": "pin", "tint": "zone"},
     SKIMS: {"word": "travel", "icon": "pins", "tint": "travel"},
     CONSTANTS: {"word": "constant", "icon": "lock", "tint": "constant"},
     HERE: {"word": "worked out here", "icon": "spark", "tint": "here"},
+    FIXED: {"word": "time of day", "icon": "clock", "tint": "here"},
 }
 TINTS = 6  # as many tables have a colour of their own: those of whose: first, then as entities.yaml lists them
 _WAYS = {  # a leg -> (what it is, what tells it from the other legs that a formula reads)
@@ -109,7 +111,9 @@ def names_of(ws: "Workspace", step_id: str, file: str | None) -> dict:
     words = Vocabulary(opened.names, loaded.words, [t.text for t in opened.view.terms])
     skims, periods = skims_of(loaded)
     out = words.json(_Filled(loaded, step_id, words.names.chooser), skims, _constants(ws, loaded))
-    return {**out, "periods": periods}
+    said = [*words.words.codes.get("period", {})]  # the order of the day, where words.yaml lists the periods
+    periods.sort(key=lambda p: said.index(p) if p in said else len(said))
+    return {**out, "periods": [{"name": p, "word": words.period(p)} for p in periods]}
 
 
 class _Filled:
@@ -214,6 +218,8 @@ class Vocabulary:
             return SKIMS
         if found.kind == "constant":
             return CONSTANTS
+        if found.kind == "fixed":
+            return ZONES if found.label == ALT else FIXED
         if found.kind == "alternative's column":
             return self.options or HERE
         if found.column is not None:
@@ -275,6 +281,8 @@ class Vocabulary:
 
     def word(self, key: str, found: "Meaning", far: int = 0) -> str:
         """A name in a word or two."""
+        if found.kind == "fixed":
+            return "each alternative" if found.label == ALT else self.period(found.label)
         last, pills = key.rpartition(".")[2], self.words.pills
         table = found.column[0] if found.column else self.owner(found) if key.startswith("alt.") else ""
         said = pills.get(key) or pills.get(f"{table}.{last}") or pills.get(last)
@@ -288,6 +296,10 @@ class Vocabulary:
         way = self._way(self.names.home, _path(self._path_of(found))[:-1]) if found.column is None else ()
         place = next((p for p in self.prepared if way and p.way == way), None)
         return _and(str(said or self.word(".".join(of), other, far + 1)), place.which if place else "")
+
+    def period(self, name: str) -> str:
+        """A time of day by its name: MD is Midday where words.yaml says so."""
+        return str(self.words.codes.get("period", {}).get(name, name))
 
     def _word_of(self, name: str) -> str:
         found = self.names.about(name)
@@ -428,7 +440,7 @@ class Vocabulary:
         columns = {t: self._columns(t, filled) for t in sorted(tables & {*self.entities})}
         if SKIMS in tables:
             columns[SKIMS] = [_short(name=s, word=self._skim(s), holds="number") for s in skims]
-        shown = [t for t in self.whose if t in tables | {SKIMS, CONSTANTS, HERE}]
+        shown = [t for t in self.whose if t in tables | {SKIMS, CONSTANTS, HERE, FIXED}]
         return {
             "whose": {t: self.whose[t] for t in shown},
             "columns": columns,

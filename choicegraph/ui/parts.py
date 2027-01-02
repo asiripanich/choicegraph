@@ -278,10 +278,24 @@ class Names:
 
     def ask_all(self, part: Part) -> None:
         """What each token of an entry means. In a count or a sum of other rows, count(members, age >= 18), a name is a column
-        of those rows."""
+        of those rows. In od:, a word without a dot is no name of the data: it is the value for every chooser."""
+        if part.section == SETTINGS and part.name.startswith("od.") and "." not in part.text:
+            for t in part.tokens:
+                t.ref = self._fixed(part.name, part.text.strip("'\""))
+            return
         inside = self.counted(part.tokens, self.home) if part.section == PREPARE else {}
         for i, t in enumerate(part.tokens):
             t.ref = self._of_rows(t, *inside[i]) if i in inside else self.ask(t, part)
+
+    def _fixed(self, setting: str, value: str) -> str:
+        if value == ALT:
+            says = "Each of the zones to choose from."
+        elif setting.endswith("period"):
+            says = "The same time of day for everyone, not looked up in the data."
+        else:
+            says = "The same zone for everyone, not looked up in the data."
+        key = f"{value} (fixed)"  # no column has such a name
+        return self._keep(key, lambda: Meaning(value, "fixed", says))
 
     def counted(self, tokens: list["Token"], table: str | None) -> dict[int, tuple[str, str]]:
         """Of the names inside counts and sums of other rows, in a formula on `table`: the place of each -> (what the formula

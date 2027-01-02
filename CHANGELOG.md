@@ -7,6 +7,7 @@ can change between releases, and no compatibility shims are kept.
 
 ### The app
 
+- **A time of day that a model sets itself reads as a word.** Where level of service is read, MD is now **Midday** with a clock, grey as it is the same for everyone, and shows the same while you edit it. After it, the box offers the other times of day, not × + − /.
 - **New project offers Brisbane, the TASHA way.** An example to learn from, where each home plans its day together and shares the car. `choicegraph new --from brisbane-tasha` makes it too ([Brisbane, the TASHA way](docs/brisbane-tasha.md#try-it)).
 
 ## 0.8.0 (2027-01-02)
