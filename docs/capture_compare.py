@@ -91,7 +91,7 @@ def pictures(page: Page, address: str, out: Path) -> None:
     go("results?base=base&runs=dearer_driving&open=workplace_location&view=values&d.workplace_location=0,60,10")
     page.get_by_text("50 to 60").wait_for()
     shoot("ui-distance-bands")
-    page.get_by_role("button", name="Open workplace_location large").click()
+    page.get_by_role("button", name="Open large: workplace_location").click()
     page.wait_for_function("() => document.querySelector('[data-large]')")
     shoot("ui-chart-large")
     page.keyboard.press("Escape")

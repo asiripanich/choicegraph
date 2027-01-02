@@ -5183,13 +5183,13 @@ def test_a_chart_is_opened_large_and_saved_as_a_picture(shaped, page):
     card = page.locator(".cpanel")
     says = shown_alone(page, card)
     assert "tour_mode_choice" in says and "small" in says  # the runs, which the page says above the chart
-    card.get_by_role("button", name="Open tour_mode_choice large").click()
+    card.get_by_role("button", name="Open large: tour_mode_choice").click()
     for _ in range(2 + page.locator("[data-large] :is(a, button, select, input)").count()):
         page.keyboard.press("Tab")
         assert page.evaluate("!!document.activeElement.closest('[data-large]')")
     page.mouse.click(2, 2)  # beside it
     page.locator("[data-large]").wait_for(state="detached")
-    card.get_by_role("button", name="Open tour_mode_choice large").click()
+    card.get_by_role("button", name="Open large: tour_mode_choice").click()
     page.go_back()  # closes it, and leaves the page where it is
     page.locator("[data-large]").wait_for(state="detached")
     assert page.url.endswith("view=values")
@@ -5207,7 +5207,7 @@ def test_a_picture_is_refused_in_words_when_a_map_is_of_a_site_that_allows_none(
     page.evaluate(
         "() => { HTMLCanvasElement.prototype.toDataURL = () => { throw new DOMException('no', 'SecurityError'); }; }"
     )
-    page.get_by_role("button", name="Save map of tour_mode_choice as a picture").click()
+    page.get_by_role("button", name="Save as a picture: map of tour_mode_choice").click()
     sees(page, "Pick another one under Base map")
 
 

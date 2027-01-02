@@ -77,9 +77,9 @@ export function Numbers({ view, ask, groups, columns, rank, base, state, go, ope
   const plain = view.panels.filter((p) => !p.by_zone);
   const zones = view.panels.filter((p) => p.by_zone);
   const panels = one ? [one] : state.order === "moved" ? byChange(plain, rank) : plain;
-  const legend = html`<${Legend} groups=${groups} columns=${columns} base=${base} view=${shows} open=${!!one} own=${view.panels.some((p) => (p.alternatives || []).some((r) => r.spans[""]))} />`;
+  const legend = (short) => html`<${Legend} short=${short} groups=${groups} columns=${columns} base=${base} view=${shows} open=${!!one} own=${view.panels.some((p) => (p.alternatives || []).some((r) => r.spans[""]))} />`;
   const panel = (p) => html`<${Panel} key=${p.name + (one ? "|open" : "")} panel=${p} groups=${groups} columns=${columns} base=${base} view=${shows} open=${!!one} onOpen=${() => open(p.name)} ask=${ask} row=${state.row} onRow=${(row) => go({ row })} summary=${summary}
-    over=${html`${legend}${filtersSaid(state.filters) ? html`<p class="mut sm">${filtersSaid(state.filters)}</p>` : null}`} />`;
+    over=${html`${legend(true)}${filtersSaid(state.filters) ? html`<p class="mut sm">${filtersSaid(state.filters)}</p>` : null}`} />`;
   const left = Object.entries(view.left_out);
   return html`${!one && alone && (runs.filter((r) => !r.study).length < 2 || refused) ? html`<section class="ccard cstate"><${Alone} base=${base} runs=${runs} refused=${refused} /></section>` : null}
     <${Uncertain} studies=${view.studies} columns=${columns} />
@@ -89,7 +89,7 @@ export function Numbers({ view, ask, groups, columns, rank, base, state, go, ope
       <div class="cviews" role="group" aria-label="What the charts show">${Object.entries(VIEWS).filter(([k]) => !alone || k !== "change").map(([k, name]) => html`<button aria-pressed=${shows === k} onClick=${() => go({ view: k })}>${name}</button>`)}</div>
       ${one || alone ? null : html`<label class="mut sm">Order <select value=${state.order} onChange=${(e) => go({ order: e.target.value })}>
         <option value="run">Run order</option><option value="moved">${rank.title}</option></select></label>`}
-      ${legend}
+      ${legend()}
     </div>
     <section class=${one ? "cpanels one" : "cpanels"} aria-label="Choice models">${panels.map(panel)}</section>
     ${!one && zones.length ? html`<${ByZone} zones=${zones} panel=${panel} />` : null}

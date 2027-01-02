@@ -287,8 +287,8 @@ const DOT = html`<svg width="28" height="10" aria-hidden="true"><path d="M1 5h26
 const RING = html`<svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="var(--page)" stroke=${BASE} stroke-width="2" /></svg>`;
 
 // what the marks mean, said once for all panels
-// own: whether the base has ranges of its own
-export function Legend({ groups, columns, base, view, open, own }) {
+// own: whether the base has ranges of its own; short: the marks alone, for a chart that is open large and its picture
+export function Legend({ groups, columns, base, view, open, own, short }) {
   const studies = columns.filter((c) => c.kind === "study" && c.range);
   const runs = columns.filter((c) => c.kind !== "study" && c.range);
   const alone = columns.some((c) => !c.range);
@@ -301,9 +301,9 @@ export function Legend({ groups, columns, base, view, open, own }) {
       ${runs.length ? html`<span class="mut">${DOT}${both ? "runs: " : ""}a clear change, with its range of chance</span>` : null}
       ${studies.length ? html`<span class="mut">${DOT}${both ? "a study: " : ""}${drawnWords(studies[0]).same}</span><span class="mut">${RING}${drawnWords(studies[0]).both}</span>` : null}
       ${runs.length || alone ? html`<span class="mut">${RING}${both ? "runs: " : ""}${alone && !runs.length ? "a change without a range, which could be chance" : "could be chance"}</span>` : null}
-      <span class="mut cnote">${runs.length ? html`The line of a run is chance alone: ${chance}. About 1 change in 20 looks clear all the same. How sure the coefficients and the inputs are is not in it: <a class="link" href="#scenarios">a study</a> makes that range. ` : null}
+      ${short ? null : html`<span class="mut cnote">${runs.length ? html`The line of a run is chance alone: ${chance}. About 1 change in 20 looks clear all the same. How sure the coefficients and the inputs are is not in it: <a class="link" href="#scenarios">a study</a> makes that range. ` : null}
         ${studies.length ? html`The line ${both ? "of a study " : ""}holds ${held.join(", and ")}. Every draw has the same households and random numbers, so it shows how far the inputs move a number, and nothing of chance.${open ? " Under its numbers stands the input that moves a row most." : ""} ` : null}
-        ${runs.length || studies.length ? "" : html`Run the base and the others with <span class="mono">--seeds 4</span> to see which changes are clear.`}</span>` : null}
-    ${view === "values" && (runs.length || studies.length || own) ? html`<span class="mut cnote">The thin line at the end of a bar ${studies.length ? `holds ${held.join(", and ")}` : ""}${both ? "; of a run it " : ""}${runs.length || own && !studies.length ? `is chance alone: ${chance}` : ""}.</span>` : null}
+        ${runs.length || studies.length ? "" : html`Run the base and the others with <span class="mono">--seeds 4</span> to see which changes are clear.`}</span>`}` : null}
+    ${!short && view === "values" && (runs.length || studies.length || own) ? html`<span class="mut cnote">The thin line at the end of a bar ${studies.length ? `holds ${held.join(", and ")}` : ""}${both ? "; of a run it " : ""}${runs.length || own && !studies.length ? `is chance alone: ${chance}` : ""}.</span>` : null}
   </div>`;
 }

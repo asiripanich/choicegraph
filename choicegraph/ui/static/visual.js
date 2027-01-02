@@ -86,7 +86,7 @@ export function Visual({ name, side, children }) {
   };
   return html`<div class=${side ? "visual-tools visual-side" : "visual-tools"} ref=${own} data-no-picture>
     ${saving && saving !== "…" ? html`<span class="error sm" role="alert">${saving}</span>` : null}
-    <button type="button" aria-label=${large ? `Close ${name}` : `Open ${name} large`} title=${large ? "Close (Esc)" : "Open large"} onClick=${large ? shut : open}>${icon(large ? SHUT : GROW)}</button>
-    <button type="button" aria-label=${`Save ${name} as a picture`} title="Save as a picture" disabled=${saving === "…"} onClick=${save}>${icon(SAVE)}</button></div>
+    <button type="button" aria-label=${`${large ? "Close" : "Open large"}: ${name}`} title=${large ? "Close (Esc)" : "Open large"} onClick=${large ? shut : open}>${icon(large ? SHUT : GROW)}</button>
+    <button type="button" aria-label=${`Save as a picture: ${name}`} title="Save as a picture" disabled=${saving === "…"} onClick=${save}>${icon(SAVE)}</button></div>
     ${children ? html`<div class="visual-more">${children}</div>` : null}`;
 }

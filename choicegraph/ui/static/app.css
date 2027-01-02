@@ -1355,7 +1355,7 @@ details.summary summary { cursor: pointer; }
 }
 [data-large] > * { flex-shrink: 0; }
 [data-large]::backdrop { background: rgba(23, 23, 28, .38); }
-[data-large] .cnote, [data-picture] .cnote, [data-large] > .cpanel-head > .btn { display: none; }
+[data-large] > .cpanel-head > .btn { display: none; }
 [data-large] .cmap-box { height: max(320px, calc(var(--visual-high) - 250px)); }
 .zm-side > .visual-tools { flex-direction: column; gap: 0; margin: 0; }
 .zm-side > .visual-tools button { width: 32px; height: 32px; }
