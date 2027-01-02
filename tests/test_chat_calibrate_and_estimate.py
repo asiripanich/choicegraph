@@ -52,7 +52,7 @@ def test_a_result_that_is_there_is_told_and_not_made_again(calibrated):
 def told_to_the_app(chat, monkeypatch):
     """What the mascot of the app hears, once nothing is followed any more."""
     words = []
-    monkeypatch.setattr(chat.fits, "tell", words.append)
+    monkeypatch.setattr(chat.fits, "tell", lambda word, tool="": words.append(f"{word} {tool}".strip()))
 
     def over():
         for thread in threading.enumerate():
@@ -118,7 +118,7 @@ def test_an_estimation_that_failed_keeps_the_reason_here(estimated, tmp_path, mo
     (tmp_path / "it" / "survey" / "inputs" / "tours.parquet").write_text("household 7 told us")
     words = told_to_the_app(chat, monkeypatch)
     said = chat.estimate("modes", again=True)
-    assert words()[-1] == "failed"
+    assert words() == ["runs estimate", "failed"]
     assert "The estimation modes failed. The reason is not sent here" in said and "household 7" not in said
 
 

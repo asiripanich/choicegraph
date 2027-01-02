@@ -1172,6 +1172,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "gumbel-says",
+        "Gumbel says what your AI waits for",
+        "0:49",
+        "ai-chat-guide",
+        "A line beside the mascot names the run that goes and about how long it still takes, with Stop. At its end it opens the results.",
+        "Recorded with the development version, January 2027",
+        commit="b1d0f3966b1b002891b35309cfeebc525093bf11",
+        group="videos-app",
+        section="#what-gumbel-tells-you",
+    ),
+    Video(
         "ai-note",
         "See more from your AI inside the app",
         "0:55",

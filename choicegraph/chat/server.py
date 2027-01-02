@@ -933,7 +933,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
 
     def asked(fn: Callable[..., R], by_name: bool = False) -> Callable[..., R]:
         """The tool, as the AI sees it: with the parameter project where there may be several."""
-        tells = told(fn, lambda word: chat.app.at_work(word), lambda: chat.chart)
+        tells = told(fn, lambda word, **more: chat.app.at_work(word, **more), lambda: chat.chart)
         return with_project(every, tells, by_name, ToolError) if every else tells
 
     def titled(title: str) -> str:

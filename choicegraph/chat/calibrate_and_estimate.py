@@ -51,7 +51,7 @@ class Fits:
     """The calibrations and the estimations of a project, as an AI chat asks about them."""
 
     def __init__(
-        self, workspace: "Workspace", wait: float, shares: Shares, tell: Callable[[str], None] = lambda word: None
+        self, workspace: "Workspace", wait: float, shares: Shares, tell: Callable[..., None] = lambda word, **more: None
     ) -> None:
         """tell: says to the open app what the AI does, for its mascot to act out."""
         self.workspace, self.wait, self.shares, self.tell = workspace, wait, shares, tell
@@ -147,12 +147,14 @@ class Fits:
     def _follow(self, name: str) -> None:
         """Tell the app that one goes, until it ends, and how it ended."""
 
+        tool = {"tool": "estimate"} if self._estimates(name) else {}  # the app follows a calibration by itself
+
         def follows() -> None:
             last = float("-inf")
             while self._goes(name):
                 if time.monotonic() - last >= TELLS:
                     last = time.monotonic()
-                    self.tell("runs")
+                    self.tell("runs", **tool)
                 time.sleep(LOOK)
             if ended := self._ended(name):
                 self.tell(ended)
