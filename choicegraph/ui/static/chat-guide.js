@@ -1,0 +1,47 @@
+// Tells the server of the app which page this tab shows, and goes where an AI chat on this computer sends it, or puts a ring around
+// what the chat points at, when the person asks the chat to (ui/open_tabs.py). Nothing else leaves the page: what is typed here does not, only whether something is not saved yet.
+import { useEffect, useRef } from "./vendor/preact-htm.js";
+import { api, OTHERS, writes } from "./common.js";
+import { pointAt } from "./chat-pointer.js";
+
+const TAB = Math.random().toString(36).slice(2);
+const SHOWN = 1000, HIDDEN = 30000;  // milliseconds between two reports
+
+// at: the screen (placeOf in help.js); visit(address): goes there
+export function useGuide(at, visit) {
+  const now = useRef({});
+  now.current = { at, visit };
+  const say = useRef(null);
+  useEffect(() => {
+    if (!OTHERS) return;  // the app in a web page has no chat beside it
+    let used = Date.now(), timer = null, over = false;
+    const front = () => { if (document.hasFocus()) used = Date.now(); };
+    const busy = () => writes() || Boolean(document.querySelector("dialog[open]"));
+    const state = () => ({ tab: TAB, place: location.hash.slice(1), at: now.current.at, shown: !document.hidden, writes: busy(), away: (Date.now() - used) / 1000 });
+    const report = async (more = {}) => {
+      clearTimeout(timer);
+      if (over) return;  // a page that closes may still be told that it is hidden
+      front();
+      try {
+        const { go } = await api("here", { ...state(), ...more });
+        if (go) {
+          const name = go.point ? await pointAt(go.point, go.note) : "", why = go.point ? name ? "" : "missing" : busy() ? "writes" : "";
+          if (go.place && !why) now.current.visit(go.place);
+          setTimeout(() => report({ did: go.number, why, name }), 50);  // once the page has the new address
+          return;
+        }
+      } catch (e) { /* the app says so itself (app.js) */ }
+      clearTimeout(timer);
+      if (!over) timer = setTimeout(report, document.hidden ? HIDDEN : SHOWN);
+    };
+    say.current = () => report();
+    const closed = () => { over = true; clearTimeout(timer); api("here", { tab: TAB, closed: true }, { keepalive: true }).catch(() => {}); };
+    const back = () => { over = false; report(); };
+    const leaves = () => { used = Date.now(); };
+    const heard = [[document, "visibilitychange", say.current], [window, "focus", say.current], [window, "blur", leaves], [window, "pagehide", closed], [window, "pageshow", back]];
+    for (const [of, name, on] of heard) of.addEventListener(name, on);
+    report();
+    return () => { over = true; clearTimeout(timer); for (const [of, name, on] of heard) of.removeEventListener(name, on); };
+  }, []);
+  useEffect(() => { if (say.current) say.current(); }, [at]);
+}

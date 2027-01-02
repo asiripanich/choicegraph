@@ -66,6 +66,7 @@ class App(ThreadingHTTPServer):
             project.root.parent if isinstance(project, Workspace) else project, self.open_project, self.bring
         )
         self._opening = threading.Lock()
+        self.noted = False  # others find it by its file (running.py)
 
     @property
     def answers(self) -> Answers:
@@ -78,6 +79,8 @@ class App(ThreadingHTTPServer):
         with self._opening:
             if str(folder) not in self.open or not (folder / PROJECT).is_file():  # it may be gone since
                 self.open[str(folder)] = Answers(Workspace(folder))
+                if self.noted:
+                    running.note(self)
         return f"/?token={self.token}&project={quote(str(folder), safe='')}"
 
     def bring(self, folder: Path) -> None:

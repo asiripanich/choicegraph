@@ -376,7 +376,7 @@ def test_the_app_opens_on_the_map_of_what_was_asked_about(mapped, pages, asked, 
         ({"show": "roads", "time": "night"}, "no time 'night': AM, PM, or all"),
         ({"show": "roads", "change": True}, "beside no other run"),
         ({"show": "parks"}, "nothing to show called 'parks': roads, transit, or a table: "),
-        ({"named": "b1"}, "say in show which one"),
+        ({"named": "b1"}, "say in page or show which one"),
     ],
 )
 def test_a_map_that_is_not_there_says_why_and_opens_nothing(mapped, pages, asked, why):
@@ -483,6 +483,51 @@ def test_a_run_without_results_opens_on_the_run_screen(chat, pages):
     assert pages[0].endswith("#run?of=broken")
 
 
+def test_the_app_opens_on_the_page_that_was_asked_for(mapped, pages):
+    """The page and what is picked on it, by the words of the person, and what the chat is told of it."""
+    steps = mapped.workspace.steps()["steps"]
+    model = next(step["id"] for step in steps if step["kind"] == "model")
+    short = model.partition(".")[2]
+    for asked, address, says in (
+        ({"page": "scenarios"}, "scenarios", "on Scenarios"),
+        ({"page": "constants", "run": "base"}, "project/constants", "on Project › Constants and options"),
+        ({"page": "columns", "named": "Persons"}, "project/tables/persons", "at persons"),
+        ({"page": "model", "named": short.replace("_", " ")}, model, f"on the page of {short}"),
+        ({"page": "model", "named": model, "part": "nests"}, f"{model}?tab=nests", "at its tab Nests where it has one"),
+        ({"page": "run", "named": short}, f"run/{model}", f"at {short}"),
+        ({"page": "results", "run": "base"}, "results?base=base", "on the results of base"),
+        ({"page": "run_details", "run": "base"}, "results?base=base&show=how", "the run details"),
+        ({"page": "explain_model", "named": short}, f"explain/-/model/{short}", "of the newest run"),
+        ({"page": "explain_household", "run": "base"}, "explain/base", "One household of base, the first one"),
+        ({"page": "explain_household", "run": "base", "named": "31"}, "explain/base/31", "tells them if the run has none"),
+    ):  # fmt: skip
+        said = mapped.open_app(**asked)
+        assert (pages[-1].partition("#")[2], says in said) == (address, True), (asked, said)
+        assert "31" not in said, "a number of a household goes to the browser and is not said again"
+    mapped.app.close()
+
+
+def test_a_page_that_is_not_there_says_why_and_opens_nothing(mapped, pages):
+    for asked, why in (
+        ({"page": "roads"}, "no page 'roads' in the app; there are model, "),
+        ({"page": "model"}, "say in named which model"),
+        ({"page": "model", "named": "zebra"}, "no model or step 'zebra'"),
+        ({"page": "scenarios", "named": "cheap"}, "leave named out"),
+        ({"page": "scenarios", "part": "nests"}, "part is for the page model"),
+        ({"part": "nests"}, "give page model"),
+        ({"page": "calibrate", "named": "modes"}, "the project has no calibration yet"),
+        ({"page": "who_gains", "run": "base"}, "base stands beside no other run"),
+        ({"page": "results"}, "is of a run"),
+        ({"page": "explain_household", "named": "31"}, "of which run"),
+        ({"page": "explain_household", "run": "base", "named": "the Smiths"}, "goes by its number"),
+        ({"page": "explain_model", "run": "none"}, "no finished run 'none'"),
+        ({"page": "scenarios", "show": "roads"}, "give one of them"),
+    ):
+        with pytest.raises(ChoicegraphError, match=re.escape(why)):
+            mapped.open_app(**asked)
+    assert not pages
+
+
 def test_an_app_that_already_runs_on_the_project_is_the_one_that_opens(chat, pages, tmp_path):
     root, folder = chat.workspace.root, tmp_path / "config/choicegraph/running"
     there = App(Workspace(root))
@@ -491,10 +536,10 @@ def test_an_app_that_already_runs_on_the_project_is_the_one_that_opens(chat, pag
         [file] = folder.iterdir()
         assert sys.platform == "win32" or file.stat().st_mode & 0o077 == 0  # it holds the token
         assert "until this AI assistant" not in chat.open_app()
-        assert running.address(root, flow="other") is None and running.address(root.parent) is None
+        assert running.find(root, flow="other") is None and running.find(root.parent) is None
         killed = folder / "1.json"
         killed.write_text(file.read_text(encoding="utf-8"), encoding="utf-8")
-        assert running.address(root) == there.url and not killed.exists()
+        assert running.find(root).url == there.url and not killed.exists()
         there.shutdown()
     there.server_close()
     assert pages == [there.url] and not list(folder.iterdir())
@@ -561,6 +606,7 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
         "estimate",
         "stop_run",
         "open_app",
+        "point_at",
     ]
     assert page.mime_type == "text/html;profile=mcp-app" and "ui/initialize" in page.text
     assert wrong.is_error and SECRET not in wrong.content[0].text

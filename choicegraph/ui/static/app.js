@@ -7,6 +7,7 @@
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { CalibrationPage } from "./calibrate-setup.js";
 import { ChangeBar } from "./changes.js";
+import { useGuide } from "./chat-guide.js";
 import { api, focusOn, GONE, kept, keyOf, labelOf, OTHERS, leave, plural, Stopped } from "./common.js";
 import { readHash, writeHash } from "./compare-state.js";
 import { ADD, AddPage, isAdd } from "./add.js";
@@ -43,15 +44,16 @@ const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_ba
 // #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #estimation/NAME/SPECIFICATION/STEP/FILE, its terms (estimate-terms.js); #results?... (compare-state.js), #against and #against/MODEL (against.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // #explain/RUN/model/MODEL/OPTION (whole-model.js),
-// or a step: #package.step or #package.step|its file
+// or a step: #package.step or #package.step|its file, and with ?tab=nests on that tab of its page
 function placeFromHash() {
   if (/^#results(\?|$)/.test(location.hash)) return { screen: "results", hash: location.hash };
-  let parts, of = "", query = "";
+  let parts, of = "", tab = "", query = "";
   try {
     let path;
     [path, query] = location.hash.slice(1).split("?");
     parts = path.split("/").map(decodeURIComponent);
     of = new URLSearchParams(query || "").get("of") || "";
+    tab = new URLSearchParams(query || "").get("tab") || "";
   } catch (e) { parts = [""]; }  // cut short
   const [head, run, part, n, choice] = parts;
   if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? part && run === "tables" ? `${run}/${part}` : run : PAGES[0][0], file: run === "files" ? parts.slice(2).join("/") : "" };
@@ -67,7 +69,7 @@ function placeFromHash() {
   if (head === "explain" && part === WHOLE) return readWhole(run, n, choice, query);
   if (head === "explain") return { screen: "explain", run: run || "", id: part || "", n: Number(n) || 0, choice: choice || "" };
   const [id, file] = parts.join("/").split("|");
-  return { screen: "models", id: id || null, file: file || null };
+  return { screen: "models", id: id || null, file: file || null, tab };
 }
 const stepAddress = (id, file) => encodeURIComponent(file ? `${id}|${file}` : id);
 // step: the picked one; of: the saved run whose times show; calibration: null, or the name of one whose form shows
@@ -102,6 +104,7 @@ function App() {
   const [place, setPlace] = useState(placeFromHash());
   const [where, setWhere] = useState(place.screen === "models" ? place : { id: null, file: null });  // the open step
   const [tab, setTab] = useState("table");  // of the open step
+  const [asks, setAsks] = useState(null);  // {id, tab}: the tab that an address asked for
   const [step, setStep] = useState(null);
   const [changes, setChanges] = useState(NO_CHANGES);
   const [error, setError] = useState(null);
@@ -129,6 +132,10 @@ function App() {
   const entry = useRef(history.state ? history.state.n : 0);  // the browser's entries are numbered, so that a Back can be refused
   const arrive = () => {
     const p = placeFromHash();
+    if (p.tab) {  // the address is of the step alone again, as its tabs are not in it
+      setAsks({ id: p.id, tab: p.tab });
+      history.replaceState(history.state, "", `#${stepAddress(p.id, p.file)}`);
+    }
     last.current[p.screen] = location.hash.slice(1);
     setPlace(p);
     if (p.screen === "models") setWhere((w) => w.id === p.id && w.file === p.file ? w : p);
@@ -339,6 +346,9 @@ function App() {
   }, [Boolean(turning)]);
   useEffect(() => { if (project) document.title = `${project.name} · choicegraph`; }, [project && project.name]);
 
+  const helpAt = placeOf(place, { tab, look: place.screen === "results" ? readHash(place.hash).look : "", loop: isLoop(where.id), arrange: isRun(where.id), add: isAdd(where.id) });
+  useGuide(helpAt, visit);
+
   if (error) return html`<div class="app"><div class="stopped"><h1>Could not read the project</h1><p class="error">${error}</p></div></div>`;
   if (!project || !order) return html`<p class="loading">Reading the project…</p>`;
   const open = (id, file) => visit(stepAddress(id, file));
@@ -347,7 +357,6 @@ function App() {
   const status = [saving ? "Saving" : changes.total ? `${plural(changes.total, "change")}` : "", project.error ? "A file does not read" :
     project.looking || (step && step.checked === false) ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "No problems found"].filter(Boolean).join(". ");
   const skip = () => focusOn(() => { const to = document.querySelector(".page .sheet") || document.querySelector("main"); if (to) to.tabIndex = -1; return to; });
-  const helpAt = placeOf(place, { tab, look: place.screen === "results" ? readHash(place.hash).look : "", loop: isLoop(where.id), arrange: isRun(where.id), add: isAdd(where.id) });
   const frame = (body) => html`<${Stopped.Provider} value=${stopped}><div class=${helps ? "app helped" : "app"}>
     <button class="skip" onClick=${skip}>Skip to the ${place.screen === "models" && isStep(where.id) ? "table" : "page"}</button>
     <${Top} project=${project} problems=${problems} screen=${place.screen} setScreen=${setScreen} open=${open} stopped=${stopped} help=${helpButton} />
@@ -398,7 +407,7 @@ function App() {
             unread ? null : html`<div class="stopped"><h1>${where.id.slice(5)}</h1><p class="error">The run has no loop of this name.</p></div>` :
           step && step.error && unread ? null : !step ? html`<p class="loading">Reading the step…</p>` :
           step.error ? html`<div class="stopped"><h1>${step.label || step.id || "Step"}</h1><p class="error">${step.error}</p></div>` :
-          html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} turn=${turn} changes=${changes} showing=${setTab}
+          html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} turn=${turn} changes=${changes} showing=${setTab} asks=${asks}
             seeGraph=${() => visit(runAddress(step.id))} />`}
         ${bar(where.id, idleWords(step, tab, isLoop(where.id), isRun(where.id), isAdd(where.id)), undefined, colours)}
       </main>

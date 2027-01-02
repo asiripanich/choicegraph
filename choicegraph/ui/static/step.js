@@ -1,4 +1,5 @@
 // The page of one step: its name and what it does, whether it fits, what it reads, and its tabs.
+// asks: {id, tab}, the tab that an address asked for, which is shown once.
 // apart: a model as a specification of an estimation has it (estimate-terms.js): the step itself, its place and its settings are the project's.
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { focusOn, kept, labelOf, leave, plural, useAway, useKept } from "./common.js";
@@ -13,7 +14,7 @@ import { Shares, sharesWarning } from "./shares.js";
 import { countSettings, StepSettings } from "./step-settings.js";
 import { Spec } from "./vocab.js";
 
-export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, showing, seeGraph, apart = false }) {
+export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, showing, seeGraph, asks = null, apart = false }) {
   const model = step.model;
   const file = ((step.files || []).find((f) => f.open) || {}).file || null;
   const here = `${step.id}|${file || ""}`;
@@ -56,6 +57,7 @@ export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, show
     if (f && !f.open) { kept.set(`${step.id}|${f.file}|tab`, "table"); open(step.id, f.file); } else { setFind(""); setTab(k); }
   };
   useEffect(() => { showing(at); }, [at]);
+  useLayoutEffect(() => { if (asks && asks.tab && asks.id === step.id) { setTab(asks.tab); asks.tab = ""; } }, [asks]);
   useLayoutEffect(() => { if (kept.has(`${step.id}|want`)) setTab("settings"); }, []);  // a link that asks for a group of the settings
   useLayoutEffect(() => {  // the tab is scrolled to where it was when it was last open
     const page = top.current.parentElement;

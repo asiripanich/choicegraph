@@ -1,0 +1,104 @@
+"""Which page of the app the person looks at, and taking them to another: for an AI chat on this computer (chat/guide.py).
+
+Each tab says which page it shows as it gets there, and again every second while it can be seen, which is when it hears where to go.
+Nothing of this is written down.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+SEEN = 5.0  # seconds after which a tab that could be seen, and says no more, is gone
+HIDDEN = 180.0  # the same of one behind another window: browsers let such a tab speak once a minute
+GOES_IN = 5.0  # seconds that a tab has to go where it is sent
+
+
+@dataclass
+class _Tab:
+    place: str  # the address after #
+    at: str  # the screen, as placeOf (help.js) names it
+    shown: bool
+    writes: bool  # something is being written there that is not saved yet
+    used: float  # when it was last in front
+    heard: float
+
+
+@dataclass
+class _Order:
+    """place: where the tab goes, or, where that is empty, point: the name of what it puts a ring around, with a note."""
+
+    number: int
+    tab: str
+    place: str
+    point: str
+    note: str
+    name: str = ""  # of what the ring is around
+    why: str | None = None  # "" once it is done, else why not; None: no word of it yet
+
+
+class OpenTabs:
+    """The open tabs of one project."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._tabs: dict[str, _Tab] = {}
+        self._order: _Order | None = None
+        self._orders = 0
+        self._news = threading.Condition()
+
+    def here(self, said: Mapping[str, Any]) -> dict:
+        """What a tab says: {tab, place, at, shown, writes, away: seconds since it was in front; closed: true as it closes;
+        did: the number of an order, and why: "" where it is done, else why it is not, name: what the ring is around}. `go`: an order, with its number."""
+        name, now = str(said.get("tab") or ""), self._clock()
+        with self._news:
+            order = self._order
+            if order is not None and order.tab == name and said.get("did") == order.number:
+                order.why, order.name = str(said.get("why") or ""), str(said.get("name") or "")
+                self._news.notify_all()
+            if said.get("closed"):
+                self._tabs.pop(name, None)
+                return {"go": None}
+            self._tabs[name] = _Tab(
+                place=str(said.get("place") or ""),
+                at=str(said.get("at") or ""),
+                shown=bool(said.get("shown")),
+                writes=bool(said.get("writes")),
+                used=now - float(said.get("away") or 0),
+                heard=now,
+            )
+            sent = order is not None and order.tab == name and order.why is None
+            if not sent or order is None:
+                return {"go": None}
+            return {"go": {"number": order.number, "place": order.place, "point": order.point, "note": order.note}}
+
+    def front(self) -> dict:
+        """The tab that the person looks at, or looked at last; `open` is false where there is none."""
+        with self._news:
+            found = self._front()
+            if found is None:
+                return {"open": False}
+            tab = self._tabs[found]
+            return {"open": True, "place": tab.place, "at": tab.at, "shown": tab.shown, "writes": tab.writes}
+
+    def go(self, place: str = "", point: str = "", note: str = "") -> dict:
+        """Take the tab in front to this place, or have it point at something on its page, and wait until it has. `why`: "" once it is
+        done; none (no tab can be seen), writes (something is not saved there), missing (the page has nothing of that name) or silent."""
+        with self._news:
+            found = self._front()
+            if found is None or not self._tabs[found].shown:
+                return {"why": "none"}
+            self._orders += 1
+            order = self._order = _Order(self._orders, found, place.removeprefix("#"), point, note)
+            self._news.wait_for(lambda: order.why is not None or self._order is not order, GOES_IN)
+            if self._order is order:
+                self._order = None  # a tab that comes too late stays where it is
+            return {"why": "silent" if order.why is None else order.why, "name": order.name}
+
+    def _front(self) -> str | None:
+        now = self._clock()
+        self._tabs = {n: t for n, t in self._tabs.items() if now - t.heard < (SEEN if t.shown else HIDDEN)}
+        return max(self._tabs, key=lambda n: (self._tabs[n].shown, self._tabs[n].used), default=None)

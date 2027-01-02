@@ -21,7 +21,16 @@ from ..tables.constants import Constants
 from ..world import homes_kept_aside
 from ..world.inputs import SAMPLE_OPTION, InputDecl, change_to, changed, parse_inputs
 from ..world.skim_catalog import Entry, Scaling, parse_catalog, take_scaling
-from . import coefficient_rows, extends, groups, local, options as project_options, scenario_specs, scenarios
+from . import (
+    ai_chat,
+    coefficient_rows,
+    extends,
+    groups,
+    local,
+    options as project_options,
+    scenario_specs,
+    scenarios,
+)
 from .extends import Layer
 from .fetch import KEY as FETCH, Fetch, parse as parse_fetch
 from .options import KERNELS_OPTION
@@ -162,6 +171,7 @@ class ProjectDecl:
             run = flows[name]
             if "base_year" in raw:
                 raise SpecError("base_year: a run is one year and has no year; delete base_year:")
+            ai_chat.parse(raw.get(ai_chat.KEY))  # a mistake is said here; the chat reads it by itself
             options = dict(raw.get("options") or {})
             declared = set(options)
             sources = {k: resolved.origins.get(f"options.{k}", "project.yaml") for k in options}

@@ -62,7 +62,7 @@ from ...errors import SpecError
 from ...yaml_lines import key_lines
 from ..packages import step_changes
 from ..world.skim_catalog import Scaling, take_scaling
-from . import coefficient_rows, extends, groups, scenario_parts, scenario_specs
+from . import ai_chat, coefficient_rows, extends, groups, scenario_parts, scenario_specs
 from .groups import Group
 from .options import refuse_settings
 
@@ -97,6 +97,7 @@ FIXED = {
     "run": f"a scenario runs its base's steps; {_STRUCTURE}",
     "sample": "a scenario runs its base's households; the household sample is the base's sample:",
     "name": "a scenario's name is its file's name",
+    ai_chat.KEY: "who may read of the households is said in project.yaml alone",
 }
 
 

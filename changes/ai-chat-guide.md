@@ -1,0 +1,5 @@
+### AI chat
+
+- **The AI chat is a guide beside the app.** With the app open, ask what you are looking at, where to change something or what to do next. The chat knows the page that is open and what is picked on it, takes that tab to another page, and puts a ring with a note around a button, a cell or a row. It can't press or type, and it is never told which household, zone or road is picked ([A guide beside the app](docs/ai-chat-guide.md)).
+- **The AI chat opens nearly every page of the app**: a model at its coefficients or nests, the scenarios, the constants, the page that sets up a calibration, a whole model in Explain and more, besides results and maps ([Pages it can open](docs/ai-chat-guide.md#pages-it-can-open)).
+- **`ai_chat: {share_simulated: true}` in `project.yaml`** lets the AI read the simulated household that you have open in Explain, and say why each choice came out so. It is off by default, and does not count in a project that is used as a survey ([The household on your screen](docs/ai-chat-guide.md#the-household-on-your-screen)).

@@ -1,0 +1,235 @@
+"""The pages of the app that a chat can open, by the names that the chat uses, and the address of each.
+
+`find` turns what a person asked for, in their words, into an address of the app (placeFromHash in ui/static/app.js lists them). It
+refuses what the project does not have, as the chat can't see the page and would say that it is there. The maps of a run are in
+maps.py.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+from urllib.parse import quote, urlencode
+
+from ..core.estimation import estimation_file
+from ..core.saved import seeds
+from ..core.settings import calibration
+from ..errors import SpecError
+from ..ui import find as goal_seek
+from . import about, results
+from .maps import _meant, _none, _some
+
+if TYPE_CHECKING:
+    from ..ui.dashboard import Dashboard
+    from ..ui.workspace import Workspace
+
+# a part of a model's page -> what the app calls it (the tabs in ui/static/step.js)
+PARTS = {
+    "table": "Utility",
+    "availability": "Availability",
+    "prepare": "Prepared columns",
+    "attributes": "Attributes",
+    "alternatives": "Alternatives",
+    "nests": "Nests",
+    "settings": "Settings",
+}
+
+
+@dataclass(frozen=True)
+class Page:
+    """says: where it is in the app, in the app's own words. at: its address, with no #. named: what `named` picks on it; "" where
+    it takes none. have: what there is to pick from."""
+
+    says: str
+    at: str
+    named: str = ""
+    have: Callable[["Workspace"], Sequence[str]] | None = None
+
+
+def _calibrations(ws: "Workspace") -> Sequence[str]:
+    return calibration.names(ws._loaded().decl.chain)
+
+
+def _estimations(ws: "Workspace") -> Sequence[str]:
+    return estimation_file.names(ws._loaded().decl.chain)
+
+
+def _goals(ws: "Workspace") -> Sequence[str]:
+    return [one["name"] for one in goal_seek.searches(ws.root)]
+
+
+def _tables(ws: "Workspace") -> Sequence[str]:
+    return list(ws._loaded().declarations.entities)
+
+
+def _ids(ws: "Workspace") -> Sequence[str]:
+    return [step["id"] for step in ws.steps()["steps"]]
+
+
+PROJECT = {
+    "input_tables": Page("Project › Input tables, the files of households, persons and zones", "project/data"),
+    "skims": Page("Project › Skims, their files and factors", "project/skims"),
+    "map_layers": Page("Project › Map layers, the shapes of the zones and the network", "project/maps"),
+    "constants": Page("Project › Constants and options", "project/constants"),
+    "columns": Page("Project › Tables and columns, with types and codes", "project/tables", "table", _tables),
+    "choice_simulation": Page("Project › Choice simulation, the method and the seed", "project/simulation"),
+    "run_size": Page("Project › Run size and speed: households, memory, cores", "project/size"),
+    "saved_outputs": Page("Project › Saved outputs, what a run keeps", "project/keep"),
+    "disk_space": Page("Project › Disk space, what runs take", "project/disk"),
+    "settings_files": Page("Project › Settings files", "project/files"),
+}
+OTHER = {
+    "run_order": Page("Models › Arrange, the order of the run", "run:"),
+    "add_step": Page("Models › Add a step", "add:"),
+    "scenarios": Page("Scenarios, side by side, and the uncertainty studies", "scenarios"),
+    "goal_seek": Page("Scenarios › Goal seek, the value that meets a goal", "scenarios/find", "goal seek", _goals),
+    "run": Page("Run › Run the model, which starts runs and shows the steps as a graph", "run", "step", _ids),
+    "calibrate": Page("Run › Calibrate it, which starts a calibration", "run/calibrate", "calibration", _calibrations),
+    "estimate": Page("Run › Estimate it, the list of estimations", "run/estimate"),
+    "validate": Page("Run › Validate it", "run/validate"),
+    "set_up_calibration": Page("the page that sets up a calibration", "calibration", "calibration", _calibrations),
+    "set_up_estimation": Page("the page that sets up an estimation", "estimation", "estimation", _estimations),
+    "set_up_validation": Page("the page that sets up the validation", "validation"),
+    "new_summary": Page("the page that adds a summary table of your own", "summary"),
+}
+# of a run beside the one that it is read against -> what it is, and its `show` in the address (ui/static/compare-state.js)
+VIEWS = {
+    "results": ("the results", ""),
+    "options": ("the options that people could choose", "could"),
+    "who_gains": ("who gains", "gains"),
+    "effect_of_each_change": ("the effect of each change", "parts"),
+    "run_details": ("the run details: times, memory and settings", "how"),
+}
+MODEL, HOUSEHOLD, WHOLE = "model", "explain_household", "explain_model"
+NAMES = (MODEL, *PROJECT, *OTHER, *VIEWS, HOUSEHOLD, WHOLE)
+
+
+def find(dashboard: "Dashboard", page: str, named: str = "", run: str = "", part: str = "") -> tuple[str, str]:
+    """The address of a page after the app's own, and where that is, for the chat. run: of the pages that are of one; the others
+    are of the project, whichever run was talked about."""
+    ws = dashboard.workspace
+    if page not in NAMES:
+        raise SpecError(f"no page {page!r} in the app; there are {', '.join(NAMES)}")
+    if part and page != MODEL:
+        raise SpecError(f"part is for the page {MODEL}: leave it out")
+    if page == MODEL:
+        return _model(ws, named, part)
+    if page in VIEWS:
+        return _view(dashboard, page, named, run)
+    if page in (HOUSEHOLD, WHOLE):
+        return _explain(ws, page, named, run)
+    its = {**PROJECT, **OTHER}[page]
+    if not named:
+        return f"#{its.at}", f", on {its.says}"
+    if its.have is None:
+        raise SpecError(f"the page {page} shows everything of its kind at once: leave named out")
+    have = its.have(ws)
+    if not have:
+        raise SpecError(f"the project has no {its.named} yet: leave named out")
+    picked = _one(named, have, its.named)
+    return f"#{its.at}/{_part(picked)}", f", on {its.says}, at {_short(picked)}"
+
+
+def _model(ws: "Workspace", named: str, part: str) -> tuple[str, str]:
+    """A step of the run, or a loop, with its coefficients, its settings or another part."""
+    if part and part not in PARTS:
+        raise SpecError(f"no part {part!r} of a model: {', '.join(PARTS)}")
+    if not named:
+        raise SpecError("say in named which model: about_project lists those with coefficients")
+    steps = ws.steps()
+    kinds = {step["id"]: step["kind"] for step in steps["steps"]}
+    loops = [f"loop:{loop['name']}" for loop in steps["loops"]]
+    picked = _one(named, [*kinds, *loops], "model or step")
+    if picked in loops:
+        return f"#{_part(picked)}", f", on the loop {picked.removeprefix('loop:')} and its limits"
+    where = f", on the page of {_short(picked)}"
+    if not part:
+        return f"#{_part(picked)}", where
+    if kinds[picked] != "model":
+        raise SpecError(f"{_short(picked)} is no choice model, so it has no parts: leave part out")
+    return f"#{_part(picked)}?tab={part}", f"{where}, at its tab {PARTS[part]} where it has one"
+
+
+def _view(dashboard: "Dashboard", page: str, named: str, run: str) -> tuple[str, str]:
+    says, show = VIEWS[page]
+    if not run:
+        raise SpecError(f"the page {page} is of a run: say which one")
+    base = results.base_of(dashboard, run)
+    beside = "" if run == base else run
+    if page in ("who_gains", "effect_of_each_change") and not beside:
+        raise SpecError(f"{run} stands beside no other run, so it has no page {page}: give the run of a scenario")
+    # the app shows such a page only where the runs have what it needs, and goes to the results without a word (results.js)
+    have = {its["name"]: its for its in dashboard.runs()}
+    if page == "who_gains" and not have[base]["benefits"]:
+        raise SpecError(
+            f"the app has no page {page} for {run}: {base} does not say what a day is worth. who_gains says why"
+        )
+    its = have[run]
+    if page == "effect_of_each_change" and not (its["scenario"] and its["apart"] and its["kind"] == results.RUN):
+        raise SpecError(
+            f"{run} is no run with one seed of a scenario that changes several things, so it has no page {page}"
+        )
+    state = {"base": base, "runs": beside, "show": show}
+    if show and show != "how":
+        state["of"] = beside
+    where = f", on {says} of {run}" + (f" beside {base}" if beside else "")
+    if named:
+        if page not in ("results", "options", "effect_of_each_change"):
+            raise SpecError(f"the page {page} is of the whole run: leave named out")
+        view = dashboard.view(base, [beside] if beside else [], {})
+        state["open"] = _one(named, [p["name"] for p in view["panels"]], "table")
+        if page == "options" and (why := view["tabs"].get(state["open"], {}).get("could")):
+            raise SpecError(f"the options of {state['open']} can't be shown: {why}")
+        where += f", at {state['open']}"
+    return "#results?" + urlencode({k: v for k, v in state.items() if v}), where
+
+
+def _explain(ws: "Workspace", page: str, named: str, run: str) -> tuple[str, str]:
+    """One household by the number that the person gave, or the choices of everybody in one model. Nothing of the household is read
+    here: whether the run has it, the app says to the person and not to the chat."""
+    meta = about.run_of(ws, run) if run else None
+    if run:
+        if meta is None or not about.has_results(meta):
+            have = [name for name, its in about.saved(ws).items() if about.has_results(its)]
+            raise SpecError(f"no finished run {run!r}: {', '.join(have) or 'there is none yet'}")
+    of = f" of {run}" if run else " of the newest run"
+    if run and meta and "seeds" in meta:
+        run = f"{run}/{seeds.PREFIX}{meta['done'][0]}"  # one seed is a run with households of its own
+    if page == WHOLE:
+        models = [step["label"] for step in ws.steps()["steps"] if step["kind"] == "model"]
+        model = _one(named, models, "model") if named else ""
+        at = "/".join(filter(None, ("explain", _part(run or "-"), "model", _part(model))))
+        return f"#{at}", f", on Explain › A whole model{f', {model},' if model else ''}{of}"
+    if not named:
+        return "#" + "/".join(filter(None, ("explain", _part(run)))), f", on Explain › One household{of}, the first one"
+    if not named.isdecimal():
+        raise SpecError("a household goes by its number: ask the person for it, or leave named out for the first one")
+    if not run:
+        raise SpecError("say of which run the household is")
+    return (
+        f"#explain/{_part(run)}/{int(named)}",
+        f", on Explain › One household{of}, the one with the number that the person gave. The app tells them if the run has none",
+    )
+
+
+def _one(asked: str, have: Sequence[str], what: str) -> str:
+    """The one of these names that a person means. A step goes by its name with its package or without."""
+    shorts = [_short(name) for name in have]
+    for names in (have, shorts):
+        if (same := [k for k, name in enumerate(names) if name.casefold() == asked.casefold()]) and len(same) == 1:
+            return have[same[0]]
+    words = [name.replace("_", " ") for name in shorts]
+    said = asked.replace("_", " ")
+    near = _meant(said, words) or _none(said, words, what)
+    if len(near) > 1:
+        raise SpecError(f"{asked!r} could be {len(near)} of them: {_some(have[k] for k in near)}. Ask the person which")
+    return have[near[0]]
+
+
+def _short(name: str) -> str:
+    return name.removeprefix("loop:").rpartition(".")[2]
+
+
+def _part(text: str) -> str:
+    return quote(text, safe="")

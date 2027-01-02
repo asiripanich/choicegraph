@@ -12,8 +12,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from ..core.reporting.colour import mark, show
+from ..core.settings.ai_chat import SHARED
 from ..errors import SpecError
 from .chat import Chat
+from .household_in_words import shared as household_shared
 from .sharing import MOST
 
 NAME = "choicegraph"  # what the AI assistant calls the server
@@ -43,7 +45,7 @@ def serve(project: str | Path, flow: str | None = None, name: str = "", share: S
         raise SpecError(f"--share-survey {unknown[0]}: no such survey. There is: {', '.join(have) or 'none'}")
     if sys.stdin.isatty():
         shared = {s: why for s, path in have.items() if (why := chat.shares.why((root / path).resolve()))}
-        show(setup(root, flow, name, share, shared))
+        show(setup(root, flow, name, share, shared, *household_shared(root)))
     else:
         try:
             build(chat, name).run()
@@ -58,8 +60,11 @@ def setup(
     name: str = "",
     share: Sequence[str] = (),
     shared: Mapping[str, str] | None = None,
+    simulated: bool = False,
+    why_not: str = "",
 ) -> str:
-    """How to connect an AI assistant: what a person sees who starts the command in a terminal."""
+    """How to connect an AI assistant: what a person sees who starts the command in a terminal. simulated, why_not: as
+    household_in_words.shared has them."""
     own = shutil.which("choicegraph", path=str(Path(sys.executable).parent))
     command = [own] if own else [sys.executable, "-m", "choicegraph"]
     argv = [*command, "mcp", str(root), *(["--name", name] if name else []), *(["--flow", flow] if flow else [])]
@@ -73,7 +78,16 @@ def setup(
             mark("strong", f"The AI may see records of the survey {survey}")
             + f", up to {MOST} for each question. {why}",
         ]
-    if records:
+    if simulated:
+        records += [
+            "",
+            mark("strong", "The AI may read the simulated household that you have open in Explain")
+            + ": its people, trips, places and choices, when you ask about the page.",
+            f"project.yaml says so ({SHARED}). If they are people who answered a survey, take that line out.",
+        ]
+    elif why_not:
+        records += ["", why_not]
+    if shared or simulated:
         records.append(
             "They go to the company behind your AI assistant. A survey's agreement may forbid that: read it before you connect."
         )
