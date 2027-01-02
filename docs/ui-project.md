@@ -174,6 +174,10 @@ The same from a terminal: [`choicegraph prune`](cli.md#prune).
 
 ## Connect to AI
 
+```{raw} html
+:file: _generated/showcase/video-connect-to-ai.html
+```
+
 Connects an AI assistant on this computer to the project, so that you can [ask from a chat](ai-chat.md). Pick the one that you use and do its three
 steps. The page ticks each by itself. How it works, and for whom: [Connect it](ai-chat.md#connect-it).
 

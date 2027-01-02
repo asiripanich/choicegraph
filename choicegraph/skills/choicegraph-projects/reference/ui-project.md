@@ -159,6 +159,7 @@ The same from a terminal: [`choicegraph prune`](https://cg.amarin.dev/stable/cli
 
 ## Connect to AI
 
+
 Connects an AI assistant on this computer to the project, so that you can [ask from a chat](https://cg.amarin.dev/stable/ai-chat.html). Pick the one that you use and do its three
 steps. The page ticks each by itself. How it works, and for whom: [Connect it](https://cg.amarin.dev/stable/ai-chat.html#connect-it).
 

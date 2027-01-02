@@ -111,6 +111,10 @@ The numbers are those of [Who gains](who-gains.md) and [Effect of each change](w
 
 ## Connect it
 
+```{raw} html
+:file: _generated/showcase/video-connect-to-ai.html
+```
+
 Install one more package, and start the app with your project:
 
 ```console
