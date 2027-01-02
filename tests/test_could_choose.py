@@ -224,10 +224,11 @@ def test_options_come_before_nests_where_there_is_no_room_for_both(city, monkeyp
     )
 
 
-def test_each_panel_says_whether_it_has_choice_sets_and_a_map(city, day):
+def test_each_panel_says_whether_it_has_choice_sets_a_map_and_shadow_prices(city, day):
     tabs = Board(city).view("base", [], {})["tabs"]
-    assert tabs["tour_mode"] == {"could": "", "map": ""}
-    assert tabs["tour_periods"] == {"could": "it is a summary, and no model", "map": ""}
+    none = "no run has shadow prices of it"
+    assert tabs["tour_mode"] == {"could": "", "map": "", "shadow": none}
+    assert tabs["tour_periods"] == {"could": "it is a summary, and no model", "map": "", "shadow": none}
     board = Board(day.parents[1])
     whys = {name: t["could"] for name, t in board.view(day.name, [], {})["tabs"].items()}
     offered = [name for name, why in whys.items() if not why]
