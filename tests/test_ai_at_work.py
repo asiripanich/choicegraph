@@ -158,3 +158,17 @@ def test_a_tool_is_named_once_it_takes_longer_than_a_moment():
     assert at.tool() == "who_gains"
     at.say("thinks")
     assert at.tool() == ""
+
+
+def test_an_estimation_is_named_until_it_ends():
+    at, now, _ = works()
+    at.say("runs", "estimate")
+    at.say("thinks")  # the tool has answered, and the estimation goes on
+    assert at.tool() == "estimate"
+    at.say("reads", "results")
+    now[0] = 5.0
+    assert at.tool() == "results"
+    at.say("thinks")
+    at.say("runs", "estimate")
+    at.say("done")
+    assert at.tool() == ""

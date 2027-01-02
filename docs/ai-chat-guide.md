@@ -149,7 +149,7 @@ corner says what is going on, so you need not look at the chat:
 - **A run:** its name, how many of its runs are done, and about how long it still takes. **Stop** ends it. You see a time left only once a run of the same size has ended, as
   choicegraph takes it from there; before that, the time so far.
 - **The end of a run**, with a button that opens its results, or says why it failed.
-- **What the AI looks up**, when that takes longer than a second.
+- **What the AI looks up, or that it estimates**, when that takes longer than a second.
 - **That you have something to save first**, before the AI can open another page.
 
 More about the mascot:

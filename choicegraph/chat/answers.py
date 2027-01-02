@@ -84,7 +84,9 @@ class Chat:
         self.workspace.runner.began = lambda names: self.app.at_work("runs", runs=names)
         self.gains = who_gains.Gains(self.dashboard, wait)
         self.shares = shared_surveys.Shares(Path(self.workspace.root))  # the surveys that are shared record by record
-        self.fits = calibrate_and_estimate.Fits(self.workspace, wait, self.shares, lambda word: self.app.at_work(word))
+        self.fits = calibrate_and_estimate.Fits(
+            self.workspace, wait, self.shares, lambda word, **more: self.app.at_work(word, **more)
+        )
         self.explore = before_fitting.Explore(self.workspace, self.shares)
         self._listed: dict[str, list[str]] = {}  # the terms of a model as the chat was told of them
         self._chart: dict | None = None  # of the last answer that has one, for a note in the app
