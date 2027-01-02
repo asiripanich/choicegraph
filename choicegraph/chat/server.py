@@ -1020,7 +1020,9 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         (point_at, "Point at something in the app", opens),
         (note_in_app, "Show a note in the app", opens),
     ):
-        by_name = hints in (adds, stops)  # what writes or runs something is for a project that the AI says
+        by_name = (
+            hints in (adds, stops) or fn is propose_edit
+        )  # what writes or runs something is for a project that the AI says
         server.add_tool(
             asked(fn, by_name), title=titled(title), description=whose(fn), annotations=hints, structured_output=False
         )

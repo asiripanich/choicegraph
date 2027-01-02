@@ -147,10 +147,18 @@ Ask for it in your own words:
 
 ## What Gumbel tells you
 
+```{raw} html
+:file: _generated/showcase/video-gumbel.html
+```
+
 Gumbel comes as soon as an AI works in your project, and goes some minutes after it has stopped. Without an AI you never see it. One look at the
 corner says what is going on, so you need not look at the chat:
 
 ![Gumbel ten times, a tile with two eyes, a hill and a curve. It rests; reads your project; thinks, with the hill moved to the right; looks where the AI points; watches a run as dots fall on the hill; is glad that the run is done; has a second hill for a clear change; has a wide, flat hill for what could be chance; looks down, with a sunken hill, for a run that failed; and lifts the end of its curve as it waits for your Save](_static/chat-gumbel.png)
+
+```{raw} html
+:file: _generated/showcase/video-gumbel-says.html
+```
 
 **While your AI waits, a line beside Gumbel says what for**, in choicegraph's own words:
 
