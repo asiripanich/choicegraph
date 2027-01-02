@@ -11,7 +11,7 @@ from choicegraph.errors import SpecError
 from choicegraph.ui import server
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.project_view import Workspace
-from test_city import copy_city
+from citydata import copy_city
 
 OTHER = {"theme": "dark", "mcpServers": {"weather": {"command": "weather", "env": {"KEY": "hush"}}}}
 

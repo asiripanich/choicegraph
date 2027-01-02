@@ -59,10 +59,12 @@ class App(ThreadingHTTPServer):
 
     def __init__(self, project: Workspace | Path, port: int = 0, token: str | None = None) -> None:
         """project: the one that the page shows, or a folder without one, where the first page starts."""
+        self.open: dict[str, Answers] = {}  # before the port, as one that is taken closes the server
         super().__init__((HOST, port), Handler)
         self.token = token or secrets.token_urlsafe(24)
         self.home = str(project.root) if isinstance(project, Workspace) else ""
-        self.open: dict[str, Answers] = {self.home: Answers(project)} if isinstance(project, Workspace) else {}
+        if isinstance(project, Workspace):
+            self.open[self.home] = Answers(project)
         self.start = Start(
             project.root.parent if isinstance(project, Workspace) else project, self.open_project, self.bring
         )
