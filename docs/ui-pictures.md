@@ -2,6 +2,10 @@
 
 **Every chart and map of [the app](ui.md) has two small buttons at its top right.** One opens it large, to look closely or to show it on a projector. The other saves it as a picture, for a report or a slide.
 
+```{raw} html
+:file: _generated/showcase/video-chart-pictures.html
+```
+
 ![A chart of the Results screen, opened large over the page, with the buttons that close it and save it at its top right](ui-chart-large.png)
 
 | Button | What it does |

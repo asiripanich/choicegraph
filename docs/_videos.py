@@ -987,6 +987,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "chart-pictures",
+        "Open any chart large, or save it as a picture",
+        "0:53",
+        "ui-pictures",
+        "The two buttons of every chart and map in the app: open it over the whole window, or save it as a picture for a report.",
+        "Recorded with the development version, January 2027",
+        commit="9b66f62ced5128dd16ad52da0e133fc3fd93b7d9",
+        group="videos-app",
+    ),
+    Video(
         "app-map",
         "See where a scenario changes something",
         "1:09",
