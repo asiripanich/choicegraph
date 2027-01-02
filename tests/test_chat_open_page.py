@@ -33,7 +33,7 @@ def test_the_page_is_told_with_what_is_picked_on_it_and_what_can_be_done_there(m
         ("run:", "models/arrange", ("Models › Arrange", "(run_order)")),
         ("project/constants", "project/constants", ("(constants)", "Change a constant")),
         ("scenarios/find", "scenarios/find", ("Goal seek",)),
-        ("results?base=base&open=tour_periods", "results", ("Run: base", "table tour_periods")),
+        ("results?base=base&open=tour_periods", "results", ("Run: base", "Results › tour_periods")),
         ("explain/base/model/tour_mode", "explain/model", ("Run: base", "The model: tour_mode")),
     ):
         told = on(chat, place, at).current_page()
@@ -68,12 +68,12 @@ def test_a_shared_household_is_told_with_why_a_choice_came_out_so(made):
     assert "Why tour_mode" in on(chat, f"explain/base/{key}", "explain").current_page(choice=mode)
     with pytest.raises(SpecError, match="no number 999"):
         chat.current_page(choice=999)
-    assert "can't be told of" in on(chat, "explain/base/987654", "explain").current_page()
+    assert "no household on the screen" in on(chat, "explain/base/987654", "explain").current_page()
 
 
 def test_what_the_app_points_at_is_not_told_on_a_page_of_few(made):
     chat, asked = on(Chat(made), "scenarios", "scenarios"), []
-    chat.app.point = lambda what, note: asked.append((what, note)) or "missing"
+    chat.app.point = lambda what, note: asked.append((what, note)) or ("missing", "")
     with pytest.raises(SpecError, match="has nothing called 'zebra'"):
         chat.point_at("zebra")
     told = on(chat, HOME, "explain").point_at("Taxi", "Look here")

@@ -382,36 +382,39 @@ class Chat:
         page = self.app.front()
         if page is None:
             raise SpecError(f"{open_page.NOTHING} Nothing was pointed at.")
-        why = self.app.point(what, note)
+        why, name = self.app.point(what, note)
         if why == "none":
             raise SpecError("the app is behind another window: ask the person to bring it to the front, then ask again")
         if why in ("", "missing") and open_page.of_few(page, self.simulated):
             return f"The app puts a ring around {what!r} if the page has it. Whether it does is not told, to protect privacy."
         if why:
             raise SpecError(
-                f"the page that is open has nothing called {what!r} that can be seen. Names are as the page writes them: current_page "
-                "says which page it is, and its Help lines name its buttons"
+                f"the page that is open has nothing called {what!r} that can be seen. Names are as the page writes them: the Help lines of "
+                "current_page name its buttons, about_project the constants and scenarios, coefficients those of a model"
             )
-        return f"The app shows {what!r} with a ring around it. It goes away when the person clicks or presses Esc."
+        return (
+            f"The app shows a ring around {name!r}. If that is not what you meant, ask again with more of its name. The ring goes away "
+            "when the person clicks or presses Esc."
+        )
 
     def current_page(self, choice: int = 0) -> str:
         """The page of the app that the person looks at. choice: of the household that is open and shared, one by its number."""
         page = self.app.front()
         if page is None:
             return open_page.NOTHING
-        told = open_page.told(self.households, page, self.simulated)
         opened = open_page.household(page) if self.simulated else None
         if opened is None:
             if choice:
                 raise SpecError("choice is of a household that is open in Explain and that the person shares: none is")
-            return told
+            return open_page.told(self.households, page)
         run, key, picked = opened
         run = run or self.households.newest
         try:
             home = self.households.household(run, key)
         except ChoicegraphError as exc:  # the page shows the same in place of the household
-            return f"{told}\n\nThe household can't be told of: {exc}"
-        return f"{told}\n\n{household_in_words.told(self.households, run, home, picked, choice)}"
+            return open_page.told(self.households, page, f"There is no household on the screen: {exc}")
+        home_in_words = household_in_words.told(self.households, run, home, picked, choice)
+        return open_page.told(self.households, page, home_in_words)
 
     # ---------------------------------------------------------------- how a run goes
     def _row(self, run: str) -> dict | None:

@@ -20,13 +20,14 @@ export function useGuide(at, visit) {
     const state = () => ({ tab: TAB, place: location.hash.slice(1), at: now.current.at, shown: !document.hidden, writes: busy(), away: (Date.now() - used) / 1000 });
     const report = async (more = {}) => {
       clearTimeout(timer);
+      if (over) return;  // a page that closes may still be told that it is hidden
       front();
       try {
         const { go } = await api("here", { ...state(), ...more });
         if (go) {
-          const why = go.point ? await pointAt(go.point, go.note) ? "" : "missing" : busy() ? "writes" : "";
+          const name = go.point ? await pointAt(go.point, go.note) : "", why = go.point ? name ? "" : "missing" : busy() ? "writes" : "";
           if (go.place && !why) now.current.visit(go.place);
-          setTimeout(() => report({ did: go.number, why }), 50);  // once the page has the new address
+          setTimeout(() => report({ did: go.number, why, name }), 50);  // once the page has the new address
           return;
         }
       } catch (e) { /* the app says so itself (app.js) */ }

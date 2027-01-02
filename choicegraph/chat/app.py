@@ -58,17 +58,18 @@ class Opened:
 
     def move(self, place: str) -> str:
         """Take the open tab to a place: "" once it is there, else why not, as open_tabs.OpenTabs.go says it."""
-        return self._order({"place": place})
+        return self._order({"place": place})[0]
 
-    def point(self, at: str, note: str) -> str:
-        """Put a ring around something on the open page, and a note beside it: the same answer."""
+    def point(self, at: str, note: str) -> tuple[str, str]:
+        """Put a ring around something on the open page, and a note beside it: the same answer, and the name of what has the ring."""
         return self._order({"point": at, "note": note})
 
-    def _order(self, order: dict[str, object]) -> str:
+    def _order(self, order: dict[str, object]) -> tuple[str, str]:
         there = running.find(self.root, self.flow)
         if there is None:
-            return "none"
-        return str(there.ask("go", order, within=GOES_IN + running.ANSWERS_IN).get("why") or "")
+            return "none", ""
+        said = there.ask("go", order, within=GOES_IN + running.ANSWERS_IN)
+        return str(said.get("why") or ""), str(said.get("name") or "")
 
     @staticmethod
     def _serve(app: App) -> None:

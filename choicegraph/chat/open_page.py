@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, unquote
 
 from .. import ui
-from ..core.settings import segments
+from ..core.settings import scenarios, segments
 from ..errors import ChoicegraphError
 from . import about, app_pages, limits
 
@@ -63,8 +63,8 @@ def topics() -> tuple[dict, ...]:
     return tuple(json.loads(line) for line in lines if line.startswith("{"))
 
 
-def told(households: "Households", page: dict, simulated: bool) -> str:
-    """page: as OpenTabs.front has it. simulated: the person shares the household that is open in Explain."""
+def told(households: "Households", page: dict, home: str = "") -> str:
+    """page: as OpenTabs.front has it. home: the household on the screen in words, where the person shares it."""
     at = page["at"]
     head, _, query = page["place"].partition("?")
     picks = _Picks(households, [unquote(part) for part in head.split("/")], dict(parse_qsl(query)))
@@ -74,7 +74,9 @@ def told(households: "Households", page: dict, simulated: bool) -> str:
     if page["writes"]:
         out.append("Something that they write there is not saved yet.")
     out += picks.picked(at)
-    if at == "explain" and not simulated:
+    if home:
+        out += ["", home]
+    elif at == "explain":
         out.append(
             "One household is open there, or a list of them. Which one, and what it did, is not shown, to protect privacy. Tell the "
             "person: where the households are simulated and may be told of, they can connect this chat with --share-simulated."
@@ -127,10 +129,14 @@ class _Picks:
                 return f"{its.says} ({name})"
         for name, (says, show) in app_pages.VIEWS.items():
             if first == "results" and rest == show:
-                return f"Results › {says.removeprefix('the ')} ({name})" if show else "Results › Overview (results)"
+                return f"Results › {says.removeprefix('the ')} ({name})" if show else self._table()
         if first == "explain":
             return "Explain › A whole model (explain_model)" if rest else "Explain › One household (explain_household)"
         return first.capitalize()
+
+    def _table(self) -> str:
+        table = self.query.get("open", "")
+        return f"Results › {table} (results)" if re.fullmatch(r"\w{1,80}", table) else "Results › Overview (results)"
 
     def picked(self, at: str) -> list[str]:
         first, parts, query, out = at.partition("/")[0], self.parts, self.query, []
@@ -140,8 +146,6 @@ class _Picks:
             out += _problems([str(p) for p in its.get("problems") or ()])
         elif first == "results":
             out += self._runs(query.get("base", ""), query.get("runs", ""))
-            tables = f"table {query['open']}" if re.fullmatch(r"\w{1,80}", query.get("open", "")) else ""
-            out += [f"Open on it: the {tables}"] if tables else []
             out += ["A place, a road or a row is picked there, which the chat is not told."] if "pick" in query else []
         elif first == "explain":
             out += self._runs(parts[1].partition("/")[0], "")
@@ -153,6 +157,8 @@ class _Picks:
             out += [f"The {'estimation' if first == 'estimation' else 'calibration'}: {name}"] if name in have else []
         elif at == "project/tables" and parts[2] in self.ws._loaded().declarations.entities:
             out.append(f"The table: {parts[2]}")
+        elif at == "scenarios":
+            out.append(f"Scenarios on it: {', '.join(scenarios.names(self.ws._loaded().decl.chain)) or 'none yet'}")
         elif at == "run":
             out += self._runs(query.get("of", ""), "")
         if at in ("scenarios", "run", "project"):

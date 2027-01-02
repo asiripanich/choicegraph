@@ -183,7 +183,7 @@ $ choicegraph mcp models/bay-area --name bay-area
 | Which roads are full? Which lines gain riders? | shows [a map in the chat](#roads-and-lines-on-a-map) |
 | What am I looking at? Where do I change that? | [guides you in the app](ai-chat-guide.md): explains the page that you have open, goes to another, and points at the button |
 
-**Say which numbers you mean** when you know them. The chat has to tell you each number before and after, so read that line first: it shows
+**Say which numbers you mean** when you know them. The chat has to tell you each number before and after. Read that first: it shows
 whether it understood you.
 
 ## Open it in the app
@@ -240,7 +240,7 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 - **It never changes your project.** Every change, a coefficient's too, goes into a new file of `scenarios/`. To make one the project's own,
   use [the app](ui.md) or edit the file. It can add a group of people to `segments.yaml`, which changes no result by itself.
 - **It never overwrites or deletes** a scenario or a finished run, and it stops only the runs that it started.
-- **It can't open the app on another computer.** The app opens where the project is.
+- **It can't open the app on another computer.**
 - **It can't accept [a calibration or an estimation](ai-chat-fit.md).**
 - **It can't change what belongs to one zone, road or person**, such as a parking price, or a model's formulas.
 
@@ -294,4 +294,4 @@ An AI can be wrong. The numbers in choicegraph's answers are from your runs, but
 sentences. Open the file in `scenarios/`, and the run in [the app](ui.md), before you use a result.
 
 [Agent skills](agent-skills.md) are the other way to work with an AI. They teach an agent such as Claude Code to **build and edit** a project's files.
-This page is for asking questions of a project that already runs. You can have both.
+This page is for asking questions of a project that already runs.

@@ -40,7 +40,7 @@ def test_an_order_waits_for_the_tab_and_one_that_comes_too_late_is_not_followed(
         assert order["place"] == "scenarios"
         says(tabs, "a", did=order["number"], why=why)
         asks.join()
-    assert answers == [{"why": ""}, {"why": "writes"}]
+    assert [answer["why"] for answer in answers] == ["", "writes"]
     monkeypatch.setattr(open_tabs, "GOES_IN", 0.01)
-    assert tabs.go(point="Nests") == {"why": "silent"}
+    assert tabs.go(point="Nests")["why"] == "silent"
     assert says(tabs, "a")["go"] is None

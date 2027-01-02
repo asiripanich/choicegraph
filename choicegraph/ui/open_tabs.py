@@ -36,6 +36,7 @@ class _Order:
     place: str
     point: str
     note: str
+    name: str = ""  # of what the ring is around
     why: str | None = None  # "" once it is done, else why not; None: no word of it yet
 
 
@@ -51,12 +52,12 @@ class OpenTabs:
 
     def here(self, said: Mapping[str, Any]) -> dict:
         """What a tab says: {tab, place, at, shown, writes, away: seconds since it was in front; closed: true as it closes;
-        did: the number of an order, and why: "" where it is done, else why it is not}. `go`: an order, with its number."""
+        did: the number of an order, and why: "" where it is done, else why it is not, name: what the ring is around}. `go`: an order, with its number."""
         name, now = str(said.get("tab") or ""), self._clock()
         with self._news:
             order = self._order
             if order is not None and order.tab == name and said.get("did") == order.number:
-                order.why = str(said.get("why") or "")
+                order.why, order.name = str(said.get("why") or ""), str(said.get("name") or "")
                 self._news.notify_all()
             if said.get("closed"):
                 self._tabs.pop(name, None)
@@ -95,7 +96,7 @@ class OpenTabs:
             self._news.wait_for(lambda: order.why is not None or self._order is not order, GOES_IN)
             if self._order is order:
                 self._order = None  # a tab that comes too late stays where it is
-            return {"why": "silent" if order.why is None else order.why}
+            return {"why": "silent" if order.why is None else order.why, "name": order.name}
 
     def _front(self) -> str | None:
         now = self._clock()

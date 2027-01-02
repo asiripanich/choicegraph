@@ -6571,7 +6571,7 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         assert "(constants)" in asked(chat.current_page)
         assert "Took the app's open tab" in asked(chat.open_app, page="scenarios")
         expect(page.locator("h1")).to_have_text("Scenarios")
-        assert "with a ring around it" in asked(chat.point_at, "new scenario", "Press this")
+        assert "a ring around 'New scenario'" in asked(chat.point_at, "new scenario", "Press this")
         ring, button = page.locator(".chat-points"), page.get_by_role("button", name="New scenario")
         expect(ring).to_contain_text("Press this")
         around, inside = ring.bounding_box(), button.bounding_box()
