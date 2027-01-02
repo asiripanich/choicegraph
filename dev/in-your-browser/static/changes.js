@@ -94,7 +94,13 @@ function Panel({ changes, its, step, pageWords, view, set, asking, undo, makeDef
   const nothing = q.trim() ? `No change ${here ? `${pageWords[1]} ` : ""}fits that.` : here ? `Nothing has changed ${pageWords[1]}.` : "Nothing has changed since then.";
   const was = began && began.changes.map((c) => html`<div class="chl"><span title=${`${c.of} ${c.name} ${c.at}`}>${c.name} <span class="mut">${[c.at, c.of].filter(Boolean).join(", ")}</span></span>${sides(c)}<span></span></div>`);
   useLayoutEffect(() => { if (!asking) top.current.querySelector(matchMedia("(pointer: coarse)").matches ? "button" : "input").focus(); }, []);
-  return html`<div class="chpanel" role="region" aria-label="Changes" onKeyDown=${(e) => { if (e.key === "Escape" && !asking && !e.defaultPrevented && !document.querySelector(".chpanel .goback")) { e.stopPropagation(); close(); } }}>
+  const escape = (e) => { if (e.key === "Escape" && !asking && !e.defaultPrevented && !document.querySelector(".chpanel .goback")) { e.stopPropagation(); close(); } };
+  useEffect(() => {  // after a click on a button in Safari no part of the page has the keyboard
+    const nowhere = (e) => { if (e.target === document.body) escape(e); };
+    addEventListener("keydown", nowhere);
+    return () => removeEventListener("keydown", nowhere);
+  });
+  return html`<div class="chpanel" role="region" aria-label="Changes" onKeyDown=${escape}>
     <div class="ptop" ref=${top}><${Switch} label="What to show" each=${[["changes", "Changes", null], ...base ? [["history", "History", null]] : []]} on=${tab} pick=${(v) => set({ tab: v })} />
       ${pageWords ? html`<${Switch} label="Where" each=${[[false, "Whole project", tab === "changes" && !start ? total : null], [true, pageWords[0], tab === "changes" && !start ? changes.counts[step] || 0 : null]]} on=${here} pick=${(v) => set({ here: v })} />` : null}
       <input type="search" aria-label="Find a change" placeholder="Find a setting or a model" value=${q} onInput=${(e) => set({ q: e.target.value })} />
