@@ -1,35 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 490" width="760" height="490" font-family="Inter, system-ui, sans-serif" font-size="13" fill="#5e596b">
-<rect width="760" height="490" rx="8" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 568" width="760" height="568" font-family="Inter, system-ui, sans-serif" font-size="13" fill="#5e596b">
+<rect width="760" height="568" rx="8" fill="#ffffff"/>
 <text class="cg-title" x="20" y="28" font-size="15" font-weight="600">Two whole regions, choicegraph beside ActivitySim</text>
 <text x="20" y="56" font-weight="600">Run time (shorter is faster)</text>
-<text x="220" y="86" text-anchor="end">Bay Area, choicegraph 0.7</text>
-<rect x="230" y="70" width="9.5" height="22" rx="4" fill="#6d28e8"/>
-<text x="249.5" y="86"><tspan font-weight="600" font-size="14">4.6 minutes</tspan></text>
-<text x="220" y="116" text-anchor="end">Bay Area, ActivitySim</text>
-<rect x="230" y="100" width="226.1" height="22" rx="4" fill="#9a96a6"/>
-<text x="466.1" y="116"><tspan font-weight="600" font-size="14">110 minutes</tspan> · 24 processes</text>
-<text x="220" y="162" text-anchor="end">San Diego, choicegraph 0.7</text>
-<rect x="230" y="146" width="61.7" height="22" rx="4" fill="#6d28e8"/>
-<text x="301.7" y="162"><tspan font-weight="600" font-size="14">30.0 minutes</tspan></text>
-<text x="220" y="192" text-anchor="end">San Diego, ActivitySim</text>
-<rect x="230" y="176" width="290.0" height="22" rx="4" fill="#9a96a6"/>
-<text x="530.0" y="192"><tspan font-weight="600" font-size="14">141.1 minutes</tspan> · 40 processes</text>
-<text x="20" y="220" font-weight="600">Peak memory (shorter is smaller)</text>
-<text x="220" y="250" text-anchor="end">Bay Area, choicegraph 0.7</text>
-<rect x="230" y="234" width="13.6" height="22" rx="4" fill="#6d28e8"/>
-<text x="253.6" y="250"><tspan font-weight="600" font-size="14">25.3 GB</tspan> · without the skims</text>
-<text x="220" y="280" text-anchor="end">Bay Area, ActivitySim</text>
-<rect x="230" y="264" width="77.9" height="22" rx="4" fill="#9a96a6"/>
-<text x="317.9" y="280"><tspan font-weight="600" font-size="14">about 145 GB</tspan> · one process</text>
-<text x="220" y="326" text-anchor="end">San Diego, choicegraph 0.7</text>
-<rect x="230" y="310" width="14.8" height="22" rx="4" fill="#6d28e8"/>
-<text x="254.8" y="326"><tspan font-weight="600" font-size="14">27.6 GB</tspan> · without the skims</text>
-<text x="220" y="356" text-anchor="end">San Diego, ActivitySim</text>
-<rect x="230" y="340" width="290.0" height="22" rx="4" fill="#9a96a6"/>
-<text x="530.0" y="356"><tspan font-weight="600" font-size="14">about 540 GB</tspan> · one process</text>
-<text x="20" y="388" font-size="12" font-weight="600">The machines differ, so read this as a rough guide.</text>
-<text x="20" y="406" font-size="12">choicegraph 0.7.0, 1 January 2027: Apple M3 Pro laptop, 36 GB, 8 workers, allowed up to 32 GB of memory.</text>
-<text x="20" y="424" font-size="12">Memory is without the skims. Bay Area: the middle of three runs. San Diego: one run.</text>
-<text x="20" y="442" font-size="12">ActivitySim's fastest published times: the Bay Area on 24 processes; San Diego on 40 processes, on 64 cores.</text>
-<text x="20" y="460" font-size="12">ActivitySim's memory is from other runs, on one process.</text>
+<text x="20" y="84">Bay Area</text>
+<text x="240" y="84" text-anchor="end">choicegraph, laptop</text>
+<rect x="250" y="70" width="7.9" height="19" rx="4" fill="#6d28e8"/>
+<text x="267.9" y="84"><tspan font-weight="600" font-size="14">4.6 minutes</tspan></text>
+<text x="240" y="108" text-anchor="end">choicegraph, GitHub</text>
+<rect x="250" y="94" width="36.8" height="19" rx="4" fill="#6d28e8" fill-opacity="0.5"/>
+<path d="M276.8 103.5H288.8M276.8 98v11M288.8 98v11" stroke="#5e596b" stroke-width="1.5" fill="none"/>
+<text x="298.8" y="108"><tspan font-weight="600" font-size="14">21.3 minutes</tspan> · 15.5 to 22.5 on three runners</text>
+<text x="240" y="132" text-anchor="end">ActivitySim</text>
+<rect x="250" y="118" width="189.9" height="19" rx="4" fill="#9a96a6"/>
+<text x="449.9" y="132"><tspan font-weight="600" font-size="14">110 minutes</tspan> · 24 processes</text>
+<text x="20" y="166">San Diego</text>
+<text x="240" y="166" text-anchor="end">choicegraph, laptop</text>
+<rect x="250" y="152" width="51.8" height="19" rx="4" fill="#6d28e8"/>
+<text x="311.8" y="166"><tspan font-weight="600" font-size="14">30.0 minutes</tspan></text>
+<text x="240" y="190" text-anchor="end">choicegraph, GitHub</text>
+<rect x="250" y="176" width="290.0" height="19" rx="4" fill="#6d28e8" fill-opacity="0.5"/>
+<text x="550.0" y="190"><tspan font-weight="600" font-size="14">168 minutes</tspan> · one run</text>
+<text x="240" y="214" text-anchor="end">ActivitySim</text>
+<rect x="250" y="200" width="243.6" height="19" rx="4" fill="#9a96a6"/>
+<text x="503.6" y="214"><tspan font-weight="600" font-size="14">141.1 minutes</tspan> · 40 processes, 64 cores</text>
+<text x="20" y="250" font-weight="600">Peak memory (shorter is smaller)</text>
+<text x="20" y="278">Bay Area</text>
+<text x="240" y="278" text-anchor="end">choicegraph, laptop</text>
+<rect x="250" y="264" width="13.6" height="19" rx="4" fill="#6d28e8"/>
+<text x="273.6" y="278"><tspan font-weight="600" font-size="14">25.3 GB</tspan></text>
+<text x="240" y="302" text-anchor="end">choicegraph, GitHub</text>
+<rect x="250" y="288" width="3.1" height="19" rx="4" fill="#6d28e8" fill-opacity="0.5"/>
+<text x="263.1" y="302"><tspan font-weight="600" font-size="14">5.8 GB</tspan></text>
+<text x="240" y="326" text-anchor="end">ActivitySim</text>
+<rect x="250" y="312" width="77.9" height="19" rx="4" fill="#9a96a6"/>
+<text x="337.9" y="326"><tspan font-weight="600" font-size="14">about 145 GB</tspan> · one process</text>
+<text x="20" y="360">San Diego</text>
+<text x="240" y="360" text-anchor="end">choicegraph, laptop</text>
+<rect x="250" y="346" width="14.8" height="19" rx="4" fill="#6d28e8"/>
+<text x="274.8" y="360"><tspan font-weight="600" font-size="14">27.6 GB</tspan></text>
+<text x="240" y="384" text-anchor="end">choicegraph, GitHub</text>
+<rect x="250" y="370" width="4.3" height="19" rx="4" fill="#6d28e8" fill-opacity="0.5"/>
+<text x="264.4" y="384"><tspan font-weight="600" font-size="14">8.1 GB</tspan></text>
+<text x="240" y="408" text-anchor="end">ActivitySim</text>
+<rect x="250" y="394" width="290.0" height="19" rx="4" fill="#9a96a6"/>
+<text x="550.0" y="408"><tspan font-weight="600" font-size="14">about 540 GB</tspan> · one process</text>
+<text x="20" y="448" font-size="12" font-weight="600">The machines differ, so read this as a rough guide.</text>
+<text x="20" y="466" font-size="12">choicegraph 0.7.0, 1 January 2027. Laptop: Apple M3 Pro laptop, 36 GB, 8 workers, allowed up to 32 GB of memory.</text>
+<text x="20" y="484" font-size="12">GitHub: its free Linux runner, 4 cores, 16 GB, allowed up to 14 GB. The CPU differs from runner to runner.</text>
+<text x="20" y="502" font-size="12">Memory is without the skims. Bay Area: the middle of three runs, on GitHub of three runners. San Diego: one run.</text>
+<text x="20" y="520" font-size="12">ActivitySim's fastest published times: the Bay Area on 24 processes; San Diego on 40 processes, on 64 cores.</text>
+<text x="20" y="538" font-size="12">ActivitySim's memory is from other runs, on one process.</text>
 </svg>
