@@ -80,8 +80,9 @@ These were decided by the project owner. Don't change them without being asked.
   parametrised case is for another branch of the code, not another value on the same one; rows of a table that share a setup are a loop
   in one test, with the row in the assert's message.
 - **Parity is risk based.** While porting a model, check it with tiny tests and a quick
-  run on 1 or 2 seeds. The full 10-seed comparison with ActivitySim runs once, across
-  all ported models together, before the coverage table.
+  run on 1 or 2 seeds. The full comparison with ActivitySim (40 seeds a side, 5,000 households, every
+  ported model together; `docs/parity.md`) runs once across all ported models. `docs/extensions/activitysim/coverage.md`
+  records which check each ActivitySim step has had.
 - **Alpha:** no backward compatibility, no aliases, no shims. Rename and delete freely.
 - **Specs are YAML only; coefficients are CSV.** The Python spec builder is retired. Only the few values that a project or
   a scenario changes over a model's CSV may stand in YAML (`coefficients:`), and `check` says what each goes over.
