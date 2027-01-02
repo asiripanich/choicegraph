@@ -50,6 +50,8 @@ default limit.
 
 ## In the app
 
+To talk it over, ask [an AI chat](ai-chat-fit.md#how-near-is-the-model) how near the model is.
+
 The **Run** tab has **Validate it**, and `choicegraph ui` does all of this page without writing a file by hand.
 
 ```{raw} html

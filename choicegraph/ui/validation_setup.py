@@ -738,7 +738,7 @@ def _areas_of_zones(
     return {"keys": keys, "names": names, "zones": places.ids, "area": [index.get(v, -1) for v in values]}
 
 
-_NUMBERS = ("model", "observed", "gap", "tolerance", "geh", "ratio", "rest")
+_NUMBERS = ("model", "observed", "gap", "tolerance", "geh", "ratio", "rest", "n", "noise")
 
 
 def _number(text: str | None) -> float | None:
@@ -786,6 +786,7 @@ def _found(
         "heads": [h[0].upper() + h[1:] if h else h for h in heads],
         "said": plain_name(name),
         "kind": "counts" if counts else "shares" if share else "totals",
+        "counted": kind == "count",  # its values are how many, not a sum or a mean
         "rows_used": m["rows"],
         "limit": limit_words(
             thing=_thing(counts, one, share),

@@ -66,7 +66,8 @@ function placeFromHash() {
   if (head === "run" || !head) return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
   if (head === "validation") return { screen: head };
   if (head === "estimation" && part && n) return { screen: head, name: run, one: part, step: n, file: choice || null };
-  if (head === "calibration" || head === "estimation" || head === "summary") return { screen: head, name: run || "" };
+  if (head === "estimation") return { screen: head, name: run || "", part: tab };
+  if (head === "calibration" || head === "summary") return { screen: head, name: run || "" };
   if (head === "against") return { screen: head, model: run || "" };
   if (head === "explain" && part === WHOLE) return readWhole(run, n, choice, query);
   if (head === "explain") return { screen: "explain", run: run || "", id: part || "", n: Number(n) || 0, choice: choice || "" };
@@ -384,7 +385,7 @@ function App() {
     run=${() => visit("run")} results=${(run) => visit(`${resultsAddress(run)}&show=validation`)} toZones=${() => visit("project/tables/zones")} toSummaries=${() => visit("summary")} />`);
   if (place.screen === "estimation" && place.one) return frame(html`<${SpecificationTerms} key=${`${place.name}|${place.one}`} name=${place.name} one=${place.one} id=${place.step} file=${place.file} signature=${signature}
     visit=${(id, file) => visit(setUpAddress("estimation", place.name, place.one, id, file))} back=${() => visit(setUpAddress("estimation", place.name))} model=${open} saved=${written} />`);
-  if (place.screen === "estimation") return frame(html`<${EstimationPage} terms=${(one, step) => visit(setUpAddress("estimation", place.name, one, step))} toRun=${() => visit("run")} compare=${(runs) => visit(writeHash(runs).slice(1))} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
+  if (place.screen === "estimation") return frame(html`<${EstimationPage} terms=${(one, step) => visit(setUpAddress("estimation", place.name, one, step))} toRun=${() => visit("run")} compare=${(runs) => visit(writeHash(runs).slice(1))} name=${place.name} part=${place.part} show=${(part) => visit(`${setUpAddress("estimation", place.name)}?tab=${part}`, true)} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(name === null ? "run/estimate" : setUpAddress("estimation", name))} runs=${(scenario) => { setForm({ ...form, things: [`scenario/${scenario}`], name: "", from: "", asked: true }); visit("run"); }} />`);
   if (place.screen === "summary") return frame(html`<${SummaryPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(setUpAddress("summary", name))} see=${(run, name) => visit(`${resultsAddress(run)}${name ? `&open=${name}` : ""}`)} />`);
