@@ -120,12 +120,15 @@ def folder_of(app) -> Path:
     return Patient(app.answers.workspace.root)
 
 
-def served(project: Path):
-    """The app of a project while a fixture is in use, as `choicegraph ui` serves it. In a folder without one: its first page."""
+def served(project: Path, page=None):
+    """The app of a project while a fixture is in use, as `choicegraph ui` serves it. In a folder without one: its first page.
+    page: of a test that serves an app itself. It is left before the app stops, as an open page says each second where it is."""
     project = Path(project)
     server = App(Workspace(project) if (project / "project.yaml").exists() else project, 0, token="t0ken")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server
+    if page is not None:
+        page.goto("about:blank")
     server.shutdown()
     server.server_close()
 
@@ -5109,7 +5112,7 @@ def test_explain_brings_the_shapes_that_its_map_lacks(unshaped, page, tmp_path):
 
 def test_car_trips_go_along_the_roads_when_asked(lived, page, tmp_path, monkeypatch):
     day_project.on_roads(monkeypatch)
-    for app in served(day_project.with_nodes(shutil.copytree(lived, tmp_path / "project"))):
+    for app in served(day_project.with_nodes(shutil.copytree(lived, tmp_path / "project")), page):
         go(page, app, address("base", day_project.FAMILY))
         layers, map_ = page.get_by_role("button", name="Map layers"), page.locator(".zm-items")
         switch = page.get_by_role("checkbox", name="Car trips on roads")
@@ -5477,7 +5480,7 @@ def test_the_map_of_results_stays_where_it_was_moved_as_other_zones_are_counted(
     shape(city, {zone: (i % 8, i // 8, i % 8 + 1, i // 8 + 1) for i, zone in enumerate(zones)})
     with (city / "project.yaml").open("a", encoding="utf-8") as project:
         project.write("map: {zones: inputs/zones.geojson}\n")
-    server = served(city)
+    server = served(city, page)
     go(page, next(server), "results?base=base&show=map&area=zones")
     card = page.get_by_role("article", name="Map")
     card.locator(".cmap-list li").first.wait_for()
@@ -5490,7 +5493,7 @@ def test_the_map_of_results_stays_where_it_was_moved_as_other_zones_are_counted(
     moved = drawn()
     page.get_by_role("button", name="Show it all").click()
     once(page, drawn, lambda now: now != moved)  # it was not showing all of it
-    server.close()
+    next(server, None)
 
 
 def picture(colour: tuple[int, int, int], mark: tuple[int, int] | None = None) -> bytes:
@@ -6694,7 +6697,7 @@ def test_the_header_has_two_rows_on_a_phone_with_a_long_name_and_with_problems(r
     spec = root / "packages/travel/models/tour_mode.yaml"
     was = spec.read_text(encoding="utf-8")
     page.set_viewport_size({"width": width, "height": 700})
-    for app in served(root):
+    for app in served(root, page):
         for wrong in (False, True):
             if wrong:
                 spec.write_text(was.replace("p.b_pass * transit_pass", "p.b_pass * transit_past"), encoding="utf-8")
@@ -6740,7 +6743,7 @@ def test_a_scenarios_shadow_pricing_method_is_picked_on_a_phone_too(page, tmp_pa
     (root / "scenarios").mkdir()
     scenario = root / "scenarios" / "other.yaml"
     scenario.write_text("description: another method\n", encoding="utf-8")
-    for app in served(root):
+    for app in served(root, page):
         go(page, app, "scenarios")
         page.get_by_role("button", name="Change something", exact=True).click()
         page.get_by_role("button", name="Shadow pricing", exact=True).click()
