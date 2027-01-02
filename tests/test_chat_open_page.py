@@ -14,6 +14,7 @@ from choicegraph.chat.connect import setup
 from choicegraph.core.settings.ai_chat import SHARED
 from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError, SpecError
+from choicegraph.ui.open_tabs import OpenTabs
 
 HOME = "explain/base/3"
 
@@ -368,3 +369,40 @@ def test_an_ai_chat_can_not_share_the_households_by_a_scenario(tmp_path):
     with pytest.raises(SpecError, match="share_simulated"):
         ProjectDecl.load(root)
     assert not household_in_words.shared(root)[0]
+
+
+def test_what_the_person_clicked_or_points_at_is_told_first(made):
+    chat = Chat(made)
+    row = {"name": "Walk to bus", "column": "half_fares", "of": "tour_mode_choice", "ago": 12}
+    told = on(chat, "results", "results", this={"clicked": row, "rests": {**row, "ago": 0}}).current_page()
+    assert told.startswith("They clicked: Walk to bus, column half_fares, in tour_mode_choice (12 seconds ago)\n")
+    assert "pointer" not in told, "the same thing is said once"
+    told = on(
+        chat, "models", "models/table", this={"clicked": None, "rests": {"name": "Cost\n" + "x" * 500}}
+    ).current_page()
+    assert told.startswith("Their pointer rests on: Cost xxx") and len(told.splitlines()[0]) < 160
+    left = {"name": "Cost", "ago": 6.2, "here": False}
+    told = on(chat, "models", "models/table", this={"rests": left}).current_page()
+    assert told.startswith("Their pointer was last on: Cost (6 seconds ago)")
+    for at, name in (("results/map", "Albion"), ("explain", "Person 1"), ("results", "Zone 12"), ("results", "1454")):
+        told = on(chat, at, at, this={"clicked": {"name": name}, "rests": None}).current_page()
+        assert name not in told and told.startswith("They clicked something on this page whose name is not told")
+    assert on(chat, "run", "run", this={"clicked": {"name": ""}}).current_page().startswith("The person has this page")
+
+
+def test_a_tab_says_what_this_is_and_hears_whether_a_chat_asks():
+    now = [100.0]
+    tabs = OpenTabs(lambda: now[0])
+    says = {
+        "tab": "a",
+        "place": "run",
+        "at": "run",
+        "shown": True,
+        "this": {"clicked": {"name": "cdap", "ago": 3}, "rests": None},
+    }
+    assert tabs.here(says) == {"go": None, "asks": False}
+    now[0] += 2
+    assert tabs.front()["this"] == {"clicked": {"name": "cdap", "ago": 5}}
+    assert tabs.here(says)["asks"]
+    now[0] += 3600
+    assert not tabs.here({**says, "this": "no"})["asks"] and tabs.front()["this"] == {}

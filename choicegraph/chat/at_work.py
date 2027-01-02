@@ -25,16 +25,17 @@ OWN = (
 
 
 class Teller:
-    """ask: sends one word to the app that has the project open."""
+    """ask: sends one order to the app that has the project open."""
 
-    def __init__(self, ask: Callable[[str], object]) -> None:
+    def __init__(self, ask: Callable[[dict[str, object]], object]) -> None:
         self._ask = ask
-        self._words: queue.SimpleQueue[str] = queue.SimpleQueue()
+        self._words: queue.SimpleQueue[dict[str, object]] = queue.SimpleQueue()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
 
-    def say(self, word: str) -> None:
-        self._words.put(word)
+    def say(self, word: str, **more: object) -> None:
+        """more: the tool that reads, or the runs that the chat started."""
+        self._words.put({"does": word, **more})
         with self._lock:
             if self._thread is None:
                 self._thread = threading.Thread(target=self._tell, name="choicegraph-at-work", daemon=True)
@@ -55,7 +56,7 @@ def outcome(chart: Mapping[str, Any] | None) -> str:
 
 
 def told(
-    fn: Callable[P, R], say: Callable[[str], None], chart: Callable[[], Mapping[str, Any] | None] = lambda: None
+    fn: Callable[P, R], say: Callable[..., None], chart: Callable[[], Mapping[str, Any] | None] = lambda: None
 ) -> Callable[P, R]:
     """The tool, which says as it begins that the AI reads, and as it ends what came out. chart: the last one that choicegraph made."""
     if fn.__name__ in OWN:
@@ -63,7 +64,7 @@ def told(
 
     @functools.wraps(fn)
     def answered(*args: P.args, **given: P.kwargs) -> R:
-        say("reads")
+        say("reads", tool=fn.__name__)
         before, word = chart(), "thinks"
         try:
             answer = fn(*args, **given)

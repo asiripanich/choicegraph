@@ -1114,7 +1114,7 @@ To connect an assistant from the app in its place, by a button or an address, st
 | `run_scenario` | runs it, and the project as it is first where that has no run yet; [with several seeds](ai-chat.md#how-sure-is-it) when you ask how sure it is |
 | `run_status`, `stop_run` | how far a run is; stops one that the chat started |
 | `open_app` | opens [the app](ui.md) on this computer on [any of its pages](ai-chat-guide.md#pages-it-can-open) or on [a map](ai-chat.md#straight-to-a-map), or takes the open page there; the results for one segment too |
-| `current_page` | which page of the app you have open, what is picked on it, and [what you can do there](ai-chat-guide.md) |
+| `current_page` | which page of the app you have open, [what you clicked or point at](ai-chat-guide.md#say-this-and-it-knows), and [what you can do there](ai-chat-guide.md) |
 | `point_at` | puts a ring around a button, a cell or a row of that page, or up to four of them, with a note |
 | `zoom_map` | takes the map of that page [to a place by its name](ai-chat-guide.md#what-it-can-move-for-you) |
 | `switch_view` | presses a tab or a view of that page, or opens its map large: what changes only what is shown |

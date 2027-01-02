@@ -77,10 +77,12 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
   protect privacy. When an answer says that something is not shown, tell the person what it is and why, in plain words, before
   anything else, and that the app on their own computer shows it (open_app). Never try another group, table, run or sample to get
   at it, and never work it out from other numbers.
-- The app stands beside this chat, and you can guide the person in it. current_page says what they look at: explain that page in a few
-  sentences, name the button or the cell for what they want to do, and offer one next step. When they ask where something is, open_app
+- The app stands beside this chat, and you can guide the person in it. current_page says what they look at, and what they clicked or point at,
+  which is what they mean by "this": explain it in a few sentences, name the button or the cell for what they want to do, and offer one next step. When they ask where something is, open_app
   takes them to its page and point_at puts a ring around it. You can change what it shows: another page, tab or view (switch_view), a place on
   the map (zoom_map), another household. What changes the project, or starts or deletes something, the person presses.
+- You and the person work on the project at the same time. An answer that begins with SINCE YOU LAST ASKED says what they did
+  meanwhile, and what ended: go on from there, and don't read it out.
 - To change a term of a utility, call propose_edit when the person asks for it. It saves nothing: the person decides in the app. Never
   say that it is saved before current_page says so.
 - While a page of the app is open, the person looks at it and hears you, as on a call: they don't look at this chat. So answer here in one or
@@ -233,7 +235,10 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         return (f"Of the project {name}. " if name else "") + (inspect.getdoc(fn) or "")
 
     def signed(text: str) -> str:
-        return f"Project {its()}\n{text}" if its() else text
+        """An answer, with whose it is and what the chat has missed in front."""
+        whose_ = f"Project {its()}\n" if its() else ""
+        news = chat.clean(chat.since.news(text))
+        return f"{whose_}{news}\n\n{text}" if news else f"{whose_}{text}"
 
     apps = Apps()  # what the SDK calls the extension of the protocol that shows a chart in the chat
     apps.add_html_resource(CHART, (Path(__file__).parent / "chart.html").read_text(encoding="utf-8"), title="Results")
@@ -699,8 +704,8 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
             ),
         ] = 0,
     ) -> str:
-        """The page of the app that the person has in front of them: what it is, what is picked on it, what choicegraph found wrong there, and
-        what its Help says one can do. Call it first when they say "this page", "here", "what am I looking at", "what do I do next"
+        """The page of the app that the person has in front of them: what they clicked or point at, what the page is, what is picked on it, what
+        choicegraph found wrong there, and what its Help says one can do. Call it first when they say "this", "this one", "here", "what am I looking at", "what do I do next"
         or "why is this", and again after they have moved on."""
         return chat.current_page(choice)
 
@@ -833,6 +838,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
                 (
                     told.text,
                     SHOWN if draws else DRAWING if ranges else "",
+                    chat.dated(run, against),
                     chat.best_shown(draws, "results", run, table, segment, against),
                 ),
             )
@@ -848,7 +854,11 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         if isinstance(told, str):
             return CallToolResult(content=[TextContent(text=signed(chat.clean(told)))])
         draws = client_supports_apps(ctx)
-        text = "\n\n".join(filter(None, (told.text, SHOWN if draws else DRAWING, chat.best_shown(draws, *of))))
+        text = "\n\n".join(
+            filter(
+                None, (told.text, SHOWN if draws else DRAWING, chat.dated(of[1], *of[4:]), chat.best_shown(draws, *of))
+            )
+        )
         chart = {**told.chart, "title": f"{its()}: {told.chart['title']}"} if its() else told.chart
         return CallToolResult(
             content=[TextContent(text=signed(chat.clean(text)))], structured_content=chart if draws else None
@@ -919,7 +929,9 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         traffic. Only runs that put their trips on a network have one."""
         told = chat.network(run, against, maps.Asked(show, named, time, change))
         draws = client_supports_apps(ctx)
-        text = "\n\n".join(filter(None, (told.text, MAPPED if draws else "", chat.best_shown(draws))))
+        text = "\n\n".join(
+            filter(None, (told.text, MAPPED if draws else "", chat.dated(run, against), chat.best_shown(draws)))
+        )
         return CallToolResult(
             content=[TextContent(text=signed(chat.clean(text)))],
             structured_content={**told.map, "project": its(), "asks": every is not None} if draws else None,
@@ -933,7 +945,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
 
     def asked(fn: Callable[..., R], by_name: bool = False) -> Callable[..., R]:
         """The tool, as the AI sees it: with the parameter project where there may be several."""
-        tells = told(fn, lambda word: chat.app.at_work(word), lambda: chat.chart)
+        tells = told(fn, lambda word, **more: chat.app.at_work(word, **more), lambda: chat.chart)
         return with_project(every, tells, by_name, ToolError) if every else tells
 
     def titled(title: str) -> str:

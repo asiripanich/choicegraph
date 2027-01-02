@@ -122,7 +122,8 @@ def load_coefficients(path: str | Path) -> pl.DataFrame:
 
 def _read_coefficients(path: str | Path) -> pl.DataFrame:
     try:
-        df = pl.read_csv(path, comment_prefix="#", infer_schema_length=0)
+        # as bytes: polars would open the file twice, and an edit of the app may replace it in between
+        df = pl.read_csv(Path(path).read_bytes(), comment_prefix="#", infer_schema_length=0)
     except pl.exceptions.NoDataError:
         raise _in_file(str(path), "is empty; its first line names the columns, such as name,index,value") from None
     except pl.exceptions.ComputeError as exc:

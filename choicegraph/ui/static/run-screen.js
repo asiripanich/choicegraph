@@ -235,7 +235,7 @@ function HowItGoes({ it, name, mine, among, listed, busy, broke, carry, pick, se
     ${study ? html`<${StudyGoes} s=${study} goes=${goes} shown=${run.shown} short=${listed} carry=${() => carryOn(who)} />` :
       run.batch ? html`<p>A few small test runs. ${run.shown === run.name ? "" : html`These are the times of <span class="mono">${run.shown}</span>, the one that started last.`}</p>` :
       run.shown && run.shown !== run.name ? html`<p>A run of several seeds. These are the times of <span class="mono">${run.shown}</span>, the one that started last.</p>` : null}
-    ${run.followed && goes ? html`<p>This page did not start this run: it was started from a shell or an AI chat, or before the app was last started.</p>` : null}
+    ${run.followed && goes ? html`<p>${run.by_chat ? "Your AI assistant started this run." : "This page did not start this run: it was started from a shell or an AI chat, or before the app was last started."}</p>` : null}
     ${status === "failed" && !(study && study.failures) ? html`${broke ? html`<p>In ${link(broke)}</p>` : null}<${Why} message=${run.message} />` : null}
     ${c ? html`<${Going} c=${c} running=${goes} part=${part} busy=${busy.length > 0} putBack=${run.put_back} name=${run.name} />` : null}
     ${carry}

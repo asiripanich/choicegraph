@@ -476,7 +476,7 @@ function Beside({ c, seen: { known, rival } }) {
   const same = known.zoned && a.says === b.says, taken = same ? `zone ${a.key}` : a.says, other = otherSays(known, b.key, b.says);
   const bar = ({ name: part, code, by }, own) => {
     const side = by > 0 ? "right" : "left", much = Math.abs(by).toFixed(2);  // the bar begins in the middle: what speaks for the one taken goes to the left
-    return html`<li key=${part} class=${own || (by > 0 ? "hh-for" : "hh-against")} title=${code || null}>
+    return html`<li key=${part} data-this=${part} class=${own || (by > 0 ? "hh-for" : "hh-against")} title=${code || null}>
       <span class="unseen">${part} ${part === REST ? "favour" : "favours"} ${by > 0 ? taken : other} by ${much}.</span><span aria-hidden="true">${part}</span>
       <span class="hh-two" aria-hidden="true"><i style=${{ [side]: "50%", width: `${50 * Math.abs(by) / most}%` }}></i></span><span aria-hidden="true">${much}</span></li>`;
   };

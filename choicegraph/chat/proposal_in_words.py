@@ -19,15 +19,7 @@ def told(proposal: Mapping[str, Any]) -> str:
     """ "" where there is none."""
     if not proposal:
         return ""
-    model, changes, state = proposal["model"], proposal["edits"], proposal["state"]
-    many = f"{len(changes)} change{'' if len(changes) == 1 else 's'} of {model}"
-    head = {
-        its.OPEN: f"Waiting for the person, and NOTHING IS SAVED: {many}",
-        its.SAVED: f"The person saved {many} to the project. Undo in the app takes them back",
-        its.TRIED: f"The person put {many} in the new scenario {proposal['scenario']}. The project is as it was, and the scenario has not run",
-        its.DISCARDED: f"The person discarded {many}. Nothing was saved. Ask what they would rather have",
-    }[state]
-    out = [f"{head}:", *(f"- {_change(c)}" for c in changes)]
+    out = [f"{head(proposal)}:", *(f"- {_change(c)}" for c in proposal["edits"])]
     if proposal.get("stale"):
         out.append(f"It can't be saved any more: {proposal['stale']}. The person can discard it.")
     if proposal.get("shared"):
@@ -35,6 +27,18 @@ def told(proposal: Mapping[str, Any]) -> str:
             f"These models read the same terms, or their logsum, so they change by themselves, with no edit: {', '.join(proposal['shared'])}."
         )
     return "\n".join(out)
+
+
+def head(proposal: Mapping[str, Any]) -> str:
+    """Whether it waits, or what the person decided."""
+    changes = proposal["edits"]
+    many = f"{len(changes)} change{'' if len(changes) == 1 else 's'} of {proposal['model']}"
+    return {
+        its.OPEN: f"Waiting for the person, and NOTHING IS SAVED: {many}",
+        its.SAVED: f"The person saved {many} to the project. Undo in the app takes them back",
+        its.TRIED: f"The person put {many} in the new scenario {proposal['scenario']}. The project is as it was, and the scenario has not run",
+        its.DISCARDED: f"The person discarded {many}. Nothing was saved. Ask what they would rather have",
+    }[proposal["state"]]
 
 
 def _change(c: Mapping[str, Any]) -> str:

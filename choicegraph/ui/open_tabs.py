@@ -14,6 +14,7 @@ from typing import Any
 
 SEEN = 5.0  # seconds after which a tab that could be seen, and says no more, is gone
 HIDDEN = 180.0  # the same of one behind another window: browsers let such a tab speak once a minute
+ASKS = 1800.0  # seconds after its last question that a chat counts as one that asks
 GOES_IN = 5.0  # seconds that a tab has to go where it is sent
 
 
@@ -25,6 +26,7 @@ class _Tab:
     writes: bool  # something is being written there that is not saved yet
     used: float  # when it was last in front
     heard: float
+    this: dict  # what the person clicked and what the pointer rests on, as static/chat-this.js says it
 
 
 @dataclass
@@ -54,11 +56,13 @@ class OpenTabs:
         self._tabs: dict[str, _Tab] = {}
         self._order: _Order | None = None
         self._orders = 0
+        self._asked: float | None = None  # when a chat last asked for the page
         self._news = threading.Condition()
 
     def here(self, said: Mapping[str, Any]) -> dict:
-        """What a tab says: {tab, place, at, shown, writes, away: seconds since it was in front; closed: true as it closes;
-        did: the number of an order, and why: "" where it is done, else why it is not, name: what the ring is around}. `go`: an order, with its number."""
+        """What a tab says: {tab, place, at, shown, writes, this, away: seconds since it was in front; closed: true as it closes;
+        did: the number of an order, and why: "" where it is done, else why it is not, name: what the ring is around}. `go`: an order, with its number;
+        `asks`: whether a chat asks now, so that the page marks what it knows."""
         name, now = str(said.get("tab") or ""), self._clock()
         with self._news:
             order = self._order
@@ -75,11 +79,14 @@ class OpenTabs:
                 writes=bool(said.get("writes")),
                 used=now - float(said.get("away") or 0),
                 heard=now,
+                this=this if isinstance(this := said.get("this"), dict) else {},
             )
             sent = order is not None and order.tab == name and order.why is None
+            asks = self._asked is not None and now - self._asked < ASKS
             if not sent or order is None:
-                return {"go": None}
+                return {"go": None, "asks": asks}
             return {
+                "asks": asks,
                 "go": {
                     "number": order.number,
                     "place": order.place,
@@ -89,7 +96,7 @@ class OpenTabs:
                     "zoom": order.zoom,
                     "press": order.press,
                     "figure": order.figure,
-                }
+                },
             }
 
     def front(self) -> dict:
@@ -98,13 +105,16 @@ class OpenTabs:
             found = self._front()
             if found is None:
                 return {"open": False}
-            tab = self._tabs[found]
+            tab, self._asked = self._tabs[found], self._clock()
+            since = self._asked - tab.heard
+            this = {k: {**v, "ago": v.get("ago", 0) + since} for k, v in tab.this.items() if isinstance(v, dict)}
             return {
                 "open": True,
                 "place": tab.place,
                 "at": tab.at,
                 "shown": tab.shown,
                 "writes": tab.writes,
+                "this": this,
                 "away": self._clock() - tab.used,
             }
 
