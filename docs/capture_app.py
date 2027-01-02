@@ -130,7 +130,8 @@ GROUPS = {
         ui-calibration-changed ui-calibration-row""",
     ),
     "validate": Group(
-        (("capture_validate_app.py", "OUT"),), "ui-validate ui-validate-setup ui-validate-map ui-validate-counts-map"
+        (("capture_validate_app.py", "OUT"),),
+        "ui-validate ui-validate-setup ui-validate-map ui-validate-counts-map _static/chat-validation",
     ),
     "counts": Group(
         (("capture_counts.py", str(SMALL.parent), "OUT", "WORK/counts/roads"),),

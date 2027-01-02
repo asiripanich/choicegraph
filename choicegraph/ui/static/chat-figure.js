@@ -30,7 +30,8 @@ const Tiles = ({ part }) => html`<dl class="cf-tiles">${part.rows.map((r) => htm
 export function Figure({ figure }) {
   const parts = (figure.parts || []).filter((p) => p.rows && p.rows.length), chance = parts.some((p) => p.kind === "changes" && p.rows.some((r) => r.clear === false));
   const bars = scaleOf(parts.filter((p) => p.kind === "bars").flatMap((p) => p.rows));  // one scale, so that two options can be compared
+  const all = figure.together ? scaleOf(parts.flatMap((p) => p.rows)) : null;  // changes of one unit, such as those of several groups
   return html`<figure class="chat-figure">${figure.title ? html`<figcaption><b>${figure.title}</b>${figure.about ? html`<span>${figure.about}</span>` : null}</figcaption>` : null}
-    ${parts.map((p) => html`${p.title ? html`<h4>${p.title}</h4>` : null}${p.kind === "tiles" ? html`<${Tiles} part=${p} />` : html`<${Rows} part=${p} at=${p.kind === "bars" ? bars : scaleOf(p.rows)} />`}${p.more ? html`<p class="mut">${p.more}</p>` : null}`)}
-    ${chance ? html`<p class="mut">A hollow dot could be chance. The line is the range.</p>` : null}${figure.note ? html`<p class="mut">${figure.note}</p>` : null}</figure>`;
+    ${parts.map((p) => html`${p.title ? html`<h4>${p.title}</h4>` : null}${p.kind === "tiles" ? html`<${Tiles} part=${p} />` : html`<${Rows} part=${p} at=${p.kind === "bars" ? bars : all || scaleOf(p.rows)} />`}${p.more ? html`<p class="mut">${p.more}</p>` : null}`)}
+    ${chance ? html`<p class="mut">A hollow dot could be chance.${parts.some((p) => p.rows.some((r) => number(r.low))) ? " The line is the range." : ""}</p>` : null}${figure.note ? html`<p class="mut">${figure.note}</p>` : null}</figure>`;
 }
