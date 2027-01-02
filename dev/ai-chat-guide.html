@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/9acdad06b12d61339463231a49ea0bd7bf2bfff2">9acdad0</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5537168ede7ea8899d3e8df613f6490b5eb005fc">5537168</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -496,19 +496,22 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <tr class="row-even"><td><p>Open the nests of tour mode choice</p></td>
 <td><p>takes the app there</p></td>
 </tr>
-<tr class="row-odd"><td><p>Zoom to Brisbane CBD</p></td>
+<tr class="row-odd"><td><p>How do half fares change travel for low incomes?</p></td>
+<td><p>opens the results for that group, and puts rings around the rows that it speaks of</p></td>
+</tr>
+<tr class="row-even"><td><p>Zoom to Brisbane CBD</p></td>
 <td><p>moves the map that is open</p></td>
 </tr>
-<tr class="row-even"><td><p>Open the table view</p></td>
+<tr class="row-odd"><td><p>Open the table view</p></td>
 <td><p>switches the page</p></td>
 </tr>
-<tr class="row-odd"><td><p>Show me another household</p></td>
+<tr class="row-even"><td><p>Show me another household</p></td>
 <td><p>opens one at random in <a class="reference internal" href="ui-results.html#explain"><span class="std std-ref">Explain</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>What do I do next?</p></td>
+<tr class="row-odd"><td><p>What do I do next?</p></td>
 <td><p>says what choicegraph found wrong on the page, and offers one next step</p></td>
 </tr>
-<tr class="row-odd"><td><p>Why did they take a taxi?</p></td>
+<tr class="row-even"><td><p>Why did they take a taxi?</p></td>
 <td><p>explains a choice of <a class="reference internal" href="#the-household-on-your-screen">the household on your screen</a>, if you share it</p></td>
 </tr>
 </tbody>
@@ -520,9 +523,24 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <ul class="simple">
 <li><p><strong>It looks only when you ask.</strong> The app tells choicegraph on your computer which page it shows. The AI gets that with its next question, and not before.</p></li>
 <li><p><strong>It moves the page that you have open.</strong> Press Back in the browser to return. Where you have typed something that is not saved, the page stays, and the chat says so.</p></li>
-<li><p><strong>A ring goes away</strong> when you click anywhere or press Esc. The note in it is the AI's own words.</p></li>
 <li><p><strong>No page open, or the app is behind another window?</strong> Then the chat opens the page in a new tab, in front.</p></li>
 </ul>
+</section>
+<section id="the-page-shows-what-it-says">
+<h2>The page shows what it says<a class="headerlink" href="#the-page-shows-what-it-says" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/page-shows.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/14ab2bdc223a1c33cb0e9b64798209e414717b70/videos/page-shows.mp4" aria-label="Video: The page shows what your AI says, 0:47"></video>
+<figcaption><strong>Video, 0:47.</strong> Ask about one group of people: the results open for them, and rings go around the rows that the AI speaks of. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<ul class="simple">
+<li><p><strong>The right people, run and table.</strong> Ask about one <a class="reference internal" href="segments.html"><span class="std std-doc">segment</span></a> and the results open for that segment, with its name over them. When the open page is of other people, another run or
+another table, choicegraph tells the AI so, and it opens the right one first.</p></li>
+<li><p><strong>It points at up to four things at once.</strong> In a table the ring is around the whole row, with its numbers.</p></li>
+<li><p><strong>A ring goes away</strong> when you click anywhere or press Esc. The note in it is the AI's own words.</p></li>
+</ul>
+<p><img alt="The results of half_fares for the segment low_income. Purple rings are around the rows Walk, Walk to heavy rail and Walk to bus, and a note says: Bus and rail gain what walking loses. A label above the chart says: Only low_income" src="_images/chat-rows.png" /></p>
 </section>
 <section id="what-it-can-move-for-you">
 <h2>What it can move for you<a class="headerlink" href="#what-it-can-move-for-you" title="Link to this heading">¶</a></h2>
@@ -754,8 +772,8 @@ estimation or a validation uses as its survey. choicegraph can't know of any oth
 <tr class="row-even"><td><p>a filter by age, income and the like</p></td>
 <td><p>a filter by a zone or an id</p></td>
 </tr>
-<tr class="row-odd"><td><p>the name of a place that you ask for, a tab or a button that it pressed</p></td>
-<td><p>the other names on your map, except a few that are like the one you asked for</p></td>
+<tr class="row-odd"><td><p>the name of a place that you ask for, a tab or a button that it pressed, a row that it pointed at</p></td>
+<td><p>the other names on the page or on your map, except a few that are like the one you asked for</p></td>
 </tr>
 <tr class="row-even"><td><p>what choicegraph found wrong there</p></td>
 <td><p>the numbers on the page. For those it asks, with the <a class="reference internal" href="ai-chat.html#when-the-chat-says-no"><span class="std std-ref">usual limits</span></a></p></td>
@@ -826,6 +844,7 @@ estimation or a validation uses as its survey. choicegraph can't know of any oth
             <ul>
 <li><a class="reference internal" href="#">A guide beside the app</a><ul>
 <li><a class="reference internal" href="#how-it-works">How it works</a></li>
+<li><a class="reference internal" href="#the-page-shows-what-it-says">The page shows what it says</a></li>
 <li><a class="reference internal" href="#what-it-can-move-for-you">What it can move for you</a></li>
 <li><a class="reference internal" href="#what-changed-and-when">What changed, and when</a></li>
 <li><a class="reference internal" href="#where-the-answer-is">Where the answer is</a></li>
