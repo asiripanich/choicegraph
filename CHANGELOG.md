@@ -2,6 +2,7 @@
 
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
+What is on the main branch and not released yet is in [changes/](https://github.com/asiripanich/choicegraph/tree/main/changes), one file for each pull request.
 
 ## 0.8.0 (2027-01-02)
 

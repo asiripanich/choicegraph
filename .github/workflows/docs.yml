@@ -10,7 +10,7 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths: ["docs/**", "choicegraph/**", "examples/**", "pyproject.toml", "scripts/publish_docs.py", "scripts/ui_tab/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "changes/**", "CHANGELOG.md", "scripts/changes.py", "choicegraph/**", "examples/**", "pyproject.toml", "scripts/publish_docs.py", "scripts/ui_tab/**", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 # What builds the pages runs many packages, so it can only read. The job that can write to the repository runs our own script alone.

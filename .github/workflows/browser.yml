@@ -11,6 +11,7 @@ on:
     paths-ignore:   # as in `changes` below
       - "docs/**"
       - "CHANGELOG.md"
+      - "changes/**"
       - ".github/release-notes/**"
       - "README.md"
       - "LICENSE"
@@ -47,7 +48,7 @@ jobs:
           code=true
           if [ "$EVENT" = pull_request ]; then
             files=$(git diff --name-only HEAD^1 HEAD)
-            others=$(grep -vE '^(docs/|CHANGELOG\.md$|\.github/release-notes/|README\.md$|LICENSE$|NOTICE$)' <<< "$files" || true)
+            others=$(grep -vE '^(docs/|changes/|CHANGELOG\.md$|\.github/release-notes/|README\.md$|LICENSE$|NOTICE$)' <<< "$files" || true)
             [ -n "$files" ] && [ -z "$others" ] && code=false
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
