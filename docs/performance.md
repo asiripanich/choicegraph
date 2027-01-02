@@ -76,43 +76,46 @@ San Diego also has more zones: 24,333 small zones (MAZs) and 4,947 larger ones (
 </details>
 
 (whole-regions-in-the-cloud)=
-## Two whole regions on a small cloud machine
+## Two whole regions on GitHub's free runner
 
-**With 4 cores and 14 GB, the whole Bay Area takes 16 minutes and the whole of San Diego 3 hours 27 minutes.** Both starters ran with their
-shadow prices and every household, alone on the machine. ActivitySim did not run here: its figures are those that its developers have
-published. The choicegraph times in this section were measured on the code of 28 December 2026, shortly before 0.6.0, not on 0.6.0 itself, and have not been measured again since. This section compares on 4 cores, as ActivitySim's own documentation does, where it gives 254 min for the Bay Area and 310 min for
+**With 4 cores and 14 GB, choicegraph 0.7.0 ran the whole Bay Area in 21.3 minutes and the whole of San Diego in 168 minutes.** It ran on 1 January 2027
+on GitHub's free Linux runner, with shadow prices and every household. ActivitySim did not run there: its figures are those that its developers have
+published. This section compares on 4 cores, as ActivitySim's own documentation does, where it gives 254 min for the Bay Area and 310 min for
 San Diego. The figures at the top of this page use its fastest published runs instead (110 and 141.1 minutes), on more processes.
 
 ```{image} _static/performance/region-cloud.svg
-:alt: Run time on 4 cores and peak memory. The whole Bay Area: choicegraph 16 minutes and 13.6 GB, ActivitySim's published figures 4 hours 14 minutes and about 145 GB. The whole of San Diego: choicegraph 3 hours 27 minutes and 14.3 GB, ActivitySim's published figures 5 hours 10 minutes and about 540 GB.
+:alt: Run time on 4 cores and peak memory. The whole Bay Area: choicegraph 21.3 minutes and 8.6 GB, ActivitySim's published figures 4 hours 14 minutes and about 145 GB. The whole of San Diego: choicegraph 168 minutes and 15.9 GB, ActivitySim's published figures 5 hours 10 minutes and about 540 GB.
 :width: 100%
 ```
 
 | | choicegraph | ActivitySim's published runs |
 | --- | --- | --- |
-| MTC, time on 4 cores | 16 min | [254 min](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html), 546 without sharrow |
-| MTC, peak memory | 13.6 GB, of which 5.3 GB its own | [about 145 GB](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12), one process |
-| SANDAG, time on 4 cores | 207 min | [310 min](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html), 690 without sharrow |
-| SANDAG, peak memory | 14.3 GB, of which 6.1 GB its own | [about 540 GB](https://github.com/ActivitySim/sandag-abm3-example/issues/7), one process |
-| Machine | 4 virtual cores of an Intel Xeon at 2.6 GHz, 16.9 GB, Linux | time: Windows server, 24 cores, 500 GB; memory: servers with 1 TB |
-| Version | code of 28 December (MTC) and 29 December 2026 (SANDAG), shortly before 0.6.0 | time: a pre-release of 1.3, spring 2024 |
+| MTC, time on 4 cores | 21.3 min, and 15.5 to 22.5 minutes on three runners | [254 min](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html), 546 without sharrow |
+| MTC, peak memory | 8.6 GB, of which 5.8 GB its own | [about 145 GB](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12), one process |
+| SANDAG, time on 4 cores | 168 min | [310 min](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html), 690 without sharrow |
+| SANDAG, peak memory | 15.9 GB, of which 8.1 GB its own | [about 540 GB](https://github.com/ActivitySim/sandag-abm3-example/issues/7), one process |
+| Machine | GitHub's Linux runner, 4 cores, 16 GB, with an AMD EPYC or an Intel Xeon | time: Windows server, 24 cores, 500 GB; memory: servers with 1 TB |
+| Version | 0.7.0 | time: a pre-release of 1.3, spring 2024 |
 
 The machines and the versions differ, so read the two columns as a rough guide. No peak memory is published for ActivitySim's runs on several processes.
 
 <details>
 <summary>How it was measured</summary>
 
-- `choicegraph run PROJECT --memory 14` chose the blocks: 12 for MTC and 8 for SANDAG, 4 at once. The file cache was cleared before
-  each run, and the kernels were compiled beforehand.
-- MTC has 2,875,192 households, and its time is the middle of three runs (15.4 to 15.9 minutes). SANDAG has 1,276,883 households, 24,333 small zones
-  and 4,947 large ones, and its time is one run. The runs made 174,156,768 and 93,447,776 choices.
-- "Its own" is what all the processes hold together, read every second. The rest is files, such as skims, that Linux keeps in spare
-  memory and gives back when a program needs it. SANDAG's files filled what was left of the memory that the run could use.
-- SANDAG's matrices take 51 GB on the disk, far more than the memory, so its run often waits for the disk: it read 3.1 TB in all,
-  46,000 pieces a second, and kept 2.1 of the 4 cores busy. The disk reads about 1 GB/s.
-- MTC ran at commit `5f055d46`, and SANDAG at `c200a3c5` with [#831](https://github.com/asiripanich/choicegraph/pull/831), both under Python 3.13.
+- The [benchmark workflow](https://github.com/asiripanich/choicegraph/actions/workflows/benchmark.yml) ran the release benchmark with
+  `--cores 4 --memory 14` under Python 3.14. The kernels were compiled beforehand, and the skims were dropped from memory before each run.
+- GitHub hands out different CPUs. MTC, 2,875,192 households, ran three times on each of three runners: an AMD EPYC 7763 twice and an
+  Intel Xeon 6975P-C once. Its figures are the middle runner's.
+- SANDAG has 1,276,883 households, 24,333 small zones and 4,947 large ones. It ran once, on an AMD EPYC 9V74.
+- "Its own" is what all the processes hold together. The rest is skims that Linux keeps in spare memory and gives back when a program needs it.
+- The logs are public ([Bay Area](https://github.com/asiripanich/choicegraph/actions/runs/53174026393),
+  [San Diego](https://github.com/asiripanich/choicegraph/actions/runs/53174358846)), and GitHub deletes them after 90 days.
 - The data is public: the 30 GB of [ActivitySim's SANDAG example](https://github.com/ActivitySim/sandag-abm3-example/releases/tag/v0.2.0).
-  130 of the 989 matrices that the models read equal another one, and were kept on the disk once.
+  130 of the 989 matrices that the models read equal another one.
+- Not measured on GitHub, and so from an earlier run on a cloud machine of 4 cores on 29 December 2026, of the code shortly before 0.6.0:
+  SANDAG's 51 GB of matrices are far more than the memory, so its run often waited for the disk. It read 3.1 TB in all, 46,000 pieces a
+  second, and kept 2.1 of the 4 cores busy. The disk reads about 1 GB/s. The runs made 174,156,768 choices for MTC, in 12 blocks, and
+  93,447,776 for SANDAG, in 8.
 
 </details>
 

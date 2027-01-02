@@ -1,4 +1,4 @@
-"""Draw docs/_static/performance/region-cloud.svg: two whole regions on a cloud machine of 4 cores, beside the figures
+"""Draw docs/_static/performance/region-cloud.svg: two whole regions on GitHub's runner of 4 cores, beside the figures
 that ActivitySim's developers have published. When and how each was run: docs/performance.md.
 
 Usage: python cloud_chart.py OUT_DIR
@@ -33,7 +33,10 @@ REGIONS = [  # each panel has a scale of its own
         ("Peak memory", [cg("san_diego.total_gb"), (THEIRS_MEMORY, 540, SOFT, "about 540 GB")]),
     ]),
 ]  # fmt: skip
+RUN = ours("four_cores.bay_area.seconds")[1]
 NOTES = [
+    f"choicegraph {RUN['release']} on GitHub's free Linux runner, 4 cores, 16 GB. "
+    f"Bay Area on three runners: {ours('four_cores.bay_area.seconds.range')[0][0]}.",
     "¹ A pre-release of 1.3 with sharrow, spring 2024, on 4 cores of a Windows server with 500 GB.",
     "² One process, on a server with 1 TB: another run than the one timed. MTC with sharrow, SANDAG without.",
     "ActivitySim was not run by us: other machines and an older version, so read this as a rough guide.",
@@ -41,7 +44,7 @@ NOTES = [
 
 
 def main(folder: Path) -> None:
-    left, plot, h = 316, 276, 396
+    left, plot, h = 316, 276, 413
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 {h}" width="720" height="{h}" '
         f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
@@ -62,7 +65,7 @@ def main(folder: Path) -> None:
             y += 10
         y += 16
     for i, note in enumerate(NOTES):
-        out.append(f'<text x="16" y="{h - 46 + 17 * i}" font-size="12">{note}</text>')
+        out.append(f'<text x="16" y="{h - 63 + 17 * i}" font-size="12">{note}</text>')
     out.append("</svg>")
     (folder / "region-cloud.svg").write_text("\n".join(out) + "\n", encoding="utf-8")
 
