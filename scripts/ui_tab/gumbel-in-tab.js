@@ -143,7 +143,7 @@ function Try({ folder, leave, go }) {
       <li><p>Take this project home, and unzip it:</p><button class="btn" disabled=${busy} onClick=${get}>${busy ? "Making the zip…" : "Download this project"}</button></li>
       <li><p>Open it, in the folder where you unzipped it:</p><${Command} is=${`choicegraph ui ${folder} --mcp`} /></li>
       <li><p>Connect your AI assistant: the app's page <b>Connect to AI</b>, on its tab <b>Project</b>, has the steps.</p></li></ol>
-    <p class="tg-needs">You need an AI assistant that supports MCP, such as the Claude desktop app. Read <a href="../ai-chat.html#what-the-ai-sees">what the AI sees</a>.</p>
+    <p class="tg-needs">You need an AI assistant that supports MCP, such as the Claude desktop app. Read <a href="../ai-chat-sees.html">what the AI sees</a>.</p>
     <footer><button class="btn" onClick=${() => go("demo")}>See the demo</button><button class="btn strong" onClick=${leave}>Done</button></footer>
   </${Over}>`;
 }

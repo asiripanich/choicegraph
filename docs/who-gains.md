@@ -30,7 +30,7 @@ Where some gain and others lose, all of them together can even lose money and ga
 
 ## Ask for it in a chat
 
-Connect your project to an [AI chat](ai-chat.md#who-gains-and-which-change-did-what), and ask *"who gains from that?"* It answers with the same numbers and draws them by group.
+Connect your project to an [AI chat](ai-chat-gains.md#who-gains-and-the-effect-of-each-change), and ask *"who gains from that?"* It answers with the same numbers and draws them by group.
 
 ## Pick the groups
 

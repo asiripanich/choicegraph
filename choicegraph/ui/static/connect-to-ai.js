@@ -5,7 +5,7 @@ import { api } from "./common.js";
 
 const LOOK = 2500;  // ms between two looks at whether the assistant has come
 const TOLD = 2000;  // ms that a button says what it did
-const DOCS = "https://cg.amarin.dev/dev/ai-chat.html";
+const SEES = "https://cg.amarin.dev/dev/ai-chat-sees.html";
 
 export function Copy({ text, what, strong, off }) {
   const [done, setDone] = useState(""), later = useRef(0);
@@ -105,4 +105,4 @@ export function ConnectToAI() {
 
 // what goes to the AI with every answer, above the switch for more
 export const Always = ({ says }) => html`<div class="srow"><div class="sname"><span>Totals and settings</span></div><div class="sctl"><span class="sm">Always</span></div>
-  <div class="ssays">${says} <a class="link" href=${`${DOCS}#what-the-ai-sees`} target="_blank" rel="noopener">What it never sees ↗</a></div><div class="sfrom"></div></div>`;
+  <div class="ssays">${says} <a class="link" href=${SEES} target="_blank" rel="noopener">What it never sees ↗</a></div><div class="sfrom"></div></div>`;

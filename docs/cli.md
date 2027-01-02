@@ -10,7 +10,7 @@ prints the same options.
 |---|---|
 | [What a run writes](run-output.md) | the run's folder, the time and memory of each step, a run that fails, and how to keep less |
 | [The app](ui.md) | everything about `choicegraph ui` |
-| [Ask from an AI chat](ai-chat.md) | what to ask with `choicegraph mcp`, and what the AI sees |
+| [Work with AI](ai.md) | how to connect `choicegraph mcp`, what to ask, and what the AI sees |
 
 | command | reads | does |
 |---|---|---|
@@ -1111,23 +1111,23 @@ To connect an assistant from the app in its place, by a button or an address, st
 | `change_log` | [what was changed](ai-chat-guide.md#what-changed-and-when) in the settings, when, and the value before |
 | `write_scenario` | writes a new file of `scenarios/`, checked first, and says each number before and after. A change can be for [one group of people](one-group.md) |
 | `name_group` | adds a group of people to `segments.yaml`, by what is known of them before a run |
-| `run_scenario` | runs it, and the project as it is first where that has no run yet; [with several seeds](ai-chat.md#how-sure-is-it) when you ask how sure it is |
+| `run_scenario` | runs it, and the project as it is first where that has no run yet; [with several seeds](ai-chat-gains.md#how-sure-is-it) when you ask how sure it is |
 | `run_status`, `stop_run` | how far a run is; stops one that the chat started |
-| `open_app` | opens [the app](ui.md) on this computer on [any of its pages](ai-chat-guide.md#pages-it-can-open) or on [a map](ai-chat.md#straight-to-a-map), or takes the open page there; the results for one segment too |
+| `open_app` | opens [the app](ui.md) on this computer on [any of its pages](ai-chat-moves.md#pages-it-can-open) or on [a map](ai-chat-map.md#straight-to-a-map), or takes the open page there; the results for one segment too |
 | `current_page` | which page of the app you have open, [what you clicked or point at](ai-chat-guide.md#say-this-and-it-knows), and [what you can do there](ai-chat-guide.md) |
 | `point_at` | puts a ring around a button, a cell or a row of that page, or up to four of them, with a note |
-| `zoom_map` | takes the map of that page [to a place by its name](ai-chat-guide.md#what-it-can-move-for-you) |
+| `zoom_map` | takes the map of that page [to a place by its name](ai-chat-moves.md#what-it-can-move-for-you) |
 | `switch_view` | presses a tab or a view of that page, opens its map large, or goes back to what was there before the chat moved it: what changes only what is shown |
 | `household_in_app` | opens a household at random in Explain, or one choice of the one that is open |
-| `note_in_app` | adds a table, a chart or a few words of the AI [in a corner of that page](ai-chat-guide.md#more-from-the-ai-inside-the-app) |
+| `note_in_app` | adds a table, a chart or a few words of the AI [in a corner of that page](ai-chat-gumbel.md#more-from-the-ai-inside-the-app) |
 | `propose_edit` | puts an edit of a utility on the page of that model, where [you save it or not](ai-chat-edit.md) |
-| `network_map` | what the roads or the transit lines carry, or how that changes, on [a map in the chat](ai-chat.md#roads-and-lines-on-a-map) where the program can show one |
+| `network_map` | what the roads or the transit lines carry, or how that changes, on [a map in the chat](ai-chat-map.md) where the program can show one |
 | `results` | totals and shares beside the run without the scenario, with ranges, and a chart where the program can show one |
-| `survey_records` | at most 50 records of a [survey that you share](ai-chat-fit.md#records-of-a-survey) |
+| `survey_records` | at most 50 records of a [survey that you share](ai-chat-sees.md#records-of-a-survey) |
 
 | option | meaning |
 |---|---|
 | `--name NAME` | with a folder: what you call the project in the chat, such as `brisbane`, when you connect several by their folders: up to 24 letters, digits, `-` and `_` |
 | `--flow NAME` | with a folder: another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
 
-[Ask from an AI chat](ai-chat.md) shows what to ask, and what the AI gets to see.
+[Ask what a change would do](ai-chat.md) shows what to ask, and [What the AI sees](ai-chat-sees.md) what it gets.

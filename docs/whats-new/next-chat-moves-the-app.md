@@ -6,4 +6,4 @@ choice, with what adds to the utility of each alternative. The chat says the ans
 ```{clips} chat-moves-app
 ```
 
-**Try it:** [What it can move for you](../ai-chat-guide.md#what-it-can-move-for-you).
+**Try it:** [What it can move for you](../ai-chat-moves.md#what-it-can-move-for-you).

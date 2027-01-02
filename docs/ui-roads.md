@@ -18,7 +18,7 @@ This is the [whole Bay Area](bay-area.md) in the evening peak: 360 km of road ar
 | **Who uses it** | how many of the group that you picked | their share there: grey for much less than on the whole network, then darker violet for more |
 | **Change from** the base | how many more or fewer | blue for more, orange for less, grey within 2% |
 
-From an [AI chat](ai-chat.md#straight-to-a-map), ask for a road or a line by its name, and this map opens there.
+From an [AI chat](ai-chat-map.md#straight-to-a-map), ask for a road or a line by its name, and this map opens there.
 
 **No loop of your own yet?** [An example in the no-install version](in-your-browser.md#traffic-on-the-roads) has this map, with nothing to install.
 

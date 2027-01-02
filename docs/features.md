@@ -133,6 +133,6 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Give an AI agent the skills | ○ | ✅ `skills install`, `skills list` | ✕ stays in the terminal | ✕ for editing files |
 
 ```{seealso}
-[Command line](cli.md) has every option. [The app](ui.md), [AI chat](ai-chat.md) and [API reference](api/index.md) describe
+[Command line](cli.md) has every option. [The app](ui.md), [AI chat](ai.md) and [API reference](api/index.md) describe
 the other three.
 ```

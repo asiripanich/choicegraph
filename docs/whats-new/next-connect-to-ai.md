@@ -6,4 +6,4 @@ Any other assistant takes the address on the page. From then on it reaches every
 ```{clips} connect-to-ai
 ```
 
-**Try it:** [Connect it](../ai-chat.md#connect-it).
+**Try it:** [Connect it](../ai-chat-connect.md#connect-it).

@@ -8,7 +8,7 @@
 
 ![The Utility tab of tour_mode_choice with a card over the table: your AI assistant proposes 2 changes, nothing is saved yet. Term 1 is shown now and new, with 19 crossed out and 21 in its place. A new term has the coefficient age65 walk, which is -0.5 for walking in a box that can be changed. Under them: Save to the project, Try in a new scenario, and Discard](_static/chat-edit.png)
 
-[Connect the chat](ai-chat.md#connect-it) to your project, and ask:
+[Connect the chat](ai-chat-connect.md#connect-it) to your project, and ask:
 
 | Ask | What it proposes |
 | --- | --- |

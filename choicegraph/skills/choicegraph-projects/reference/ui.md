@@ -240,7 +240,7 @@ When the app stops, start it again and open the new address. Everything is also 
 
 ## Safety
 
-The app sends nothing of your model to the internet; an AI assistant that you connect sends [what it reads](https://cg.amarin.dev/stable/ai-chat.html#what-the-ai-sees). A map asks openfreemap.org for the place that it shows, unless you pick **None** under [**Base map**](https://cg.amarin.dev/stable/ui-base-map.html#what-is-sent).
+The app sends nothing of your model to the internet; an AI assistant that you connect sends [what it reads](https://cg.amarin.dev/stable/ai-chat-sees.html). A map asks openfreemap.org for the place that it shows, unless you pick **None** under [**Base map**](https://cg.amarin.dev/stable/ui-base-map.html#what-is-sent).
 
 The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
 your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:
@@ -256,7 +256,7 @@ $ ssh -L 8765:127.0.0.1:8765 big-machine choicegraph ui project --port 8765 --no
 |---|---|
 | `--port N` | the port (default: a free one) |
 | `--no-open` | print the address, but do not open a browser |
-| `--mcp` | let AI assistants on this computer use every open project while the app runs, and open the page [that connects one](https://cg.amarin.dev/stable/ai-chat.html#connect-it) |
+| `--mcp` | let AI assistants on this computer use every open project while the app runs, and open the page [that connects one](https://cg.amarin.dev/stable/ai-chat-connect.html#connect-it) |
 | `--flow NAME` | show another flow of `run:` (default: the first) |
 
 </details>

@@ -4,7 +4,7 @@
 
 choicegraph simulates the daily choices of every household, [faster than ActivitySim's fastest published runs](performance.md), and in less memory. So you
 can run [many scenarios](scenarios.md) and get [a range](how-sure.md) for each forecast, not a single number. Models are plain YAML and CSV
-files. [Import one](import-activitysim.md) from ActivitySim, change it in [the app](ui.md), or ask it questions from [an AI chat](ai-chat.md).
+files. [Import one](import-activitysim.md) from ActivitySim, change it in [the app](ui.md), or ask it questions from [an AI chat](ai.md).
 
 **[Try it in your browser](in-your-browser.md)**: change a coefficient and run a real model, with nothing to install. Everything runs on your own computer.
 
@@ -33,7 +33,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | run something now | [Quickstart](quickstart.md) |
 | change and run a model without installing it | [Try it in your browser](in-your-browser.md) |
 | let an AI agent do it with you | [Agent skills](agent-skills.md) |
-| ask from an AI chat what a change would do, and see the chart there | [Ask from an AI chat](ai-chat.md) |
+| ask an AI what a change would do, or let it guide you in the app | [Work with AI](ai.md) |
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
 | run an ActivitySim model of another region | [ActivitySim's models](activitysim-models.md) |
 | see a whole region modelled, step by step | [The Bay Area](bay-area.md), or [Brisbane](brisbane.md) from open data only |
@@ -87,11 +87,16 @@ quickstart
 in-your-browser
 activitysim-users
 videos
-agent-skills
-ai-chat
-ai-chat-guide
-ai-chat-edit
-ai-chat-fit
+```
+
+```{toctree}
+:hidden:
+:caption: Work with AI
+
+Start here <ai>
+Ask what a change would do <ai-chat>
+Let it guide you in the app <ai-chat-guide>
+Change and fit models <ai-models>
 ```
 
 ```{toctree}
