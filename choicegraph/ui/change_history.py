@@ -22,13 +22,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import load_yaml, parsed, with_names
-from ..core.packages.run_order import label_in, name_in_list, package_of
-from ..core.packages.step_changes import KINDS, PLACES, PRICES, afresh, merge
-from ..errors import SpecError
-from ..schema import STEP_SETTINGS
-from ..spec_files import named_file
-from . import arrange, loop_settings, model_numbers, settings_changed, tables
-from .file_changes import (
+from ..core.editing.file_changes import (
     Difference,
     as_it_stood,
     changes_between,
@@ -41,11 +35,17 @@ from .file_changes import (
     where_it_stood,
     without,
 )
-from .files import as_was, plain, read
+from ..core.editing.files import as_was, plain, read
+from ..core.editing.spec_edits import Change, EditError
+from ..core.editing.step_edits import TAKE_OUT, _steps_as_block, flow, label_of, set_step_change
+from ..core.packages.run_order import label_in, name_in_list, package_of
+from ..core.packages.step_changes import KINDS, PLACES, PRICES, afresh, merge
+from ..errors import SpecError
+from ..schema import STEP_SETTINGS
+from ..spec_files import named_file
+from . import arrange, loop_settings, model_numbers, settings_changed, tables
 from .project_coefficients import Number, starter_of
 from .settings import GONE, kind_of, schema_at
-from .spec_edits import Change, EditError
-from .step_edits import TAKE_OUT, _steps_as_block, flow, label_of, set_step_change
 
 if TYPE_CHECKING:
     from .project_view import Workspace, _Loaded

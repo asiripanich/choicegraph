@@ -8,7 +8,7 @@ import pytest
 
 from choicegraph.chat import claude_desktop, connect, serve_address, who_asked
 from choicegraph.errors import SpecError
-from choicegraph.ui import server
+from choicegraph.ui import server, settings_pages
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.project_view import Workspace
 from citydata import copy_city
@@ -161,3 +161,19 @@ def test_mcp_is_refused_where_there_is_no_project(tmp_path):
 def test_without_the_mcp_package_the_page_says_what_to_install(answers, monkeypatch):
     monkeypatch.setattr(connect, "missing_sdk", lambda: "pip install 'choicegraph[mcp]'")
     assert "choicegraph[mcp]" in answers.assistants.shown()["missing"]
+
+
+def test_the_page_shares_the_surveys_of_the_project_by_name(answers):
+    ws = answers.assistants.ws
+
+    def rows() -> list[dict]:
+        return settings_pages.page(ws, "ai")["groups"][0]["rows"]
+
+    assert len(rows()) == 1  # no survey, no row of them
+    survey = ws.root.parent / "my_survey"
+    survey.mkdir()
+    (survey / "project.yaml").write_text(f"extends: ../{ws.root.name}\n", encoding="utf-8")
+    assert rows()[1]["control"]["choices"] == ["my_survey"] and not rows()[1]["warn"]
+    with (ws.root / "project.yaml").open("a", encoding="utf-8") as project:
+        project.write("ai_chat: {share_surveys: [gone]}\n")
+    assert "No survey is called gone" in rows()[1]["warn"]

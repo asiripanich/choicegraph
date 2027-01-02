@@ -18,15 +18,15 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, NotRequired, TypedDict
 
 from .._closest_name import closest
+from ..core.editing.files import read
+from ..core.editing.spec_edits import Change, EditError
 from ..core.packages.declarations import HOUSEHOLDS, PERSONS
 from ..core.settings import coefficient_rows, groups, scenarios, segments
 from ..core.world.skim_catalog import _fits
 from ..ui import scenario_sheet, settings
-from ..ui.files import read
 from ..ui.plain_names import plain_name
 from ..ui.scenario_sheet import COEFFICIENTS, CONSTANTS, SKIMS
 from ..ui.settings import text_of
-from ..ui.spec_edits import Change, EditError
 from . import privacy_limits
 from .project_summary import made
 

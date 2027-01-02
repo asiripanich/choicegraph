@@ -5,11 +5,11 @@ import time
 
 import pytest
 
+from choicegraph.core.editing import files
+from choicegraph.core.editing.spec_edits import EditError, edit_rows, edit_terms
+from choicegraph.core.editing.spec_reader import read_rows
 from choicegraph.errors import SpecError
-from choicegraph.ui import files
 from choicegraph.ui.project_view import Workspace
-from choicegraph.ui.spec_edits import EditError, edit_rows, edit_terms
-from choicegraph.ui.spec_reader import read_rows
 from citydata import copy_city
 
 STEP = "travel.tour_mode"

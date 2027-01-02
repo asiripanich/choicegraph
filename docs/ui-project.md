@@ -180,7 +180,8 @@ steps. The page ticks each by itself. How it works, and for whom: [Connect it](a
 ![The page Connect to AI, with the steps of the Claude desktop app and, under them, what the AI may read](ui-connect-to-ai.png)
 
 Under the steps stands **what the AI may read**. Totals and settings always go to it. **Share simulated households** lets it read
-[the household on your screen](ai-chat-guide.md#the-household-on-your-screen), and nothing of a survey.
+[the household on your screen](ai-chat-guide.md#the-household-on-your-screen). **Share records of surveys** is there where the project has a
+survey: [what goes to the AI then](ai-chat-fit.md#records-of-a-survey).
 
 (files)=
 ## Settings files

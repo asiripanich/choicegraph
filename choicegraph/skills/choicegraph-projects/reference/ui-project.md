@@ -165,7 +165,8 @@ steps. The page ticks each by itself. How it works, and for whom: [Connect it](h
 ![The page Connect to AI, with the steps of the Claude desktop app and, under them, what the AI may read](https://cg.amarin.dev/stable/_images/ui-connect-to-ai.png)
 
 Under the steps stands **what the AI may read**. Totals and settings always go to it. **Share simulated households** lets it read
-[the household on your screen](https://cg.amarin.dev/stable/ai-chat-guide.html#the-household-on-your-screen), and nothing of a survey.
+[the household on your screen](https://cg.amarin.dev/stable/ai-chat-guide.html#the-household-on-your-screen). **Share records of surveys** is there where the project has a
+survey: [what goes to the AI then](https://cg.amarin.dev/stable/ai-chat-fit.html#records-of-a-survey).
 
 ## Settings files
 

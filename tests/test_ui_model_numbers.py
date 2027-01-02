@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
+from choicegraph.core.editing.spec_edits import EditError
 from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.engine import KEY_SEP, index_patterns, load_coefficients
 from choicegraph.errors import SpecError
 from choicegraph.ui.project_view import Workspace
-from choicegraph.ui.spec_edits import EditError
 from citydata import copy_city, copy_with_destination
 
 MODE = "travel.tour_mode"

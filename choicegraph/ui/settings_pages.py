@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..core.choices.reasons import parse_reasons
 from ..core.choices.skip_households import parse_skip_limit
+from ..core.editing.files import plain, read
 from ..core.packages.declarations import DEFAULT_CHUNK_MB, HOUSEHOLDS
 from ..core.settings import ai_chat, local
 from ..core.settings.options import named
@@ -39,7 +40,6 @@ from ..errors import ChoicegraphError, SpecError
 from ..machine import cores
 from . import data_page, settings_changed, tables
 from .change_history import ORDER, _raw
-from .files import plain, read
 from .settings import GONE, STANDARD, held, is_whole, kind_of, note_at, row_of, schema_at, text_of, value_at
 
 if TYPE_CHECKING:
@@ -518,19 +518,39 @@ def _size(ws: "Workspace", loaded: "_Loaded") -> dict:
 def _ai(ws: "Workspace", loaded: "_Loaded") -> dict:
     from ..chat.connect import name_of  # here: the chat needs the app itself
     from ..chat.household_in_words import shared
+    from ..chat.shared_surveys import MOST, Shares
+    from .estimation_setup import surveys
 
     always = f"Results for 20 or more households or persons, the names and values of the settings, and the name {name_of(ws.root)}."
-    share = _project(ws, loaded).row(
+    file, shares = _project(ws, loaded), Shares(ws.root)
+    share = file.row(
         ai_chat.KEY,
         ai_chat.SIMULATED,
         control={"kind": "switch", "on": "Shared", "off": "Not shared"},
         says="The household that you have open in Explain, once there is a run: its people, trips, places and choices. Holds at once, for every assistant.",
         warn=shared(ws.root)[1],
     )
+    rows, have = [share], {s["name"]: (ws.root / s["path"]).resolve() for s in surveys(ws, loaded)}
+    named = ai_chat.of(ws.root).surveys
+    opened = {name: found.credit for name, its in have.items() if name not in named and (found := shares.open(its))}
+    if have or named:
+        unknown = [name for name in named if name not in have]
+        rows.append(
+            file.row(
+                ai_chat.KEY,
+                ai_chat.SURVEYS,
+                control={"kind": "names", "choices": [name for name in have if name not in opened]},
+                says=f"Up to {MOST} records for a question, without ids or zones, to look for mistakes in them. Read the survey's agreement first. "
+                + " ".join(
+                    f"{name} is shared already, as it is open data: {credit}." for name, credit in opened.items()
+                ),
+                warn=f"No survey is called {', '.join(unknown)}, so nothing of it is shared." if unknown else "",
+            )
+        )
     return {
         "title": "Connect to AI",
         "says": "Ask an AI assistant about this project. It runs your models and answers with the results.",
-        "groups": [_group([share], "What the AI may read", "It goes to the company behind your assistant")],
+        "groups": [_group(rows, "What the AI may read", "It goes to the company behind your assistant")],
         "always": always,
     }
 

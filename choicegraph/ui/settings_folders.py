@@ -15,11 +15,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .._yaml import load_yaml
+from ..core.editing.files import as_was, plain, read
+from ..core.editing.spec_edits import Change, EditError
+from ..core.editing.step_edits import set_value
 from ..errors import SpecError
-from .files import as_was, plain, read
 from .list_entries import with_entry, without_entry
-from .spec_edits import Change, EditError
-from .step_edits import set_value
 
 if TYPE_CHECKING:
     from .project_view import Workspace, _Loaded

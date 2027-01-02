@@ -561,14 +561,14 @@ class _SpecChanges:
         return path if path in self.texts else None
 
     def add(self, model: str, terms: Sequence[str]) -> None:
-        from .ui.spec_edits import edit_terms
+        from .core.editing.spec_edits import edit_terms
 
         spec = self._spec(model)
         for term in terms:
             self.texts[spec] = edit_terms(self.texts[spec], "add_term", None, term, None)
 
     def name(self, model: str, attributes: Mapping[str, str]) -> None:
-        from .ui.step_edits import set_value
+        from .core.editing.step_edits import set_value
 
         for name, formula in attributes.items():
             spec = self._spec(model)
@@ -577,8 +577,8 @@ class _SpecChanges:
             self.texts[spec] = set_value(self.texts[spec], ("attributes", name), formula)
 
     def drop(self, names: Sequence[str]) -> None:
+        from .core.editing.spec_edits import _terms_of, edit_terms
         from .spec_expressions import one_line
-        from .ui.spec_edits import _terms_of, edit_terms
 
         for name in names:
             hit = False
@@ -593,7 +593,7 @@ class _SpecChanges:
                 raise SpecError(f"drop: no term of the utilities reads {name}")
 
     def nest(self, model: str, nests: Mapping[str, Any]) -> None:
-        from .ui.step_edits import set_value
+        from .core.editing.step_edits import set_value
 
         spec = self._spec(model)
         was = self.texts[spec]

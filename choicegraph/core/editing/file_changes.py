@@ -30,10 +30,10 @@ from typing import Any, NamedTuple
 
 import yaml
 
-from .._yaml import compose, load_yaml
-from ..core.settings.coefficient_rows import csv_lines
-from ..spec_expressions import one_line
-from ..yaml_lines import key_lines
+from ..._yaml import compose, load_yaml
+from ...spec_expressions import one_line
+from ...yaml_lines import key_lines
+from ..settings.coefficient_rows import csv_lines
 from .files import carried, header_at, plain
 from .spec_edits import EditError, _written
 from .spec_reader import NOTE, TERM_KEYS, _term_spans, off_items

@@ -43,10 +43,10 @@ from typing import Any, cast
 
 import yaml
 
-from .. import spec_expressions
-from .._yaml import EXPONENT, STEP_KEYS, compose, load_yaml, scan
-from ..core.packages import step_changes
-from ..yaml_lines import key_lines
+from ... import spec_expressions
+from ..._yaml import EXPONENT, STEP_KEYS, compose, load_yaml, scan
+from ...yaml_lines import key_lines
+from ..packages import step_changes
 from .spec_edits import EditError
 from .spec_reader import _term_spans
 

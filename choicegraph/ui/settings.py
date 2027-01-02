@@ -30,15 +30,9 @@ import yaml
 
 from .. import schema
 from .._yaml import compose, load_yaml
-from ..core.packages.declarations import DEFAULT_CHUNK_MB
-from ..core.reporting.progress import HEARTBEAT
-from ..core.settings import ai_chat
-from ..errors import ChoicegraphError, SpecError
-from ..yaml_lines import key_lines, locate
-from .files import SKIP, as_was, header_at, plain, read, write as write_file
-from .plain_names import plain_name
-from .spec_edits import Change, EditError, NotRead, _reads as is_yaml, change, still_shown
-from .step_edits import (
+from ..core.editing.files import SKIP, as_was, header_at, plain, read, write as write_file
+from ..core.editing.spec_edits import Change, EditError, NotRead, _reads as is_yaml, change, still_shown
+from ..core.editing.step_edits import (
     _added,
     _children,
     _comments,
@@ -50,6 +44,12 @@ from .step_edits import (
     ready_for_a_key,
     with_comments,
 )
+from ..core.packages.declarations import DEFAULT_CHUNK_MB
+from ..core.reporting.progress import HEARTBEAT
+from ..core.settings import ai_chat
+from ..errors import ChoicegraphError, SpecError
+from ..yaml_lines import key_lines, locate
+from .plain_names import plain_name
 
 if TYPE_CHECKING:
     from .project_view import Workspace
@@ -65,7 +65,7 @@ STANDARD: dict[str, dict] = {
         "sample": "all",
         "skip_failed_households": "none",
         "save": {"reasons": "none", "state": True, "margin": False, "checkpoints": "auto", "passes": "none"},
-        ai_chat.KEY: {ai_chat.SIMULATED: False},
+        ai_chat.KEY: {ai_chat.SIMULATED: False, ai_chat.SURVEYS: []},
     },
     "local": {"chunk_mb": int(DEFAULT_CHUNK_MB), "heartbeat": int(HEARTBEAT)},
 }

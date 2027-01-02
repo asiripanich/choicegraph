@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .._yaml import read_yaml
 from ..core.reporting.colour import mark, show
-from ..core.settings.ai_chat import SHARED
+from ..core.settings import ai_chat
 from ..errors import ChoicegraphError, SpecError
 from . import who_asked
 from .answers import Chat
@@ -64,7 +64,7 @@ def typed(argv: Sequence[str]) -> str:
     return subprocess.list2cmdline(argv) if sys.platform == "win32" else shlex.join(argv)
 
 
-def serve(project: str | Path, flow: str | None = None, name: str = "", share: Sequence[str] = ()) -> int:
+def serve(project: str | Path, flow: str | None = None, name: str = "") -> int:
     """Answer an AI assistant until it closes the input; a person who starts the command in a terminal reads how to connect one."""
     try:
         from .server import build
@@ -75,13 +75,12 @@ def serve(project: str | Path, flow: str | None = None, name: str = "", share: S
     if name and not _NAME.fullmatch(name):
         raise SpecError(f"--name {name}: up to 24 letters, digits, - and _, such as brisbane")
     root = Path(project).resolve()
-    chat = Chat(root, flow, shares=share)
-    have = {s["name"]: s["path"] for s in chat.explore.surveys()} if share or sys.stdin.isatty() else {}
-    if unknown := [s for s in share if s not in have]:
-        raise SpecError(f"--share-survey {unknown[0]}: no such survey. There is: {', '.join(have) or 'none'}")
+    chat = Chat(root, flow)
     if sys.stdin.isatty():
+        have = {s["name"]: s["path"] for s in chat.explore.surveys()}
         shared = {s: why for s, path in have.items() if (why := chat.shares.why((root / path).resolve()))}
-        show(setup(root, flow, name, share, shared, *household_shared(root)))
+        unknown = [s for s in ai_chat.of(root).surveys if s not in have]
+        show(setup(root, flow, name, shared, *household_shared(root), unknown))
     else:
         try:
             build(chat, name, who_asked.Notes(root, who_asked.COMMAND).heard).run()
@@ -94,14 +93,14 @@ def setup(
     root: Path,
     flow: str | None = None,
     name: str = "",
-    share: Sequence[str] = (),
     shared: Mapping[str, str] | None = None,
     simulated: bool = False,
     why_not: str = "",
+    unknown: Sequence[str] = (),
 ) -> str:
     """How to connect an AI assistant: what a person sees who starts the command in a terminal. simulated, why_not: as
-    household_in_words.shared has them."""
-    argv = [*command(root, flow, name), *(word for survey in share for word in ("--share-survey", survey))]
+    household_in_words.shared has them. unknown: names of ai_chat: share_surveys: that no survey has."""
+    argv = command(root, flow, name)
     entry = {"command": argv[0], "args": argv[1:]}
     records = []
     for survey, why in (shared or {}).items():
@@ -115,10 +114,15 @@ def setup(
             "",
             mark("strong", "The AI may read the simulated household that you have open in Explain")
             + ": its people, trips, places and choices, when you ask about the page.",
-            f"project.yaml says so ({SHARED}). If they are people who answered a survey, take that line out.",
+            f"project.yaml says so ({ai_chat.SHARED}). If they are people who answered a survey, take that line out.",
         ]
     elif why_not:
         records += ["", why_not]
+    if unknown:
+        records += [
+            "",
+            f"project.yaml shares records of {', '.join(unknown)}, and no survey has that name, so nothing is shared.",
+        ]
     if shared or simulated:
         records.append(
             "They go to the company behind your AI assistant. A survey's agreement may forbid that: read it before you connect."

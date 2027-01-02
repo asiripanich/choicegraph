@@ -3,8 +3,8 @@ away, all written into run: of project.yaml, listed with the project's changes a
 
 import pytest
 
+from choicegraph.core.editing.spec_edits import EditError
 from choicegraph.ui.project_view import Workspace
-from choicegraph.ui.spec_edits import EditError
 from citydata import copy_city, copy_loop
 
 PLAIN = "run: [travel, landuse, housing]   # travel first: landuse and housing read its accessibility\n"

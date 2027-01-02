@@ -18,6 +18,8 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from ..core.editing.files import as_was, plain, read, write
+from ..core.editing.spec_edits import EditError
 from ..core.settings import coefficient_rows, extends, groups, scenarios
 from ..core.settings.coefficient_rows import FILE, edited
 from ..core.settings.project_settings import ProjectDecl
@@ -26,11 +28,9 @@ from ..core.world.inputs import change_to, changed
 from ..core.world.skim_catalog import Scaling, by_name, may_meet
 from ..machine.files import insist
 from . import scenario_sheet as sheet
-from .files import as_was, plain, read, write
 from .scenario_merge import HEAD, _named, _names, _number
 from .scenario_sheet import COEFFICIENTS, CONSTANTS, DESCRIPTION, FOLDER, INPUTS, OPTIONS, SKIMS, STEPS, TIMES, Column
 from .settings import GONE, held, note_at, value_at, with_key, with_note, without_key
-from .spec_edits import EditError
 from .swap_coefficients import Coefficients
 
 PROJECT = extends.OWN

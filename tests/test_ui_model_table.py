@@ -11,14 +11,14 @@ from pathlib import Path
 import pytest
 
 from choicegraph._yaml import load_yaml
+from choicegraph.core.editing.spec_edits import edit_lines
+from choicegraph.core.editing.spec_reader import ModelView, Row
 from choicegraph.extensions import activitysim
 from choicegraph.ui.coefficient_effect import effect_of
 from choicegraph.ui.model_table import _Cells
 from choicegraph.ui.plain_names import Words, plain_name, words_for
 from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.schedule_hours import by_hour_of, hours_of, lane, reads_of, shape_of
-from choicegraph.ui.spec_edits import edit_lines
-from choicegraph.ui.spec_reader import ModelView, Row
 from citydata import add_step, copy_city
 
 STEP = "travel.tour_mode"

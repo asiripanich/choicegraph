@@ -24,6 +24,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
+from ..core.editing.spec_edits import EditError
+from ..core.editing.step_edits import set_value
 from ..core.reporting.colour import mark
 from ..core.reporting.text_format import few, note, rows_of
 from ..core.saved import runs
@@ -34,8 +36,6 @@ from ..machine import interrupt
 from . import scenario_sheet as sheet
 from .numbers_read import Read, every, settle
 from .scenario_sheet import DESCRIPTION, OPTIONS, Column
-from .spec_edits import EditError
-from .step_edits import set_value
 from .swap_with_project import Files, columns_of, files_of, outside, swap
 
 if TYPE_CHECKING:

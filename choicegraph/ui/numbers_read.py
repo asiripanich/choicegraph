@@ -23,6 +23,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..core.choices.coefficient_changes import nearest, numbers_of
+from ..core.editing.spec_edits import EditError
 from ..core.settings import coefficient_rows, scenarios
 from ..core.settings.coefficient_rows import FILE, edited
 from ..core.settings.project_settings import ProjectDecl
@@ -32,7 +33,6 @@ from . import scenario_sheet as sheet
 from .scenario_merge import HEAD, Place, _named, _names
 from .scenario_sheet import COEFFICIENTS, CONSTANTS, FOLDER, INPUTS, OPTIONS, SKIMS
 from .settings import held, value_at, without_key
-from .spec_edits import EditError
 from .swap_with_project import PROJECT, Files, columns_of, met, times_of
 
 Keys = tuple[str, ...]

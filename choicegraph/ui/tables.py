@@ -20,16 +20,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
+from ..core.editing.files import as_was, plain, read
+from ..core.editing.spec_edits import EditError
+from ..core.editing.step_edits import flow
 from ..core.packages import entity_files
 from ..core.packages.columns import ColumnDecl, parse_attrs
 from ..core.packages.step_dependencies import node_place
 from ..core.tables.table_formulas import one_line
 from ..errors import ChoicegraphError
 from . import list_entries
-from .files import as_was, plain, read
 from .settings import GONE, change_of, held, row_of, schema_at, text_of, typed, value_at, with_key, without_key, write
-from .spec_edits import EditError
-from .step_edits import flow
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import PackageDecl

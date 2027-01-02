@@ -1,6 +1,6 @@
 """Which surveys the chat may see record by record, and why.
 
-None, unless the person who connects the assistant says so (`choicegraph mcp PROJECT --share-survey NAME`), or every table of the
+None, unless the person says so in project.yaml (`ai_chat: {share_surveys: [NAME]}`, core.settings.ai_chat), or every table of the
 survey is one that its publisher lets anyone pass on. That second permission belongs to the files, not to the project, so that a
 copy of an example with other tables in their place shares nothing: a table is known by the sha256 of its file. The tables of the
 Brisbane example that `choicegraph fetch` brings are listed here; one built from its sources has `open-data.yaml` beside its tables
@@ -12,13 +12,14 @@ from __future__ import annotations
 import ast
 import hashlib
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .._yaml import load_yaml, model_file
 from ..core.packages.declarations import Declarations
+from ..core.settings import ai_chat
 from ..core.settings.project_settings import ProjectDecl
 from ..core.steps.steps import ModelStep
 from ..core.tables import table_formulas as cexpr
@@ -59,15 +60,15 @@ BRISBANE = Open(
 
 
 class Shares:
-    """What the person of one chat shares. named: the surveys of --share-survey."""
+    """What the person of a project shares with an AI chat. Asked each time, so that a change of project.yaml counts at once."""
 
-    def __init__(self, root: Path, named: Sequence[str] = ()) -> None:
-        self.root, self.named = root, tuple(named)
+    def __init__(self, root: Path) -> None:
+        self.root = root
 
     def why(self, survey: Path) -> str:
         """Why the chat may see the records of the survey in this folder, in words for the person; "" where it may not."""
-        if survey.name in self.named:
-            return f"The person shares them: the assistant is connected with --share-survey {survey.name}."
+        if survey.name in ai_chat.of(self.root).surveys:
+            return f"The person shares them: project.yaml says {ai_chat.shares_survey(survey.name)}."
         found = self.open(survey)
         return "" if found is None else f"They are open data: {found.credit}. {found.asks}"
 

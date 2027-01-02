@@ -11,11 +11,11 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.editing.spec_edits import LINE_OPS, ROW_OPS, TERM_OPS, Change, EditError
 from ..core.estimation import estimation_file, specifications
 from ..errors import SpecError
 from . import formula_edits
 from .project_view import Workspace
-from .spec_edits import LINE_OPS, ROW_OPS, TERM_OPS, Change, EditError
 
 if TYPE_CHECKING:
     from ..core.settings.project_settings import ProjectDecl

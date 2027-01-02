@@ -25,16 +25,16 @@ from typing import TYPE_CHECKING, Any
 import polars as pl
 
 from .._yaml import load_yaml
+from ..core.editing.files import plain, read
+from ..core.editing.spec_edits import Change, EditError
+from ..core.editing.step_edits import set_value
 from ..core.settings import validation
 from ..core.tables import road_counts
 from ..errors import ChoicegraphError, SpecError
 from . import target_rows
 from .calibration_edit import _keys, _unused, _with_target
 from .calibration_setup import from_page
-from .files import plain, read
 from .settings_folders import Texts, way
-from .spec_edits import Change, EditError
-from .step_edits import set_value
 
 if TYPE_CHECKING:
     from ..core.compare_results.results_screen import Board

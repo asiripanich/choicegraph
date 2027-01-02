@@ -40,6 +40,8 @@ from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
+from ..core.editing.files import as_was, plain, read
+from ..core.editing.spec_edits import Change, EditError
 from ..core.find import MARK as FOUND
 from ..core.packages.declarations import HOUSEHOLDS, PERSONS
 from ..core.packages.step_changes import PRICES, combine, label_of
@@ -51,9 +53,7 @@ from ..core.world.skim_catalog import inputs_folder, stands_for
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines
 from . import scenario_files, scenario_numbers, scenario_runs, settings, study_cells
-from .files import as_was, plain, read
 from .settings import GONE, change_of, held, note_at, text_of, typed, value_at, with_key, without_key
-from .spec_edits import Change, EditError
 from .step_settings import price_ways
 
 if TYPE_CHECKING:
@@ -872,7 +872,7 @@ def set_cell(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
             return _done(ws, _priced(ws, column, row, text, args))
         now = column.cells().get(row)
         if "was" in args and (now.text if now else "") != str(args["was"] or ""):
-            from .spec_edits import still_shown
+            from ..core.editing.spec_edits import still_shown
 
             still_shown(row.rpartition("/")[2], now.text if now else "", str(args["was"] or ""), text)
         if not text and now is None:
@@ -907,7 +907,7 @@ def _priced(ws: "Workspace", column: Column, row: str, method: str, args: dict) 
     now, columns = column.cells().get(row), _columns(ws)
     has = prices_said(_prices(project, column, columns)[row])[0] if now else ""
     if "was" in args and has != str(args["was"] or ""):
-        from .spec_edits import still_shown
+        from ..core.editing.spec_edits import still_shown
 
         still_shown(model, has, str(args["was"] or ""), method)
     if method == has:
@@ -946,7 +946,7 @@ def _ranged(ws: "Workspace", study: str, row: str, text: str, args: dict) -> lis
     now = {} if args.get("new") else study_cells.cells(ws, file)
     has = now[row]["text"] if row in now else ""
     if "was" in args and has != str(args["was"] or ""):
-        from .spec_edits import still_shown
+        from ..core.editing.spec_edits import still_shown
 
         still_shown(row.rpartition("/")[2], has, str(args["was"] or ""), text)
     return study_cells.set_cell(ws, file, row, text) if text or has else []

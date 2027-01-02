@@ -23,12 +23,12 @@ from typing import TYPE_CHECKING
 import yaml
 
 from .._yaml import load_yaml
+from ..core.editing import files
+from ..core.editing.spec_edits import EditError
 from ..core.packages.declarations import HOUSEHOLDS, PERSONS
 from ..errors import DataError, SpecError
 from ..machine.files import insist
-from . import files
 from .plain_names import Words, plain_name
-from .spec_edits import EditError
 
 if TYPE_CHECKING:
     from ..core.compare_results.results_screen import Board
@@ -348,8 +348,8 @@ class Dashboard:
         """The lines that a segment adds to segments.yaml (and takes out, when it takes the place of one of its name); without `dry`,
         written there too. seen: what an answer said of the file, so that lines go only into the file they were shown for.
         was: the name it had, when it gets another; with no name now, it is taken out."""
+        from ..core.editing.step_edits import set_value
         from ..core.settings import segments
-        from .step_edits import set_value
 
         gone = bool(was) and not name
         segment = None if gone else segments.parse(name, {**filters, segments.DESCRIPTION: description})

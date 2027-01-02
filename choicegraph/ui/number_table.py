@@ -19,17 +19,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.editing.files import plain, read
+from ..core.editing.step_edits import set_value
 from ..core.packages.run_order import label_in
 from ..errors import SpecError
 from . import parameter_notes
 from .calibration_setup import _models, tables_of
-from .files import plain, read
 from .list_entries import with_entry, without_entry
 from .model_table import _codes_of, _with_codes, refs_of
 from .parameter_notes import items
 from .plain_names import Words, plain_name
 from .settings_folders import Texts, main_file, raw
-from .step_edits import set_value
 
 if TYPE_CHECKING:
     from ..core.project import Project

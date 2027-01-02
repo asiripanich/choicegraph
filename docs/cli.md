@@ -1119,6 +1119,5 @@ To connect an assistant from the app in its place, by a button or an address, st
 |---|---|
 | `--name NAME` | what you call the project in the chat, such as `brisbane`, when you connect [several](ai-chat.md#several-projects): up to 24 letters, digits, `-` and `_` |
 | `--flow NAME` | another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
-| `--share-survey NAME` | lets the AI see [records of this survey](ai-chat-fit.md#records-of-a-survey), which go to the company behind it. Once for each survey |
 
 [Ask from an AI chat](ai-chat.md) shows what to ask, and what the AI gets to see.

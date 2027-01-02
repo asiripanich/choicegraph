@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from ..core import find
 from ..core.compare_results.rows import keys_for
+from ..core.editing.spec_edits import EditError
 from ..core.saved import extra_run_files, runs
 from ..core.settings.fitted_values import written_by
 from ..data import key_text
@@ -24,7 +25,6 @@ from ..errors import ChoicegraphError, SpecError
 from . import scenario_sheet
 from .plain_names import plain_name
 from .settings import change_of
-from .spec_edits import EditError
 
 if TYPE_CHECKING:
     from ..core.compare_results.results_screen import Board

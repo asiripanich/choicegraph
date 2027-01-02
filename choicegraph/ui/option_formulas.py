@@ -12,13 +12,13 @@ import ast
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from ..core.editing.spec_parts import ATTRIBUTES, sets_of
+from ..core.editing.spec_reader import ModelView, tokens
 from .coefficient_effect import is_coefficient
 from .model_table import Ref, ref_at, refs_of
-from .spec_parts import ATTRIBUTES, sets_of
-from .spec_reader import ModelView, tokens
 
 if TYPE_CHECKING:
-    from .spec_parts import Names
+    from ..core.editing.spec_parts import Names
 
 _DEPTH = 5  # attributes that name attributes
 

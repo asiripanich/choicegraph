@@ -4,9 +4,9 @@ import difflib
 
 import pytest
 
+from choicegraph.core.editing.spec_edits import EditError, with_column, without_column
 from choicegraph.ui.formula_edits import set_list
 from choicegraph.ui.project_view import Workspace
-from choicegraph.ui.spec_edits import EditError, with_column, without_column
 from citydata import copy_city
 
 MODE = "travel.tour_mode"

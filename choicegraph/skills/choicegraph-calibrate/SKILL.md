@@ -140,5 +140,5 @@ with limits that the user sets: never pick them yourself). It runs no model; the
 
 Say what was fitted to what, which targets are met and which not, every warning, what you found published with its link, and that the result waits in a
 scenario until they accept it. Give shares and totals, never a row of the survey. An AI chat (`choicegraph mcp`) goes through the same five steps, and
-sees no row of a survey unless the user shares it (`--share-survey`; the open survey of the Brisbane example is shared as it comes): suggest it,
+sees no row of a survey unless the user shares it (`ai_chat: {share_surveys: [survey]}` in `project.yaml`, theirs to decide; the open survey of the Brisbane example is shared as it comes): suggest it,
 without that, when an AI may not read the survey.

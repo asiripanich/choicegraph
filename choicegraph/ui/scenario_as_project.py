@@ -34,6 +34,8 @@ from pathlib import Path
 
 from .. import __version__
 from ..core import new
+from ..core.editing.files import plain, read, settings_files
+from ..core.editing.spec_edits import EditError
 from ..core.packages import extensions
 from ..core.reporting.colour import mark
 from ..core.reporting.text_format import few, note, rows_of
@@ -47,13 +49,11 @@ from ..machine.files import delete, discard
 from ..skimstore import MANIFEST, is_store
 from ..spec_files import named_file, names_in_spec, with_named_specs
 from . import scenario_sheet as sheet
-from .files import plain, read, settings_files
 from .numbers_read import every
 from .open_folder import shown
 from .promote import Turn, matched, turned
 from .scenario_sheet import FOLDER, OPTIONS
 from .settings import GONE, held, value_at, with_key, with_note, without_key
-from .spec_edits import EditError
 from .swap_with_project import PROJECT, Files, columns_of, outside
 
 INPUTS = "inputs"  # the folder of a project's input files, where local.yaml names no other

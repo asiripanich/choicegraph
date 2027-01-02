@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .._yaml import load_yaml
+from ..core.editing.spec_edits import Change, EditError
+from ..core.editing.step_edits import _children, _lines, flow, set_value
 from ..core.steps.package_files import read_summaries, summary_files
 from ..core.tables import summaries
 from ..core.world.links import partitioned_entities
@@ -29,8 +31,6 @@ from . import calibration_edit
 from .calibration_setup import MOST, _run, _said_rows, for_page, from_page, own, what_it_is
 from .plain_names import plain_name
 from .settings_folders import Texts
-from .spec_edits import Change, EditError
-from .step_edits import _children, _lines, flow, set_value
 
 if TYPE_CHECKING:
     from ..core.compare_results.results_screen import Board

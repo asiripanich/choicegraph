@@ -21,6 +21,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..core.check import missing_files
+from ..core.editing.files import plain, read
+from ..core.editing.spec_edits import EditError, still_shown
+from ..core.editing.step_edits import flow
 from ..core.packages.step_dependencies import ALL
 from ..core.reporting.text_format import and_
 from ..core.settings import zone_files
@@ -37,13 +40,10 @@ from ..core.world.spec_tables import model_files
 from ..errors import DataError, SpecError
 from ..skimstore import MANIFEST, is_store
 from . import fetch_files, match_columns
-from .files import plain, read
 from .match_columns import as_entry
 from .plain_names import plain_name
 from .settings import GONE, change_of, held, text_of, value_at, with_key, without_key, write
-from .spec_edits import EditError, still_shown
 from .step_description import meaning
-from .step_edits import flow
 
 if TYPE_CHECKING:
     from ..core.packages.step_dependencies import Need

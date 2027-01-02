@@ -32,7 +32,7 @@ IN_THE_APP = [
     ("project", r"sample", "#project/size"),
     ("project", r"options", "#project/constants"),
     ("project", r"save.*", "#project/keep"),
-    ("project", r"ai_chat(\.share_simulated)?", "#project/ai"),
+    ("project", r"ai_chat(\.share_simulated|\.share_surveys)?", "#project/ai"),
     ("local", r"sample|memory|cores|max_workers|chunk_mb|heartbeat", "#project/size"),
     ("local", r"options", "#project/constants"),
     ("local", r"inputs_dir", "#project/data"),
@@ -187,6 +187,9 @@ def on_pages(tmp_path_factory) -> dict[str, list[tuple[str, tuple[str, ...]]]]:
     (root / "constants.yaml").write_text("fuel: 18.29\n", encoding="utf-8")
     with (root / "project.yaml").open("a", encoding="utf-8") as project:
         project.write(DATA)
+    survey = root.parent / "survey"
+    survey.mkdir()
+    (survey / "project.yaml").write_text("extends: ../city\n", encoding="utf-8")
     ws = Workspace(root)
 
     def rows(page: str) -> Iterator[tuple[str, tuple[str, ...]]]:

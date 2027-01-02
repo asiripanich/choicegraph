@@ -22,16 +22,16 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import polars as pl
 
 from .._yaml import load_yaml
+from ..core.editing.files import as_was, plain, read
+from ..core.editing.spec_edits import Change, EditError, _line, _rows, _with_column, edit_rows
+from ..core.editing.spec_reader import rows_in
+from ..core.editing.step_edits import _check, _children, _rewritten, flow
 from ..core.packages.run_order import label_in
 from ..core.settings import coefficient_rows
 from ..core.settings.coefficient_rows import FILE, KEY, Named
 from ..core.settings.fitted_values import unused
 from ..engine import KEY_SEP, as_coef_table
 from ..errors import SpecError
-from .files import as_was, plain, read
-from .spec_edits import Change, EditError, _line, _rows, _with_column, edit_rows
-from .spec_reader import rows_in
-from .step_edits import _check, _children, _rewritten, flow
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import PackageDecl

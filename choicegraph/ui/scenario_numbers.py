@@ -15,11 +15,11 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from typing import TYPE_CHECKING
 
+from ..core.editing.spec_edits import Change, EditError, still_shown
 from ..core.settings import coefficient_rows
 from ..core.settings.coefficient_rows import FILE, KEY as COEFFICIENTS, MANY, OFF
 from ..errors import ChoicegraphError
 from .settings import held, text_of, typed, value_at, with_key
-from .spec_edits import Change, EditError, still_shown
 
 if TYPE_CHECKING:
     from .plain_names import Words

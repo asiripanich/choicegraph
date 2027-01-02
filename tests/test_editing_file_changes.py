@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from choicegraph._yaml import load_yaml
-from choicegraph.ui.file_changes import (
+from choicegraph.core.editing.file_changes import (
     changes_between,
     in_their_places,
     moved,
@@ -19,9 +19,9 @@ from choicegraph.ui.file_changes import (
     where_it_stood,
     without,
 )
+from choicegraph.core.editing.spec_edits import EditError, edit_lines, edit_terms
+from choicegraph.core.editing.step_edits import add_to_stage, apart, reorder, reorder_stage, set_step_with, together
 from choicegraph.ui.project_view import Workspace
-from choicegraph.ui.spec_edits import EditError, edit_lines, edit_terms
-from choicegraph.ui.step_edits import add_to_stage, apart, reorder, reorder_stage, set_step_with, together
 from citydata import copy_city
 
 MODE, ACCESS = "travel.tour_mode", "travel.accessibility"

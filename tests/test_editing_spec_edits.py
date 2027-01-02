@@ -10,13 +10,13 @@ import pytest
 import yaml
 
 import choicegraph
+from choicegraph.core.editing.file_changes import changes_between, without
+from choicegraph.core.editing.spec_edits import EditError, edit_cells, edit_lines, edit_rows, edit_terms
+from choicegraph.core.editing.spec_reader import read_model, read_rows
+from choicegraph.core.editing.step_edits import entry_value
 from choicegraph.engine import load_coefficients
-from choicegraph.ui.file_changes import changes_between, without
 from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.spec_edits import EditError, edit_cells, edit_lines, edit_rows, edit_terms
-from choicegraph.ui.spec_reader import read_model, read_rows
-from choicegraph.ui.step_edits import entry_value
 from citydata import copy_city, copy_with_destination
 
 SPEC = """\

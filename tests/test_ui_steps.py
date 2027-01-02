@@ -5,11 +5,8 @@ import pytest
 
 from choicegraph._yaml import load_yaml
 from choicegraph.cli import main
-from choicegraph.ui import add_step
-from choicegraph.ui.project_view import Workspace
-from choicegraph.ui.removed_steps import NOTE
-from choicegraph.ui.spec_edits import EditError
-from choicegraph.ui.step_edits import (
+from choicegraph.core.editing.spec_edits import EditError
+from choicegraph.core.editing.step_edits import (
     TAKE_OUT,
     add_from,
     add_to_stage,
@@ -23,6 +20,9 @@ from choicegraph.ui.step_edits import (
     set_value,
     stage_range,
 )
+from choicegraph.ui import add_step
+from choicegraph.ui.project_view import Workspace
+from choicegraph.ui.removed_steps import NOTE
 from citydata import copy_city
 
 PACKAGE = """\

@@ -64,21 +64,25 @@ When something is left out, the chat is told why, so that it can tell you. Every
 :file: _generated/showcase/video-chat-survey-records.html
 ```
 
-Before an estimation, the AI can look for miscoded values or days that can't be. For that it needs records, not only shares. Name the
-survey (its folder, which the chat lists) where you connect the assistant:
+Before an estimation, the AI can look for miscoded values or days that can't be. For that it needs records, not only shares. Pick the
+survey on [Project › Connect to AI](ui-project.md#connect-to-ai), which writes its name (that of its folder) in the project:
 
-```console
-$ choicegraph mcp PROJECT --share-survey survey
+```yaml
+# project.yaml
+ai_chat:
+  share_surveys: [survey]    # none when left out
 ```
 
-| | Off, as it comes | With `--share-survey` |
+It counts at once, in every AI program that you connect.
+
+| | Off, as it comes | With `share_surveys` |
 | --- | --- | --- |
 | Records of that survey | never | at most 50 for a question, picked at random |
 | Its shares and averages | of 20 people or more | of any group; the model's side still of 20 or more |
-| Simulated households | totals only | totals only |
+| Simulated households | nothing changes | nothing changes: they have [a switch of their own](ai-chat-guide.md#the-household-on-your-screen) |
 
 - A record has only columns that your models read, **never an id or a zone**.
-- The AI can't turn it on, and each answer says how many records went.
+- The chat can't turn it on: its tools don't write `project.yaml`, and a scenario can't hold it. Each answer says how many records went.
 - **Records go to the company behind your AI assistant.** Read your survey's agreement first, as it may forbid that.
 - The Brisbane example has it on: its survey is open data of the Queensland Government (CC BY 4.0). Put a table of your own in place of
   one of its tables, and it is off.
