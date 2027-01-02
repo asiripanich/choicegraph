@@ -265,9 +265,9 @@ function Curve({ it, end }) {
   const box = useRef(null);
   const [width, setWidth] = useState(0), deep = box.current ? tall(box.current, HIGH) : HIGH;
   useLayoutEffect(() => {
-    const see = () => setWidth(box.current.clientWidth);
+    const see = () => { if (box.current) setWidth(box.current.clientWidth); };
     see();
-    const eye = new ResizeObserver(see);
+    const eye = new ResizeObserver(() => requestAnimationFrame(see));  // the next picture: the chart changes the height of its own box
     eye.observe(box.current);
     return () => eye.disconnect();
   }, []);
