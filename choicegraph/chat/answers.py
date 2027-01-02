@@ -432,7 +432,7 @@ class Chat:
                 else "the app did not say that it shows the note. Say it here in the chat"
             )
         has = f", with the chart {figure['title']!r}" if chart and figure else ""
-        return f"The app shows the note{has}. Give your answer here in the chat, without the note's words again."
+        return f"The app shows the note{has}. Answer in a sentence or two, without what the note has."
 
     def current_page(self, choice: int = 0) -> str:
         """The page of the app that the person looks at. choice: of the household that is open and shared, one by its number."""

@@ -30,8 +30,8 @@ to another one, and points at the button that you need. You press it: the AI can
 
 ## More from the AI inside the app
 
-Your question is answered in the chat. What else is worth seeing on the page that you have open, such as a table or the parts behind a number, can stand
-in a corner of the app, beside the choicegraph logo with eyes.
+Keep your eyes on the app while you talk with your AI. Its answer is a sentence or two, and what you need to see for it, such as a table or the parts
+behind a number, stands in a corner of the page that you have open, beside the choicegraph logo with eyes.
 
 ```{raw} html
 :file: _generated/showcase/video-ai-note.html
