@@ -54,7 +54,7 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
   media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/ai-chat-phone-dark.svg" width="100%"><source
   media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/ai-chat-phone-light.svg" width="100%"><source
   media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/ai-chat-dark.svg" width="38%"><img
-  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/ai-chat-light.svg" alt="Ask an AI chat: it runs the model and answers. What if transit cost half as much? Vehicle miles fall by 5.9%. How sure is that? Between 2.1% and 9.6%." width="38%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/performance.html"><picture><source
+  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/ai-chat-light.svg" alt="Talk to your model: meet Gumbel, your AI in the app. Ask by voice or in writing, and it zooms the map, charts why somebody chose as they did, runs the model (half the fares: 5.9% fewer vehicle miles) and points at what to change." width="38%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/performance.html"><picture><source
   media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/fast-phone-dark.svg" width="100%"><source
   media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/fast-phone-light.svg" width="100%"><source
   media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/fast-dark.svg" width="62%"><img
@@ -182,6 +182,8 @@ Starters for ActivitySim's MTC and SANDAG examples ship with the package
 **Why I built this.** I work on strategic transport models and have used ActivitySim for several years. choicegraph is my personal experiment in what a platform like it could be: light enough to run often, with a model you can open and follow as one connected workflow.
 
 With AI, one person can now build what once needed a funded team, and fast models are within everyone's reach. The harder question is what the platform should be.
+
+I'm also deeply interested in how to design a UI for AI and humans to work together. You can connect Claude, or any AI assistant that supports MCP, to choicegraph and work in it together. Ask it to show you where to change something, explain a result, zoom to an area on a map, and so on.
 
 Matching ActivitySim's results is one of its goals, but it is not meant for production models. My plan runs to version 1.0, which I hope will be complete. I have no plan yet to maintain it after that. 🤷‍♂️
 
