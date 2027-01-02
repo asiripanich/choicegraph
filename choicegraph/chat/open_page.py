@@ -81,7 +81,8 @@ def told(households: "Households", page: dict, home: str = "") -> str:
             "One household is open there, or a list of them. Which one, and what it did, is not shown, to protect privacy. Tell the "
             "person: where the households are simulated and may be told of, they can connect this chat with --share-simulated."
         )
-    if helps := [t for t in topics() if at in t["at"]] or [t for t in topics() if at.partition("/")[0] in t["at"]]:
+    of_app = [t for t in topics() if not t["docs"].startswith("ai-chat")]
+    if helps := [t for t in of_app if at in t["at"]] or [t for t in of_app if at.partition("/")[0] in t["at"]]:
         out += ["", "What the app's Help says of this page, which is what the person can do there:"]
         out += [f"- {t['name']}: {' '.join(t['says'])}" for t in helps]
     if ask := ASK.get(at) or (picks.model and f"coefficients, with the model {picks.model}"):
