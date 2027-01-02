@@ -26,8 +26,19 @@ to another one, and points at the button that you need. You press it: the AI can
 - **It looks only when you ask.** The app tells choicegraph on your computer which page it shows. The AI gets that with its next question, and not before.
 - **It moves the page that you have open.** Press Back in the browser to return. Where you have typed something that is not saved, the page stays, and the chat says so.
 - **A ring goes away** when you click anywhere or press Esc. The note in it is the AI's own words.
-- **The gist of an answer can stand in the app**, in a corner, beside the choicegraph logo with eyes. It is marked as written by the AI. It folds into the logo when you scroll the page, and a press on the logo brings it back. Only the latest note is kept, until you load the page again.
 - **No page open, or the app is behind another window?** Then the chat opens the page in a new tab, in front.
+
+## Its answer inside the app
+
+The gist of an answer can stand in a corner of the app, beside the choicegraph logo with eyes, so that you needn't go back to the chat for it.
+
+```{raw} html
+:file: _generated/showcase/video-ai-note.html
+```
+
+- **The AI wrote it**, and the note says so. The numbers on the page are choicegraph's own.
+- **It makes room.** Scroll the page or press Esc, and it folds into the logo. Press the logo to read it again.
+- **Only the latest note is kept**, until you load the page again. The whole answer stays in your chat.
 
 ## Pages it can open
 
