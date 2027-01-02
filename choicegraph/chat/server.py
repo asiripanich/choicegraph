@@ -65,7 +65,9 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
   never that the project is calibrated because a target is met in a scenario.
 - When an answer leaves something out to protect the people of a survey, and the person asked for it, say so and why.
 - A change of a time or a cost may need its total changed too: a skim of a whole trip (TOTIVT) does not follow its parts.
-- You see totals only. A group, a row or a number of fewer than {FEW}, a group by zone or id, and a few other things are not shown, to
+- You see totals only, but for the records of a survey that the person shares (about_project says which; survey_records). Tell the
+  person how many records you were sent, and never put one, or a number of a small group, into a web search.
+- A group, a row or a number of fewer than {FEW}, a group by zone or id, and a few other things are not shown, to
   protect privacy. When an answer says that something is not shown, tell the person what it is and why, in plain words, before
   anything else, and that the app on their own computer shows it (open_app). Never try another group, table, run or sample to get
   at it, and never work it out from other numbers.
@@ -313,6 +315,36 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         are furthest apart: that is where a target or a new term has something to explain. Use it before you suggest a target, a
         range or a term, and after a try, with its run, to see what is left. It runs nothing."""
         return chat.explore.look(model, by, survey, where, observed, run)
+
+    @said
+    def survey_records(
+        ctx: Context,
+        table: Annotated[
+            str, Field(description="A table of what was observed: households, persons, tours or trips of the survey")
+        ],
+        columns: Annotated[
+            Sequence[str],
+            Field(
+                description="The columns to send, such as tour_mode and person.age; empty: the table's own that may be"
+            ),
+        ] = (),
+        where: Annotated[
+            str, Field(description="Of which rows alone: tour_mode == 'WALK' and person.age > 80. Empty: any")
+        ] = "",
+        survey: Annotated[str, Field(description="A survey that about_project lists; empty: the only one")] = "",
+    ) -> CallToolResult:
+        """Records of a survey, one line for each person or trip asked: at most 50 for a question, picked at random from those that
+        match, with no id, no zone and only columns that a model reads. Only of a survey that the person shares, which about_project
+        says. For another it says how the person can share it. Use it where shares can't say what is wrong, such as a miscoded
+        value, a day that can't be, or a few extreme people."""
+        text, sent, of = chat.explore.records(table, columns, where, survey)
+        note = f"{sent} records of the survey {of} were sent to your AI assistant."
+        chart = {"title": "Survey records sent", "about": of, "parts": [], "note": note}
+        chart["title"] = f"{name}: {chart['title']}" if name else chart["title"]
+        draws = client_supports_apps(ctx)
+        return CallToolResult(
+            content=[TextContent(text=signed(chat.clean(text)))], structured_content=chart if draws else None
+        )
 
     @said
     def what_may_move(
@@ -661,6 +693,13 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         annotations=adds,
         structured_output=False,
     )(what_did_what)
+    apps.tool(
+        resource_uri=CHART,
+        title=titled("Records of a survey"),
+        description=whose(survey_records),
+        annotations=reads,
+        structured_output=False,
+    )(survey_records)
     apps.tool(
         resource_uri=MAP,
         title=titled("The roads and transit lines on a map"),

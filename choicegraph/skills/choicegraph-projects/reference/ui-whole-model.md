@@ -53,7 +53,9 @@ Press the curve beside a heading, such as **Income**.
 - **Pick another thing in the list**, or click a name at the right of the chart to follow another alternative.
 - **Only this model is asked again.** Where people live, their trips and the roads stay as they were. For the whole effect, run a [scenario](https://cg.amarin.dev/stable/ui-scenarios.html).
 
-One choice of one person has the same chart, in its [list of choices](ui-results.md#one-choice): there, the dot is the person as they are.
+One choice of one person has the same chart, in its [list of choices](ui-results.md#one-choice). Only what is theirs changes there, such as their own age
+or their home's income: the others of the home keep theirs. The dot is the person as they are. Where a line stands for several alternatives, such as
+**By car**, the dot is the probability of them all.
 
 ![The probabilities of one household for each number of cars, if only its income changed. A dot marks its income of 34,000 dollars, where 3 cars have 22%](https://cg.amarin.dev/stable/_images/ui-household-curve.png)
 

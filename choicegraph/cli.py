@@ -951,13 +951,21 @@ def add_mcp(commands: argparse._SubParsersAction) -> None:
         default="",
         help="what you call the project in the chat, such as brisbane, when you connect several; the AI sees it",
     )
+    p.add_argument(
+        "--share-survey",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="let the AI see records of this survey, not only its shares (give it once for each survey). They go to the company "
+        "behind the AI assistant, which the survey's agreement may forbid",
+    )
     p.set_defaults(fn=cmd_mcp)
 
 
 def cmd_mcp(args) -> int:
     from .chat.connect import serve  # here: the other commands do without it
 
-    return serve(args.project or ".", flow=args.flow, name=args.name)
+    return serve(args.project or ".", flow=args.flow, name=args.name, share=args.share_survey)
 
 
 def add_check(commands: argparse._SubParsersAction) -> None:
@@ -1237,13 +1245,14 @@ def _check_blocks(args, g) -> int:
         show(f"  - {mark('bad', p)}")
     limit, households = budget.settle(None, decl), budget.count_households(decl, options)
     if limit is not None and households is not None:
-        with budget.learnt(runs.busiest_block(decl.root, list(plan.graph.packages))):
+        kept = budget.kept_skims_gb(decl, options)
+        with budget.keeping(kept), budget.learnt(runs.busiest_block(decl.root, list(plan.graph.packages))):
             print("  " + "\n  ".join(budget.pick(households, limit, plan=plan, tuned=decl.tuned).lines()))
     return 1 if plan.problems else 0
 
 
 def add_estimate(commands: argparse._SubParsersAction) -> None:
-    p = commands.add_parser("estimate", help="experimental: fit a model's coefficients to what a survey's people chose")
+    p = commands.add_parser("estimate", help="fit a model's coefficients to what a survey's people chose")
     p.add_argument("name", help="the estimation: estimations/NAME/estimation.yaml")
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     how = p.add_mutually_exclusive_group()

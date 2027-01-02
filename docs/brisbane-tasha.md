@@ -46,7 +46,8 @@ really [takes the child to school](brisbane-lifts.md). But only here does somebo
   in six stages, hours included, and this one in two, without hours. How people travel is nearly as close: 9%, and 7% in the calibrated model.
 - **Its cars don't go on the roads.** It takes the travel times that people gave in the survey.
 
-All 3.78 million people take 4 and a half minutes and 7.7 GB of memory on 4 cores. With `--workers 4 --blocks 16` it is 4.9 GB, and hardly slower.
+With choicegraph 0.8 on a cloud machine with 4 cores and 16 GB, all 3.78 million people take 4 to 4 and a half minutes and 8 to 9 GB of memory. With `--workers 4 --blocks 16` it is
+4.5 GB, and a little slower.
 
 ## Try it
 

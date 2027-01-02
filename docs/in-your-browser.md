@@ -2,7 +2,7 @@
 
 **Everything runs on your own computer or phone, and nothing is uploaded.** Open one page, change a coefficient and run a real model, without installing anything.
 
-The page only downloads: the app itself, Python and the data of an example. A map also asks openfreemap.org for the streets of the place you look at, unless you pick **None** under **Base map**, and **? Help** gets its pictures and videos from this site and GitHub.
+The page only downloads: the app itself, Python and the data of an example. A map also asks openfreemap.org for the streets of the place you look at, unless you press the layers button of the map and pick **None** under **Base map**, and **? Help** gets its pictures and videos from this site and GitHub.
 
 <p><a class="reference external" href="in-your-browser/index.html"><b>Try it in your browser</b></a>, or go
 <a class="reference external" href="in-your-browser/index.html?example=brisbane"><b>straight to Brisbane</b></a> (it downloads about 40 MB and starts in some
@@ -11,8 +11,8 @@ The page only downloads: the app itself, Python and the data of an example. A ma
 The short address of the app is **[cg.amarin.dev/app](https://cg.amarin.dev/app/)**, and **cg.amarin.dev/app/?example=brisbane** starts with Brisbane.
 It opens the same version of the app as [cg.amarin.dev](https://cg.amarin.dev) does of these pages.
 
-<a href="in-your-browser/index.html"><img src="_static/in-your-browser.png" width="100%"
-  alt="The Results screen inside a browser tab, under a black bar that says that everything runs in this tab: a run with a change beside the run without it"></a>
+<a href="in-your-browser/index.html"><picture><source media="(prefers-reduced-motion: reduce)" srcset="_static/in-your-browser.png"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/917572318e8c30d60b836a733bc5c6c92a43c82d/gif/in-your-browser.gif" width="100%"
+  alt="Three steps in the browser version: change the constant for bikes in tour_mode_choice, start the run, and read the change beside base, where bike gains 6.6 percentage points"></picture></a>
 
 This is the no-install version. It is [the installed app](ui.md) that `choicegraph ui` opens on a computer with choicegraph installed, with an example project. A saved run, `base`, is there to look at first.
 

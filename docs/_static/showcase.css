@@ -167,3 +167,9 @@ body[data-theme="dark"] { --cg-taken: #45c8e6; --cg-other: #e3b341; --cg-more: #
 .cg-flow .cg-q-line.cg-q-taken { stroke: var(--cg-taken); }
 .cg-flow .cg-q-line.cg-q-other { stroke: var(--cg-other); }
 .cg-flow .cg-q-cross { fill: var(--cg-paper); stroke: var(--cg-ink); stroke-width: 2; }
+
+/* The grid of features on the front page: docs/_readme_grid.py draws the tiles, and says how wide each one is. */
+.cg-grid { display: flex; flex-wrap: wrap; margin: 1rem -6px 1.5rem; }
+.cg-grid a { width: var(--wide); line-height: 0; }
+.cg-grid img { width: 100%; height: auto; }
+@media (max-width: 600px) { .cg-grid a { width: var(--phone); } }

@@ -1,10 +1,10 @@
 // A map of zones, and what a screen draws over them: paths, places, people and labels. It knows a zone by its place i in
 // `zones.ids` and nothing of households, so any screen can use it.
 //
-//     <${ZoneMap} zones note stays frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
+//     <${ZoneMap} zones layers stays frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
 //     <${MiniMap} zones shade frame ring width height />
 //
-// `note`: a line of the map's foot, about what is drawn.
+// `layers`: the switches of what else can be drawn, which stand in the menu with the base maps.
 // `lines` is a network that lies on the ground, {draw(c, v, r), at(v, x, y, slack)} (network-map.js): it is drawn over the zones, which then
 // have no lines between them, and `at` answers what is at a pixel as an item does, {says, go}, or null. Another object is another drawing.
 //
@@ -991,8 +991,18 @@ function start(box) {
   let flight = null, free = false;  // free: somebody moved the map by hand
   let planned = null, last = null, written = "", kept = null, hits = null;
   let named = null;  // the names of places that the ground brings, in place of those of the zones
-  let pointer = null, shown = "", dragged = false, unclock = null;
+  let pointer = null, shown = "", dragged = false, tapped = null, unclock = null;
   let asking = 0;  // the timer that asks for the map under the zones once the view rests
+
+  // whether somebody moved the map, and so needs the button that shows it all
+  function freed(is) {
+    free = is;
+    const button = box.querySelector(".zm-all");
+    if (!is && button === document.activeElement) top.focus({ preventScroll: true });  // it goes away
+    if (button.hidden === !is) return;
+    button.hidden = !is;
+    kept = null;
+  }
 
   // ---------------- drawing
   function ask(ground) {
@@ -1124,7 +1134,7 @@ function start(box) {
   // moved by hand: at once, or in a short glide for a key or a button
   function move(to, ms = 0) {
     if (!g) return;
-    free = true;
+    freed(true);
     if (ms) return fly(bounded(g, v, to), ms);
     land(bounded(g, v, to));
     ask(true);
@@ -1133,7 +1143,7 @@ function start(box) {
   const zoom = (by) => g && move(nearer(aim(), by), 180);
   function all() {
     if (!g) return;
-    free = false;
+    freed(false);
     fly(goal(), 400, true);
   }
 
@@ -1165,7 +1175,13 @@ function start(box) {
   }
 
   function click(x, y, touch) {
-    const item = met(x, y, touch ? 7 : 0);
+    const item = met(x, y, touch ? 7 : 0), before = tapped;
+    tapped = touch && !(item && item.go) ? { x, y, at: performance.now() } : null;
+    if (tapped && before && tapped.at - before.at < 350 && Math.hypot(x - before.x, y - before.y) < 30) {  // twice, with one finger: nearer
+      tapped = null;
+      leave();
+      return move(nearer(aim(), 2, x, y), 180);
+    }
     if (item && item.go) return item.go();
     const zone = item || !props.onZone ? -1 : zoneAt(g, v, x, y);
     if (zone >= 0) return props.onZone(zone);
@@ -1275,7 +1291,7 @@ function start(box) {
     if (was.zones !== props.zones) g = null;
     name();
     if (was.zones !== props.zones) {
-      free = free && !!props.stays && was.stays === props.stays;  // the same ground, its zones put together another way
+      freed(free && !!props.stays && was.stays === props.stays);  // the same ground, its zones put together another way
       [last, planned] = [null, null];
       if (v.w && !free) land(goal());
     } else if (was.frameKey !== props.frameKey) all();
@@ -1306,11 +1322,12 @@ function keyOf(i) {
 }
 
 // ---------------------------------------------------------------------- the components
+const ALL = { class: "zm-all", hidden: true };  // start() shows it once the map was moved
 const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d} /></svg>`;
 
 export function ZoneMap(props) {
   const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced, larger } = props.zones;
-  const [chosen, choose] = useGround(), choice = { ...chosen, kind: kindOf(chosen, globe, props.grounds) }, [lost, setLost] = useState(false);  // lost: the last picture of a map did not come
+  const [chosen, choose] = useGround(), choice = { ...chosen, kind: kindOf(chosen, globe, props.grounds) }, [lost, setLost] = useState(false), [told, tell] = useState(false);  // told: all the credits are shown. lost: the last picture of a map did not come
   const app = useDark(), { kind } = choice;
   const own = useMemo(() => wrong(choice.address) ? null : ownMap(choice), [choice.address, choice.credit, choice.pale]);
   const ground = kind === STREETS ? STREET_MAP : kind === OWN ? own : QUIET_MAPS[paintedAs(kind, app)] || null;
@@ -1318,30 +1335,33 @@ export function ZoneMap(props) {
   useEffect(() => setLost(false), [ground]);
   const without = kind === NONE ? "" : !globe ? `No map under the zones: ${unplaced || "they do not say where on the earth they are"}` :
     lost ? `No map under the zones: ${kind === STREETS ? "OpenStreetMap" : kind === OWN ? "its address" : "OpenFreeMap"} does not answer. Is there a connection to the internet?` : "";
-  // whose shapes they are, which are missing, and whose map lies under them. That a map does not come is said here to somebody who picked it, else in the menu
-  const foot = [credit, larger && `Shapes and colours are of a whole ${larger.said}, with all its zones at its middle`, why && why[0].toUpperCase() + why.slice(1), chosen.kind && without].filter(Boolean);
-  if (ground && globe && ground.credits.length) foot.unshift(html`Map: ${ground.credits.map(({ text, href }, i) => html`${i ? " " : ""}${href ? html`<a href=${href} target="_blank" rel="noreferrer">${text}</a>` : text}`)}`);
-  if (props.note) foot.unshift(props.note);
+  // The foot: whose map lies there, in one line, and what is missing. That a map does not come is said here to somebody who picked it, else
+  // in the menu. OpenStreetMap and OpenMapTiles ask to be seen on the map; whose shapes the zones are, and who is only thanked, is behind a button
+  const said = ground && globe ? ground.credits : [], minor = said.some(({ thanks }) => thanks) || said.length > 0 && !!credit;
+  const links = (some) => some.map(({ text, href }, i) => html`${i ? " " : ""}${href ? html`<a href=${href} target="_blank" rel="noreferrer">${text}</a>` : text}`);
+  const foot = [said.length ? null : credit, larger && `Shapes and colours are of a whole ${larger.said}, with all its zones at its middle`, why && why[0].toUpperCase() + why.slice(1), chosen.kind && without].filter(Boolean);
   useLayoutEffect(() => {
     map.current = start(box.current);
     return () => map.current.stop();
   }, []);
   useLayoutEffect(() => { map.current.show({ ...props, ground, dark, onGround: (came) => setLost(!came) }); });
-  const button = (name, d, act) => html`<button type="button" aria-label=${name} title=${name} onClick=${act}>${icon(d)}</button>`;
+  const button = (name, d, act, more) => html`<button type="button" ...${more} aria-label=${name} title=${name} onClick=${act}>${icon(d)}</button>`;
   return html`<div class=${dark ? "zm zm-dark" : "zm zm-light"} ref=${box}>
     <canvas class="zm-ground" aria-hidden="true"></canvas>
     <canvas class="zm-items" tabindex="0" role="application" aria-roledescription="map" aria-label=${props.says}></canvas>
     <div class="zm-over">${props.children}</div>
     <div class="zm-side">
+    <${GroundPicker} layers=${props.layers} choice=${choice} choose=${choose} globe=${globe} kinds=${props.grounds} why=${chosen.kind ? "" : without} />
     <div class="zm-zoom" role="group" aria-label="Zoom">
-      ${button("Zoom in", "M8 3v10M3 8h10", () => map.current.zoom(1.5))}
-      ${button("Zoom out", "M3 8h10", () => map.current.zoom(1 / 1.5))}
-      ${button("Show it all", "M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3", () => map.current.all())}
+      ${button("Zoom in", "M8 3v10M3 8h10", () => map.current.zoom(1.5), { class: "zm-by" })}
+      ${button("Zoom out", "M3 8h10", () => map.current.zoom(1 / 1.5), { class: "zm-by" })}
+      ${button("Show it all", "M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3", () => map.current.all(), ALL)}
     </div>
-    <${GroundPicker} choice=${choice} choose=${choose} globe=${globe} kinds=${props.grounds} why=${chosen.kind ? "" : without} />
     </div>
     <div class="zm-foot">
-      ${foot.length ? html`<div class="zm-credit">${foot.map((line) => html`<div>${line}</div>`)}</div>` : null}
+      ${foot.length || said.length ? html`<div class="zm-credit">${foot.map((line) => html`<div>${line}</div>`)}
+        ${minor && told ? html`${credit ? html`<div>${credit}</div>` : null}${said.some(({ thanks }) => thanks) ? html`<div>Map: ${links(said.filter(({ thanks }) => thanks))}</div>` : null}` : null}
+        ${said.length ? html`<div>${links(said.filter(({ thanks }) => !thanks))}${minor ? html` <button type="button" aria-label="All credits" title="All credits" aria-expanded=${told ? "true" : "false"} onClick=${() => tell(!told)}>${icon("M8 1.8a6.2 6.2 0 1 0 0 12.4A6.2 6.2 0 0 0 8 1.8M8 7.2v4M8 4.5v.7")}</button>` : null}</div>` : null}</div>` : null}
       <span class="zm-scale" aria-hidden="true" hidden=${unit !== "metres" && unit !== "feet"}></span>
     </div>
     <div class="zm-tip" aria-hidden="true" hidden></div>

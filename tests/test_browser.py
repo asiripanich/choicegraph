@@ -5111,12 +5111,14 @@ def test_car_trips_go_along_the_roads_when_asked(lived, page, tmp_path, monkeypa
     day_project.on_roads(monkeypatch)
     for app in served(day_project.with_nodes(shutil.copytree(lived, tmp_path / "project"))):
         go(page, app, address("base", day_project.FAMILY))
-        switch, map_ = page.get_by_role("button", name="Car trips on roads"), page.locator(".zm-items")
+        layers, map_ = page.get_by_role("button", name="Map layers"), page.locator(".zm-items")
+        switch = page.get_by_role("checkbox", name="Car trips on roads")
         straight = "as straight lines between zones"
-        switch.wait_for()
-        assert switch.get_attribute("aria-pressed") == "false" and "roads" not in map_.get_attribute("aria-label")
+        layers.click()
+        assert not switch.is_checked() and "roads" not in map_.get_attribute("aria-label")
         switch.click()
-        sees(page, "Car trips: the roads most used between their zones", ".zm-foot")
+        sees(page, "They follow the roads most used between their zones", ".zm-layers")
+        page.locator(".zm-items[aria-label*='car trips along the roads']").wait_for()
         assert f"car trips along the roads, the others {straight}" in map_.get_attribute("aria-label")
         go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7101"))  # kept: the switch stays on
         sees(
@@ -5127,8 +5129,18 @@ def test_car_trips_go_along_the_roads_when_asked(lived, page, tmp_path, monkeypa
         sees(page, "1% took ways that are not drawn", ".hh-panel")
         go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7103"))
         sees(page, "the roads that all drivers between the two zones took", ".hh-panel")
-        switch.click()
-        page.wait_for_function("() => !document.querySelector('.zm-foot').textContent.includes('roads')")
+        # a household with no car trip: the switch says so, and keeps what was picked
+        go(page, app, address("base", day_project.AT_HOME))
+        if not switch.is_visible():
+            layers.click()
+        sees(page, "This household has no car trips", ".zm-layers")
+        assert switch.is_disabled() and switch.is_checked()
+        go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7103"))
+        sees(page, "the roads that all drivers between the two zones took", ".hh-panel")
+        if not switch.is_visible():
+            layers.click()
+        switch.uncheck()
+        page.locator(".zm-items:not([aria-label*='roads'])").wait_for()
         assert "all drivers" not in words(page, ".hh-panel")
 
 
@@ -5441,10 +5453,12 @@ def test_zones_are_drawn_in_their_shapes_or_else_as_circles(days, shaped, page):
     assert strip["wide"] > 3 * strip["high"]
     sees(page, CREDIT, ".zm-credit")
 
-    was = page.evaluate(SCALE)
+    was, all_of_it = page.evaluate(SCALE), page.get_by_role("button", name="Show it all")
+    assert all_of_it.count() == 0  # nothing has moved yet
     for name, times in (("Zoom in", 1.5), ("Zoom in", 2.25), ("Zoom out", 1.5), ("Show it all", 1)):
         page.get_by_role("button", name=name).click()
         page.wait_for_function(f"was => Math.abs(({SCALE})() / was - {times}) < 0.01", arg=was)
+    assert all_of_it.count() == 0
 
     x, y = strip["x"], strip["y"]
     page.mouse.move(x, y)
@@ -5514,11 +5528,11 @@ REDDER = """async (pngs) => {
 
 def lies_under(page, name: str) -> None:
     """Pick the map that lies under the zones."""
-    page.get_by_role("button", name="Base map").click()
+    page.get_by_role("button", name="Map layers").click()
     page.get_by_role("radio", name=name, exact=True).check()
     page.keyboard.press("Escape")
     page.get_by_role("radio").first.wait_for(state="detached")
-    page.locator("button:focus", has_text="Base map").wait_for()  # the keyboard goes back to it
+    page.locator("button:focus[aria-label='Map layers']").wait_for()  # the keyboard goes back to it
 
 
 def test_the_streets_lie_where_the_zones_are_once_somebody_picks_them(shaped, browser):
@@ -5673,7 +5687,7 @@ def test_the_quiet_map_lies_under_the_zones_light_or_dark(shaped, browser):
     before = once(page, lambda: seen(*strongest))
     once(page, lambda: asked)
     silent = "No map under the zones: OpenFreeMap does not answer"
-    page.get_by_role("button", name="Base map").click()
+    page.get_by_role("button", name="Map layers").click()
     page.get_by_text(silent).wait_for()
     assert page.get_by_role("radio", name="Quiet", exact=True).is_checked()
     assert silent not in page.locator(".zm-credit").inner_text()
@@ -5681,7 +5695,12 @@ def test_the_quiet_map_lies_under_the_zones_light_or_dark(shaped, browser):
     lost.clear()
     asked.clear()
     page.reload()
+    page.get_by_role("link", name="© OpenMapTiles").wait_for()  # they ask to be seen on the map, as OpenStreetMap does
+    page.get_by_role("link", name="© OpenStreetMap").wait_for()
+    assert page.get_by_role("link", name="OpenFreeMap").count() == 0
+    page.get_by_role("button", name="All credits").click()
     page.get_by_role("link", name="OpenFreeMap").wait_for()
+    page.get_by_role("button", name="All credits").click()
     once(page, lambda: seen(205, 215, 226), lambda n: n > 5000)  # the sea on the grey round the zones
     light = seen(*strongest)
     assert all(re.search(r"/planet/latest/\d+/\d+/\d+\.pbf$", url) for url in asked)
@@ -5715,7 +5734,7 @@ def test_zones_that_are_nowhere_on_the_earth_have_no_map_under_them_until_somebo
     page = window.new_page()
     page.set_default_timeout(PATIENCE)
     go(page, days, address("base", WORKERS))
-    page.get_by_role("button", name="Base map").click()
+    page.get_by_role("button", name="Map layers").click()
     assert page.get_by_role("radio", name="None", exact=True).is_checked()
     why = page.get_by_text("No map under the zones: nothing says in which coordinates the zones are")
     assert why.count() == 0
@@ -5819,7 +5838,7 @@ def test_a_map_from_an_address_of_ones_own(shaped, browser):
     page = window.new_page()
     page.set_default_timeout(PATIENCE)
     go(page, shaped, "results?base=base&show=map&area=zones")
-    page.get_by_role("button", name="Base map").click()
+    page.get_by_role("button", name="Map layers").click()
     page.get_by_role("radio", name="Your own address").check()
     address, whose = page.get_by_label("Address", exact=True), page.get_by_label("Whose map it is")
     address.fill("https://maps.example/{z}/{y}.png")
@@ -5830,7 +5849,7 @@ def test_a_map_from_an_address_of_ones_own(shaped, browser):
     assert not asked
     address.fill("https://maps.example/{z}/{y}/{x}.png?key=mine")
     address.press("Enter")
-    sees(page, "Map: © The Bureau of Maps", ".zm-credit")
+    sees(page, "© The Bureau of Maps", ".zm-credit")
     once(page, lambda: asked)
     assert all(re.fullmatch(r"https://maps\.example/\d+/\d+/\d+\.png\?key=mine", url) for url in asked)
     window.close()
@@ -5953,7 +5972,6 @@ def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):
     stay = next(stay for stay in person["stays"] if stay["from"] <= 12 * 60 + 5 < stay["to"])
     assert stay["says"] == "Work"
     sees(page, f"12:05 At work in {its['places'][str(stay['zone'])]}", ".hh-one")
-    assert words(page, ".hh-clock") == "12:05"  # on the map
 
     tab_to(page, page.get_by_role("button", name="Play the day"), back=True)
     page.keyboard.press("Enter")
@@ -5977,12 +5995,28 @@ def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):
     )
 
 
+def test_a_finger_that_taps_the_map_twice_brings_it_nearer(shaped, browser):
+    window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True, reduced_motion="reduce")
+    window.add_init_script(NO_MAP)
+    page = window.new_page()
+    page.set_default_timeout(PATIENCE)
+    go(page, shaped, address("base", WORKERS))
+    sees(page, CREDIT, ".zm-credit")
+    was, box = page.evaluate(SCALE), page.locator(".zm-items").bounding_box()
+    for _ in range(2):
+        page.touchscreen.tap(box["x"] + 12, box["y"] + box["height"] / 2)
+    page.wait_for_function(f"was => Math.abs(({SCALE})() / was - 2) < 0.01", arg=was)
+    page.get_by_role("button", name="Show it all").click()
+    page.wait_for_function(f"was => Math.abs(({SCALE})() / was - 1) < 0.01", arg=was)
+    window.close()
+
+
 def test_the_labels_of_the_map_stay_where_they_are_while_the_day_plays(days, page):
     page.set_viewport_size({"width": 1200, "height": 900})
     page.emulate_media(reduced_motion="reduce")  # the clock hops from trip to trip, and the map does not glide
     page.add_init_script(WRITTEN)
     go(page, days, address("base", day_project.FAMILY))
-    card, clock = page.locator(".hh-card"), page.get_by_role("slider", name="Time of day")
+    whole, clock = page.get_by_role("button", name="Whole day"), page.get_by_role("slider", name="Time of day")
     page.wait_for_function("Object.keys(places).length > 3")
     # the labels are placed anew once the font has come, with their widths in it
     page.evaluate(
@@ -5993,12 +6027,9 @@ def test_the_labels_of_the_map_stay_where_they_are_while_the_day_plays(days, pag
     page.keyboard.press("Home")
     for key in (*["PageUp"] * 5, *["ArrowRight"] * 11):
         page.keyboard.press(key)
-    # what is written follows the clock a little later, and this button makes the card wider
-    card.get_by_role("button", name="Whole day").wait_for()
-    wide = card.bounding_box()["width"]  # at 9:55
+    whole.wait_for()
     page.keyboard.press("ArrowRight")
     page.wait_for_function(f"{CLOCK} === 10 * 60")
-    assert card.bounding_box()["width"] == wide
     page.get_by_role("button", name="Play the day").click()
     page.wait_for_function(f"{CLOCK} > 11 * 60")
     page.get_by_role("button", name="Pause").click()
@@ -6006,7 +6037,7 @@ def test_the_labels_of_the_map_stay_where_they_are_while_the_day_plays(days, pag
     assert len(places) > 3 and all(len(at) == 1 for at in places.values()), places
 
     # something larger over the map moves only what it covers
-    card.evaluate("e => Object.assign(e.style, { width: '420px', height: '210px' })")
+    whole.evaluate("e => Object.assign(e.style, { width: '420px', height: '210px' })")
     page.wait_for_timeout(200)
     assert len(page.evaluate("places")["Work"]) == 1
 
@@ -6434,10 +6465,10 @@ def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
     page.mouse.click(ground["x"] + ground["width"] / 2, ground["y"] + ground["height"] / 2)
     foot.locator(".here button").first.click()
     foot.get_by_text("(+100%) boardings").wait_for()
-    button("Base map").click()
+    button("Map layers").click()
     inside.get_by_role("radio").first.wait_for()
     assert inside.locator(".zm-grounds label").all_inner_texts() == ["None", "Quiet", "OpenStreetMap"]
-    button("Base map").click()
+    button("Map layers").click()
     button("Larger").click()
     button("Back to the chat").wait_for()
     # its letters stand on a ground of its own, whatever the app has behind the page

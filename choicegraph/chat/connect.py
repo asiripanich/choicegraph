@@ -8,11 +8,13 @@ import shlex
 import shutil
 import subprocess
 import sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from ..core.reporting.colour import mark, show
 from ..errors import SpecError
 from .chat import Chat
+from .sharing import MOST
 
 NAME = "choicegraph"  # what the AI assistant calls the server
 # of a name: the names of the tools hold it, and some programs take only these characters, and 64 of them in all
@@ -24,7 +26,7 @@ def called(name: str) -> str:
     return f"{NAME}-{name}" if name else NAME
 
 
-def serve(project: str | Path, flow: str | None = None, name: str = "") -> int:
+def serve(project: str | Path, flow: str | None = None, name: str = "", share: Sequence[str] = ()) -> int:
     """Answer an AI assistant until it closes the input; a person who starts the command in a terminal reads how to connect one."""
     try:
         from .server import build
@@ -35,9 +37,13 @@ def serve(project: str | Path, flow: str | None = None, name: str = "") -> int:
     if name and not _NAME.fullmatch(name):
         raise SpecError(f"--name {name}: up to 24 letters, digits, - and _, such as brisbane")
     root = Path(project).resolve()
-    chat = Chat(root, flow)
+    chat = Chat(root, flow, shares=share)
+    have = {s["name"]: s["path"] for s in chat.explore.surveys()} if share or sys.stdin.isatty() else {}
+    if unknown := [s for s in share if s not in have]:
+        raise SpecError(f"--share-survey {unknown[0]}: no such survey. There is: {', '.join(have) or 'none'}")
     if sys.stdin.isatty():
-        show(setup(root, flow, name))
+        shared = {s: why for s, path in have.items() if (why := chat.shares.why((root / path).resolve()))}
+        show(setup(root, flow, name, share, shared))
     else:
         try:
             build(chat, name).run()
@@ -46,13 +52,31 @@ def serve(project: str | Path, flow: str | None = None, name: str = "") -> int:
     return 0
 
 
-def setup(root: Path, flow: str | None = None, name: str = "") -> str:
+def setup(
+    root: Path,
+    flow: str | None = None,
+    name: str = "",
+    share: Sequence[str] = (),
+    shared: Mapping[str, str] | None = None,
+) -> str:
     """How to connect an AI assistant: what a person sees who starts the command in a terminal."""
     own = shutil.which("choicegraph", path=str(Path(sys.executable).parent))
     command = [own] if own else [sys.executable, "-m", "choicegraph"]
     argv = [*command, "mcp", str(root), *(["--name", name] if name else []), *(["--flow", flow] if flow else [])]
+    argv += [word for survey in share for word in ("--share-survey", survey)]
     typed = subprocess.list2cmdline(argv) if sys.platform == "win32" else shlex.join(argv)
     entry = {"command": argv[0], "args": argv[1:]}
+    records = []
+    for survey, why in (shared or {}).items():
+        records += [
+            "",
+            mark("strong", f"The AI may see records of the survey {survey}")
+            + f", up to {MOST} for each question. {why}",
+        ]
+    if records:
+        records.append(
+            "They go to the company behind your AI assistant. A survey's agreement may forbid that: read it before you connect."
+        )
     return "\n".join(
         [
             f"{mark('strong', 'choicegraph mcp')} lets an AI assistant on this computer use this project. The assistant starts it by itself:",
@@ -69,5 +93,6 @@ def setup(root: Path, flow: str | None = None, name: str = "") -> str:
             "",
             mark("strong", "Several projects")
             + ": give each a short name with --name, such as --name brisbane, and add what each command prints. The AI sees the names.",
+            *records,
         ]
     )

@@ -33,7 +33,7 @@ prints the same options.
 | [`compare`](#compare) | saved runs | puts the results of scenarios beside their base run's |
 | [`compare activitysim`](#compare-activitysim) | a finished ActivitySim run | lists the choices that differ from ActivitySim's, model by model |
 | [`calibrate`](#calibrate) | everything | moves coefficients until the summaries you name meet their targets |
-| [`estimate`](#estimate) | a survey project | experimental: fits the models' coefficients to what its people chose |
+| [`estimate`](#estimate) | a survey project | fits the models' coefficients to what its people chose |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML and the skims | builds the kernels the project's models need, so that runs start warm |
 | [`tune`](#tune) | the project's data | finds how many blocks of households to run at once on this computer, and saves it in local.yaml |
@@ -458,7 +458,7 @@ exit code covers, how to find the cause of a difference, and what it does not co
 
 ## estimate
 
-Experimental. Fits the coefficients that `estimations/NAME/estimation.yaml` names to what a survey's people chose.
+Fits the coefficients that `estimations/NAME/estimation.yaml` names to what a survey's people chose.
 [Estimation](estimation.md) is the guide, and [the app](ui-estimate.md) does the same with buttons.
 
 ```console
@@ -1109,10 +1109,12 @@ same command by itself and talks to it over standard input and output. Nothing l
 | `open_app` | opens [the app](ui.md) on this computer, on the results of a run or on [one of their maps](ai-chat.md#straight-to-a-map): a road, a transit line, or an area |
 | `network_map` | what the roads or the transit lines carry, or how that changes, on [a map in the chat](ai-chat.md#roads-and-lines-on-a-map) where the program can show one |
 | `results` | totals and shares beside the run without the scenario, with ranges, and a chart where the program can show one |
+| `survey_records` | at most 50 records of a [survey that you share](ai-chat-fit.md#records-of-a-survey) |
 
 | option | meaning |
 |---|---|
 | `--name NAME` | what you call the project in the chat, such as `brisbane`, when you connect [several](ai-chat.md#several-projects): up to 24 letters, digits, `-` and `_` |
 | `--flow NAME` | another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
+| `--share-survey NAME` | lets the AI see [records of this survey](ai-chat-fit.md#records-of-a-survey), which go to the company behind it. Once for each survey |
 
 [Ask from an AI chat](ai-chat.md) shows what to ask, and what the AI gets to see.

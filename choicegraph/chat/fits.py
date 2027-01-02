@@ -32,6 +32,7 @@ from ..ui.scenario_sheet import COEFFICIENTS
 from ..ui.words import Words, plain_name
 from .about import households_of, run_of
 from .results import _PLACES, FEW
+from .sharing import Shares
 
 if TYPE_CHECKING:
     from ..ui.workspace import Workspace
@@ -47,8 +48,8 @@ CHANGED = "Its file changed since, so this is what it found before the change."
 class Fits:
     """The calibrations and the estimations of a project, as an AI chat asks about them."""
 
-    def __init__(self, workspace: "Workspace", wait: float) -> None:
-        self.workspace, self.wait = workspace, wait
+    def __init__(self, workspace: "Workspace", wait: float, shares: Shares) -> None:
+        self.workspace, self.wait, self.shares = workspace, wait, shares
         self._had = False  # whether the calibration that goes has a result from before
         self._was: int | None = None  # when the result was written that was there before the estimation that goes
 
@@ -66,8 +67,16 @@ class Fits:
             line = f"- {one['name']}{_says(one['description'])}. Of {', '.join(one['models']) or 'no model'}: {had}"
             out.append(line + self._specifications(one))
         out += [] if out[-1].startswith("- ") else ["none set up"]
-        surveys = [s["name"] for s in estimation_setup.surveys(self.workspace, self.workspace._loaded())]
+        surveys = [
+            s["name"]
+            + (" (you may see its records, with survey_records)" if self.shares.why(self._at(s["path"])) else "")
+            for s in estimation_setup.surveys(self.workspace, self.workspace._loaded())
+        ]
         return [*out, "", f"Surveys, of what people were observed to do (look): {', '.join(surveys) or 'none set up'}"]
+
+    def _at(self, way: str) -> Path:
+        """The folder of a survey, by its way from the project's."""
+        return (Path(self.workspace.root) / Path(way).expanduser()).resolve()
 
     def _specifications(self, one: dict) -> str:
         if one["error"]:
@@ -216,7 +225,9 @@ class Fits:
         ws, folder = self.workspace, self._folder(name)
         with _quiet(f"The result of the calibration {name}", f"choicegraph check --calibration {name}"):
             found = calibrated.view(folder, ws._loaded())
-            file = calibration.read(ws._loaded().decl.chain, name).file
+            its = calibration.read(ws._loaded().decl.chain, name)
+            file = its.file
+            shared = its.survey is not None and bool(self.shares.why(its.survey.project.resolve()))
         if found is None:
             raise SpecError(f"{name} has no result of a calibration")
         out = [
@@ -240,7 +251,7 @@ class Fits:
         entities = ws._loaded().declarations.entities.values()
         things = {name for e in entities for name in (e.name, e.key, e.alias or e.key)}
         for target in found["targets"]:
-            out += ["", *_target(target, counts[target["name"]], things)]
+            out += ["", *_target(target, counts[target["name"]], things, shared)]
         out += [
             "",
             "Before and now are what the model gives on average. look counts the choices that one saved run drew, so it can say a "
@@ -282,12 +293,15 @@ class Fits:
         if found["changed"]:
             out.append(CHANGED)
         out += [*_doubts(self._file(name, specification).parent), ""]
+        with _quiet(f"The estimation {name}", f"choicegraph estimate {name}"):
+            survey = estimation.read(self.workspace._loaded().decl.chain, name).survey
+        shared = bool(self.shares.why(survey.resolve()))
         few = set()
         for fit in found["fit"]["fits"]:
             models = ", ".join(fit["models"])
             if fit["not_fitted"] is not None:
                 out.append(f"- {models}: not fitted, as {fit['not_fitted']}")
-            elif fit["choosers"] < FEW:
+            elif fit["choosers"] < FEW and not shared:
                 few |= set(fit["models"])
                 out.append(f"- {models}: left out, as fewer than {FEW} choices of the survey are behind it")
             else:
@@ -317,7 +331,7 @@ class Fits:
                 "",
                 f"Shares of {shares['model']}, of all its choices together: observed in the survey, the model before, and fitted",
             ]
-            hidden = _hidden([(r["chosen"] or 0) for r in shares["rows"]])
+            hidden = set() if shared else _hidden([(r["chosen"] or 0) for r in shares["rows"]])
             out += _some([f"- {r['said']}: {_shares(r)}" for k, r in enumerate(shares["rows"]) if k not in hidden])
             if hidden:
                 out.append(f"- {_left(len(hidden))}")
@@ -343,8 +357,9 @@ class Fits:
 
 
 # ---------------------------------------------------------------------- lines
-def _target(target: dict, about: dict, things: Container[str] = ()) -> list[str]:
-    """A target and its rows. things: the columns that name one household, one person or another single thing."""
+def _target(target: dict, about: dict, things: Container[str] = (), shared: bool = False) -> list[str]:
+    """A target and its rows. things: the columns that name one household, one person or another single thing. shared: the
+    person shares the survey, so only what the runs count in a handful is left out."""
     rows = target["rows"]
     aim = "" if target["calibrated"] else ", only reported and not aimed at"
     source = f"; source: {target['source']}" if target["source"] else ""
@@ -352,8 +367,8 @@ def _target(target: dict, about: dict, things: Container[str] = ()) -> list[str]
     met = f"- {sum(r['met'] for r in rows)} of {len(rows)} rows met"
     if any(c in things or _PLACES.search(str(c)) for c in about["by"]):
         return [head, f"{met}. Its rows are places or single things, which are not told here"]
-    few = {k for k, r in enumerate(rows) if _handful(r, target["value"])}
-    if target["share"] and all(r["sample"] is not None for r in rows):
+    few = {k for k, r in enumerate(rows) if _handful(r, target["value"], shared)}
+    if not shared and target["share"] and all(r["sample"] is not None for r in rows):
         few |= apart([r["said"][:-1] for r in rows], [r["said"][-1:] for r in rows], [r["sample"] for r in rows])
     told = [r for k, r in enumerate(rows) if k not in few]
     out = [head, met]
@@ -402,10 +417,13 @@ def _left(n: int) -> str:
     return f"left out, as fewer than {FEW} stand behind it or what is left would say so: {n} more"
 
 
-def _handful(row: dict, value: str) -> bool:
-    """Whether a row of a target tells of a handful: of those asked, or of those counted where it counts them."""
-    counts = [row[k] or 0 for k in ("target", "before", "after")] if value in COUNTS else []
-    return any(n < FEW for n in ([] if row["sample"] is None else [row["sample"]]) + counts)
+def _handful(row: dict, value: str, shared: bool = False) -> bool:
+    """Whether a row of a target tells of a handful: of those asked, or of those counted where it counts them. shared: those
+    asked, and the target that comes from them, are of a survey that the person shares."""
+    keys = ("before", "after") if shared else ("target", "before", "after")
+    counts = [row[k] or 0 for k in keys] if value in COUNTS else []
+    asked = [] if shared or row["sample"] is None else [row["sample"]]
+    return any(n < FEW for n in asked + counts)
 
 
 def _n(x: float | None, target: dict) -> str:

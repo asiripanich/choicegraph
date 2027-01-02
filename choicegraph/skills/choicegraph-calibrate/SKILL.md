@@ -8,7 +8,7 @@ description: Make a choicegraph model match what was observed - calibrate coeffi
 | The user has | Do |
 |---|---|
 | totals or shares that the model should meet, or traffic counts | calibrate: `choicegraph calibrate` moves constants until they are met |
-| a survey of what people chose | estimate: `choicegraph estimate` finds the coefficients that make those choices most likely (experimental) |
+| a survey of what people chose | estimate: `choicegraph estimate` finds the coefficients that make those choices most likely |
 | data that neither of the two used | validate: `choicegraph validate` says how close the base run is |
 
 The project has to run first: see the `choicegraph-projects` skill.
@@ -115,7 +115,7 @@ without the loop, and run the loop with the scenario.
 
 ## An estimation
 
-`choicegraph estimate NAME` (experimental) finds the coefficients that make what a survey's people chose most likely:
+`choicegraph estimate NAME` finds the coefficients that make what a survey's people chose most likely:
 plain and nested logit, with nest scales, size weights and destinations, and also tour scheduling, `cdap`, joint tour
 participation, trip destination, vehicle type and vehicle allocation. Read "What it cannot do yet" in `reference/estimation.md` first,
 and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estimation-models.md`.
@@ -140,4 +140,5 @@ with limits that the user sets: never pick them yourself). It runs no model; the
 
 Say what was fitted to what, which targets are met and which not, every warning, what you found published with its link, and that the result waits in a
 scenario until they accept it. Give shares and totals, never a row of the survey. An AI chat (`choicegraph mcp`) goes through the same five steps, and
-can't see a row of a survey: suggest it when an AI may not read the survey.
+sees no row of a survey unless the user shares it (`--share-survey`; the open survey of the Brisbane example is shared as it comes): suggest it,
+without that, when an AI may not read the survey.

@@ -281,6 +281,32 @@ def test_the_report_sets_each_phase_against_its_estimate_and_names_the_figure_to
     assert budget.report(None, {"shared": None, "blocks": None}, [], []) == []
 
 
+def test_skims_that_do_not_fit_in_memory_add_to_every_process_that_holds_households(tmp_path, monkeypatch):
+    project = city_project(tmp_path)
+    decl = replace(ProjectDecl.load(project), skims=[("skims", [], None)])
+    (project / "inputs" / "skims").mkdir(parents=True, exist_ok=True)
+    (project / "inputs" / "skims" / "skims.bin").write_bytes(bytes(1000))
+    monkeypatch.setattr(budget, "fits", lambda size: size < 1000)
+    assert budget.kept_skims_gb(replace(decl, skims=[]), {}, "linux") == 0
+    assert budget.kept_skims_gb(decl, {}, "linux") == pytest.approx(budget.KEPT * 512 * 2**20 / 1e9)
+    assert budget.kept_skims_gb(decl, {}, "darwin") == pytest.approx(budget.KEPT_MACOS * 512 * 2**20 / 1e9)
+    assert budget.kept_skims_gb(replace(decl, chunk_mb=128), {}, "linux") == pytest.approx(budget.KEPT * 0.134217728)
+    monkeypatch.setattr(budget, "fits", lambda size: True)
+    assert budget.kept_skims_gb(decl, {}, "linux") == 0
+
+    plan = plan_of(shadow_with_tours(tmp_path / "shadow", "ctramp"))
+    without = budget.pick(1_000_000, gb(32, asked=True), plan=plan, blocks=8, at_once=8)
+    with budget.keeping(1.0):
+        held = budget.pick(1_000_000, gb(32, asked=True), plan=plan, blocks=8, at_once=8)
+        assert budget.blocks_gb(1_000_000, 8, 8) == pytest.approx(without.phases["blocks"] + 8)
+    assert held.phases["blocks"] == pytest.approx(without.phases["blocks"] + 8)
+    assert held.phases["shared"] > without.phases["shared"] and held.phases["combine"] == without.phases["combine"]
+    assert "1.0 GB a process" in "\n".join(held.lines()) and "a process" not in "\n".join(without.lines())
+    assert budget.blocks_gb(1_000_000, 8, 8) == pytest.approx(without.phases["blocks"])  # put back
+    said = budget.report(held, {"blocks": 30.0}, [3.0], [125_000])
+    assert "and 1.0 GB of kept skims" in said[-1]
+
+
 # ------------------------------------------------------------------ the command
 
 
