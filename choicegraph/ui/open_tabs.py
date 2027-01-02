@@ -29,13 +29,15 @@ class _Tab:
 
 @dataclass
 class _Order:
-    """place: where the tab goes, or, where that is empty, point: the name of what it puts a ring around, with a note."""
+    """place: where the tab goes, or, where that is empty, point: the name of what it puts a ring around, with a note. With neither,
+    the note stands in a corner of the app, under the question that it answers."""
 
     number: int
     tab: str
     place: str
     point: str
     note: str
+    question: str
     name: str = ""  # of what the ring is around
     why: str | None = None  # "" once it is done, else why not; None: no word of it yet
 
@@ -73,7 +75,15 @@ class OpenTabs:
             sent = order is not None and order.tab == name and order.why is None
             if not sent or order is None:
                 return {"go": None}
-            return {"go": {"number": order.number, "place": order.place, "point": order.point, "note": order.note}}
+            return {
+                "go": {
+                    "number": order.number,
+                    "place": order.place,
+                    "point": order.point,
+                    "note": order.note,
+                    "question": order.question,
+                }
+            }
 
     def front(self) -> dict:
         """The tab that the person looks at, or looked at last; `open` is false where there is none."""
@@ -84,15 +94,15 @@ class OpenTabs:
             tab = self._tabs[found]
             return {"open": True, "place": tab.place, "at": tab.at, "shown": tab.shown, "writes": tab.writes}
 
-    def go(self, place: str = "", point: str = "", note: str = "") -> dict:
-        """Take the tab in front to this place, or have it point at something on its page, and wait until it has. `why`: "" once it is
+    def go(self, place: str = "", point: str = "", note: str = "", question: str = "") -> dict:
+        """Take the tab in front to this place, have it point at something on its page or show a note, and wait until it has. `why`: "" once it is
         done; none (no tab can be seen), writes (something is not saved there), missing (the page has nothing of that name) or silent."""
         with self._news:
             found = self._front()
             if found is None or not self._tabs[found].shown:
                 return {"why": "none"}
             self._orders += 1
-            order = self._order = _Order(self._orders, found, place.removeprefix("#"), point, note)
+            order = self._order = _Order(self._orders, found, place.removeprefix("#"), point, note, question)
             self._news.wait_for(lambda: order.why is not None or self._order is not order, GOES_IN)
             if self._order is order:
                 self._order = None  # a tab that comes too late stays where it is

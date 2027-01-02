@@ -81,6 +81,19 @@ def test_a_shared_household_is_told_with_why_a_choice_came_out_so(made):
     assert "No single household" in chat.about_project()
 
 
+def test_a_note_in_the_app_is_short_and_says_when_it_is_not_shown(made):
+    chat, shown = Chat(made), []
+    chat.app.note = lambda question, text: shown.append((question, text)) or ""
+    assert "shows the note" in chat.note_in_app(" Trips rise. ", "What if?")
+    for text, question in (("", ""), ("x" * 601, ""), ("x", "x" * 201)):
+        with pytest.raises(SpecError):
+            chat.note_in_app(text, question)
+    assert shown == [("What if?", "Trips rise.")]
+    chat.app.note = lambda question, text: "none"
+    with pytest.raises(SpecError, match="Answer here in the chat"):
+        chat.note_in_app("Trips rise.")
+
+
 def test_what_the_app_points_at_is_not_told_on_a_page_of_few(made):
     chat, asked = on(Chat(made), "scenarios", "scenarios"), []
     chat.app.point = lambda what, note: asked.append((what, note)) or ("missing", "")
