@@ -1,9 +1,10 @@
 // A note of the AI chat in a corner of the app, beside the logo with two eyes, which is the assistant here: it comes in, thinks, hops and
 // speaks. The words are the AI's own and are shown as text alone. Nothing is kept: closing it leaves the face, which shows it again
-// until the page is loaded again.
+// until the page is loaded again. An open note folds into the face when the person scrolls the page, or moves the keyboard to what it covers.
 import { html, render, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 
 const THINKS = 1500;  // ms that it thinks first, where things may move
+const SCROLLED = 60;  // px of the page that fold an open note
 
 const FACE = html`<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="cn-sunset" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7b2ff7"/><stop offset=".55" stop-color="#ff2e7e"/><stop offset="1" stop-color="#ffb21e"/></linearGradient><clipPath id="cn-tile"><rect x="2" y="2" width="60" height="60" rx="14"/></clipPath></defs><rect x="2" y="2" width="60" height="60" rx="14" fill="url(#cn-sunset)"/>
   <g clip-path="url(#cn-tile)"><path class="cn-hump" d="M2,62 L2.0,61.5 L3.1,61.0 L4.1,60.0 L5.2,58.4 L6.3,56.1 L7.4,53.1 L8.4,49.5 L9.5,45.4 L10.6,41.2 L11.6,37.0 L12.7,33.2 L13.8,29.8 L14.9,27.2 L15.9,25.4 L17.0,24.3 L18.1,24.0 L19.1,24.4 L20.2,25.3 L21.3,26.7 L22.4,28.5 L23.4,30.4 L24.5,32.6 L25.6,34.8 L26.6,37.0 L27.7,39.2 L28.8,41.3 L29.9,43.3 L30.9,45.2 L32.0,46.9 L33.1,48.5 L34.1,50.0 L35.2,51.3 L36.3,52.5 L37.4,53.6 L38.4,54.6 L39.5,55.4 L40.6,56.2 L41.6,56.9 L42.7,57.5 L43.8,58.0 L44.9,58.5 L45.9,58.9 L47.0,59.3 L48.1,59.6 L49.1,59.9 L50.2,60.2 L51.3,60.4 L52.4,60.6 L53.4,60.8 L54.5,60.9 L55.6,61.1 L56.6,61.2 L57.7,61.3 L58.8,61.4 L59.9,61.5 L60.9,61.5 L62.0,61.6 L62,62Z" fill="#fff" opacity=".28"/>
@@ -11,25 +12,42 @@ const FACE = html`<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradi
   <g class="cn-eyes" fill="#fff"><circle cx="15" cy="19" r="5"/><circle cx="28" cy="19" r="5"/><g class="cn-look" fill="#2a1052"><circle cx="16" cy="19.5" r="2.5"/><circle cx="29" cy="19.5" r="2.5"/></g></g></svg>`;
 
 function Note({ question, text, at }) {
-  const [look, setLook] = useState("thinking"), face = useRef(null);  // thinking, said or tucked
+  const [look, setLook] = useState("thinking"), face = useRef(null), all = useRef(null);  // thinking, said or tucked
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { setLook("said"); return; }
     setLook("thinking");
     const later = setTimeout(() => setLook((now) => now === "thinking" ? "said" : now), THINKS);
     return () => clearTimeout(later);
   }, [at]);
+  useEffect(() => {
+    if (look !== "said") return;
+    let far = 0;
+    const fold = () => setLook("tucked"), mine = (e) => all.current.contains(e.target);
+    const heard = {
+      wheel: (e) => { if (!mine(e) && (far += Math.abs(e.deltaY)) > SCROLLED) fold(); },
+      touchmove: (e) => { if (!mine(e)) fold(); },
+      focusin: (e) => {
+        if (mine(e)) return;
+        const a = e.target.getBoundingClientRect(), b = all.current.querySelector(".cn-says").getBoundingClientRect();
+        if (a.width < innerWidth / 2 && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom) fold();
+      },
+      keydown: (e) => { if (e.key === "Escape" && !e.defaultPrevented && !e.target.closest("input, textarea, select, dialog")) { if (mine(e)) tuck(); else fold(); } },
+    };
+    for (const [name, on] of Object.entries(heard)) document.addEventListener(name, on, { passive: true });
+    return () => { for (const [name, on] of Object.entries(heard)) document.removeEventListener(name, on); };
+  }, [look]);
   const tuck = () => { setLook("tucked"); face.current.focus(); };
-  return html`<div class=${`chat-note ${look}`}>
+  return html`<div class=${`chat-note ${look}`} ref=${all}>
     <button class="cn-face" ref=${face} aria-expanded=${look === "said" ? "true" : "false"} aria-label="Note from your AI assistant" onClick=${() => setLook(look === "said" ? "tucked" : "said")}>${FACE}</button>
     ${look === "thinking" ? html`<div class="cn-dots" aria-hidden="true"><i></i><i></i><i></i></div>` : null}
-    <div role="status">${look === "said" ? html`<section class="cn-says" aria-label="Note from your AI assistant" onKeyDown=${(e) => { if (e.key === "Escape") tuck(); }}>
+    <div role="status">${look === "said" ? html`<section class="cn-says" aria-label="Note from your AI assistant">
       <header><b>From your AI assistant, ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b><button class="cn-x" aria-label="Close the note" onClick=${tuck}>×</button></header>
-      <div class="cn-text" tabindex="0">${question ? html`<p class="mut">You asked: ${question}</p>` : null}${text.split(/\n+/).filter((l) => l.trim()).map((l) => html`<p>${l}</p>`)}</div>
+      <div class="cn-text" tabindex="0">${question ? html`<p class="mut cn-asked">You asked: ${question}</p>` : null}${text.split(/\n+/).filter((l) => l.trim()).map((l) => html`<p>${l}</p>`)}</div>
       <small>The AI wrote this. The numbers on the page are choicegraph’s.</small></section>` : null}</div></div>`;
 }
 
-let box = null;
+let box = null;  // first in the page, so that one Tab from its top leads here
 export function showNote(question, text) {
-  if (!box) { box = document.createElement("div"); document.body.append(box); }
+  if (!box) { box = document.createElement("div"); document.body.prepend(box); }
   render(html`<${Note} question=${question} text=${text} at=${Date.now()} />`, box);
 }
