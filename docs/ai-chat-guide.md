@@ -136,8 +136,17 @@ corner says what is going on, so you need not look at the chat:
 
 ![Gumbel ten times, a tile with two eyes, a hill and a curve. It rests; reads your project; thinks, with the hill moved to the right; looks where the AI points; watches a run as dots fall on the hill; is glad that the run is done; has a second hill for a clear change; has a wide, flat hill for what could be chance; looks down, with a sunken hill, for a run that failed; and lifts the end of its curve as it waits for your Save](_static/chat-gumbel.png)
 
+**While your AI waits, a line beside Gumbel says what for**, in choicegraph's own words:
+
+- **A run:** its name, how many of its runs are done, and about how long it still takes. **Stop** ends it. You see a time left only once a run of the same size has ended, as
+  choicegraph takes it from there; before that, the time so far.
+- **The end of a run**, with a button that opens its results, or says why it failed.
+- **What the AI looks up**, when that takes longer than a second.
+- **That you have something to save first**, before the AI can open another page.
+
+More about the mascot:
+
 - **The hill is a real Gumbel distribution**, the one that the random draws of a logit model come from. It is narrow for a sure result, and wide for one that could be chance.
-- **It waits for your Save** when the AI wants to take you to another page and something on this one is not saved yet.
 - **Point at it** to read in words what it does.
 - **It steps aside** from what you can press. To send it away until the next note, click it and press **Hide Gumbel**.
 - **Prefer less motion?** It stands still when your computer is set to reduce motion, and still changes with what is going on.

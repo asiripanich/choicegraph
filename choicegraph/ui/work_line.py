@@ -66,9 +66,10 @@ class WorkLine:
     def _follow(self, now: float) -> None:
         run = self._run
         if run.get("running"):
-            self._goes = str(run["name"])
+            self._goes, self._end = str(run["name"]), ({}, now)
         elif self._goes and not run.get("going"):
-            if run.get("name") == self._goes and run.get("status") in ("finished", "failed"):
+            how = run.get("status") if run.get("name") == self._goes else ""
+            if how == "failed" or how == "finished" and not self._after(self._goes):
                 self._end = (run, now + ENDED)
             self._goes = ""
 
@@ -83,6 +84,7 @@ class WorkLine:
             return _line("Waiting for you", "Save or undo what you are writing, then your AI can open another page")
         if run.get("running"):
             says, more = self._how(run)
+            more = ", then ".join([more, *self._after(str(run["name"]))])
             return _line(says, more, run=str(run["name"]), stop=True)
         ended, until = self._end
         if self._clock() < until:
@@ -93,6 +95,11 @@ class WorkLine:
                 f"{ended['name']} {how}", more, run=str(ended["name"]), see=how, base=self._base(ended["name"])
             )
         return _line(TOOLS[tool], "") if tool in TOOLS else None
+
+    def _after(self, name: str) -> list[str]:
+        """The runs that the AI chat asked for with this one, and that wait for it."""
+        asked = self._runner.of_chat
+        return asked[asked.index(name) + 1 :] if name in asked else []
 
     def _how(self, run: Mapping[str, Any]) -> tuple[str, str]:
         """What goes, and how far it is."""

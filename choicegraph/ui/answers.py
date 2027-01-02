@@ -361,7 +361,7 @@ class Answers:
                 does = self.at_work.now(bool(body.get("writes")))
                 return {**self.tabs.here(body), "does": does, "line": self.line.now(does, self.at_work.tool())}
             case "at_work":
-                ws.runner.of_chat.update(str(name) for name in body.get("runs") or ())
+                ws.runner.of_chat = [str(name) for name in body.get("runs") or ws.runner.of_chat]
                 return self.at_work.say(str(body.get("does") or ""), str(body.get("tool") or ""))
             case "go":
                 figure = body.get("figure")

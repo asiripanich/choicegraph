@@ -71,6 +71,18 @@ def test_the_end_of_a_run_opens_it_beside_the_base_and_goes_again(tmp_path):
     assert it.now("rest") is None
 
 
+def test_a_run_that_others_wait_for_names_them_and_its_end_is_no_news(tmp_path):
+    runner, now = Runner(tmp_path), [0.0]
+    runner.of_chat = ["base", "half_fares"]
+    it = WorkLine(runner, lambda: now[0])
+    put(tmp_path, "base", 20)
+    shown = it.now("runs")
+    assert shown and shown["more"] == "20 s so far, then half_fares"
+    put(tmp_path, "base", 20, status="finished", seconds=21)
+    now[0] = 3.0
+    assert it.now("runs") is None
+
+
 @pytest.mark.parametrize("does, tool, says", [
     ("", "results", None),
     ("rest", "", None),

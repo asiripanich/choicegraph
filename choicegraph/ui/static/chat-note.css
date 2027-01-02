@@ -49,7 +49,7 @@
 .cn-doing { box-sizing: border-box; display: flex; align-items: center; gap: 12px; max-width: min(380px, calc(100vw - 98px)); min-height: 52px; padding: 8px 14px; border: 1.5px solid var(--cn-edge); border-radius: 14px; background: var(--page); box-shadow: 0 10px 34px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .6)); font-size: var(--t-small); line-height: 1.4; overflow-wrap: anywhere; }
 .cn-doing b { font-weight: 600; }
 .cn-doing small { display: block; color: var(--mut); font-size: inherit; font-variant-numeric: tabular-nums; }
-.cn-doing .btn { flex: none; white-space: nowrap; }
+.cn-doing .btn { flex: none; white-space: nowrap; text-decoration: none; }
 .chat-note.busy :is(.cn-says, .cn-dots)::before { display: none; }
 /* its tables and its chart */
 .cn-says .visual-tools { margin: 0; }
