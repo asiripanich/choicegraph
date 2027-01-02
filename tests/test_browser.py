@@ -447,7 +447,7 @@ def test_a_number_of_a_starter_is_changed_in_a_row_of_the_projects_own(changed, 
         page.keyboard.press("Enter")
     sees(page, "2 numbers changed", ".savebar")
     assert rows.read_text(encoding="utf-8").split() == ["name,index,value", "asc,low/shared_ride,-1.25", "b_pass,,1.1"]
-    assert sorted(p.name for p in (tmp_path / "kid").iterdir()) == ["coefficients", "project.yaml"]
+    assert sorted(p.name for p in (tmp_path / "kid").iterdir()) == ["coefficients", "history", "project.yaml"]
     page.get_by_role("button", name="Revert all").click()
     page.get_by_role("button", name="Revert only what changed since").click()
     sees(page, "1 number changed", ".savebar")
