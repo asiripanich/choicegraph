@@ -13,6 +13,7 @@ import threading
 import zlib
 from contextlib import contextmanager, suppress
 from datetime import datetime
+from functools import partial
 from importlib.resources import files
 from pathlib import Path
 from types import SimpleNamespace
@@ -6697,6 +6698,84 @@ def test_each_page_that_a_chat_opens_is_there(tolled, app, page):
         expect(page.locator(".error"), name).to_have_count(0)
 
 
+def while_it_goes_on(page, tool, /, *given, **named) -> str:
+    """The answer of a tool of the chat, while the page goes on."""
+    from choicegraph.errors import ChoicegraphError
+
+    said: list[str] = []
+
+    def ask() -> None:
+        try:
+            said.append(tool(*given, **named))
+        except ChoicegraphError as exc:
+            said.append(str(exc))
+
+    asks = threading.Thread(target=ask)
+    asks.start()
+    while asks.is_alive():
+        page.wait_for_timeout(20)
+    return said[0]
+
+
+def test_an_edit_that_a_chat_proposes_waits_on_the_page_until_the_person_saves_it(app, page, tmp_path, monkeypatch):
+    from playwright.sync_api import expect
+
+    from choicegraph.chat.answers import Chat
+    from choicegraph.ui import open_apps
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    root = folder_of(app)
+    chat, spec = Chat(root), root / "packages/travel/models/tour_mode.yaml"
+    was, propose = spec.read_text(encoding="utf-8"), partial(while_it_goes_on, page, chat.propose_edit, "tour_mode")
+    older = {"do": "add", "formula": "p.b_from_65[alt] * (person.age >= 65)", "start": "walk=-0.5"}
+    with open_apps.noted(app):
+        go(page, app, "scenarios")
+        sees(page, "Scenarios", "h1")
+        assert "NOTHING IS SAVED" in propose(**older, label="<b>Older</b>", why="Walking is harder from 65")
+        card = page.locator(".pe-card")
+        expect(card).to_contain_text("Your AI assistant proposes 1 change")
+        expect(card).to_contain_text("“Walking is harder from 65”")
+        expect(card).to_contain_text("<b>Older</b>")  # as text, never as HTML
+        assert "did you mean 'cars'" in propose(do="change", term=3, formula="p.b_one_car[alt] * (hh.carz == 1)")
+        propose(do="change", term=3, formula="p.b_one_car[alt] * (hh.cars <= 1)")
+        expect(card).to_contain_text("proposes 2 changes")
+        expect(card.locator(".pe-gone")).to_have_text("=")
+        expect(card.locator(".pe-new")).to_have_text("≤")
+        assert spec.read_text(encoding="utf-8") == was
+
+        for button in ("Save to the project", "Try in a new scenario", "Discard"):  # the AI can't press them
+            assert "the person presses it" in while_it_goes_on(page, chat.switch_view, button)
+        expect(card).to_contain_text("proposes 2 changes")
+
+        card.get_by_label("value of the new coefficient").fill("low")
+        card.get_by_role("button", name="Save to the project").click()
+        expect(card.get_by_role("alert")).to_contain_text("'low' is not a number")
+        card.get_by_label("value of the new coefficient").fill("-0.7")
+        card.get_by_role("button", name="Save to the project").click()
+        sees(page, "Undo all of it", ".pe-done")
+        expect(card).to_have_count(0)
+        page.locator(".sheet .row", has_text="<b>Older</b>").wait_for()
+        assert "hh.cars <= 1" in spec.read_text(encoding="utf-8")
+        assert ",-0.7," in spec.with_suffix(".csv").read_text(encoding="utf-8")
+        assert "The person saved 2 changes" in while_it_goes_on(page, chat.current_page)
+        page.get_by_role("button", name="Undo all of it").click()
+        page.locator(".sheet .row", has_text="<b>Older</b>").wait_for(state="detached")
+        expect(page.locator(".pe-done")).to_have_count(0)
+        assert spec.read_text(encoding="utf-8") == was
+
+        propose(**older)
+        card.get_by_role("button", name="Try in a new scenario").click()
+        card.get_by_label("Name of the scenario").fill("older_walk")
+        card.get_by_role("button", name="Make the scenario").click()
+        sees(page, "Kept in the scenario older_walk", ".pe-done")
+        assert (root / "scenarios/older_walk/travel/models/tour_mode.yaml").exists()
+        assert spec.read_text(encoding="utf-8") == was
+        propose(**older)
+        card.get_by_role("button", name="Discard").click()
+        expect(card).to_have_count(0)
+        assert "The person discarded 1 change" in while_it_goes_on(page, chat.current_page)
+
+
 def test_a_chat_opens_what_a_calibration_and_a_validation_found(calibrated, page):
     from choicegraph.chat import app_pages
     from choicegraph.ui.compare_results import Dashboard
@@ -6768,25 +6847,9 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
     from playwright.sync_api import expect
 
     from choicegraph.chat.answers import Chat
-    from choicegraph.errors import ChoicegraphError
     from choicegraph.ui import open_apps
 
-    def asked(tool, *given, **named) -> str:
-        """The answer of a tool, while the page goes on."""
-        said: list[str] = []
-
-        def ask() -> None:
-            try:
-                said.append(tool(*given, **named))
-            except ChoicegraphError as exc:
-                said.append(str(exc))
-
-        asks = threading.Thread(target=ask)
-        asks.start()
-        while asks.is_alive():
-            page.wait_for_timeout(20)
-        return said[0]
-
+    asked = partial(while_it_goes_on, page)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     chat = Chat(folder_of(app))
     network_runs.assigned(city / "runs" / "base")
@@ -6808,14 +6871,16 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         assert "not saved" in asked(chat.open_app, page="constants") and "scenarios" in page.url
         number.fill(was)
         assert "a ring around 'New scenario'" in asked(chat.point_at, "new scenario", "Press this")
-        ring, button = page.locator(".chat-points"), page.get_by_role("button", name="New scenario")
-        expect(ring).to_contain_text("Press this")
+        ring, button = page.locator(".chat-points:visible"), page.get_by_role("button", name="New scenario")
+        note = page.locator(".chat-points-says")
+        expect(note).to_contain_text("Press this")
         around, inside = ring.bounding_box(), button.bounding_box()
         assert around["x"] < inside["x"] and around["y"] < inside["y"]
         button.click()  # the ring takes no click
         expect(ring).to_have_count(0)
         page.wait_for_timeout(50)
         assert "nothing called 'zebra'" in asked(chat.point_at, "zebra")
+        assert "names like it there: walk_limit" in asked(chat.point_at, "walk_limt")
         assert "shows the note" in asked(chat.note_in_app, "Two <b>runs</b>.\nNo change.", "What is here?")
         says, face = page.locator(".cn-says"), page.locator(".cn-face")
         expect(says).to_contain_text(
@@ -6852,6 +6917,20 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         expect(says).to_be_visible()
         page.get_by_role("button", name="Results", exact=True).first.click()  # the note was of the page before
         expect(says).to_have_count(0)
+        assert "still loading" not in asked(chat.open_app, page="results", run="base", named="tour_mode", part="table")
+        rows = page.locator("main tbody tr")
+        expect(rows.nth(1)).to_be_visible()  # as open_app says, it is drawn
+        both = [rows.nth(n).locator("th").inner_text() for n in (0, 1)]
+        told = asked(chat.point_at, f"{both[0]}; {both[1]}; zebra", "These two")
+        assert "nothing called 'zebra'" in told and all(name.split()[0] in told for name in both)
+        expect(note).to_contain_text("These two")
+        expect(ring).to_have_count(1)
+        row, around = rows.nth(0).bounding_box(), ring.first.bounding_box()
+        assert around["width"] >= row["width"] - 1 and around["height"] > 1.8 * row["height"], (
+            "one ring for two rows that touch"
+        )
+        page.keyboard.press("Escape")
+        expect(ring).to_have_count(0)
         asked(chat.open_app, run="base", show="roads")
         whole_map = page.get_by_role("button", name="Show it all")
         expect(page.locator(".zm-items")).to_be_visible()

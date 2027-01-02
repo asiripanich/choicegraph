@@ -192,6 +192,76 @@ def test_an_answer_says_where_it_is_best_shown(made):
     assert "no page of the app is open" in chat.best_shown(False)
 
 
+def test_several_things_are_pointed_at_and_what_the_page_has_not_is_said(made):
+    chat, asked = on(Chat(made), "results?base=base", "results"), []
+    chat.app.point = lambda what, note: (
+        asked.append(what)
+        or ("", [{"name": "Walk WALK", "out": True}, {"name": "", "near": []}, {"name": "Taxi", "out": False}])
+    )
+    told = chat.point_at(" walk; zebra ;Taxi;")
+    assert asked == ["walk; zebra; Taxi"]
+    assert "around 'Walk WALK' and 'Taxi'." in told and "nothing called 'zebra'." in told
+    assert "'Walk WALK' can't be seen without scrolling" in told
+
+
+@pytest.fixture()
+def grouped(made):
+    """The city with two segments, one of a few zones."""
+    file = made / "segments.yaml"
+    file.write_text("rich: {households: income > 50000}\nnear: {households: home_zone_id == 1}\n", encoding="utf-8")
+    yield made
+    file.unlink()
+
+
+def test_the_results_open_for_the_group_that_is_spoken_of(grouped):
+    chat, went = on(Chat(grouped), "results?base=base", "results"), []
+    chat.app.move = lambda place: went.append(place) or ""
+    told = chat.open_app(page="results", run="base", segment="rich")
+    assert went[-1] == "#results?base=base&f.households=income+%3E+50000"
+    assert "counting the segment rich (households: income > 50000)" in told
+    on(chat, "results?base=base&f.households=income > 50000", "results")
+    told = chat.open_app(page="alternatives", run="base")
+    assert "f.households=income" in went[-1] and "still counting the segment rich" in told, (
+        "the person's own filter stays"
+    )
+    assert "counting" not in chat.open_app(page="results", run="base", segment="everyone") and "f." not in went[-1]
+    assert "counting" not in chat.open_app(page="run_details", run="base")
+    for page, segment, says in (
+        ("run_details", "rich", "no segment narrows it"),
+        ("constants", "rich", "no segment narrows"),
+        ("results", "poor", "everyone, rich, near"),
+    ):
+        with pytest.raises(SpecError, match=says):
+            chat.open_app(page=page, segment=segment)
+    told = chat.open_app(page="results", run="base", segment="near")
+    assert "not told of, to protect privacy" in told and "home_zone_id" not in told and "home_zone_id" in went[-1]
+    chat.app.move = lambda place: "loading"
+    assert "still loading" in chat.open_app(page="results", run="base")
+
+
+def test_an_answer_says_when_the_open_page_is_of_something_else(grouped):
+    chat = on(Chat(grouped), "results?base=base&f.households=income > 50000&open=tour_periods", "results")
+    same = ("results", "base", "tour_periods", "rich")
+    assert "It is open on them" in chat.best_shown(False, *same)
+    for of, says in (
+        (
+            ("results", "base", "tour_periods", ""),
+            "the segment rich (households: income > 50000). To speak of it, first open_app with page results, run base, named tour_periods, segment everyone, then point_at",
+        ),
+        (("results", "base", "tour_mode", "rich"), "this answer: another table."),
+        (("who_gains", "base", "", "rich"), "this answer: another view and one table alone."),
+    ):
+        assert says in chat.best_shown(False, *of)
+    on(chat, "results?base=tolls&runs=walks", "results")
+    assert "another run." in chat.best_shown(False, "results", "base")
+    on(chat, "results?base=tolls&runs=base", "results")
+    assert "beside tolls, not base." in chat.best_shown(False, "results", "base")
+    on(chat, "scenarios", "scenarios")
+    assert "First open_app with page who_gains, run base, segment everyone" in chat.best_shown(
+        False, "who_gains", "base"
+    )
+
+
 def test_a_note_in_the_app_is_short_and_says_when_it_is_not_shown(made):
     chat, shown = Chat(made), []
     chat.app.note = lambda question, text, figure: shown.append((question, text, figure)) or ""
@@ -240,9 +310,16 @@ def test_the_parts_of_a_utility_are_a_chart_that_adds_up():
 
 def test_what_the_app_points_at_is_not_told_on_a_page_of_few(made):
     chat, asked = on(Chat(made), "scenarios", "scenarios"), []
-    chat.app.point = lambda what, note: asked.append((what, note)) or ("missing", "")
-    with pytest.raises(SpecError, match="has nothing called 'zebra'"):
+    chat.app.point = lambda what, note: asked.append((what, note)) or ("missing", [{"name": "", "near": []}])
+    with pytest.raises(SpecError, match="has nothing called 'zebra' that"):
         chat.point_at("zebra")
+    chat.app.point = lambda what, note: (
+        asked.append((what, note)) or ("missing", [{"name": "", "near": ["Taxi fare", "Taxi wait"]}])
+    )
+    with pytest.raises(SpecError, match="names like it there: Taxi fare; Taxi wait"):
+        chat.point_at("taxis")
+    with pytest.raises(SpecError, match="at most 4"):
+        chat.point_at("a;b;c;d;e")
     told = on(chat, HOME, "explain").point_at("Taxi", "Look here")
     assert "not told, to protect privacy" in told and asked[-1] == ("Taxi", "Look here")
     with pytest.raises(SpecError, match="longer than"):

@@ -1,5 +1,6 @@
 """Take the pictures of docs/ai-chat.md: the chart that a chat shows (docs/_static/chat-chart.png), and the app that it opens on the same run
-(docs/_static/chat-open-app.png); and of docs/ai-chat-guide.md: what the chat points at there (docs/_static/chat-points.png).
+(docs/_static/chat-open-app.png); and of docs/ai-chat-guide.md: what the chat points at there (docs/_static/chat-points.png and chat-rows.png); and of
+docs/ai-chat-edit.md: an edit that waits for the person (docs/_static/chat-edit.png).
 
     uv run --extra mcp --group browser python docs/capture_chat.py PROJECT OUT_DIR DATA [CHROMIUM]
 
@@ -18,6 +19,7 @@ import sys
 import time
 from importlib.resources import files
 from pathlib import Path
+from urllib.parse import quote
 
 from capture_ui import Camera
 from playwright.sync_api import sync_playwright
@@ -25,6 +27,7 @@ from playwright.sync_api import sync_playwright
 from choicegraph.chat.answers import Chat
 
 HALF = "half_fares"
+LOW = "income_in_thousands < 30"
 SAYS = "Transit costs half of what it does today; nothing else changes"
 BOTH = "cheaper_transit"  # half fares, and driving a tenth dearer
 TWO = [{"id": "skims/*_FAR", "value": "-50%"}, {"id": "constants/costPerMile", "value": "+10%"}]
@@ -38,6 +41,7 @@ steps:
   activitysim.workplace_location: {shadow_pricing: null}
 """
 POINTS = "([what, note]) => import('/static/chat-pointer.js').then((its) => its.pointAt(what, note))"
+PROPOSES = "(its) => import('/static/common.js').then((c) => c.api('propose', its))"
 FRAME = '<!doctype html><body style="margin: 0"><iframe style="width: 100%; border: 0"></iframe>'
 # what an AI assistant does for a chart: it shows the page in a frame, answers its first message, and gives it the result
 PROGRAM = """([page, result]) => new Promise((yes) => {
@@ -86,6 +90,22 @@ def told_apart(project: Path, data: Path) -> dict[str, dict]:
     return charts
 
 
+def edit(camera: Camera) -> None:
+    """What a chat proposes for a utility. Nothing is saved, so the project stays as it is."""
+    step = "activitysim.tour_mode_choice"
+    first = {"do": "change", "term": 1, "label": "Aged 16 to 21", "why": "Let the young driver term run to age 21"}
+    second = {"do": "add", "formula": "p.coef_age65_walk[alt] * (chooser.age >= 65)", "start": "WALK=-0.5"}
+    second |= {"label": "Aged 65 or over", "why": "Make walking less likely from age 65"}
+    camera.go(step, height=780)
+    camera.page.locator(".sheet .row").first.wait_for()
+    first["formula"] = "p.coef_age1619_da_multiplier[purpose, alt] * (chooser.age >= 16 and chooser.age <= 21)"
+    for its in (first, second):
+        said = camera.page.evaluate(PROPOSES, {"step": step, "assistant": "claude-ai", **its})
+        assert "refused" not in said, said
+    camera.page.get_by_text("proposes 2 changes").wait_for()
+    camera.shoot("_static/chat-edit")
+
+
 def main(project: Path, out: Path, data: Path, chromium: str | None = None) -> None:
     chat = Chat(project)
     if not (project / "runs" / HALF).exists():
@@ -116,6 +136,13 @@ def main(project: Path, out: Path, data: Path, chromium: str | None = None) -> N
         camera.page.get_by_role("button", name="New scenario").wait_for()
         camera.page.evaluate(POINTS, [f"*_FAR in {HALF}", "All fares times this number"])
         camera.shoot("_static/chat-points")
+        (project / "segments.yaml").write_text(f"low_income: {{households: {LOW}}}\n", encoding="utf-8")
+        camera.go(f"results?base=base&runs={HALF}&open=tour_mode_choice&f.households={quote(LOW)}", height=760)
+        camera.page.locator(".cresult:not(.cdim) .crow.data").first.wait_for()
+        camera.page.wait_for_timeout(1500)
+        camera.page.evaluate(POINTS, ["Walk to bus; Walk to heavy rail; Walk", "Bus and rail gain what walking loses"])
+        camera.shoot("_static/chat-rows")
+        edit(camera)
         browser.close()
 
 

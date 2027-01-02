@@ -42,13 +42,13 @@ function Note({ notes }) {
       return a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
     };
     const heard = {
-      points: (e) => { if (covers(e.target)) fold(); },
+      points: (e) => { if (!mine(e) && covers(e.target)) { e.preventDefault(); fold(); } },
       wheel: (e) => { if (!mine(e) && (far += Math.abs(e.deltaY)) > SCROLLED) fold(); },
       touchmove: (e) => { if (!mine(e)) fold(); },
       focusin: (e) => { if (!mine(e) && e.target.offsetWidth < innerWidth / 2 && covers(e.target)) fold(); },
       keydown: (e) => { if (e.key === "Escape" && !large() && !e.defaultPrevented && !e.target.closest("input, textarea, select, dialog")) { if (mine(e)) tuck(); else fold(); } },
     };
-    for (const [name, on] of Object.entries(heard)) document.addEventListener(name, on, { passive: true });
+    for (const [name, on] of Object.entries(heard)) document.addEventListener(name, on, { passive: name !== "points" });
     addEventListener("hashchange", left);
     return () => { removeEventListener("hashchange", left); for (const [name, on] of Object.entries(heard)) document.removeEventListener(name, on); };
   }, [look]);

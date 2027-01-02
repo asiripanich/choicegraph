@@ -402,7 +402,7 @@ def test_a_map_that_is_not_there_says_why_and_opens_nothing(mapped, pages, asked
 
 def test_the_app_opens_on_a_change_of_the_roads_and_on_a_table_by_area(mapped, pages, monkeypatch):
     monkeypatch.setattr(
-        results, "base_of", lambda dashboard, run: "base"
+        results, "base_of", lambda dashboard, run, against="": "base"
     )  # as of a scenario: these two are no scenarios
     assert "how the riders of the transit lines change in PM, at the line b1" in mapped.open_app(
         "cheap", "transit", "b1", "PM", change=True
@@ -618,6 +618,7 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
     assert writes == [
         "what_did_what",
         "write_scenario",
+        "propose_edit",
         "name_group",
         "run_scenario",
         "write_calibration",

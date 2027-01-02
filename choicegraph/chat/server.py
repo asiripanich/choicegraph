@@ -80,10 +80,13 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
   sentences, name the button or the cell for what they want to do, and offer one next step. When they ask where something is, open_app
   takes them to its page and point_at puts a ring around it. You can change what it shows: another page, tab or view (switch_view), a place on
   the map (zoom_map), another household. What changes the project, or starts or deletes something, the person presses.
+- To change a term of a utility, call propose_edit when the person asks for it. It saves nothing: the person decides in the app. Never
+  say that it is saved before current_page says so.
 - While a page of the app is open, the person looks at it and hears you, as on a call: they don't look at this chat. So answer here in one or
-  two sentences that can be said aloud, and put what they need to see in the app: its page (open_app, zoom_map, switch_view), or note_in_app
-  for what no page shows, such as a table, a chart or the parts behind a number. The note adds to what you say and never repeats it. Move the
-  app first, then speak.
+  two sentences that can be said aloud. Say at most once that you are checking, then call the tools with no words in between. Put what
+  they need to see in the app: its page (open_app, zoom_map, switch_view), rings around the rows that you speak of (point_at), or
+  note_in_app for what no page shows, such as a table, a chart or the parts behind a number. The note adds to what you say and never
+  repeats it. Move the app first, then speak.
 - With no page of the app open, the whole answer goes here. When the person says where, do that.
 - Gumbel is the mascot of the app, which shows your notes. A person who speaks of Gumbel means you and those notes.
 - Where the person shares a simulated household, current_page tells of the one on their screen. Its people are made up. Speak of it, not
@@ -282,7 +285,8 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
 
     @said
     def coefficients(model: Annotated[str, Field(description="A model that about_project lists")]) -> str:
-        """Every coefficient of one model: its id for write_scenario, its value now, and what it is in plain words."""
+        """Every coefficient of one model: its id for write_scenario, its value now, and what it is in plain words. Then the terms of its
+        utility, by number."""
         return chat.coefficients(model)
 
     @said
@@ -298,11 +302,45 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         ],
     ) -> str:
         """Write a new scenario: the project with some of its numbers changed. It is checked first. It changes nothing of the
-        project itself, and no tool here can, or can delete a scenario. It does not run it. Answers with each number, before and after:
+        project itself, and no tool here can delete a scenario. To change a formula: propose_edit. It does not run it. Answers with each number, before and after:
         tell the person."""
         return chat.write_scenario(
             name, description, [Asked(id=c.id, value=str(c.value), group=c.group) for c in changes]
         )
+
+    @said
+    def propose_edit(
+        ctx: Context,
+        model: Annotated[str, Field(description="The model, as about_project lists it")],
+        do: Annotated[
+            Literal["change", "add", "switch_off", "switch_on"],
+            Field(description="What to do with the term. change and add need formula"),
+        ],
+        term: Annotated[int, Field(description="The term's number, as coefficients lists it. 0 for add")] = 0,
+        formula: Annotated[
+            str,
+            Field(
+                description="For change and add: the whole new term, written as coefficients writes the others, such as "
+                "p.walk_from_65[alt] * (chooser.age >= 65)"
+            ),
+        ] = "",
+        start: Annotated[
+            str,
+            Field(
+                description="Only with a coefficient that is new: the value that it starts at. With [alt] say for which alternatives: "
+                "walk=-0.5, bike=-0.2 (the others get 0). Without: -0.5"
+            ),
+        ] = "",
+        label: Annotated[str, Field(description="What the term is, in a few words: Aged 65 or over")] = "",
+        why: Annotated[str, Field(description="What the person asked for, in one line and in their words")] = "",
+    ) -> str:
+        """Propose one change of a model's utility: change a term, add one, or switch one off or on. Ask coefficients for the terms first.
+        It saves nothing: it is checked and shown in the app beside the equation, where the person saves it to the project, tries it in a
+        new scenario or discards it. Call it again for another change of the same model. The value of a coefficient that is there already
+        is changed with write_scenario."""
+        who = ctx.session.client_params
+        assistant = who.client_info.name if who is not None else ""
+        return chat.propose_edit(model, assistant, do=do, term=term, formula=formula, start=start, label=label, why=why)
 
     @said
     def name_group(
@@ -631,6 +669,16 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         change: Annotated[
             bool, Field(description="Of roads and transit: how the run differs from the one that it is read against")
         ] = False,
+        segment: Annotated[
+            str,
+            Field(
+                description="Of a page of results: the segment that it counts, as about_project lists it, or everyone. Give the one that you "
+                "speak of. Empty: as the page is"
+            ),
+        ] = "",
+        against: Annotated[
+            str, Field(description="The run to show it beside; empty: the run that the scenario starts from")
+        ] = "",
     ) -> str:
         """Open the choicegraph app in the browser of the person's computer, on any of its pages. Call it when the person asks to open or
         see something in the app, where to change or find something, or what the chat may not show: a model and its coefficients, the
@@ -638,7 +686,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         on its first page. A page of the app that they have in front of them goes there, and Back returns. Roads and lines without the app:
         network_map. Another place on the map that is open: zoom_map. Another household, or why one did something: household_in_app. Another
         tab or view of the page that is open: switch_view. What changes the project the person presses: point_at it."""
-        return chat.open_app(run, show, named, time, change, page, part)
+        return chat.open_app(run, show, named, time, change, page, part, segment, against)
 
     @said
     def current_page(
@@ -714,7 +762,8 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
             str,
             Field(
                 description="Its name as the page writes it: a button or a tab (New scenario, Nests), a constant, a coefficient, "
-                "a row, or a cell by its row and column (Taxi, Walk). Any words of the name, in any order"
+                "a row, or a cell by its row and column (Taxi, Walk). Any words of the name, in any order. Up to "
+                f"{open_page.RINGS} at once, with a semicolon between them: Walk; Drive alone"
             ),
         ],
         note: Annotated[
@@ -724,8 +773,9 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
             ),
         ] = "",
     ) -> str:
-        """Put a ring around one thing on the page that is open in the app, with a short note beside it, and bring it into view. Use it when the
-        person asks where something is or what to press; open_app goes to the right page first. It presses and changes nothing."""
+        """Put a ring around one thing or several on the page that is open in the app, with a short note, and bring them into view. Use it
+        when the person asks where something is or what to press, and for the rows that you speak of; open_app goes to the right page
+        first. It presses and changes nothing."""
         return chat.point_at(what, note)
 
     @said
@@ -777,19 +827,27 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         draws = client_supports_apps(ctx)
         ranges = any(part["kind"] == "changes" for part in told.chart["parts"])
         text = "\n\n".join(
-            filter(None, (told.text, SHOWN if draws else DRAWING if ranges else "", chat.best_shown(draws)))
+            filter(
+                None,
+                (
+                    told.text,
+                    SHOWN if draws else DRAWING if ranges else "",
+                    chat.best_shown(draws, "results", run, table, segment, against),
+                ),
+            )
         )
         chart = {**told.chart, "title": f"{its()}: {told.chart['title']}"} if its() else told.chart
         return CallToolResult(
             content=[TextContent(text=signed(chat.clean(text)))], structured_content=chart if draws else None
         )
 
-    def answered(ctx: Context, told: Told | str) -> CallToolResult:
-        """What who_gains and what_did_what say, with the chart where the app shows one; a text alone while they are at work."""
+    def answered(ctx: Context, told: Told | str, *of: str) -> CallToolResult:
+        """What who_gains and what_did_what say, with the chart where the app shows one; a text alone while they are at work. of: the
+        page of the app that shows it, the run, the table and the segment."""
         if isinstance(told, str):
             return CallToolResult(content=[TextContent(text=signed(chat.clean(told)))])
         draws = client_supports_apps(ctx)
-        text = "\n\n".join(filter(None, (told.text, SHOWN if draws else DRAWING, chat.best_shown(draws))))
+        text = "\n\n".join(filter(None, (told.text, SHOWN if draws else DRAWING, chat.best_shown(draws, *of))))
         chart = {**told.chart, "title": f"{its()}: {told.chart['title']}"} if its() else told.chart
         return CallToolResult(
             content=[TextContent(text=signed(chat.clean(text)))], structured_content=chart if draws else None
@@ -816,7 +874,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         and for each group, with the range that chance leaves. Call it when the person asks what a change is worth, who is better or
         worse off, or whether it is fair. It needs a run of the scenario and of what it is read against, and a model that says what a
         dollar is worth; where it can't tell, it says why. It can take a minute: then call it again."""
-        return answered(ctx, chat.who_gains(run, against, by, segment))
+        return answered(ctx, chat.who_gains(run, against, by, segment), "who_gains", run, "", segment, against)
 
     @said
     @drawn
@@ -832,7 +890,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         Call it when the person asks which of the changes mattered, or how much one of them did. The run is the scenario's. It takes
         more runs of the model, which the first call makes, as many as 2 to the number of parts (at most 14): tell the person, and
         call it again while it says that they are going."""
-        return answered(ctx, chat.what_did_what(run, table, segment))
+        return answered(ctx, chat.what_did_what(run, table, segment), "effect_of_each_change", run, table, segment)
 
     @said
     def network_map(
@@ -942,6 +1000,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         (coefficients, "The coefficients of a model", reads),
         (change_log, "What was changed, and when", reads),
         (write_scenario, "Write a new scenario", adds),
+        (propose_edit, "Propose an edit of a utility", opens),
         (name_group, "Name a group of people", adds),
         (run_scenario, "Run a scenario", adds),
         (look, "Look at what was observed", reads),
@@ -962,7 +1021,9 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         (point_at, "Point at something in the app", opens),
         (note_in_app, "Show a note in the app", opens),
     ):
-        by_name = hints in (adds, stops)  # what writes or runs something is for a project that the AI says
+        by_name = (
+            hints in (adds, stops) or fn is propose_edit
+        )  # what writes or runs something is for a project that the AI says
         server.add_tool(
             asked(fn, by_name), title=titled(title), description=whose(fn), annotations=hints, structured_output=False
         )

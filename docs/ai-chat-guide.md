@@ -16,6 +16,7 @@ to another one, moves its map, and points at the button that you need. Whatever 
 | What am I looking at? | says what the page is, what is picked on it, and what you can do there |
 | Where do I change the cost of driving? | takes the app to that page, and puts a ring around the cell |
 | Open the nests of tour mode choice | takes the app there |
+| How do half fares change travel for low incomes? | opens the results for that group, and puts rings around the rows that it speaks of |
 | Zoom to Brisbane CBD | moves the map that is open |
 | Open the table view | switches the page |
 | Show me another household | opens one at random in [Explain](ui-results.md#explain) |
@@ -28,8 +29,20 @@ to another one, moves its map, and points at the button that you need. Whatever 
 
 - **It looks only when you ask.** The app tells choicegraph on your computer which page it shows. The AI gets that with its next question, and not before.
 - **It moves the page that you have open.** Press Back in the browser to return. Where you have typed something that is not saved, the page stays, and the chat says so.
-- **A ring goes away** when you click anywhere or press Esc. The note in it is the AI's own words.
 - **No page open, or the app is behind another window?** Then the chat opens the page in a new tab, in front.
+
+## The page shows what it says
+
+```{raw} html
+:file: _generated/showcase/video-page-shows.html
+```
+
+- **The right people, run and table.** Ask about one [segment](segments.md) and the results open for that segment, with its name over them. When the open page is of other people, another run or
+  another table, choicegraph tells the AI so, and it opens the right one first.
+- **It points at up to four things at once.** In a table the ring is around the whole row, with its numbers.
+- **A ring goes away** when you click anywhere or press Esc. The note in it is the AI's own words.
+
+![The results of half_fares for the segment low_income. Purple rings are around the rows Walk, Walk to heavy rail and Walk to bus, and a note says: Bus and rail gain what walking loses. A label above the chart says: Only low_income](_static/chat-rows.png)
 
 ## What it can move for you
 
@@ -153,6 +166,6 @@ What the AI reads goes to the company behind it, as [in any chat](ai-chat.md#wha
 | the name of the page and its tab | what you typed, or a picture of the screen |
 | the model, run, scenario or table that is picked | a zone, a road or a household that is picked |
 | a filter by age, income and the like | a filter by a zone or an id |
-| the name of a place that you ask for, a tab or a button that it pressed | the other names on your map, except a few that are like the one you asked for |
+| the name of a place that you ask for, a tab or a button that it pressed, a row that it pointed at | the other names on the page or on your map, except a few that are like the one you asked for |
 | what choicegraph found wrong there | the numbers on the page. For those it asks, with the [usual limits](ai-chat.md#when-the-chat-says-no) |
 | whether something is not saved yet | the address of the app, which would open it |

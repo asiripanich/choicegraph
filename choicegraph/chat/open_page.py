@@ -17,10 +17,9 @@ from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, unquote
 
 from .. import ui
-from ..core.settings import scenarios, segments
+from ..core.settings import scenarios
 from ..core.settings.ai_chat import SHARED
-from ..errors import ChoicegraphError
-from . import app_pages, privacy_limits, project_summary, validation_in_words
+from . import app_pages, project_summary, validation_in_words, who_is_shown
 
 if TYPE_CHECKING:
     from ..ui.households import Households
@@ -32,6 +31,7 @@ NOTHING = (
 )
 ANSWER, QUESTION = 1500, 200  # characters of a note in the corner of the app, and of the question over it
 NOTE = 160  # characters of a note beside what the chat points at
+RINGS = 4  # that it has at once (ui/static/chat-pointer.js)
 PROBLEMS = 5  # of one page that are told
 # the screens that open_app has no name for -> what the app calls them
 SCREENS = {
@@ -211,13 +211,7 @@ class _Picks:
     def _filters(self) -> list[str]:
         """Of whom alone the page is: in its words where a group of the chat could go by them."""
         filters = {k[2:]: v for k, v in self.query.items() if k.startswith("f.") and v.strip()}
-        if not filters:
-            return []
-        try:
-            privacy_limits.columns(self.ws._loaded().declarations, "on the page", segments.Segment("page", filters))
-        except ChoicegraphError:
-            return ["It is filtered to a group that the chat is not told of, to protect privacy."]
-        return [f"It is filtered to {' and '.join(f'{t}: {v}' for t, v in filters.items())}"]
+        return [f"It counts only {who_is_shown.words(self.ws, filters)}."] if filters else []
 
 
 def _problems(found: Sequence[str]) -> list[str]:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .._closest_name import closest
 from ..core.choices.models import specs_of
 from ..core.packages.declarations import HOUSEHOLDS, PERSONS
 from ..core.saved import runs, seeds
@@ -11,7 +12,7 @@ from ..core.settings import segments
 from ..core.steps.step_checks import BAD_SPEC
 from ..core.world.inputs import SAMPLE_OPTION
 from ..errors import SpecError
-from ..ui import scenario_sheet
+from ..ui import proposed_edits, scenario_sheet
 from ..ui.plain_names import plain_name
 from ..ui.scenario_sheet import COEFFICIENTS, CONSTANTS, SKIMS, STEPS
 from . import privacy_limits
@@ -21,8 +22,8 @@ if TYPE_CHECKING:
 
 MOST = 200  # names of one list: a long one costs the chat more than it tells
 CANNOT = [
-    "- The people, homes, jobs or prices of a zone (parking prices often stand there), a single road or transit line, or a formula: say so when the question needs one",
-    "- The project itself: a scenario stands beside it. To change the project, the person uses `choicegraph ui` or edits its files",
+    "- The people, homes, jobs or prices of a zone (parking prices often stand there), or a single road or transit line: say so when the question needs one",
+    "- The project itself: a scenario stands beside it. To change the project, the person uses `choicegraph ui` or edits its files. A term of a utility can be proposed there with propose_edit, and the person decides",
 ]
 NO_WHO_GAINS = "- Who gains in money or minutes (who_gains): it needs method: eet in project.yaml and both runs made again, and this project's method is {}"
 NO_SEGMENTS = "none (name_group makes one). A table of results may still be by income or age"
@@ -123,13 +124,14 @@ def coefficients(ws: "Workspace", model: str) -> str:
     loaded = ws._loaded()
     models = scenario_sheet.Project(ws, loaded).models
     if model not in models:
-        raise SpecError(f"no model {model!r} with coefficients: about_project lists them")
+        raise SpecError(f"no model {model!r} with coefficients{closest(model, models)}: about_project lists them")
     words = loaded.words
     out = [
         f"{model}{_says(words.steps.get(model, ''))}",
         f"A term adds its coefficient, times what it is of, to the utility of an alternative. The ids start with {COEFFICIENTS}/{model}/",
         "",
     ]
+    head = len(out)
     for one in scenario_sheet.numbers(ws, model)["coefficients"]:
         name, rows = one["name"], one["rows"]
         said = words.terms.get(f"{model}.{name}") or words.terms.get(name) or plain_name(name)
@@ -140,7 +142,17 @@ def coefficients(ws: "Workspace", model: str) -> str:
         elif whole["n"] > 1:
             line += f" ({whole['n']} numbers)"
         out.append(line)
-    return "\n".join([*out[:3], *_some(out[3:])])
+    return "\n".join([*out[:head], *_some(out[head:]), *_terms(ws, models[model][1])])
+
+
+def _terms(ws: "Workspace", step: str) -> list[str]:
+    """The terms of the model's utility by number, for propose_edit."""
+    terms, alternatives = proposed_edits.terms_of(ws, step)
+    if not terms:
+        return []
+    out = ["", "The terms of the utility, which propose_edit takes by number (p. is a coefficient)"]
+    out += _some([f"{n}{'' if on else ' (switched off)'}{_says(called)}: {text}" for n, text, called, on in terms])
+    return [*out, *([f"The alternatives: {', '.join(alternatives)}"] if alternatives else [])]
 
 
 def made(ws: "Workspace") -> set[str]:
