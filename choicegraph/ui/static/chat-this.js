@@ -9,6 +9,7 @@ const HEAD = "[role=rowheader], tbody th, [scope=row]", TOP = "[role=columnheade
 
 const LINES = ".srow, .kv", LINE = ".sname, .kn, .kl";  // a setting, and an alternative or an attribute: rows that are no table, and their names
 const PICKS = ".step, .g-row, .wm-alt, .wm-by";  // buttons that pick one of a list
+const PAGE = "main, dialog, .cols";  // and the lists beside it, not the bar at the top
 const PARTS = "section, .ccard, .list, nav, aside, form, dialog, main";
 
 const clean = (s) => (s || "").replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
@@ -27,7 +28,7 @@ function topOf(cell, row) {
 // a row by its name alone: some have a box or more words beside it, in the same cell
 const first = (e) => { const all = clean(e.innerText), its = e.querySelector("select, small, label, button, [role=menu]") && e.querySelector("b, .mono, .tl, button"); return (its && clean(its.innerText) || clean(e.getAttribute("aria-label")) || all || clean(e.title)).replace(/\s*[▸▾]$/, ""); };
 // a button or a box by its label: never by what a box holds, or would hold
-const labelled = (e) => e.matches("input, select, textarea") ? clean(e.getAttribute("aria-label")) || clean([...(e.labels || [])].map((l) => l.innerText).join(" ").split("\n")[0]) : called(e);
+const labelled = (e) => e.matches("input, select, textarea") ? clean(e.getAttribute("aria-label")) || clean([...(e.labels || [])].map((l) => l.innerText).join(" ").split("\n")[0]) : clean((e.querySelector(":scope > .cstep, :scope > .sl") || {}).innerText) || called(e);
 
 // what a part of the page is a part of: its table, else the heading before it, of the nearest part that has one
 function partOf(e) {
@@ -42,7 +43,7 @@ function partOf(e) {
 
 // { name, column, of, mark: the element that shows it, where a click is no more than to pick it }; null where there is nothing with a name
 export function meant(e) {
-  if (!e.closest("main, dialog") || e.closest(APART)) return null;
+  if (!e.closest(PAGE) || e.closest(APART)) return null;
   const own = e.closest("[data-this]"), row = e.closest(ROWS), control = e.closest(CONTROLS), pill = e.closest(".pill");
   if (own) return { name: own.dataset.this, column: "", of: partOf(own), mark: own };
   const head = row && ([...row.querySelectorAll(HEAD)].find((h) => h.closest(ROWS) === row) || !row.querySelector(TOP) && row.firstElementChild);
@@ -66,7 +67,7 @@ export function listen(news) {
   let clicked = null, rests = null, waits = null, asks = false, typed = false;  // typed: the keyboard was used last, not the pointer
   const marks = (it, on) => { if (it && it.mark) it.mark.toggleAttribute("data-meant", on); };
   const click = (e) => {
-    if (!e.isTrusted || !e.target.closest || !e.target.closest("main, dialog")) return;  // a click of the chat, and the bar at the top
+    if (!e.isTrusted || !e.target.closest || !e.target.closest(PAGE)) return;  // a click of the chat, and the bar at the top
     const was = clicked, its = meant(e.target), it = its && its.mark ? its : null;  // a button that does something is no more meant once it has
     marks(was, false);
     clicked = it && was && it.mark === was.mark ? null : it && { ...it, at: Date.now(), on: it.mark };  // a second click takes it off
