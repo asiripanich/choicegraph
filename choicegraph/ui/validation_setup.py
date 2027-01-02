@@ -33,7 +33,7 @@ from .target_rows import Rows
 from .words import plain_name
 
 if TYPE_CHECKING:
-    from ..core.dashboard.results_screen import Board
+    from ..core.compare_results.results_screen import Board
     from ..core.settings.validation import Measure, Validation
     from ..core.tables.summaries import Summary
     from .households import Households
@@ -143,14 +143,14 @@ def state(ws: "Workspace", loaded: "_Loaded", board: "Board") -> dict:
 
 
 def _uses(loaded: "_Loaded") -> Any:
-    from ..core.validation import used
+    from ..core.validation import data_used_before
 
-    return used.find(loaded.decl)
+    return data_used_before.find(loaded.decl)
 
 
 def _used(val: "Validation", m: "Measure", uses: Any) -> list[str]:
     """Why a measure's data count as used, [] when nothing says so."""
-    from ..core.validation import used
+    from ..core.validation import data_used_before
 
     goal = m.goal
     named = goal.counts or goal.file
@@ -163,7 +163,7 @@ def _used(val: "Validation", m: "Measure", uses: Any) -> list[str]:
             keys = keys.unique([road_counts.LINK, *({road_counts.PERIOD} & set(keys.columns))], maintain_order=True)
         except (ChoicegraphError, pl.exceptions.PolarsError):
             keys = None
-    return used.why(uses, file, None if m.survey is None else m.survey.project, keys, m.used)
+    return data_used_before.why(uses, file, None if m.survey is None else m.survey.project, keys, m.used)
 
 
 # ---------------------------------------------------------------------------- in words
@@ -575,12 +575,12 @@ def _through(loaded: "_Loaded", table: str) -> list[tuple[str, str]]:
 
 def _aside(ws: "Workspace", val: "Validation") -> list[dict]:
     """The surveys that measures are worked out from, each with the share of its homes that it keeps aside."""
-    from ..core.validation import used
+    from ..core.validation import data_used_before
 
     here = Path(ws.root).resolve() / validation.FOLDER
     out = []
     for folder in dict.fromkeys(m.survey.project for m in val.measures if m.survey is not None):
-        part = used.kept_by(folder)
+        part = data_used_before.kept_by(folder)
         value = None
         if part is not None:
             simple = Fraction(part).limit_denominator(20)
@@ -672,9 +672,9 @@ def _on_the_map(
 
 
 def _nodes_are_placed(households: "Households", run: str) -> bool:
-    from ..core.diary import nodes
+    from ..core.explain import network_nodes
 
-    nodes.onto(*households.ground(run))  # raises where nothing says where the roads are
+    network_nodes.onto(*households.ground(run))  # raises where nothing says where the roads are
     return True
 
 

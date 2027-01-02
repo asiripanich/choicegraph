@@ -8,7 +8,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.calibration.calibrate import _bound
-from choicegraph.core.steps.call import ModelCall
+from choicegraph.core.steps.call_model import ModelCall
 from choicegraph.engine import BoundModel
 from choicegraph.errors import DataError
 from choicegraph.testing import LOG_DIGITS

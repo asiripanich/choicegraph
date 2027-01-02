@@ -1,6 +1,6 @@
 """Which change did what, for an AI chat: the numbers of `compare --parts`, which the Results screen of the app has too (ui.did_what).
 
-A scenario that changes several things takes more runs of its own to tell apart (core.split). The first question about one starts them,
+A scenario that changes several things takes more runs of its own to tell apart (core.change_by_part). The first question about one starts them,
 as `run_scenario` starts a run (chat.Chat.what_did_what), and this module says what came out of them.
 """
 
@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from ..core.settings.parts import TOGETHER, WHOLE
-from ..core.split import CONVENTION
+from ..core.change_by_part import CONVENTION
+from ..core.settings.scenario_parts import TOGETHER, WHOLE
 from ..errors import SpecError
 from . import limits, results
 

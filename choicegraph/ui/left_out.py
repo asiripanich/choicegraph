@@ -14,13 +14,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
-from ..core.packages.runplan import label_in, name_in_list, package_of
+from ..core.packages.run_order import label_in, name_in_list, package_of
 from ..errors import SpecError
 from .files import plain, read, write
 from .step_edits import add_from, add_to_stage, flow, label_of
 
 if TYPE_CHECKING:
-    from ..core.packages.decl import PackageDecl
+    from ..core.packages.declarations import PackageDecl
     from .workspace import Workspace, _Loaded
 
 PutBack = tuple[Path, Callable[[str], str]]  # the package.yaml, and the edit of its text

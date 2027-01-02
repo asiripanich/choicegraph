@@ -13,7 +13,7 @@ Each is worked out from the table at the end of the run (`from:`, optionally fil
 the tables it names under `reads:` and the package's other summaries it names under `summaries:` as its
 arguments and returns one table. A table named alone (`tours`) comes with every column; named as
 `table.column`, with those columns only (and its key, links and weight), which is all a run in blocks loads of it
-(core.parallel.combine).
+(core.parallel.combine_phase).
 
 A run in blocks works the first three kinds out in each block, as sums a block can add to the others' (`partial`), and
 puts them together in the combine phase (`merged`), so that the combine phase holds no household table for them. A Python
@@ -32,7 +32,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import DataError, SpecError
-from . import expr as cexpr, road_counts
+from . import road_counts, table_formulas as cexpr
 
 if TYPE_CHECKING:
     from .constants import Constants
@@ -310,7 +310,7 @@ def compute_all(
     only: tuple[str, ...] | None = None,
 ) -> dict[str, pl.DataFrame]:
     """Every summary of the package (only: these), in its file's order, each python summary after the summaries it takes.
-    merged: summaries already worked out (from the blocks' sums, core.parallel.combine), which are not worked out
+    merged: summaries already worked out (from the blocks' sums, core.parallel.combine_phase), which are not worked out
     again."""
     done: dict[str, pl.DataFrame] = dict(merged or {})
     summaries = package.summaries

@@ -31,7 +31,7 @@ ALL = 9
 
 def bundle(n: int, nests: list = NESTS, seed: int = 0, weight=None, parts: int = 3, household: int = 3, **others):
     """A bundle in memory, its choices drawn at VALUES (others: in place of those): what fit.Data reads of
-    core.estimation.bundle.Bundle."""
+    core.estimation.estimation_data.Bundle."""
     values = VALUES | others
     rng = np.random.default_rng(seed)
     group = rng.integers(0, 2, n)

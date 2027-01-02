@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import yaml
 
 from .._yaml import compose, load_yaml
-from ..core.packages.runplan import DEFAULT_FLOW, LoopDecl, LoopEntry, parse_flows
+from ..core.packages.run_order import DEFAULT_FLOW, LoopDecl, LoopEntry, parse_flows
 from ..errors import SpecError
 from .edits import Change, EditError, change
 from .files import plain, read

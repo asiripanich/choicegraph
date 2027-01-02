@@ -18,10 +18,10 @@ from pathlib import Path
 from typing import Any
 
 from .._yaml import load_yaml, model_file
-from ..core.packages.decl import Declarations
-from ..core.settings.project_decl import ProjectDecl
+from ..core.packages.declarations import Declarations
+from ..core.settings.project_settings import ProjectDecl
 from ..core.steps.steps import ModelStep
-from ..core.tables import expr as cexpr
+from ..core.tables import table_formulas as cexpr
 from ..core.world.inputs import table_file
 from ..errors import ChoicegraphError, SpecError
 

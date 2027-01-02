@@ -9,12 +9,12 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..tables.expr import one_line
-from .render import GRAPH_PAGE
+from ..tables.table_formulas import one_line
+from .draw_graph import GRAPH_PAGE
 
 if TYPE_CHECKING:
     from ..packages.columns import ColumnDecl
-    from ..packages.decl import Declarations, EntityDecl, LinkDecl
+    from ..packages.declarations import Declarations, EntityDecl, LinkDecl
 
 PAGE = Path(__file__).parent / "tables_page" / "page.html"
 KINDS = {"int": "whole number", "float": "number", "bool": "yes or no", "str": "text"}

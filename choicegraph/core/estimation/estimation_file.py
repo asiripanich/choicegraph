@@ -18,7 +18,7 @@ the `run:` it inherits it runs only the packages whose package.yaml is its own, 
 its local.yaml, or `skims:`, says where they are.
 
 `choicegraph estimate mode_2023 --bundle-only` runs those steps, then computes the utilities of each listed model on the
-survey's tables as they stand and writes them beside the observed choices (core.estimation.bundle). Nothing is drawn for a listed
+survey's tables as they stand and writes them beside the observed choices (core.estimation.estimation_data). Nothing is drawn for a listed
 model and nothing it chose is written, so every model sees what the survey saw: trip mode choice reads the
 tour mode people reported. It does not matter whether the survey's package.yaml lists the models.
 
@@ -39,22 +39,22 @@ from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
-from ..._near import near
+from ..._closest_name import near
 from ..._yaml import read_yaml
 from ...engine import CompiledModel
 from ...errors import DataError, SpecError
 from ...machine.files import discard, insist
 from ...spec import ChoiceModel
-from ...spec_tree import CONSTANT_PREFIX
+from ...spec_expressions import CONSTANT_PREFIX
 from ...yaml_lines import at_file, key_lines, shown
 from ..check import surveys
 from ..check.graph import SystemGraph, describe
+from ..check.missing_files import files_to_get, missing_skims
 from ..check.problems import Problem
-from ..check.ready import files_to_get, missing_skims
-from ..choices.rounds import alternatives
-from ..packages.depends import ALL, Need, node_id, stored
+from ..choices.choice_rounds import alternatives
 from ..packages.extensions import Kind, find_kind, package_roots
 from ..packages.step_changes import Names
+from ..packages.step_dependencies import ALL, Need, node_id, stored
 from ..parallel import budget
 from ..project import Project
 from ..reporting.colour import bare, mark, show
@@ -62,16 +62,16 @@ from ..saved import runs
 from ..settings import extends
 from ..settings.covariance import FOLDER
 from ..settings.parameters import Parameter, Pattern, parse
-from ..settings.project_decl import ProjectDecl
-from ..steps.call import CHOICE, open_call
+from ..settings.project_settings import ProjectDecl
+from ..steps.call_model import CHOICE, open_call
 from ..steps.package_files import step_names
 from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep, StepDecl
 from ..world.inputs import SAMPLE_OPTION, need_problems
-from ..world.model_files import model_files, read_model_files
-from . import bundle, estimate, specifications, together
+from ..world.spec_tables import model_files, read_model_files
+from . import estimate, estimation_data, joint_choice_data, specifications
 from .specifications import Specification
-from .turns import Turns, ends_of, fill_kept, fill_links, in_turn, kept, matched, telling, worked_out
+from .survey_tables import Turns, ends_of, fill_kept, fill_links, in_turn, kept, matched, telling, worked_out
 
 if TYPE_CHECKING:
     from ..settings.extends import Layer
@@ -416,7 +416,9 @@ def _lacking(found: Survey) -> list[Problem]:
     for need, text in lacking:
         maker = makers.get((need.entity, need.column))
         link = declared.links.get(f"{need.entity}.{need.column}")
-        if maker is not None and found.own and link is not None and link.many:  # no file holds it (turns.fill_links)
+        if (
+            maker is not None and found.own and link is not None and link.many
+        ):  # no file holds it (survey_tables.fill_links)
             held = ends_of(declared, link, sorted({table for table, _ in maker.writes}))
             if held is not None and held[0] in found.decl.inputs:
                 continue
@@ -429,7 +431,7 @@ def _lacking(found: Survey) -> list[Problem]:
                 )
                 continue
         if maker is not None and found.own and _follows(mine, maker, need, found, ours):
-            found.graph.needs = [n for n in found.graph.needs if n != need]  # turns.py fills it
+            found.graph.needs = [n for n in found.graph.needs if n != need]  # survey_tables.py fills it
             continue
         label = ours.nodes[maker.step].label if maker is not None and maker.step in ours.nodes else None
         if maker is None or label is None or not found.own or (maker.package, label) in listed:
@@ -460,7 +462,7 @@ def _lacking(found: Survey) -> list[Problem]:
 
 def _follows(ours: Project, maker: Any, need: Need, found: Survey, run: SystemGraph) -> bool:
     """Whether a column that the survey lacks follows from those that say which alternative a row is
-    (turns.fill_kept), or is one that the kind of the step that makes it works out (Kind.fills), for its own model and
+    (survey_tables.fill_kept), or is one that the kind of the step that makes it works out (Kind.fills), for its own model and
     those after it. run: the graph of our project."""
     steps = ours.declarations.packages[maker.package].steps
     step = next(s for i, s in enumerate(steps) if node_id(maker.package, i) == maker.step)
@@ -600,7 +602,7 @@ def _clashes(found: Survey, w: Wanted, m: Listed, compiled: Any, project: Projec
             f"{found.estimation.at('models', w.model)}: {m.model}: a bundle has a column {name} of its own; give the "
             f"coefficient {name} another name in the spec and its coefficients file"
         )
-        for name in dict.fromkeys(n for part in parts for n in bundle.clashes(part.spec, key))
+        for name in dict.fromkeys(n for part in parts for n in estimation_data.clashes(part.spec, key))
     ]
 
 
@@ -845,7 +847,7 @@ class Done:
     """What an estimation wrote."""
 
     folder: Path  # runs/<name>/estimation/
-    written: list[bundle.Written]
+    written: list[estimation_data.Written]
     lots: list[estimate.Lot] = field(default_factory=list)  # what came of each fit, in order
     scenario: Path | None = None  # the scenario of the new values; of a specification, beside its results
 
@@ -897,9 +899,9 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = show, fit:
         discard(out)
         insist(lambda: partial.rename(out), partial)
         if fit and found.specification is not None and all(lot.converged for lot in done.lots):
-            from . import writing  # it reads what this writes
+            from . import save_to_project  # it reads what this writes
 
-            done.scenario = writing.try_out(writing.fit_of(root, est.name, found.specification.name))
+            done.scenario = save_to_project.try_out(save_to_project.fit_of(root, est.name, found.specification.name))
     finally:
         discard(partial)
         for empty in dict.fromkeys((out.parent, folder)):
@@ -941,7 +943,7 @@ def _fit_in_order(found: Survey, turns: Turns, folder: Path, done: Done, say: Ca
         else:
             after = [n for n in needs if n in moved]
             done.written += [_write(found, turns, listed[m], folder, after, say) for m in models]
-            bundles = {m: bundle.Bundle(folder / m) for m in models}
+            bundles = {m: estimation_data.Bundle(folder / m) for m in models}
             steps = now_and_then(lambda text: say(mark("quiet", f"  fit: {text}")))
             lot = estimate.fit_lot(
                 bundles, plan.home, groups, est.min_choosers, steps, budget_gb, hold_unit=est.hold_size_unit
@@ -963,7 +965,7 @@ def _fit_in_order(found: Survey, turns: Turns, folder: Path, done: Done, say: Ca
 
 def _write(
     found: Survey, turns: Turns, m: Listed, folder: Path, after: list[str], say: Callable[[str], None]
-) -> bundle.Written:
+) -> estimation_data.Written:
     """Write the bundle of one model, on the tables as its turn finds them. after: the models whose new values its
     logsums have."""
     t0 = time.perf_counter()
@@ -991,7 +993,10 @@ def _write(
             step = StepContext(project, project.declarations.packages[m.package], m.step, "micro")
             took = _members_took(project, m)
             return _said(
-                together.write(folder / m.model, step, model, compiled, took, observed, m.choosers, says), m, t0, say
+                joint_choice_data.write(folder / m.model, step, model, compiled, took, observed, m.choosers, says),
+                m,
+                t0,
+                say,
             )
         call = open_call(project, name, m.sample, None, survey=True)
         if m.sample is not None and m.sample >= (zones := len(call.alternatives)):  # draws would miss some of them
@@ -1008,11 +1013,13 @@ def _write(
             )
         call.seen, call.rounds_seen = seen, held
         say(f"{mark('strong', m.model)}: writing the bundle")
-        written = bundle.write(folder / m.model, call, observed, m.flag, says)
+        written = estimation_data.write(folder / m.model, call, observed, m.flag, says)
     return _said(written, m, t0, say)
 
 
-def _said(written: bundle.Written, m: Listed, t0: float, say: Callable[[str], None]) -> bundle.Written:
+def _said(
+    written: estimation_data.Written, m: Listed, t0: float, say: Callable[[str], None]
+) -> estimation_data.Written:
     """What was written, by the step's name, once it is told."""
     written = replace(written, model=m.model)
     for line in written.lines():
@@ -1099,7 +1106,7 @@ def _observed_text(columns: tuple[str, ...]) -> pl.Expr:
     return pl.concat_str([pl.format(f"{c} {{}}", pl.col(c)) for c in columns], separator=", ")
 
 
-def _report(found: Survey, done: list[bundle.Written]) -> str:
+def _report(found: Survey, done: list[estimation_data.Written]) -> str:
     est = found.estimation
     lines = [f"# Bundles of {est.name}", ""]
     if est.description:

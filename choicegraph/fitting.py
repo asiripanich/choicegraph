@@ -26,21 +26,21 @@ from typing import Any
 
 import polars as pl
 
-from ._near import near
+from ._closest_name import near
 from ._yaml import load_yaml, to_yaml
 from .core import calibration_run, estimation_run, status
-from .core.calibration import observed
+from .core.calibration import survey_targets
 from .core.estimation import estimation_file as estimations, overview, specifications
-from .core.exploring import agreeing, comparing, looking
-from .core.launch import NotRun
+from .core.fit_checks import before_fitting, compare_tries, survey_beside_model
 from .core.project import Project
 from .core.saved import runs
 from .core.settings import calibration as calibrations, coefficient_rows
-from .core.settings.project_decl import ProjectDecl
+from .core.settings.project_settings import ProjectDecl
+from .core.start_run import NotRun
 from .core.steps.steps import ModelStep
 from .errors import SpecError
 
-ITSELF = comparing.ITSELF
+ITSELF = compare_tries.ITSELF
 ORDER = ("description", "survey", "run", "targets", "parameters", "watch", "passes", "method")  # of calibration.yaml
 
 
@@ -62,14 +62,14 @@ class _Fitting:
         return Project(self.decl, build=False)
 
     def _look(
-        self, of: looking.Of, by: str | None, run: str | None, together: Mapping | None, alone: bool
+        self, of: survey_beside_model.Of, by: str | None, run: str | None, together: Mapping | None, alone: bool
     ) -> pl.DataFrame:
-        with looking.looking(self.decl, of, run, alone) as at:
+        with survey_beside_model.looking(self.decl, of, run, alone) as at:
             self._say_old(at.run)
             return at.at(by, together).table
 
-    def _misses(self, of: looking.Of, run: str | None, alone: bool) -> pl.DataFrame:
-        with looking.looking(self.decl, of, run, alone) as at:
+    def _misses(self, of: survey_beside_model.Of, run: str | None, alone: bool) -> pl.DataFrame:
+        with survey_beside_model.looking(self.decl, of, run, alone) as at:
             self._say_old(at.run)
             return at.misses()
 
@@ -143,16 +143,16 @@ class Calibration(_Fitting):
         cal = calibrations.read(self.decl.chain, full)
         decl = ProjectDecl.load(self.root, flow=cal.flow)
         project = Project(decl, build=False)
-        return project, agreeing.planned(project, observed.worked_out(decl, cal, say=lambda _: None))
+        return project, before_fitting.planned(project, survey_targets.worked_out(decl, cal, say=lambda _: None))
 
     # ------------------------------------------------------------------------ look
-    def targets(self, attempt: str | None = None, run: str = looking.BASE) -> pl.DataFrame:
+    def targets(self, attempt: str | None = None, run: str = survey_beside_model.BASE) -> pl.DataFrame:
         """Each row of each target beside a saved run: what to `aim` at, its `tolerance`, its sampling `error` as a share of it, how
         many `people` are behind it, what the `model` has, the `gap`, and how many tolerances that is (`off`). A `tolerance` is that of
         the file, or twice the sampling error of the row where that is more. `objective` is False for a row that is only reported."""
         if runs.run_folder(self.root, run).is_dir():
             self._say_old(run)
-        return agreeing.targets(*self._plan(self._full(attempt)), run)
+        return before_fitting.targets(*self._plan(self._full(attempt)), run)
 
     def look(
         self,
@@ -177,7 +177,7 @@ class Calibration(_Fitting):
         beyond chance; the rest of a row is the clearest gap by that column."""
         return self._misses(self._of(target), run, False)
 
-    def _of(self, target: str | None) -> looking.Of:
+    def _of(self, target: str | None) -> survey_beside_model.Of:
         cal = calibrations.read(self.decl.chain, self.name)
         names = [g.name for g in cal.targets]
         if target is not None and target not in names:
@@ -190,7 +190,7 @@ class Calibration(_Fitting):
                 (_as_written(p.summaries[goal.name]) for p in packages if goal.name in p.summaries), {}
             )
             if target in (None, goal.name) and its.get("share_of") and its.get("from"):
-                return looking.Of(its["from"], its["share_of"], cal.survey, its.get("where"), cal.label)
+                return survey_beside_model.Of(its["from"], its["share_of"], cal.survey, its.get("where"), cal.label)
         raise SpecError(
             f"{cal.label}: {target or 'no target'} is {'not ' if target else ''}one of shares, which can be looked at"
         )
@@ -199,12 +199,12 @@ class Calibration(_Fitting):
     def moves(self, attempt: str | None = None) -> pl.DataFrame:
         """What may move: for each shift its `kind`, how many `values` it holds and where they are now, how far it may go `down` and
         `up`, how many `minutes` of travel that is worth, and the `targets` that answer it."""
-        return agreeing.moves(*self._plan(self._full(attempt)))
+        return before_fitting.moves(*self._plan(self._full(attempt)))
 
     def coefficients(self, *models: str) -> pl.DataFrame:
         """The coefficients of a model, to choose from what may move: the `kind` of each, its values, and what they are worth in
         minutes of riding. The models of its `parameters:` when none is named."""
-        return agreeing.coefficients(self._project(), models or self._models())
+        return before_fitting.coefficients(self._project(), models or self._models())
 
     def _models(self) -> list[str]:
         return calibrations.read(self.decl.chain, self.name).models
@@ -224,7 +224,7 @@ class Calibration(_Fitting):
             raise SpecError(f"{self.name} is of a project that this one extends: make a try of it there")
         file = home / calibrations.TRIES / f"{attempt}.yaml"
         full = f"{self.name}.{attempt}"
-        seen = observed.made_in(self.root, calibrations.Calibration(full, file, None, (), (), attempt=attempt))
+        seen = survey_targets.made_in(self.root, calibrations.Calibration(full, file, None, (), (), attempt=attempt))
         with _all_or_nothing(self._texts(differs, home, file, calibrations.KEYS), also=seen):
             self._plan(f"{self.name}.{attempt}")
         return file
@@ -262,11 +262,11 @@ class Calibration(_Fitting):
         shifts that the targets say little of, as quite another value would meet them as well. `warnings`: how many it has.
 
         With two named, each target row of both, the one that they differ in most first, and how many tolerances each is `off`."""
-        listed = comparing.listing(self.root, self.name)
+        listed = compare_tries.listing(self.root, self.name)
         if first is None and second is None:
-            return comparing.table(listed)
+            return compare_tries.table(listed)
         pair = [first or ITSELF, second or ITSELF]
-        return comparing.beside(*(comparing.of(listed, name) for name in pair))
+        return compare_tries.beside(*(compare_tries.of(listed, name) for name in pair))
 
 
 def _as_written(s: Any) -> dict[str, Any]:
@@ -327,7 +327,7 @@ class _all_or_nothing:
 # ---------------------------------------------------------------------------- estimation
 def what_it_chooses(
     its: estimations.Listed, survey: calibrations.Survey, label: str, where: str | None = None
-) -> tuple[looking.Of, bool]:
+) -> tuple[survey_beside_model.Of, bool]:
     """The choice of a model as what is looked at, and whether no run has a column of it."""
     if len(its.observed) != 1 or its.members is not None:
         raise SpecError(f"{its.model} makes a choice that is not in one column, so it can't be looked at so")
@@ -337,7 +337,7 @@ def what_it_chooses(
     seen = its.observed[0]
     column = str(written) if written else seen
     other = seen if seen != column else None
-    return looking.Of(its.choosers, column, survey, where, label, observed=other), not written
+    return survey_beside_model.Of(its.choosers, column, survey, where, label, observed=other), not written
 
 
 class Estimation(_Fitting):
@@ -404,7 +404,7 @@ class Estimation(_Fitting):
         of, alone = self._of(model)
         return self._misses(of, run, alone)
 
-    def _of(self, model: str | None) -> tuple[looking.Of, bool]:
+    def _of(self, model: str | None) -> tuple[survey_beside_model.Of, bool]:
         """What a model chooses, and whether no run has a column of it."""
         found = self._survey()
         names = [m.model for m in found.models]
@@ -420,7 +420,7 @@ class Estimation(_Fitting):
         and what it is multiplied by."""
         found = self._survey(specification)
         names = models or [f"{m.package}.{m.model}" for m in found.models]
-        return agreeing.coefficients(Project(found.project, build=False), names)
+        return before_fitting.coefficients(Project(found.project, build=False), names)
 
     def fitted(self, specification: str | None = None) -> pl.DataFrame:
         """What would be fitted: each number, its `model`, and how many `values` of the coefficients file it takes the place of: they all
@@ -577,7 +577,7 @@ class _SpecChanges:
             self.texts[spec] = set_value(self.texts[spec], ("attributes", name), formula)
 
     def drop(self, names: Sequence[str]) -> None:
-        from .spec_tree import one_line
+        from .spec_expressions import one_line
         from .ui.edits import _terms_of, edit_terms
 
         for name in names:

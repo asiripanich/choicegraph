@@ -21,9 +21,9 @@ from typing import TYPE_CHECKING, Any
 from ..core.packages.step_changes import combine, label_of
 from ..core.settings import extends, groups
 from ..core.settings.coefficient_rows import FILE, Given, Named, each_row, edited, parse
-from ..core.settings.project_decl import ProjectDecl
-from ..core.world.catalog import Scaling, held_skims, store_folders
+from ..core.settings.project_settings import ProjectDecl
 from ..core.world.inputs import change_to, changed
+from ..core.world.skim_catalog import Scaling, held_skims, store_folders
 from ..engine import KEY_SEP, index_patterns
 from ..errors import SpecError
 from . import scenario_files, scenario_sheet as sheet
@@ -32,7 +32,7 @@ from .scenario_sheet import COEFFICIENTS, CONSTANTS, FOLDER, INPUTS, OPTIONS, SK
 from .settings import GONE, held, note_at, value_at, with_key, with_note, without_key
 
 if TYPE_CHECKING:
-    from ..core.packages.decl import PackageDecl
+    from ..core.packages.declarations import PackageDecl
     from .edits import Change
     from .workspace import Workspace
 

@@ -8,11 +8,11 @@ import pytest
 
 from blockdata import city_project, plan_of, shadow_with_tours
 from choicegraph.cli import main
-from choicegraph.core import side_by_side, tune
+from choicegraph.core import several_runs, tune
 from choicegraph.core.parallel import budget
 from choicegraph.core.saved import runs
 from choicegraph.core.settings import local
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 from choicegraph.machine import cores, memory
 
@@ -87,7 +87,7 @@ def test_the_ceiling_is_not_used_on_another_number_of_cores_and_runs_at_once_sha
     assert budget.ceiling(3, 4) == (3, "") and budget.ceiling(3, None) == (3, "")
     found, said = budget.ceiling(32, 64)
     assert found is None and "choicegraph tune" in said
-    both = side_by_side.Machine(None, 4, None, max_workers=12)
+    both = several_runs.Machine(None, 4, None, max_workers=12)
     assert both.environment(1) == {} and both.environment(4) == {budget.TUNED_ENV: "3"}
     monkeypatch.setenv(budget.TUNED_ENV, "3")
     assert budget.ceiling(12, 4) == (3, "")

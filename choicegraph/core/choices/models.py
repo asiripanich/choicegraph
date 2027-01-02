@@ -17,18 +17,18 @@ from ..._yaml import read_spec_yaml
 from ...engine import SAMPLE_KEY, compile_model
 from ...errors import SpecError
 from ...spec import ChoiceModel, model_name
+from ...spec_expressions import CONSTANT_PREFIX, is_constant_name
 from ...spec_files import load_logsum_spec, load_sample_spec, load_spec, load_via_spec, named_file, reused
-from ...spec_tree import CONSTANT_PREFIX, is_constant_name
-from ...viazone import VIA_KEY
+from ...via_zone_logsums import VIA_KEY
 from ...yaml_lines import at_file
-from ..packages.decl import Declarations, PackageDecl
+from ..packages.declarations import Declarations, PackageDecl
 from ..packages.extensions import ask, find_spec_type
-from ..tables import expr as cexpr
+from ..tables import table_formulas as cexpr
 from ..tables.constants import Constants
 from .entity_choice import EntityChoice, parse_entity_choice
 
 if TYPE_CHECKING:
-    from ..settings.project_decl import ProjectDecl
+    from ..settings.project_settings import ProjectDecl
     from ..steps.steps import ModelStep
 
 

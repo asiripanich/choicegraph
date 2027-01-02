@@ -80,7 +80,7 @@ def store(work: Path) -> None:
     os.environ["HDF5_PLUGIN_PATH"] = hdf5plugin.PLUGIN_PATH
     import polars as pl
 
-    from choicegraph.twozone import write_two_zone_store
+    from choicegraph.two_zone_skims import write_two_zone_store
 
     full = work / "full"
     unused = json.loads((HERE / "unused.json").read_text())

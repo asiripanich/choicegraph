@@ -26,7 +26,7 @@ from ..core.world.inputs import InputDecl, link_column, lost_renames
 from .edits import EditError
 
 if TYPE_CHECKING:
-    from ..core.packages.decl import Declarations
+    from ..core.packages.declarations import Declarations
 
 ROWS = 200  # of a file, to say what its columns look like
 

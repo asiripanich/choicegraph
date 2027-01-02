@@ -11,7 +11,7 @@ from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.reasons import NONE
 from choicegraph.core.settings import extends
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import child_of
 

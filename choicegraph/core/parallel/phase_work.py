@@ -7,8 +7,8 @@ the save it leaves.
     OncePass      the steps of a pass that run once for the whole region, on what its blocks add up
 
 Each is called as `work(rank, size, job, team)` in a process that core.parallel.processes starts; the last three hold
-what else they start from. It opens the project, runs its steps, saves under `job.base` (core.world.layout) and gives
-the hub (core.parallel.hub) a `PhaseResult` back.
+what else they start from. It opens the project, runs its steps, saves under `job.base` (core.world.run_folder_layout) and gives
+the hub (core.parallel.block_manager) a `PhaseResult` back.
 """
 
 from __future__ import annotations
@@ -21,19 +21,19 @@ import polars as pl
 
 from ...machine.memory import memory
 from ..choices.choice import ChoiceSummary
-from ..packages.decl import HOUSEHOLDS
-from ..packages.depends import node_id
-from ..packages.phases import BLOCKS, COMBINE, ONCE
-from ..panels import kept
+from ..packages.block_phases import BLOCKS, COMBINE, ONCE
+from ..packages.declarations import HOUSEHOLDS
+from ..packages.step_dependencies import node_id
 from ..project import Project
+from ..result_tables import results_only_runs
 from ..saved import runs
 from ..saved.resume import Made
-from ..steps.team import Carried, Team
+from ..steps.block_processes import Carried, Team
 from ..world.block_rows import overlap
-from ..world.layout import Layout, block_saves, shared_saves
 from ..world.links import partitioned_entities
+from ..world.run_folder_layout import Layout, block_saves, shared_saves
 from .block_plan import Plan
-from .combine import write_sums
+from .combine_phase import write_sums
 from .processes import Job
 
 
@@ -240,7 +240,7 @@ class Rest:
         if self.sums:
             write_sums(project, where)
             if job.segments is not None:
-                kept.write_part(project, job.segments, where)
+                results_only_runs.write_part(project, job.segments, where)
         project.save(where, final=False)
         if self.loop:
             assert job.plan.loop is not None

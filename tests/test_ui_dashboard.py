@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.dashboard.results_screen import Board
+from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.omx import write_omx
 from choicegraph.ui.dashboard import SUPERSEDED, Dashboard, _bins, _group, _name_rows, _place, area_said
 from choicegraph.ui.server import App

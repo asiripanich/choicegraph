@@ -18,7 +18,7 @@ from .edits import LINE_OPS, ROW_OPS, TERM_OPS, Change, EditError
 from .workspace import Workspace
 
 if TYPE_CHECKING:
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
 
 # the edits of a step's page that are of its spec and its numbers, and none of the step's own settings
 OF_A_MODEL = {*TERM_OPS, *LINE_OPS, *ROW_OPS, *formulas.OPS, "set_value"}

@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING, NamedTuple
 import polars as pl
 import yaml
 
-from ..._near import closest, near
+from ..._closest_name import closest, near
 from ..._yaml import compose, load_yaml
 from ...data import key_text
 from ...errors import SpecError
@@ -46,7 +46,7 @@ from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec
 from ...yaml_lines import at_file, key_lines
 from ..choices.models import ExtensionModel, own_file, specs_of
-from ..packages.decl import PackageDecl
+from ..packages.declarations import PackageDecl
 
 if TYPE_CHECKING:
     from ..choices.coefficient_changes import Reads

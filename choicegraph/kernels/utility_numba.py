@@ -38,7 +38,7 @@ Three things make a destination model's kernel fast on a big table of zones:
   over every zone, their softmax and the chooser's draws in one pass, returning only the zones
   drawn (and -1 for the number of zones available to a chooser whose utilities are blank, NaN).
   Nothing of size (choosers, zones) is made. It does the arithmetic the engine does
-  (`BoundModel.probabilities` and `rng.sample_rows`: the sum in `exp` order of NumPy's
+  (`BoundModel.probabilities` and `random_draws.sample_rows`: the sum in `exp` order of NumPy's
   pairwise sum, the running total, the first running share above the draw), so the sample is
   the engine's. It adds shadow prices before the softmax, and takes a Poisson sample too
   (`PoissonDraws`): each zone on the chooser's own draw for it.
@@ -54,7 +54,6 @@ import numpy as np
 
 from .plan import ALT_END, SkimTypes, Value, example_legs
 from .runtime import CompiledKernel
-from .source import CELL, LINE, TOP, ValueWriter
 from .utility_plan import (
     ALT_KIND,
     TABLE_KIND,
@@ -65,6 +64,7 @@ from .utility_plan import (
     reads_a_column,
     table_rows,
 )
+from .write_code import CELL, LINE, TOP, ValueWriter
 
 BY_TERM_MIN = 32  # terms from which a plan is written a term at a time (a shorter chain does not wait on itself)
 TABLE_BYTES = 64 << 20  # the tables of one block of choosers hold at most this much
@@ -241,7 +241,7 @@ _SAMPLE_LOOP = """    for q in range(first, last):
 """
 
 # what follows the loop over the zones of one chooser: the engine's logsumexp, probabilities and
-# running shares, then each of the chooser's like choosers draws from them (rng.sample_rows). Shadow
+# running shares, then each of the chooser's like choosers draws from them (random_draws.sample_rows). Shadow
 # prices are added first, as BoundModel.utilities adds them. A Poisson sample (`keys` is given) takes
 # each zone on a draw of its own, as NumPy does (zonesample): `took` counts the zones, also
 # those there was no room for
@@ -468,7 +468,7 @@ class _Writer(ValueWriter):
 
 class _SampleWriter(_Writer):
     """The body of the sample kernel, which goes over every zone for each chooser: a leg is read `along` the line of
-    values from the chooser's zone (source.LINE)."""
+    values from the chooser's zone (write_code.LINE)."""
 
     def _lined(self) -> list[tuple[int, str]]:
         """The legs that run between a zone of the chooser's and every zone, each with the chooser's."""
@@ -762,7 +762,7 @@ def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray
 @dataclass(frozen=True)
 class PoissonDraws:
     """What a Poisson sample draws from: the id of each like chooser, the draw key of each row of
-    the table (rng.alt_keys) and the step's key. Chooser i's draw for zone j is `StepStream.uniform`'s."""
+    the table (random_draws.alt_keys) and the step's key. Chooser i's draw for zone j is `StepStream.uniform`'s."""
 
     ids: np.ndarray
     keys: np.ndarray
@@ -856,7 +856,7 @@ def warm_sample(plan: UtilityPlan, types: SkimTypes | None = None, check: bool =
 def sample_kernel(plan: UtilityPlan) -> Callable:
     """The plan's sample kernel: (inputs, mstart, draws, cap, limit, prices) -> (the number of rows
     each representative chooser has available, and for each of the like choosers it stands
-    for the zones drawn, how many times each and its probability), as `rng.sample_rows`
+    for the zones drawn, how many times each and its probability), as `random_draws.sample_rows`
     gives them.
 
     The choosers of `inputs` are one of each group of like choosers, group g's like choosers

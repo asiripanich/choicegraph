@@ -34,7 +34,7 @@ import polars as pl
 
 from choicegraph.core.check.graph import describe
 from choicegraph.core.project import Project
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.machine.memory import memory
 
 NEWEST = pl.CompatLevel.newest()

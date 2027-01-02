@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.engine import KEY_SEP, index_patterns, load_coefficients
 from choicegraph.errors import SpecError
 from choicegraph.ui.edits import EditError

@@ -2,7 +2,7 @@
 
     g = describe("examples/mtc/loop")
     g.problems                 # what `choicegraph check` reports
-    core.check.render: to_mermaid(g), to_dot(g), to_json(g), to_svg(g), to_html(g)
+    core.check.draw_graph: to_mermaid(g), to_dot(g), to_json(g), to_svg(g), to_html(g)
 
 Nodes are entities, models, python steps, published measures and the skims.
 Edges are the links between entities, who chooses (chooser) from what
@@ -27,17 +27,19 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from ..._near import near
+from ..._closest_name import near
 from ..._yaml import NOT_YAML
 from ...errors import DataError, SpecError
 from ...machine.memory import no_garbage_collection
 from ...schema import NO_FORM, check
 from ...skimstore import ALL as EVERY_PERIOD, is_store
+from ...spec_expressions import SKIM_NS
 from ...spec_files import reuse_loaded_specs
-from ...spec_tree import SKIM_NS
 from ...yaml_lines import located, shown
-from ..packages.decl import HOUSEHOLDS, Declarations, PackageDecl
-from ..packages.depends import (
+from ..packages.declarations import HOUSEHOLDS, Declarations, PackageDecl
+from ..packages.extensions import package_roots
+from ..packages.run_order import DEFAULT_FLOW, RunPlan, make_run_plan
+from ..packages.step_dependencies import (
     ALL,
     Dependency,
     Need,
@@ -49,17 +51,14 @@ from ..packages.depends import (
     node_id,
     table_id,
 )
-from ..packages.extensions import package_roots
-from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
 from ..settings import coefficient_rows, extends, groups, scenario_specs, segments
 from ..settings.options import problems as option_problems
-from ..settings.project_decl import ProjectDecl
+from ..settings.project_settings import ProjectDecl
 from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
-from ..tables import expr as cexpr
+from ..tables import table_formulas as cexpr
 from ..tables.constants import Constants
 from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import Summary
-from ..world.catalog import held_periods, held_skims, store_folders
 from ..world.inputs import (
     SAMPLE_OPTION,
     InputDecl,
@@ -69,11 +68,19 @@ from ..world.inputs import (
     rename_problems,
     sample_file,
 )
-from ..world.model_files import model_files
-from ..world.store import parse_sample
+from ..world.run_tables import parse_sample
+from ..world.skim_catalog import held_periods, held_skims, store_folders
+from ..world.spec_tables import model_files
+from .missing_files import ToGet, map_notes, missing_skims, other_versions, to_get
 from .problems import Problem
-from .ready import ToGet, map_notes, missing_skims, other_versions, to_get
-from .unread import misspelt_folders, misspelt_keys, packages_never_run, unread_labels, unread_rows, unread_specs
+from .unused_settings import (
+    misspelt_folders,
+    misspelt_keys,
+    packages_never_run,
+    unread_labels,
+    unread_rows,
+    unread_specs,
+)
 
 
 @dataclass
@@ -103,13 +110,13 @@ class SystemGraph:
     name: str
     run: list[str]
     packages: list[str]
-    plan: RunPlan = field(default_factory=RunPlan)  # the steps a run runs, in order (core.packages.runplan)
+    plan: RunPlan = field(default_factory=RunPlan)  # the steps a run runs, in order (core.packages.run_order)
     order_text: str = ""  # the plan on one line
     flow: str = DEFAULT_FLOW  # the flow of run: drawn (project.yaml's run:)
     descriptions: dict[str, str] = field(default_factory=dict)
     nodes: dict[str, Node] = field(default_factory=dict)
     edges: list[Edge] = field(default_factory=list)
-    depends: list[Dependency] = field(default_factory=list)  # step to step, worked out in depends.py
+    depends: list[Dependency] = field(default_factory=list)  # step to step, worked out in step_dependencies.py
     touched: list[Touched] = field(default_factory=list)  # what each step reads and writes, in run order
     needs: list[Need] = field(default_factory=list)  # what the inputs must fill, in the order steps first read it
     # of an estimation's survey: the columns read that the file of their table lacks, each with its problem, which
@@ -261,7 +268,7 @@ def _models(decl: Declarations) -> list[tuple[Path, Any]]:
 
 
 def _spec_files(g: SystemGraph, decl: Declarations) -> dict[str, InputDecl]:
-    """An inputs: entry for each table that a model spec names under files: (core.world.model_files)."""
+    """An inputs: entry for each table that a model spec names under files: (core.world.spec_tables)."""
     try:
         found = model_files([(path.name, model) for path, model in _models(decl)])
     except SpecError as exc:

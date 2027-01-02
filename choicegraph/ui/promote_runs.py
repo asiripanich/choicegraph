@@ -22,11 +22,11 @@ from functools import cached_property, partial
 from pathlib import Path
 
 from ..core import compare
-from ..core.saved import batches, kept_passes, resume, runs, seeds, study_runs
+from ..core.saved import extra_run_files, kept_passes, resume, runs, seeds, study_runs
 from ..core.settings import extends, local, scenarios
-from ..core.settings.project_decl import ProjectDecl
+from ..core.settings.project_settings import ProjectDecl
 from ..core.tables import constants as constants_file
-from ..core.world.layout import Layout
+from ..core.world.run_folder_layout import Layout
 from ..errors import SpecError
 from ..machine import interrupt
 from ..machine.files import insist
@@ -262,9 +262,13 @@ class _Runs:
                 places[Path(runs.in_project(was, self.root))] = Path(runs.in_project(now, self.root))
         for folder in self.folders if names else ():
             own = {folder.name.removesuffix(runs.BEFORE): names.get(folder.name, folder.name).removesuffix(runs.BEFORE)}
-            for marker in (*sorted(folder.rglob(RUN)), folder / seeds.FILE, *sorted(folder.rglob(batches.FILE))):
+            for marker in (
+                *sorted(folder.rglob(RUN)),
+                folder / seeds.FILE,
+                *sorted(folder.rglob(extra_run_files.FILE)),
+            ):
                 meta = self.said.get(marker) or _said(marker)
-                if marker.name == batches.FILE:
+                if marker.name == extra_run_files.FILE:
                     now_ = _beside(meta, marker.parent, places, names)
                 else:
                     now_ = _naming(meta, places, names) | (

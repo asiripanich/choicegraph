@@ -17,7 +17,7 @@ from capture_ui import Camera
 from capture_validation import command, invented, places, project, shares
 from playwright.sync_api import sync_playwright
 
-from choicegraph.core.dashboard.results_screen import Board
+from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.core.tables import summaries
 
 BY_DISTRICT = """  cars_by_district:

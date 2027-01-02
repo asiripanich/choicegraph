@@ -12,7 +12,7 @@ import yaml
 import choicegraph
 from choicegraph.cli import build_parser
 from choicegraph.core.project import Project
-from choicegraph.core.steps.call import ModelCall
+from choicegraph.core.steps.call_model import ModelCall
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs" / "features.md"

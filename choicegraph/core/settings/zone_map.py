@@ -8,12 +8,12 @@ saved run stale.
       credit: "Zones: the Bureau"     # whose shapes they are, shown in the corner of the map
       layer: zones                    # of a GeoPackage with several
       of: TAZ                         # the shapes are of larger zones: the column of the zones table with the number of each zone's
-      nodes: inputs/network/nodes.csv # node, and lon and lat or x and y: where the ends of the links are (core.diary.nodes)
+      nodes: inputs/network/nodes.csv # node, and lon and lat or x and y: where the ends of the links are (core.explain.network_nodes)
 
 A path starts from the project folder, and a file of `inputs/` may also be in the folder that local.yaml calls inputs_dir.
 A project that extends another writes only the keys that change, and shows the other's shapes while it has no file of its own at
 that path. `id:` may be left out where the property has the name of the zones table's key, or the number is the feature's own
-`id` (core.diary.shapes reads the file).
+`id` (core.explain.zone_shapes reads the file).
 """
 
 from __future__ import annotations
@@ -23,9 +23,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..._near import near
+from ..._closest_name import near
 from ...errors import SpecError
-from ..world.catalog import inputs_folder
+from ..world.skim_catalog import inputs_folder
 from .zone_files import LAYER
 
 KEY = "map"

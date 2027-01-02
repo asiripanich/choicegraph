@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core import find
-from ..core.dashboard.rows import keys_for
-from ..core.saved import batches, runs
-from ..core.settings.fitted import written_by
+from ..core.compare_results.rows import keys_for
+from ..core.saved import extra_run_files, runs
+from ..core.settings.fitted_values import written_by
 from ..data import key_text
 from ..errors import ChoicegraphError, SpecError
 from . import scenario_sheet
@@ -27,8 +27,8 @@ from .settings import change_of
 from .words import plain_name
 
 if TYPE_CHECKING:
-    from ..core.dashboard.results_screen import Board
-    from ..core.panels.panels import Panel
+    from ..core.compare_results.results_screen import Board
+    from ..core.result_tables.tables_shown import Panel
     from .words import Words
     from .workspace import Workspace
 
@@ -137,7 +137,7 @@ def searches(root: str | Path) -> list[dict]:
     """The project's searches, the newest first."""
     out = []
     for folder in runs.run_folder(root, None).parent.glob("*"):
-        if batches.is_batch(folder) and find.FIND in (about := (said := batches.read(folder))["about"]):
+        if extra_run_files.is_batch(folder) and find.FIND in (about := (said := extra_run_files.read(folder))["about"]):
             out.append((str(said.get("started")), {"name": folder.name, **about[find.FIND]}))
     return [it for _, it in sorted(out, key=lambda o: o[0], reverse=True)]
 
@@ -148,7 +148,7 @@ def search(ws: "Workspace", name: str) -> dict:
     folder = runs.run_folder(ws.root, name)
     mine = any(name in job.command.makes for job in ws.runner.jobs)  # the app started it last
     told = ws.runner.of(name) if mine else {}
-    said = batches.read(folder) if name and batches.is_batch(folder) else {}
+    said = extra_run_files.read(folder) if name and extra_run_files.is_batch(folder) else {}
     asked = (said.get("about") or {}).get(find.FIND)
     if not told and asked is None:
         raise SpecError(f"there is no search {name}")

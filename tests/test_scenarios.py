@@ -11,11 +11,11 @@ import yaml
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import side_by_side
+from choicegraph.core import several_runs
 from choicegraph.core.check.graph import describe
-from choicegraph.core.saved.warm import WarmStart
+from choicegraph.core.saved.warm_start import WarmStart
 from choicegraph.core.settings.extends import config_rows
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
 from choicegraph.machine.files import discard, insist
@@ -263,7 +263,7 @@ def test_a_wrong_path_says_so_and_names_the_file_as_given(city, tmp_path, monkey
 def test_the_seeds_of_a_scenario_file_are_named_after_it(city, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     given, ran = study_file(tmp_path), []
-    monkeypatch.setattr(side_by_side, "start", lambda argv, console: ran.append(argv) or Ended(0))
+    monkeypatch.setattr(several_runs, "start", lambda argv, console: ran.append(argv) or Ended(0))
     assert main(["run", str(city), "--scenario", given, "--seeds", "1", "--at-once", "1", "-q"]) == 0
     assert ran[0][ran[0].index("--scenario") + 1] == given
     assert Path(ran[0][-1]).parts[-3:] == ("runs", "dear_007", "seed_42")
@@ -382,7 +382,7 @@ def test_base_gives_the_run_that_a_scenario_starts_from(loop, capsys):
 
 
 def test_a_base_that_cannot_be_used_is_refused_before_anything_runs(loop, capsys, monkeypatch):
-    monkeypatch.setattr(side_by_side, "start", lambda argv, console: pytest.fail("a run started"))
+    monkeypatch.setattr(several_runs, "start", lambda argv, console: pytest.fail("a run started"))
     ours = loop / "runs" / "dear" / "run.json"
     ours.parent.mkdir(parents=True)
     ours.write_text('{"status": "finished"}')
@@ -405,7 +405,7 @@ def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
 
     ran: list[list[str]] = []
     done = lambda argv, console: ran.append(argv) or Ended(3 if "dear" in argv else 0)
-    monkeypatch.setattr(side_by_side, "start", done)
+    monkeypatch.setattr(several_runs, "start", done)
     one = ["--at-once", "1"]
     assert main(["run", str(loop), "--scenario", "dear,cheap", "-q", "--no-compile", *one]) == 1  # one of them failed
     assert ran == [["run", str(loop), "-q", "--no-compile", "--scenario", n] for n in ("dear", "cheap")]
@@ -426,7 +426,7 @@ def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
 
 
 def test_no_run_is_set_aside_when_one_of_several_or_a_flag_is_refused(loop, capsys, monkeypatch):
-    monkeypatch.setattr(side_by_side, "start", lambda argv, console: pytest.fail("a run started"))
+    monkeypatch.setattr(several_runs, "start", lambda argv, console: pytest.fail("a run started"))
     runs, several = loop / "runs", ["run", str(loop), "--scenario", "dear,cheap", "--seeds", "2", "-q", "--no-compile"]
     for name in ("dear", "cheap"):
         (runs / name).mkdir(parents=True)
@@ -445,7 +445,7 @@ def test_runs_set_aside_go_back_when_the_new_ones_cannot_start(loop, capsys, mon
     def full(argv, console):
         raise OSError("no more processes")
 
-    monkeypatch.setattr(side_by_side, "start", full)
+    monkeypatch.setattr(several_runs, "start", full)
     before = loop / "runs" / "base" / "run.json"
     before.parent.mkdir(parents=True)
     before.write_text('{"status": "finished"}')
@@ -472,7 +472,7 @@ def test_runs_set_aside_stay_so_while_one_of_the_new_ones_is_still_going(loop, m
             started[0].mkdir()
             (started[0] / "run.json").write_text('{"status": "finished", "name": "new"}')
 
-    monkeypatch.setattr(side_by_side, "start", lambda argv, console: Going(argv))
+    monkeypatch.setattr(several_runs, "start", lambda argv, console: Going(argv))
     for seed in (42, 43):
         (base / f"seed_{seed}").mkdir(parents=True)
         (base / f"seed_{seed}" / "run.json").write_text('{"status": "finished", "name": "old"}')

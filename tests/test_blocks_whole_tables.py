@@ -22,11 +22,11 @@ from blockdata import (
     workplaces,
 )
 from choicegraph.cli import main
-from choicegraph.core.launch import RunRequest
-from choicegraph.core.packages.phases import COMBINE, ONCE, SHARED
+from choicegraph.core.packages.block_phases import COMBINE, ONCE, SHARED
 from choicegraph.core.parallel import blocks
 from choicegraph.core.project import load
-from choicegraph.core.world.layout import Layout
+from choicegraph.core.start_run import RunRequest
+from choicegraph.core.world.run_folder_layout import Layout
 from choicegraph.errors import SpecError
 from citydata import copy_city, copy_loop
 from sequence_project import SCHEDULE

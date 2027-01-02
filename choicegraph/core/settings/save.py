@@ -8,8 +8,8 @@
       passes: all              # keep each pass of a loop, to debug it: all, none, [1, 2] or {last: 3} (core.saved.kept_passes)
 
 Every key may be left out: a run then keeps no reasons, no passes and no margin, checkpoints after each stage when scenarios
-start from it (core.launch), and its state: the tables, the choices and the road times its loops wrote. They are nearly all of a run's disk use, so a project that compares many
-scenarios can drop them once each run has finished (core.saved.state `drop`). What is in outputs/ (tables, summaries,
+start from it (core.start_run), and its state: the tables, the choices and the road times its loops wrote. They are nearly all of a run's disk use, so a project that compares many
+scenarios can drop them once each run has finished (core.saved.run_state `drop`). What is in outputs/ (tables, summaries,
 matrices, the loop's record) and the shadow prices are always kept.
 """
 
@@ -32,7 +32,7 @@ KEEP = ("all", "latest")  # how many checkpoints are kept
 @dataclass(frozen=True)
 class Checkpoint:
     """What a run checkpoints: the steps (none, all, stages for the last of each stage, or their names) and how many folders
-    are kept. auto, where nobody says: none or stages, by the run (core.launch)."""
+    are kept. auto, where nobody says: none or stages, by the run (core.start_run)."""
 
     steps: str | tuple[str, ...] = "none"
     keep: str = "all"

@@ -1,7 +1,7 @@
 """What would have changed a choice, for `choicegraph explain --what-if` and Project.explain(what_if=...).
 
 The choices of a saved run are made again with the random draws they had and one part of the utility (`labels:` of the
-spec) that counts for more or less (core.choices.switch), so whatever differs comes from that part and not from chance.
+spec) that counts for more or less (core.choices.who_would_switch), so whatever differs comes from that part and not from chance.
 The questions are those of why:
 
     one choice, or a few    how far a part must move before it takes another option, and which
@@ -20,14 +20,14 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from ..._near import near
+from ..._closest_name import near
 from ...errors import DataError, SpecError
-from ..choices.switch import MOST_TIMES, TIMES, Switches
+from ..choices.who_would_switch import MOST_TIMES, TIMES, Switches
 from ..reporting.colour import mark
-from ..reporting.words import count, rows_of, signed, table
-from ..world.log import EACH, Explanation
-from .asked import MOST, Asked, even, explanation, labels, sampled, weight
-from .why_words import LISTED, Case, titles
+from ..reporting.text_format import count, rows_of, signed, table
+from ..world.choice_log import EACH, Explanation
+from .explain_question import MOST, Asked, even, explanation, labels, sampled, weight
+from .explain_words import LISTED, Case, titles
 
 if TYPE_CHECKING:
     from ..project import Project

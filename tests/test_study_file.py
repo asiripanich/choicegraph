@@ -1,5 +1,5 @@
-"""What a study's file says: the ranges and their draws (core.settings.ranges), the entries of vary:
-(core.settings.studies), and the scenario file that each run gets (core.settings.drawn)."""
+"""What a study's file says: the ranges and their draws (core.settings.uncertain_numbers), the entries of vary:
+(core.settings.studies), and the scenario file that each run gets (core.settings.study_draws)."""
 
 import numpy as np
 import polars as pl
@@ -8,9 +8,9 @@ import yaml
 
 from choicegraph.core.check.graph import describe
 from choicegraph.core.settings import coefficient_rows, studies
-from choicegraph.core.settings.drawn import Changes
-from choicegraph.core.settings.project_decl import ProjectDecl
-from choicegraph.core.settings.ranges import parse, uniforms
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.settings.study_draws import Changes
+from choicegraph.core.settings.uncertain_numbers import parse, uniforms
 from choicegraph.errors import SpecError
 from citydata import copy_city, copy_loop, copy_with_destination
 

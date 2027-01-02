@@ -8,7 +8,7 @@ ones that the models need, the skims, and what the maps draw (inputs:, skims:, m
     set_skims     the edit of the skims: their files, and which are read times a number
     as_mapping    an entry that is only a file's name, as a mapping that takes other keys (settings.set_key)
 
-What a table needs is what the steps of the run read before any step writes it (core.packages.depends). Of a file, only its
+What a table needs is what the steps of the run read before any step writes it (core.packages.step_dependencies). Of a file, only its
 first rows are read. matching.py says which column is which.
 """
 
@@ -20,13 +20,20 @@ from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..core.check import ready
-from ..core.packages.depends import ALL
-from ..core.reporting.words import and_
+from ..core.check import missing_files
+from ..core.packages.step_dependencies import ALL
+from ..core.reporting.text_format import and_
 from ..core.settings import zone_files
-from ..core.world.catalog import held_skims, inputs_folder, parse_catalog, skims_folder, store_folders, take_scaling
 from ..core.world.inputs import InputDecl, needs_by_table, table_file
-from ..core.world.model_files import model_files
+from ..core.world.skim_catalog import (
+    held_skims,
+    inputs_folder,
+    parse_catalog,
+    skims_folder,
+    store_folders,
+    take_scaling,
+)
+from ..core.world.spec_tables import model_files
 from ..errors import DataError, SpecError
 from ..skimstore import MANIFEST, is_store
 from . import getting, matching
@@ -39,7 +46,7 @@ from .step_edits import flow
 from .words import plain_name
 
 if TYPE_CHECKING:
-    from ..core.packages.depends import Need
+    from ..core.packages.step_dependencies import Need
     from .pages import _File
     from .workspace import Workspace, _Loaded
 
@@ -415,7 +422,7 @@ def _skims(ws: "Workspace", loaded: "_Loaded", project: "_File", there: list[str
 
 def _fits(pattern: str, names: set[str], written: dict[str, set[str]], ws: "Workspace") -> dict:
     """How many skims a pattern of times: fits, and what is wrong with it."""
-    from ..core.world.catalog import _fits as fits
+    from ..core.world.skim_catalog import _fits as fits
 
     makes = {step: found[0] for step, has in written.items() if (found := fits(pattern, has))}
     if makes:
@@ -506,7 +513,7 @@ def _number(said: object) -> float | int:
 # ---------------------------------------------------------------------- the maps, and code
 def _for_the_map(ws: "Workspace", loaded: "_Loaded") -> list[dict]:
     """The files of the maps that are not there and that a command brings."""
-    given, (zones, nodes) = loaded.decl.zone_map, ready.map_says(loaded.decl, loaded.decl.options)
+    given, (zones, nodes) = loaded.decl.zone_map, missing_files.map_says(loaded.decl, loaded.decl.options)
     files = [(t, given.file) for t in zones] + [(t, given.nodes) for t in nodes] if given is not None else []
     return [
         {**getting.said(ws, t), "text": f"missing: {_shown(loaded, file)}"} for t, file in files if file and t.command
@@ -514,12 +521,12 @@ def _for_the_map(ws: "Workspace", loaded: "_Loaded") -> list[dict]:
 
 
 def _shown(loaded: "_Loaded", file: Path) -> str:
-    return ready._shown(file, loaded.decl.root)
+    return missing_files._shown(file, loaded.decl.root)
 
 
 def _map(loaded: "_Loaded", project: "_File") -> list[dict]:
     decl, given = loaded.decl, loaded.decl.zone_map
-    zones, nodes = ([_said(str(t.text)) for t in found] for found in ready.map_says(decl, decl.options))
+    zones, nodes = ([_said(str(t.text)) for t in found] for found in missing_files.map_says(decl, decl.options))
     there = [f"inputs/{f}" for f in _files_in(inputs_folder(decl.root, decl.options)) if not f.endswith("/")]
     shapes, tables = ([f for f in there if f.endswith(ends)] for ends in (SHAPES, TABLES))
     has: list[str] = []

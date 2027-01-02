@@ -6,16 +6,16 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph import SpecError, engine, zonesample
+from choicegraph import SpecError, destination_sampling, engine
 from choicegraph.core.check.graph import describe
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.errors import DataError
-from choicegraph.kernels import eet as eet_kernels
+from choicegraph.kernels import explicit_error_terms as eet_kernels
 from choicegraph.no_alternative import NoAlternative
-from choicegraph.rng import RandomStreams, alt_keys
+from choicegraph.random_draws import RandomStreams, alt_keys
 from choicegraph.spec import parse_spec
+from choicegraph.spec_expressions import Ref
 from choicegraph.spec_files import load_sample_spec, load_spec
-from choicegraph.spec_tree import Ref
 from projects import write_project
 from toy_data import build_context
 from toy_models import PLACE, PLACE_OD, mode_model, place_sampler, place_spec
@@ -116,7 +116,7 @@ def test_the_sample_model_computes_like_choosers_once(ctx, monkeypatch, computed
     assert pairs < tours.height / 10
     whole = model.bind(ctx, draws=draws)
     assert computed == [pairs]
-    monkeypatch.setattr(zonesample, "SAMPLE_BLOCK_MB", 0)  # a block of one group
+    monkeypatch.setattr(destination_sampling, "SAMPLE_BLOCK_MB", 0)  # a block of one group
     blocks = model.bind(ctx, draws=draws)
     assert computed[1:] == [1] * pairs
     alone = [model.bind(ctx, tours[i : i + 1], draws=draws) for i in (0, 7, 2999)]
@@ -140,7 +140,7 @@ def test_a_run_in_chunks_computes_each_group_once(ctx, monkeypatch, computed):
     assert sum(computed) == pairs and len(computed) <= 6
     del computed[:]
     monkeypatch.setattr(
-        zonesample, "SAMPLE_BLOCK_MB", 0
+        destination_sampling, "SAMPLE_BLOCK_MB", 0
     )  # no room to keep a row: every chunk computes utilities for its groups
     assert model.simulate(ctx, RandomStreams(9), chunk_size=500).equals(whole)
     assert sum(computed) > 3 * pairs
@@ -208,8 +208,10 @@ def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     assert abs((option == 5).mean() - 5 / 15) < 0.03
     # with error terms a sample that names no method is a poisson sample
     used = []
-    real = zonesample._Sampling.poisson_draws
-    monkeypatch.setattr(zonesample._Sampling, "poisson_draws", lambda self, *a: used.append(1) or real(self, *a))
+    real = destination_sampling._Sampling.poisson_draws
+    monkeypatch.setattr(
+        destination_sampling._Sampling, "poisson_draws", lambda self, *a: used.append(1) or real(self, *a)
+    )
     cg.run_package("travel")
     assert not used
     (tmp_path / "project.yaml").write_text((tmp_path / "project.yaml").read_text().replace("monte_carlo", "eet"))
@@ -368,7 +370,7 @@ def test_a_large_poisson_sample_draws_the_same_zones_compiled(ctx, monkeypatch):
     """Past PARALLEL_PICK_MIN cells the poisson sample runs compiled, with the same draws."""
     model, draws = _poisson(ctx, method="poisson")
     small = model.bind(ctx, draws=draws)
-    monkeypatch.setattr(zonesample, "PARALLEL_PICK_MIN", 1)
+    monkeypatch.setattr(destination_sampling, "PARALLEL_PICK_MIN", 1)
     large = model.bind(ctx, draws=draws)
     assert (large.picks == small.picks).all() and np.allclose(large.pick_prob, small.pick_prob, rtol=1e-12, atol=0)
     # the kernel against StepStream.uniform, with zones certain, impossible and very unlikely

@@ -1,5 +1,5 @@
 """`choicegraph find`: the runs that a search makes, what it keeps of them, its answer in words and as a scenario (core.find). The
-runs are stand-ins here; tests/test_batch.py makes real ones."""
+runs are stand-ins here; tests/test_extra_runs.py makes real ones."""
 
 import re
 from dataclasses import dataclass, field
@@ -11,15 +11,15 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core import find, side_by_side
+from choicegraph.core import find, several_runs
 from choicegraph.core.find_ask import Knob, Wanted, Watched
 from choicegraph.core.find_search import JUMPS, MET, SEVERAL, SHORT, TIRED
-from choicegraph.core.launch import NotRun
-from choicegraph.core.panels.index import Table
-from choicegraph.core.panels.panels import Panel
 from choicegraph.core.reporting import colour
-from choicegraph.core.saved import batches
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.result_tables.index import Table
+from choicegraph.core.result_tables.tables_shown import Panel
+from choicegraph.core.saved import extra_run_files
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.start_run import NotRun
 from choicegraph.core.tables.summaries import Summary
 from choicegraph.errors import SpecError
 from citydata import copy_city
@@ -35,7 +35,7 @@ def fewer_cars(cost: float) -> float:
 
 @dataclass
 class StandIn:
-    """What a search asks of core.batch.Batch, with a formula in place of the model."""
+    """What a search asks of core.extra_runs.Batch, with a formula in place of the model."""
 
     result: object = fewer_cars
     chance: float | None = 0.5
@@ -284,16 +284,16 @@ def test_the_model_itself_is_brought_to_a_goal(tmp_path, monkeypatch, capsys):
             run.code = main(run.argv)
             ended(run)
 
-    monkeypatch.setattr(side_by_side, "run_all", run_all)
+    monkeypatch.setattr(several_runs, "run_all", run_all)
     root = make(tmp_path / "city")
     words = ["find", "walk_limit", str(root), "--between", "1", "9", "--until", "tour_mode[walk]"]
     assert main([*words, "--is", "-30%", "--within", "10%", "--keep", "fewer_walks"]) == 0
     out = capsys.readouterr().out
     assert "until tour_mode[walk] (count) is -30%" in out and "kept as" in out
-    batch = batches.read(root / "runs" / "find-walk_limit")
+    batch = extra_run_files.read(root / "runs" / "find-walk_limit")
     said = batch["about"]["find"]
     assert said["end"]["how"] == MET and abs(said["end"]["best"]["y"] / said["base"] - 0.7) <= 0.1
     assert said["end"]["low"] <= said["end"]["best"]["x"] <= said["end"]["high"]
     made = len(batch["runs"])
     assert main([*words, "--is", "-30%", "--within", "10%"]) == 0  # nothing is made again
-    assert len(batches.read(root / "runs" / "find-walk_limit")["runs"]) == made
+    assert len(extra_run_files.read(root / "runs" / "find-walk_limit")["runs"]) == made

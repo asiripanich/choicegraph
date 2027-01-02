@@ -29,15 +29,15 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..._near import near
+from ..._closest_name import near
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import at_file
 from ..project import Project
 from ..settings import parameters, scenario_specs
-from ..settings.fitted import table_of
+from ..settings.fitted_values import table_of
 from ..settings.parameters import Parameter, Pattern
-from ..settings.project_decl import ProjectDecl
+from ..settings.project_settings import ProjectDecl
 from ..settings.scenarios import Scenario
 from ..steps.steps import ModelStep
 

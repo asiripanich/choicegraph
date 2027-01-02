@@ -50,7 +50,7 @@ def _imports(path: Path) -> list[tuple[str, bool]]:
     for node in _statements(tree.body):
         if id(node) in typing or not isinstance(node, ast.Import | ast.ImportFrom):
             continue
-        if isinstance(node, ast.Import):  # import choicegraph.core.world.store
+        if isinstance(node, ast.Import):  # import choicegraph.core.world.run_tables
             names = [name.name.split(".") for name in node.names]
         else:  # from ..world.store import World, or the same with choicegraph.core in place of the dots
             above = ["choicegraph", *package[: len(package) - node.level + 1]] if node.level else []
@@ -86,7 +86,7 @@ def test_the_docstring_of_core_names_every_command():
 
 def test_only_the_skim_store_knows_its_manifest():
     """The others ask skimstore.is_store whether a folder holds a store."""
-    own = {"skimstore.py", "twozone.py", "omx.py"}
+    own = {"skimstore.py", "two_zone_skims.py", "omx.py"}
     files = [p for p in ROOT.rglob("*.py") if p.name not in own]
     assert not [p.name for p in files if '"manifest.json"' in p.read_text(encoding="utf-8")]
 

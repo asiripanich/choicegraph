@@ -53,11 +53,11 @@ from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...machine import interrupt
 from ...machine.files import insist
-from ...machine.spawn import alive, began_at
+from ...machine.start_process import alive, began_at
 from ...spec_files import named_file, names_in_spec, with_named_specs
 from ..packages import entity_files
-from ..packages.decl import PackageDecl
-from ..packages.runplan import DEFAULT_FLOW
+from ..packages.declarations import PackageDecl
+from ..packages.run_order import DEFAULT_FLOW
 from ..reporting.colour import mark
 from ..settings import extends, scenarios, segments
 from ..tables import constants as constants_file, summaries
@@ -66,13 +66,13 @@ from ..world.inputs import SAMPLE_OPTION
 DEFAULT_NAME = "base"
 RUNS = "runs"
 CONFIG = "config"  # a run's copy of what it was made from
-# the line of run.log that says why a scenario's run takes no steps from another one (core.reuse); the app reads it
+# the line of run.log that says why a scenario's run takes no steps from another one (core.reused_steps); the app reads it
 EVERY_STEP = "running every step: "
 STUDY = "study.json"
 BATCH = "batch.json"
-PANELS = "panels.parquet"  # in outputs/: the tables of a run that keeps no rows (core.panels.kept)
+PANELS = "panels.parquet"  # in outputs/: the tables of a run that keeps no rows (core.result_tables.results_only_runs)
 # what makes a folder a saved run: one run, a run per seed (core.saved.seeds), or the runs of a study (core.saved.study_runs) or
-# of a batch (core.saved.batches)
+# of a batch (core.saved.extra_run_files)
 MARKERS = ("run.json", "seeds.json", STUDY, BATCH)
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 _HOST = socket.gethostname()  # a container has a name of its own; read once, as a laptop's changes with its network
@@ -204,9 +204,9 @@ def busiest_block(root: str | Path, packages: list[str]) -> tuple[str, float, in
 
 def list_runs(root: str | Path) -> list[dict]:
     """One record per run folder of the project (a folder that holds one of MARKERS), by name."""
-    from . import batches, seeds, study_runs
+    from . import extra_run_files, seeds, study_runs
 
-    several = {seeds.FILE: seeds.summary, STUDY: study_runs.summary, BATCH: batches.summary}
+    several = {seeds.FILE: seeds.summary, STUDY: study_runs.summary, BATCH: extra_run_files.summary}
 
     out = []
     for folder in sorted(p for p in run_folder(root, None).parent.glob("*") if p.is_dir()):

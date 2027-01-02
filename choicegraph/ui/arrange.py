@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import yaml
 
 from .._yaml import load_yaml
-from ..core.packages.runplan import DEFAULT_FLOW, FLOW_NAME, LoopEntry, RunEntry, label_in, package_of, parse_flows
+from ..core.packages.run_order import DEFAULT_FLOW, FLOW_NAME, LoopEntry, RunEntry, label_in, package_of, parse_flows
 from ..errors import SpecError
 from . import loops
 from .edits import Change, EditError, change
@@ -29,7 +29,7 @@ from .files import plain, read
 from .step_edits import _children, _indent, _join, _lines, flow as inline, shifted, with_comments
 
 if TYPE_CHECKING:
-    from ..core.packages.decl import Declarations
+    from ..core.packages.declarations import Declarations
     from .workspace import Workspace, _Loaded
 
 PROJECT = "project.yaml"

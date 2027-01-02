@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..._near import closest
+from ..._closest_name import closest
 from ..._yaml import SOLVE_KEYS, model_file
 from ...errors import SpecError
 from ...spec_files import names_in_spec

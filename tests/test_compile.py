@@ -342,7 +342,7 @@ def test_compile_builds_the_skim_store_and_the_helpers_take_the_types_a_run_read
     from types import SimpleNamespace
 
     from choicegraph.core.compile_kernels import _helper_call, built_types, helpers
-    from choicegraph.core.world.catalog import SkimCatalog, SkimSource
+    from choicegraph.core.world.skim_catalog import SkimCatalog, SkimSource
 
     catalog = SkimCatalog()
     catalog.add(SkimSource(store=tmp_path / "store", omx=[_omx_with_coded_skims(tmp_path / "skims.omx")]))
@@ -394,12 +394,12 @@ def test_a_run_compiles_no_helper_after_compile_has_warmed_them(tmp_path):
     first = subprocess.run([sys.executable, "-I", "-c", warm], env=env, capture_output=True, text=True, check=True)
     assert first.stdout.splitlines() == ["missing before 5 of 5", "compiled 5", "missing after 0"]
     assert {p.name.split(".")[0] for p in (root / "numba").rglob("*.nbi")} == {
-        "gather",
-        "pick",
+        "skim_lookups",
+        "draw_choices",
     }  # all in the one folder
     run = (
         "import numpy as np\n"
-        "from choicegraph import data, rng\nfrom choicegraph.kernels import gather, pick\n"
+        "from choicegraph import data, random_draws\nfrom choicegraph.kernels import draw_choices, skim_lookups\n"
         "n, side = data.PARALLEL_GATHER_MIN + 1, 50\n"
         "r = np.random.default_rng(1)\n"
         "o, d, rows = (r.integers(0, side, n), r.integers(0, side, n), np.arange(n))\n"
@@ -412,9 +412,9 @@ def test_a_run_compiles_no_helper_after_compile_has_warmed_them(tmp_path):
         "    data.gather_od(m, o, d, rows, np.empty(n))\n"
         "data.gather_od(plain, o, d, rows, np.empty(n))\n"
         "P = r.random((2000, 600))\n"
-        "rng.pick(P, r.random(2000))\n"
-        "rng.sample_rows(P[:50], np.arange(2000) % 50, r.random((2000, 8)), np.full(2000, 8))\n"
-        "kernels = (gather.gather, gather.gather_coded, pick.inverse_cdf, pick.sample_rows)\n"
+        "random_draws.pick(P, r.random(2000))\n"
+        "random_draws.sample_rows(P[:50], np.arange(2000) % 50, r.random((2000, 8)), np.full(2000, 8))\n"
+        "kernels = (skim_lookups.gather, skim_lookups.gather_coded, draw_choices.inverse_cdf, draw_choices.sample_rows)\n"
         "print([sum(k.dispatcher.stats.cache_misses.values()) for k in kernels], [sum(k.dispatcher.stats.cache_hits.values()) for k in kernels])\n"
     )
     second = subprocess.run([sys.executable, "-I", "-c", run], env=env, capture_output=True, text=True, check=True)

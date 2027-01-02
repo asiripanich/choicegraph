@@ -20,12 +20,12 @@ import polars as pl
 
 from .errors import DataError
 from .expressions import isnull
-from .spec_tree import Ref, ref_of, unparse, values_read_in
+from .spec_expressions import Ref, ref_of, unparse, values_read_in
 
 if TYPE_CHECKING:
     from .engine import BoundModel
-    from .evaluator import Evaluator
-    from .spec_tree import Term
+    from .expression_values import Evaluator
+    from .spec_expressions import Term
 
 SHOWN = 5  # clauses in an error message, ids in an error message
 CLAUSE_CHARS = 110

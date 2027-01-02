@@ -1,4 +1,4 @@
-"""logsum_via: a mode choice logsum goes through a lot drawn for each destination (viazone.py)."""
+"""logsum_via: a mode choice logsum goes through a lot drawn for each destination (via_zone_logsums.py)."""
 
 from dataclasses import replace
 
@@ -8,9 +8,9 @@ import pytest
 
 from choicegraph.data import DataContext, Skims
 from choicegraph.engine import BoundModel, compile_model
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from choicegraph.spec import parse_spec
-from choicegraph.viazone import VIA_KEY, with_via
+from choicegraph.via_zone_logsums import VIA_KEY, with_via
 
 LOTS = [3, 5, 8]  # of ten zones
 COEFS = pl.DataFrame(

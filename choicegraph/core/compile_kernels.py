@@ -10,8 +10,8 @@ and a spec edit shows its compile cost once, here, rather than in the first step
 A model whose logsum has no plan is listed with the reason; a run computes its utilities in NumPy.
 
 Besides the models' kernels, a run uses four small ones that every project shares (`Helper`): the
-lookup of a skim by origin and destination (`kernels/gather.py`, once for each type of skim the store keeps),
-and the draws of choices and zone samples (`kernels/pick.py`). With two zone levels there is a fifth, the lookup
+lookup of a skim by origin and destination (`kernels/skim_lookups.py`, once for each type of skim the store keeps),
+and the draws of choices and zone samples (`kernels/draw_choices.py`). With two zone levels there is a fifth, the lookup
 of pairs of small zones. They compile for the types the run gives them, so they are built here for the
 store's skims, which is why the store is built before anything compiles.
 """
@@ -27,18 +27,18 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..engine import SAMPLE_KEY, CompiledModel
-from ..evaluator import varies_for
+from ..expression_values import varies_for
 from ..kernels import logsum_numba, runtime, utility_numba
 from ..kernels.logsum_plan import LogsumPlan, plan_logsums, worth_a_row_kernel
 from ..kernels.plan import NotPlanned, SkimTypes, read_only
 from ..kernels.utility_plan import UtilityPlan, plan_utilities
 from ..machine import cores
-from ..machine.spawn import SPAWN
+from ..machine.start_process import SPAWN
 from ..skimstore import SkimStore, is_store
 from ..spec import ChoiceModel
-from ..spec_tree import Ref
-from ..twozone import SmallZones
-from ..viazone import VIA_KEY
+from ..spec_expressions import Ref
+from ..two_zone_skims import SmallZones
+from ..via_zone_logsums import VIA_KEY
 from .project import Project
 from .reporting.colour import mark, show
 
@@ -210,25 +210,34 @@ def helpers(types: SkimTypes | None = None) -> list[Helper]:
 
 def _helper_call(helper: Helper) -> tuple[Callable, tuple]:
     """The kernel and a call over one row, with arrays of the types the run gives it (see `data.gather_od`,
-    `twozone.PairSkim.overlay`, `rng.pick` and `rng.sample_rows`): skims as a store holds them, read-only; the
+    `two_zone_skims.PairSkim.overlay`, `random_draws.pick` and `random_draws.sample_rows`): skims as a store holds them, read-only; the
     rest writable and contiguous."""
-    from ..kernels import gather, pick
+    from ..kernels import draw_choices, skim_lookups
 
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
     values = read_only(np.zeros(1, dtype=np.float32))
     if helper.function == "gather":
-        return gather.gather, (read_only(np.zeros((1, 1), dtype=np.float32)), ints, ints, ints, np.zeros(1))
+        return skim_lookups.gather, (read_only(np.zeros((1, 1), dtype=np.float32)), ints, ints, ints, np.zeros(1))
     if helper.function == "gather_coded":
         codes = read_only(np.zeros((1, 1), dtype=str(helper.codes)))
-        return gather.gather_coded, (codes, values, ints, ints, ints, np.zeros(1))
+        return skim_lookups.gather_coded, (codes, values, ints, ints, ints, np.zeros(1))
     if helper.function == "overlay":
         dest = read_only(np.zeros(1, dtype=np.int32))
-        return gather.overlay, (np.zeros(2, dtype=np.int64), dest, values, ints, ints, np.zeros(1))
+        return skim_lookups.overlay, (np.zeros(2, dtype=np.int64), dest, values, ints, ints, np.zeros(1))
     one = np.ones((1, 1))
     if helper.function == "inverse_cdf":
-        return pick.inverse_cdf, (one, floats.copy(), np.zeros((1, 1), dtype=np.int64), 1)
+        return draw_choices.inverse_cdf, (one, floats.copy(), np.zeros((1, 1), dtype=np.int64), 1)
     taken = np.zeros((1, 1), dtype=np.int64)
-    return pick.sample_rows, (one, one.copy(), ints, floats.copy(), ints + 1, taken, taken.copy(), floats.copy())
+    return draw_choices.sample_rows, (
+        one,
+        one.copy(),
+        ints,
+        floats.copy(),
+        ints + 1,
+        taken,
+        taken.copy(),
+        floats.copy(),
+    )
 
 
 def _warm(kernel: "Kernel | Helper", types: SkimTypes | None = None, check: bool = False) -> Result:

@@ -19,7 +19,7 @@ from functools import cached_property
 import numpy as np
 import polars as pl
 
-from choicegraph.core.packages.decl import LinkDecl
+from choicegraph.core.packages.declarations import LinkDecl
 from choicegraph.core.project import Project
 from choicegraph.data import positions
 from choicegraph.errors import DataError

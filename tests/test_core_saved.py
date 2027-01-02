@@ -8,9 +8,9 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.choices.rounds import Chain
-from choicegraph.core.packages.depends import Touched, later_writes
-from choicegraph.timetable import Timetable
+from choicegraph.core.choices.choice_rounds import Chain
+from choicegraph.core.packages.step_dependencies import Touched, later_writes
+from choicegraph.time_windows import Timetable
 from citydata import copy_city
 
 

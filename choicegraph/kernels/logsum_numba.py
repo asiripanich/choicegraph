@@ -30,7 +30,7 @@ import numpy as np
 from .logsum_plan import LogsumInputs, LogsumPlan
 from .plan import SkimTypes, Value, example_legs
 from .runtime import CompiledKernel
-from .source import CELL, TOP, ValueWriter
+from .write_code import CELL, TOP, ValueWriter
 
 _HEADER = '''"""Written by choicegraph.kernels.logsum_numba; do not edit."""
 import numpy as np

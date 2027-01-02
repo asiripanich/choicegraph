@@ -6,9 +6,9 @@ import polars as pl
 
 import choicegraph as cg
 from choicegraph.core.estimation import estimate, estimation_file
-from choicegraph.core.estimation.bundle import Bundle
+from choicegraph.core.estimation.estimation_data import Bundle
 from choicegraph.core.project import Project
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from citydata import copy_city
 
 # an estimation of the mode choice of the city, whose survey has the modes that people said
@@ -98,7 +98,7 @@ def tables_of(project: Project, *names: str) -> dict[str, pl.DataFrame]:
     return {n: project.view(n, derived=set()) for n in names}
 
 
-def bundle_of(root: Path, name: str, model: str) -> tuple[Bundle, estimation_file.bundle.Written]:
+def bundle_of(root: Path, name: str, model: str) -> tuple[Bundle, estimation_file.estimation_data.Written]:
     found = estimation_file.survey(root, name)
     assert not found.problems
     out, done = estimation_file.write_bundles(found, root, say=str)

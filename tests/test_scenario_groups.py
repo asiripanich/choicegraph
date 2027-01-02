@@ -10,11 +10,11 @@ import yaml
 import choicegraph
 from choicegraph.chat.chat import Chat
 from choicegraph.cli import main
-from choicegraph.core.batch import _said
 from choicegraph.core.check.graph import describe
-from choicegraph.core.dashboard.results_screen import Board
+from choicegraph.core.compare_results.results_screen import Board
+from choicegraph.core.extra_runs import _said
 from choicegraph.core.settings.extends import config_rows
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError, SpecError
 from toll_city import MODEL, edit, make, run
 

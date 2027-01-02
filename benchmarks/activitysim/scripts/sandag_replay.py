@@ -31,7 +31,7 @@ import numpy as np
 import polars as pl
 
 import choicegraph
-from choicegraph.core.choices import rounds
+from choicegraph.core.choices import choice_rounds
 from choicegraph.core.choices.choice import choosing
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.core.steps.steps import PythonStep
@@ -39,7 +39,7 @@ from choicegraph.engine import SAMPLE_KEY
 from choicegraph.extensions.activitysim.cdap import cdap_rank
 from choicegraph.extensions.activitysim.generation import make_rows
 from choicegraph.extensions.activitysim.participation import candidates, fits
-from choicegraph.spec_tree import Ref
+from choicegraph.spec_expressions import Ref
 
 PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
 REFERENCE = "test/regress/reference-pipeline-hh100.parquetpipeline"
@@ -692,7 +692,7 @@ def schedule(step_name: str, skips: dict[str, int]):
             try:
                 # the rounds prepare their rows themselves, so the project's own draws of the waits give way here
                 with choosing("monte_carlo"), patch.object(pkg.module("waits"), "ride_hail_draws", theirs_of_waits):
-                    result = rounds.choose(ctx, spec, compiled, choosers)
+                    result = choice_rounds.choose(ctx, spec, compiled, choosers)
             finally:
                 cg.streams = streams
             times = ctx.table("tdd_alts")[result.options].select(our_start="start", our_end="end")

@@ -29,18 +29,18 @@ from typing import TYPE_CHECKING, ClassVar
 
 import polars as pl
 
-from ...ahead import fits
 from ...errors import DataError, SpecError
 from ...machine import cores as _cores, memory
-from ...machine.limits import most_processes
+from ...machine.system_limits import most_processes
+from ...skim_read_ahead import fits
 from ...skimstore import size_of
-from ..packages.decl import DEFAULT_CHUNK_MB, HOUSEHOLDS
-from ..world.catalog import skims_folder
+from ..packages.declarations import DEFAULT_CHUNK_MB, HOUSEHOLDS
 from ..world.inputs import SAMPLE_OPTION, read_input, sample_file, table_file
-from ..world.store import parse_sample
+from ..world.run_tables import parse_sample
+from ..world.skim_catalog import skims_folder
 
 if TYPE_CHECKING:
-    from ..settings.project_decl import ProjectDecl
+    from ..settings.project_settings import ProjectDecl
     from .block_plan import Plan
 
 # ----------------------------------------------------------------------------------------- the figures
@@ -117,7 +117,7 @@ def figures(platform: str) -> dict[str, Figure]:
 FIGURES = figures(sys.platform)
 
 # When the skim matrices do not fit in memory, a step reads each one once and keeps the values of its trips
-# (`choicegraph.gathered`): up to chunk_mb beside the chunk, in every process that holds households. A process took this
+# (`choicegraph.large_skims`): up to chunk_mb beside the chunk, in every process that holds households. A process took this
 # much more, in times chunk_mb (512 MB), on SANDAG: on Linux 1.1 a block and 1.6 in the shared phase (40,000 households
 # each), on macOS 1.5 and 1.9 (160,000 each), which also counts what was freed and is kept. Steps that run together are
 # left as they are: their figure is more than twice what they took.
@@ -129,7 +129,7 @@ _kept = 0.0  # what `keeping` has added to those figures, GB
 
 def kept_skims_gb(decl: ProjectDecl, options: dict, platform: str = sys.platform) -> float:
     """What a process of this run holds of the skims beside its figure: nothing when they fit in memory, as the run
-    itself judges it (`choicegraph.ahead.fits`). Skim stores that are not made yet are not counted."""
+    itself judges it (`choicegraph.skim_read_ahead.fits`). Skim stores that are not made yet are not counted."""
     folder = skims_folder(decl.root, {**decl.options, **options})
     if fits(sum(size_of(folder / store) for store, _, _ in decl.skims)):
         return 0.0
@@ -191,7 +191,7 @@ LEARNT_SPARE = 1.15  # a block is given this much of what the last run's busiest
 AT_ONCE_ON_ANY = 8  # this many blocks may run at once, however many cores there are (never more than the cores)
 # where more than AT_ONCE_ON_ANY may run at once, of the numbers within this of the fastest the fewest is taken
 NEAR = 0.05
-TUNED_ENV = "CHOICEGRAPH_MAX_WORKERS"  # a run's share of the tuned ceiling, among runs made at once (core.side_by_side)
+TUNED_ENV = "CHOICEGRAPH_MAX_WORKERS"  # a run's share of the tuned ceiling, among runs made at once (core.several_runs)
 MIN_BLOCK_HOUSEHOLDS = 1_000  # no block is made smaller: the fixed cost of a block is not worth it
 START_HOUSEHOLDS = 10_000  # what starting a block costs, 6 to 9 s: its steps do this many households in that time
 SERIAL = 0.625  # the share of the work that one process does on one core, whatever its threads

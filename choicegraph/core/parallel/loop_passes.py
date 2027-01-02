@@ -15,7 +15,7 @@
                       one process does.
     after the loop    blocks again, from the last pass's saves: the steps after the loop (a block cannot know
                       its pass is the last, and the steps after the loop read the skims the last assignment wrote),
-                      then the combine phase as for a run without a loop (core.parallel.combine).
+                      then the combine phase as for a run without a loop (core.parallel.combine_phase).
 
 What a pass carries to the next is what `Project._run_loop` carries and nothing else: the skim versions (files, the
 hub keeps their list), the measures its steps published (its save), the averaged matrices and what a step keeps for its next pass (the hub holds them between the
@@ -36,25 +36,25 @@ import polars as pl
 
 from ...errors import SpecError
 from ...machine.files import delete
-from ..choices.skip import skipped_share
-from ..packages.decl import HOUSEHOLDS
-from ..packages.phases import BLOCKS, ONCE, SHARED
-from ..packages.runplan import PlanLoop
+from ..choices.skip_households import skipped_share
+from ..packages.block_phases import BLOCKS, ONCE, SHARED
+from ..packages.declarations import HOUSEHOLDS
+from ..packages.run_order import PlanLoop
 from ..reporting.colour import mark
 from ..reporting.progress import FILE as EVENTS, SCHEMA, passed, working
-from ..reporting.words import note
-from ..saved import checkpoints, kept_passes, runs, state as saved_state
+from ..reporting.text_format import note
+from ..saved import checkpoints, kept_passes, run_state as saved_state, runs
 from ..saved.resume import Made
 from ..settings.options import PASSES_OPTION, STATE_OPTION
 from ..settings.save import Passes
 from ..steps.loop import LoopState
 from ..tables.matrices import OdMatrices
-from ..world.layout import Layout
+from ..world.choice_log import ChoiceLog
 from ..world.links import partitioned_entities
-from ..world.log import ChoiceLog
+from ..world.run_folder_layout import Layout
 from .block_checkpoints import Before
-from .hub import Hub, Outcome, Ran, Start
-from .merge import merge, read_shadow_rounds, read_skipped, read_steps, write_skipped
+from .block_manager import Hub, Outcome, Ran, Start
+from .join_block_saves import merge, read_shadow_rounds, read_skipped, read_steps, write_skipped
 from .phase_work import OncePass, PhaseResult, Rest, SharedPass, shared
 
 

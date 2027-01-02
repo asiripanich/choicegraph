@@ -12,10 +12,10 @@ import pytest
 from blockdata import city_project, fake_blocks, plan_of, shadow_with_tours
 from choicegraph.core.parallel import budget
 from choicegraph.core.parallel.processes import threads_for
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 from choicegraph.machine import cores, interrupt
-from choicegraph.machine.spawn import python
+from choicegraph.machine.start_process import python
 from citydata import copy_city
 
 
@@ -133,7 +133,7 @@ def test_one_core_picks_one_block_at_a_time_whatever_the_memory(tmp_path, capped
 def test_heartbeat_in_local_yaml_and_the_command_line_wins(tmp_path):
     import argparse
 
-    from choicegraph.core.launch import heartbeat
+    from choicegraph.core.start_run import heartbeat
 
     project = city_project(tmp_path)
     decl = ProjectDecl.load(project)

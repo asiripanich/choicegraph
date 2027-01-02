@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.settings.coefficient_rows import KEY
-from ..core.settings.fitted import joined, unused
+from ..core.settings.fitted_values import joined, unused
 from ..engine import ALT_COLUMN, KEY_SEP, index_patterns, load_coefficients
 from ..errors import SpecError
 from .changes import Difference
@@ -62,7 +62,7 @@ from .model import Row, read_rows, rows_in
 if TYPE_CHECKING:
     import polars as pl
 
-    from ..core.packages.decl import PackageDecl
+    from ..core.packages.declarations import PackageDecl
     from .workspace import Workspace, _Loaded
 
 

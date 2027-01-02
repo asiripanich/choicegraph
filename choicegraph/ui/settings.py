@@ -30,7 +30,7 @@ import yaml
 
 from .. import schema
 from .._yaml import compose, load_yaml
-from ..core.packages.decl import DEFAULT_CHUNK_MB
+from ..core.packages.declarations import DEFAULT_CHUNK_MB
 from ..core.reporting.progress import HEARTBEAT
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines, locate
@@ -660,14 +660,14 @@ def _too_long(text: str) -> tuple[int, int, int] | None:
 # ---------------------------------------------------------------------- what the project's load does not read
 def _scenario(ws: "Workspace", path: Path) -> None:
     """Read a scenario as a run of it would."""
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
 
     ProjectDecl.load(ws.root, flow=ws.flow, scenario=path.stem).declarations()
 
 
 def _sample(_ws: "Workspace", path: Path) -> None:
     """Read `sample:`, which is a problem of check's and no error of the load; a file of ids is read when a run starts."""
-    from ..core.world.store import parse_sample
+    from ..core.world.run_tables import parse_sample
 
     which = held(plain(read(path))).get("sample")
     if not (isinstance(which, str) and which.endswith((".csv", ".parquet"))):

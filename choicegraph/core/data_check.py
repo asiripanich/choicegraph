@@ -1,7 +1,7 @@
 """`choicegraph check --data`: load a project as a run does, with every household, and say all that is wrong with its data,
 before any model. It runs no model and saves no run.
 
-What a run checks as it starts (core.world.checks), and what no run looks at: the values of the skims that steps read
+What a run checks as it starts (core.world.input_checks), and what no run looks at: the values of the skims that steps read
 (core.world.skim_checks), and which of the columns that models read entities.yaml says nothing about.
 """
 
@@ -12,10 +12,10 @@ from typing import TYPE_CHECKING, Any
 from ..errors import DataError, SpecError
 from ..skimstore import ALL
 from .project import Project
-from .settings.project_decl import ProjectDecl
-from .tables import expr as cexpr
+from .settings.project_settings import ProjectDecl
+from .tables import table_formulas as cexpr
 from .world import skim_checks
-from .world.checks import Found
+from .world.input_checks import Found
 from .world.inputs import SAMPLE_OPTION, needs_by_table
 
 if TYPE_CHECKING:

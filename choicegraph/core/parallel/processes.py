@@ -2,7 +2,7 @@
 
     run_alone(job, work)          one new process, for a phase that households do not share
     run_team(size, job, work, ..) processes that meet: the hub answers the calls they make to their Team
-    (core.steps.team) run_blocks(job, work, board)  every block, `job.at_once` at a time
+    (core.steps.block_processes) run_blocks(job, work, board)  every block, `job.at_once` at a time
 
 The work is called as work(rank, size, job, team); what it returns comes back to the hub, and so does its error. A `Job` is
 what every process is told.
@@ -23,21 +23,21 @@ from typing import TYPE_CHECKING, Any
 from ...errors import TeamError
 from ...kernels.when_to_use import NUMBA
 from ...machine import cores as _cores
-from ...machine.spawn import SPAWN
+from ...machine.start_process import SPAWN
 from ...spec_files import save_kept, take_kept
-from ..reporting import failure, runlog
+from ..reporting import failure, run_log
 from ..reporting.colour import mark
 from ..reporting.run_status import Board, Lines
-from ..reporting.words import warnings_as_notes
+from ..reporting.text_format import warnings_as_notes
 from ..saved.checkpoints import Under
-from ..saved.warm import COLD, Warm
-from ..steps.team import ALONE, BlockTeam, Carried, Team, _Member, add
-from ..world.layout import block_saves
+from ..saved.warm_start import COLD, Warm
+from ..steps.block_processes import ALONE, BlockTeam, Carried, Team, _Member, add
+from ..world.run_folder_layout import block_saves
 
 if TYPE_CHECKING:
-    from ..launch import RunRequest
     from ..reporting.progress import At
     from ..settings.segments import Segment
+    from ..start_run import RunRequest
     from .block_plan import Plan
     from .phase_work import PhaseResult
 
@@ -57,10 +57,10 @@ class Job:
     out: Path | None = None  # the folder the run is saved in; None: it is not saved
     key: str | None = None  # of the run in that folder (core.saved.runs.claim)
     warm: Warm = COLD  # where a scenario's loop and its shadow prices start
-    # the segments whose tables the run works out as it ends (core.panels.kept); None: it keeps its state, or nothing
+    # the segments whose tables the run works out as it ends (core.result_tables.results_only_runs); None: it keeps its state, or nothing
     segments: Mapping[str, Segment] | None = None
     carried_on: dict | None = None  # what run.json says of the run whose checkpoint this one carries on from
-    under: Under | None = None  # of one that is not the rest of that run (core.reuse)
+    under: Under | None = None  # of one that is not the rest of that run (core.reused_steps)
     specs: Path | None = None  # the file of the specs the hub parsed and compiled (`hand_over_specs`)
     # ---- of one phase
     place: str = ""  # what the log and the errors call it: shared phase; pass 2, once
@@ -77,7 +77,7 @@ class Job:
 
     @property
     def base(self) -> Path:
-        """What the phase saves under (core.world.layout)."""
+        """What the phase saves under (core.world.run_folder_layout)."""
         return self.folder / self.within
 
     @property
@@ -92,8 +92,8 @@ class Job:
 
     @property
     def log(self) -> Path | None:
-        """The run's run.log (core.reporting.runlog), which every process adds its steps to."""
-        return None if self.out is None else self.out / runlog.FILE
+        """The run's run.log (core.reporting.run_log), which every process adds its steps to."""
+        return None if self.out is None else self.out / run_log.FILE
 
 
 # What a process does, called as work(rank, size, job, team): a function, or an object that holds what it starts from
@@ -139,8 +139,8 @@ def reporting(conn: Connection, job: Job, place: str, who: str | None, blocks: i
     who: what heads the lines this process prints of its steps (run_status.Lines); None: another process says them.
     blocks: how many there are, in one of them."""
     said = who is not None and not job.request.quiet and not job.live
-    lines = Lines(runlog.terminal(), str(who), job.steps, job.verbose) if said else None
-    sent = runlog.Sent(lambda text: conn.send(("print", "", text)))
+    lines = Lines(run_log.terminal(), str(who), job.steps, job.verbose) if said else None
+    sent = run_log.Sent(lambda text: conn.send(("print", "", text)))
 
     def tell(at: At | None) -> None:
         sent.flush()
@@ -149,8 +149,8 @@ def reporting(conn: Connection, job: Job, place: str, who: str | None, blocks: i
     try:
         with (
             sent if job.live else nullcontext(),
-            runlog.logged(job.log),
-            runlog.phase(place, job.log, tell, lines, blocks),
+            run_log.logged(job.log),
+            run_log.phase(place, job.log, tell, lines, blocks),
             warnings_as_notes(),
         ):
             yield
@@ -243,7 +243,7 @@ def _messages(processes: dict[int, _Process], board: Board | None) -> Iterator[t
                 if board is not None:
                     board.tell(p.who, value)
             elif op == "print":
-                runlog.above(value)
+                run_log.above(value)
             elif op == "failed":
                 raise failure.unpacked(what, value)
             elif op == "died":

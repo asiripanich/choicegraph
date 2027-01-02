@@ -23,23 +23,23 @@ import numpy as np
 from ..errors import SpecError
 from ..skimstore import is_store
 from .check.graph import describe
-from .launch import NotRun, refuse_unready, starts_warm
-from .panels.kept import checked
 from .reporting.colour import mark
-from .reporting.words import note
+from .reporting.text_format import note
+from .result_tables.results_only_runs import checked
 from .saved import runs, study_runs
 from .saved.results import Results
 from .saved.resume import sha256_of, summaries_digest
 from .saved.study_ranges import runs_needed
 from .saved.study_runs import AGAIN, FIRST
 from .settings import options, segments, studies
-from .settings.drawn import Changes, Draws
-from .settings.project_decl import ProjectDecl
-from .settings.ranges import uniforms
+from .settings.project_settings import ProjectDecl
 from .settings.segments import Segment
 from .settings.studies import BASE, ESTIMATED, Study
+from .settings.study_draws import Changes, Draws
+from .settings.uncertain_numbers import uniforms
+from .start_run import NotRun, refuse_unready, starts_warm
 from .tables import constants
-from .world.catalog import SKIMS_OPTION, SkimCatalog, build_catalog, held_skims, store_folders
+from .world.skim_catalog import SKIMS_OPTION, SkimCatalog, build_catalog, held_skims, store_folders
 
 # options that the results do not depend on (the skims have a digest of their own)
 _NO_MATTER = (
@@ -79,7 +79,9 @@ class Plan:
     changes: dict[str, Changes]  # of each scenario, BASE first
     draws: Sequence[Draws]
     skims: dict[str, str | None]  # scenario -> the digest of its skim store
-    segments: dict[str, Segment]  # whose tables every drawn run works out as it ends (core.panels.kept)
+    segments: dict[
+        str, Segment
+    ]  # whose tables every drawn run works out as it ends (core.result_tables.results_only_runs)
     tables: dict[Path, str]  # the coefficient files that the draws change rows of, and their digests
     extends: dict[str, list[str]]  # scenario -> those that it starts from, the nearest first
 

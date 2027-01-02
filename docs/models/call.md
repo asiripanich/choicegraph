@@ -81,7 +81,7 @@ ActivitySim's are:
 
 `shadow=` says which prices a call on a `location` step computes utilities with: `"run"` (the default)
 the prices the run saved, in `result.shadow` or `state/shadow_prices/<model>.parquet` of a
-loaded run; `None` none; or a `choicegraph.shadow.ShadowPrices` of your own. With the ctramp
+loaded run; `None` none; or a `choicegraph.shadow_prices.ShadowPrices` of your own. With the ctramp
 and daysim methods every chooser's last choice used the final prices, so the call's
 probabilities equal the logged ones. With the simulation method the choosers who moved
 chose again on streams of their own, so the call computes utilities for each on the first sample and says

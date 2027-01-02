@@ -1,6 +1,6 @@
 """What each zone should attract, by segment, for a destination model whose shadow prices a step finds.
 
-Every way of finding the prices (`core.choices.expected`, the activitysim location kind's) starts from the same facts
+Every way of finding the prices (`core.choices.expected_shadow_prices`, the activitysim location kind's) starts from the same facts
 and ends in the same table, and `ShadowTargets` holds them. It hides how the processes of a split run agree on the
 segments and their targets, where saved prices come from (the loop's iteration before, the shadow_prices option's
 folder, a scenario's base run), and the columns of the saved table (a result's `shadow`,
@@ -18,11 +18,11 @@ import polars as pl
 
 from ...data import positions
 from ...errors import DataError
-from ...shadow import same_targets
-from ..world.layout import Layout
+from ...shadow_prices import same_targets
+from ..world.run_folder_layout import Layout
 
 if TYPE_CHECKING:
-    from ...evaluator import Evaluator
+    from ...expression_values import Evaluator
     from ..steps.step_context import StepContext
     from .choice import ChoiceResult
 
@@ -82,7 +82,7 @@ class ShadowTargets:
     @property
     def kept(self) -> bool:
         """Whether the prices stay as the base run ended on them, so that no round moves them (the option
-        keep_shadow_prices, core.saved.warm)."""
+        keep_shadow_prices, core.saved.warm_start)."""
         return self._ctx.project.warm.kept
 
     def saved_prices(self, *, scaled: bool, who: str = "") -> np.ndarray | None:
@@ -90,7 +90,7 @@ class ShadowTargets:
         those of the loop's iteration before; else of the run folder that the shadow_prices option names; else, in a
         scenario's run, of the base run, for each zone whose target is the same in the scenario, or for all where they are
         `kept`. scaled: whether this
-        method scales the targets to the choosers (shadow.same_targets). who: starts the message about a folder with
+        method scales the targets to the choosers (shadow_prices.same_targets). who: starts the message about a folder with
         another method's prices."""
         saved = self._saved(scaled, who)
         return None if saved is None else saved_values(saved, self.segments, self.zone_ids)

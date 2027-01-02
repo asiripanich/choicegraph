@@ -6,7 +6,7 @@ import shutil
 import pytest
 import yaml
 
-from choicegraph.core.settings.ranges import parse
+from choicegraph.core.settings.uncertain_numbers import parse
 from choicegraph.errors import SpecError
 from choicegraph.ui import settings, study_cells
 from choicegraph.ui.edits import EditError

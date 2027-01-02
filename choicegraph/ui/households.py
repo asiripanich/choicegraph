@@ -1,7 +1,7 @@
 """What the Explain screen asks: one household of a saved run, its people's day, and every choice behind it.
 
 What a household is, where its people are at each minute, how unusual each choice is and what it was made from is
-core.diary's; day.py and choice.py put it in plain words. This module keeps the last few runs open, so that the next
+core.explain's; day.py and choice.py put it in plain words. This module keeps the last few runs open, so that the next
 household is there in a tenth of a second. Two pages may ask at once: each run is read by one of them at a time.
 
     list_of     the households of a run, a page of them
@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
-from ..core.packages.decl import HOUSEHOLDS
+from ..core.packages.declarations import HOUSEHOLDS
 from ..errors import ChoicegraphError, SpecError
 from . import whole_model
 from .choice import ChoiceInWords
@@ -38,15 +38,15 @@ from .words import Words
 from .workspace import shorter
 
 if TYPE_CHECKING:
-    from ..core.diary.choices import Choice
-    from ..core.diary.day import Day
-    from ..core.diary.everyone import Everyone
-    from ..core.diary.finding import Finder
-    from ..core.diary.options import Options
-    from ..core.diary.rarity import Rarity
-    from ..core.diary.run_to_read import OpenRun
-    from ..core.diary.ways import RoadsOfRun
-    from ..core.diary.zone_names import Places
+    from ..core.explain.car_routes import RoadsOfRun
+    from ..core.explain.choices import Choice
+    from ..core.explain.day import Day
+    from ..core.explain.find_households import Finder
+    from ..core.explain.how_unusual import Rarity
+    from ..core.explain.option_names import Options
+    from ..core.explain.run_to_read import OpenRun
+    from ..core.explain.why_group_differs import Everyone
+    from ..core.explain.zone_names import Places
     from ..core.project import Project
     from ..core.settings.zone_map import ZoneMap
 
@@ -67,7 +67,7 @@ class Households:
         """A page (from 0) of the run's households. run: "" for the newest of the runs that can be looked at. find: the number of
         a household, or a part of the name of the place it lives in. Of a run that can't be read `refused` says why, beside the
         other runs that there are."""
-        from ..core.diary.finding import RARE, SORTS
+        from ..core.explain.find_households import RARE, SORTS
 
         runs = self.runs()
         if not runs:
@@ -123,11 +123,11 @@ class Households:
     def roads_of(self, run: str, key: int) -> dict:
         """trips: how the drivers between the two zones of each trip that the run put on the roads were split. `ways`: the most used
         first, each with its points on the map that `map_of` answers and its share of the drivers; `rest`: the share of all the others."""
-        from ..core.diary import nodes, ways
+        from ..core.explain import car_routes, network_nodes
 
-        if not ways.can(self.opened(run).run):
+        if not car_routes.can(self.opened(run).run):
             raise SpecError(f"{run} put no trips on roads that can be drawn")
-        where = nodes.onto(*self.ground(run))
+        where = network_nodes.onto(*self.ground(run))
         with self.opened(run) as r:
             found = {trip: r.roads.split(ride, where) for trip, ride in r.roads.rides(r.household(key)[0]).items()}
         trips = {
@@ -147,9 +147,9 @@ class Households:
         """The zones as the map draws them: each at its point, `x` to the east and `y` to the north of the middle, and with its
         shape when the project says under `map:` where the shapes are, as it is now or as the run had it. `globe` says where on
         the earth 0, 0 is and how many units a degree has, for the streets under the map; without it `unplaced` says why. `larger`:
-        the shapes are of these larger zones (core.diary.zone_names.Larger). roads: whether `roads_of` has something to draw on it."""
-        from ..core.diary import ways
-        from ..core.diary.zone_names import Globe
+        the shapes are of these larger zones (core.explain.zone_names.Larger). roads: whether `roads_of` has something to draw on it."""
+        from ..core.explain import car_routes
+        from ..core.explain.zone_names import Globe
 
         p, given = self.ground(run)
         points = None if p.x is None or p.y is None else {"x": _whole(p.x), "y": _whole(p.y)}
@@ -166,13 +166,13 @@ class Households:
             "why": shorter(p.why, self.workspace.root),
             "globe": asdict(p.globe) if isinstance(p.globe, Globe) else None,
             "unplaced": "" if isinstance(p.globe, Globe) else p.globe,
-            "roads": given is not None and given.nodes is not None and ways.can(self.opened(run).run),
+            "roads": given is not None and given.nodes is not None and car_routes.can(self.opened(run).run),
         }
 
     def ground(self, run: str) -> tuple[Places, ZoneMap | None]:
         """The zones of the run on their map, and the block of project.yaml that says where the files of a map are, as it is now or
         as the run had it."""
-        from ..core.diary import shapes
+        from ..core.explain import zone_shapes
 
         now = self.workspace.state().loaded
         # not held: all this stays as it was read, and the first list of a run holds it for seconds
@@ -183,7 +183,7 @@ class Households:
             return r.places, given
         within = r.run.columns.stored(zones, given.of) if given is not None and given.of else None
         larger = None if within is None or not within.dtype.is_integer() else within.to_list()
-        places = shapes.onto(r.places, given, r.run.decl.entities[zones].key, larger)
+        places = zone_shapes.onto(r.places, given, r.run.decl.entities[zones].key, larger)
         return places, given
 
     # ------------------------------------------------------------------ the runs
@@ -239,12 +239,12 @@ class OneRun:
     """One open run, held by one question at a time."""
 
     def __init__(self, folder: Path, root: Path) -> None:
-        from ..core.diary import zone_names
-        from ..core.diary.everyone import Everyone
-        from ..core.diary.finding import Finder
-        from ..core.diary.options import Options
-        from ..core.diary.rarity import Rarity
-        from ..core.diary.run_to_read import OpenRun
+        from ..core.explain import zone_names
+        from ..core.explain.find_households import Finder
+        from ..core.explain.how_unusual import Rarity
+        from ..core.explain.option_names import Options
+        from ..core.explain.run_to_read import OpenRun
+        from ..core.explain.why_group_differs import Everyone
 
         self.run: OpenRun = OpenRun(folder)
         self.root = root  # of the project, whose paths are told from there
@@ -266,7 +266,7 @@ class OneRun:
     def household(self, key: int) -> tuple[Project, Day, list[Choice]]:
         """The rows of a household, its day, and its choices. The last few are kept, as the page asks for one choice after another
         of the same household."""
-        from ..core.diary import choices, day
+        from ..core.explain import choices, day
 
         found, skims = self._days.pop(key, None), self.run.skims
         if found is not None and found[1].notes and skims is not None and skims.refused and not skims.why_not():
@@ -290,7 +290,7 @@ class OneRun:
 
     @cached_property
     def roads(self) -> RoadsOfRun:
-        from ..core.diary.ways import RoadsOfRun
+        from ..core.explain.car_routes import RoadsOfRun
 
         return RoadsOfRun(self.run)
 

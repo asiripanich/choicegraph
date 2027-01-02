@@ -115,7 +115,7 @@ def test_a_column_answers_with_the_step_that_writes_it_or_its_formula(ws):
 
 
 def test_a_prepared_column_of_the_same_name_reads_the_tables_own(tmp_path):
-    from choicegraph.core.packages.decl import Declarations, EntityDecl
+    from choicegraph.core.packages.declarations import Declarations, EntityDecl
     from choicegraph.ui.parts import Names
     from choicegraph.ui.vocabulary import Vocabulary
     from choicegraph.ui.words import Words
@@ -145,7 +145,7 @@ def test_a_prepared_column_of_the_same_name_reads_the_tables_own(tmp_path):
 
 
 def test_a_prepared_1_that_a_step_fills_in_is_an_amount_and_a_yes_or_no_is_not(tmp_path):
-    from choicegraph.core.packages.decl import Declarations, EntityDecl
+    from choicegraph.core.packages.declarations import Declarations, EntityDecl
     from choicegraph.ui.parts import Names
 
     prepare = '    occup: 1   # set by the step\n    joint: "False"\n    old: age >= 65\n'
@@ -172,7 +172,7 @@ def test_a_column_of_the_lot_on_the_way_says_whose_it_is(tmp_path):
 
 
 def test_a_name_in_a_count_of_other_rows_is_a_column_of_those_rows(tmp_path):
-    from choicegraph.core.packages.decl import Declarations, EntityDecl, LinkDecl
+    from choicegraph.core.packages.declarations import Declarations, EntityDecl, LinkDecl
     from choicegraph.ui.parts import Names
 
     spec = """unit: households

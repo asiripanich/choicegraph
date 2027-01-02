@@ -8,7 +8,7 @@ from pathlib import Path
 
 import polars as pl
 
-from choicegraph.core.dashboard import homes
+from choicegraph.core.compare_results import where_users_live
 
 PERIODS = ("AM", "PM")
 # link: from, to, the volume in the morning and in the evening, how full it is then
@@ -116,5 +116,5 @@ def followed(monkeypatch, zones: tuple[int, int, int] = (1, 2, 3)) -> None:
     def users(run, used, period, given_up=None):
         return pl.DataFrame(of[period], schema=["zone", "income", "amount", "sampled"], orient="row")
 
-    monkeypatch.setattr(homes, "can", lambda run, table: True)
-    monkeypatch.setattr(homes, "users", users)
+    monkeypatch.setattr(where_users_live, "can", lambda run, table: True)
+    monkeypatch.setattr(where_users_live, "users", users)

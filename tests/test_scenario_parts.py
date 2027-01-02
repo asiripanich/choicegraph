@@ -1,4 +1,4 @@
-"""What a scenario changes, taken apart (core.settings.parts), and how much each part did (core.dashboard.effect_of_each_change)."""
+"""What a scenario changes, taken apart (core.settings.scenario_parts), and how much each part did (core.compare_results.effect_of_each_change)."""
 
 import itertools
 import random
@@ -6,9 +6,9 @@ import random
 import pytest
 import yaml
 
-from choicegraph.core.dashboard import effect_of_each_change
-from choicegraph.core.settings.parts import Parts
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.compare_results import effect_of_each_change
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.settings.scenario_parts import Parts
 from choicegraph.errors import SpecError
 from choicegraph.ui.did_what import several
 from citydata import copy_city

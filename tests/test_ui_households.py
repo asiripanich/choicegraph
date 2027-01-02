@@ -1,4 +1,4 @@
-"""The Explain screen of `choicegraph ui`: its four routes, the plain words that they put core.diary's days and choices in, and
+"""The Explain screen of `choicegraph ui`: its four routes, the plain words that they put core.explain's days and choices in, and
 what they say where there is nothing to look at."""
 
 import json

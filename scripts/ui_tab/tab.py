@@ -440,7 +440,7 @@ def run_here(app: App, number: int, argv: list[str], post: Post) -> None:
 
 
 class _Ran:
-    """A run that has been made, as core.side_by_side asks a process."""
+    """A run that has been made, as core.several_runs asks a process."""
 
     def __init__(self, code: int) -> None:
         self.returncode = code
@@ -450,7 +450,7 @@ class _Ran:
 
 
 def _in_this_python(argv: list[str], out: IO[str] | None) -> _Ran:
-    """`core.side_by_side.start` where no process starts: each run of `run --seeds N` is made here, one after the other. One
+    """`core.several_runs.start` where no process starts: each run of `run --seeds N` is made here, one after the other. One
     that breaks is one that failed, and the others go on, as with processes."""
     from choicegraph.cli import main
 
@@ -468,10 +468,10 @@ def _in_this_python(argv: list[str], out: IO[str] | None) -> _Ran:
 def _done(root: str, argv: list[str], post: Post, heard: Callable[[str, str], object]) -> int:
     """Do the command and give its code. heard is called with each event of its progress and the step's name."""
     from choicegraph.cli import main
-    from choicegraph.core import side_by_side
+    from choicegraph.core import several_runs
     from choicegraph.core.reporting import progress
 
-    side_by_side.start = _in_this_python  # type: ignore[assignment]
+    several_runs.start = _in_this_python  # type: ignore[assignment]
     note, was, out, err = progress._note, os.getcwd(), sys.stdout, sys.stderr
 
     def noted(event: str, **fields: object) -> None:

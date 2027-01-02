@@ -9,7 +9,7 @@ import polars as pl
 
 import choicegraph
 from choicegraph.core.choices.choice import ChoiceResult
-from choicegraph.core.world.log import ChoiceLog
+from choicegraph.core.world.choice_log import ChoiceLog
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 

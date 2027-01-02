@@ -6,7 +6,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.choices.chunks import chunked
-from choicegraph.core.steps.call import ModelCall
+from choicegraph.core.steps.call_model import ModelCall
 from choicegraph.testing import LOG_DIGITS
 from sequence_project import make_vehicles
 

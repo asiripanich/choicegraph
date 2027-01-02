@@ -5,7 +5,7 @@ import yaml
 
 from choicegraph.core.settings import local, save
 from choicegraph.core.settings.extends import config_rows
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 
 

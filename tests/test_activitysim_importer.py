@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 import yaml
 
-from choicegraph.core.tables.expr import to_polars
+from choicegraph.core.tables.table_formulas import to_polars
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.extensions.activitysim.importer import cdap, escorting, segments as asim_segments, spec as imp, ties

@@ -22,8 +22,8 @@ import numpy as np
 import polars as pl
 
 from choicegraph.data import RowIndex
-from choicegraph.rng import pick
-from choicegraph.twozone import TwoZoneSkims
+from choicegraph.random_draws import pick
+from choicegraph.two_zone_skims import TwoZoneSkims
 
 from ..joint import BoundJoint
 from .draws import AHEAD, Draws

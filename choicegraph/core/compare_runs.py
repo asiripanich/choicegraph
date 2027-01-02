@@ -16,10 +16,10 @@ import polars as pl
 
 from ..errors import SpecError
 from .compare_many import Compared, compare_many, study_tables
-from .dashboard.results_screen import Board
+from .compare_results.results_screen import Board
 from .reporting.colour import bare
-from .saved import review, runs, seeds, study_runs
-from .saved.against import nearest, read_against
+from .saved import odd_results, runs, seeds, study_runs
+from .saved.default_base_run import nearest, read_against
 
 if TYPE_CHECKING:
     from .compare import Comparison
@@ -53,7 +53,7 @@ class Chosen:
 def choose(
     asked: Iterable[str | Path], project: str | Path | None, base: str | Path | None = None, models: bool | None = None
 ) -> Chosen:
-    """These runs, each beside the base, or without one beside the run that it belongs to (core.saved.against). models: whether
+    """These runs, each beside the base, or without one beside the run that it belongs to (core.saved.default_base_run). models: whether
     to show what every model chose; None: of several runs, and of a study."""
     folders: dict[Path, str] = {}
     for text in asked:
@@ -84,7 +84,7 @@ def choose(
         [
             (names[folder], found.text)
             for folder in dict.fromkeys((first, *of.values(), *folders))
-            for found in review.findings(folder)
+            for found in odd_results.findings(folder)
         ],
     )
 

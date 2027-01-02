@@ -48,10 +48,10 @@ from ...errors import SpecError
 from ...schema import expect
 from ...yaml_lines import at_file, key_lines, placed, shown
 from ..packages import step_changes
-from ..packages.decl import MeasureDecl, PackageDecl, StepDecl, blocks, chunk_mb
+from ..packages.declarations import MeasureDecl, PackageDecl, StepDecl, blocks, chunk_mb
 from ..packages.entity_files import read_entities
 from ..packages.extensions import ask, extension_model, find_step, installed, offers, package_roots
-from ..packages.runplan import STAGE_ID, check_labels
+from ..packages.run_order import STAGE_ID, check_labels
 from ..tables import matrices
 from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import Summary, merge_files as merge_summaries, parse_summaries

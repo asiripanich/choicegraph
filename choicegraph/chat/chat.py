@@ -7,11 +7,11 @@ import time
 from collections.abc import Sequence
 from pathlib import Path, PurePath
 
+from ..core.change_by_part import Split
 from ..core.saved import runs, seeds
 from ..core.saved.seeds import FEWEST
 from ..core.settings import scenarios
-from ..core.settings.project_decl import ProjectDecl
-from ..core.split import Split
+from ..core.settings.project_settings import ProjectDecl
 from ..errors import SpecError
 from ..ui.commands import BASE, free_name
 from ..ui.dashboard import Dashboard

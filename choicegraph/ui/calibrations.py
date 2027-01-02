@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..core.packages.runplan import label_in
+from ..core.packages.run_order import label_in
 from ..errors import SpecError
 from .calibration import _bins_of, _few, _key_said, _shift_said
 
@@ -62,7 +62,7 @@ def _stopped(loaded: "_Loaded", name: str, flow: str | None, run: str) -> dict |
     be carried on."""
     from ..core.calibration import calibrate
     from ..core.saved import runs
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
 
     folder = runs.run_folder(loaded.decl.root, run)
     try:
@@ -92,11 +92,11 @@ def plan(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     """What calibration `name` would do, on the project read with the flow it runs: the target rows it aims at, the numbers it
     may move, and the steps that a pass runs again. `problems`: why it cannot run. Targets from a survey are the ones it gave
     last, and are worked out here when it has given none that fit."""
-    from ..core.calibration import calibrate, observed
+    from ..core.calibration import calibrate, survey_targets
     from ..core.project import Project
     from ..core.reporting import failure
     from ..core.settings import calibration
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
 
     cal = calibration.read(loaded.decl.chain, name)
     out: dict = {
@@ -109,7 +109,9 @@ def plan(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     if loaded.graph.problems:  # check says them, and the command would stop at them
         return {**out, "plan": None}
     try:
-        cal = observed.as_last(loaded.decl, cal) or observed.worked_out(loaded.decl, cal, say=lambda _: None)
+        cal = survey_targets.as_last(loaded.decl, cal) or survey_targets.worked_out(
+            loaded.decl, cal, say=lambda _: None
+        )
     except Exception as exc:  # the survey's own Python and its files may fail in any way
         why = failure.summary(exc)
         return {**out, "problems": [why if why.startswith(cal.label) else f"{cal.label}: survey: {why}"], "plan": None}

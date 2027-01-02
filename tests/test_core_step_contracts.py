@@ -5,7 +5,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.check.graph import describe
-from choicegraph.core.packages.contract import Contract
+from choicegraph.core.packages.reads_and_writes import Contract
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.steps.steps import PythonStep
 from choicegraph.errors import DataError, SpecError

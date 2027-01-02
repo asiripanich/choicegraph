@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..core.packages.runplan import label_in
+from ..core.packages.run_order import label_in
 from ..errors import ChoicegraphError
 from .dashboard import plain_value
 from .results import read_csv

@@ -5,7 +5,7 @@ from pathlib import Path
 import polars as pl
 
 from choicegraph.core.project import Project
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.skimstore import SkimStoreWriter
 from surveydata import make_city, tables_of
 

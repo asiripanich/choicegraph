@@ -10,12 +10,12 @@ import functools
 import numpy as np
 import polars as pl
 
+from .compact_columns import wide_numpy
 from .data import DataContext, factorise, key_text
 from .engine import SAMPLE_KEY, CompiledModel
 from .errors import DataError
-from .narrow import wide_numpy
-from .spec_tree import LEGS, VIA_NS, Ref, own_destination
-from .viazone import VIA_KEY
+from .spec_expressions import LEGS, VIA_NS, Ref, own_destination
+from .via_zone_logsums import VIA_KEY
 
 # the entries of od: a namespace is read by; a leg through od.via may lack a zone, and is blank then
 _READ_BY = {ns: leg[-1:] if ns in VIA_NS else leg for ns, leg in LEGS.items()}

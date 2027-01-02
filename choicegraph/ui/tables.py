@@ -22,8 +22,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 from ..core.packages import entity_files
 from ..core.packages.columns import ColumnDecl, parse_attrs
-from ..core.packages.depends import node_place
-from ..core.tables.expr import one_line
+from ..core.packages.step_dependencies import node_place
+from ..core.tables.table_formulas import one_line
 from ..errors import ChoicegraphError
 from . import entries
 from .edits import EditError
@@ -32,7 +32,7 @@ from .settings import GONE, change_of, held, row_of, schema_at, text_of, typed, 
 from .step_edits import flow
 
 if TYPE_CHECKING:
-    from ..core.packages.decl import PackageDecl
+    from ..core.packages.declarations import PackageDecl
     from .workspace import Workspace, _Loaded
 
 FILE = "entities.yaml"

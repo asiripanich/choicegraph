@@ -43,15 +43,15 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
+from ...compact_columns import wide_type
 from ...errors import SpecError
-from ...narrow import wide_type
-from ..packages.decl import HOUSEHOLDS, STREAM_CHUNK_MB
-from ..packages.depends import read_by, stored
+from ..packages.declarations import HOUSEHOLDS, STREAM_CHUNK_MB
+from ..packages.step_dependencies import read_by, stored
 from ..reporting.progress import counted
-from ..tables import expr as cexpr
-from ..tables.stack import stack_files
-from ..world.layout import Layout
+from ..tables import table_formulas as cexpr
+from ..tables.join_parquet import stack_files
 from ..world.links import household_links
+from ..world.run_folder_layout import Layout
 
 if TYPE_CHECKING:
     from ..project import Project

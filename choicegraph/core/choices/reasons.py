@@ -40,12 +40,12 @@ import yaml
 
 from ..._yaml import load_yaml
 from ...errors import SpecError
-from ...rng import StepStream, _key
-from ..packages.decl import HOUSEHOLDS
+from ...random_draws import StepStream, _key
+from ..packages.declarations import HOUSEHOLDS
 from ..world.links import linked_keys, reached
 
 if TYPE_CHECKING:
-    from ..world.store import World
+    from ..world.run_tables import World
 
 SAMPLE_STREAM = StepStream(_key("log.reasons"))  # its own stream: the same households whatever the seed
 _PERCENT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*%\s*$")

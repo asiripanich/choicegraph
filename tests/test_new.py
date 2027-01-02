@@ -9,7 +9,7 @@ import yaml
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.extensions import starters
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.schema import schema
 from citydata import CITY, child_of, copy_city
 

@@ -6,16 +6,16 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core.choices.capacity import Solve
 from choicegraph.core.choices.choice import choosing
 from choicegraph.core.choices.entity_choice import _choices, parse_entity_choice, prices
+from choicegraph.core.choices.entity_shadow_prices import Solve
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.no_alternative import BlankUtilities, InfiniteUtilities, NoAlternative
-from choicegraph.rng import RandomStreams
-from choicegraph.shadow import ShadowPrices
+from choicegraph.random_draws import RandomStreams
+from choicegraph.shadow_prices import ShadowPrices
 from choicegraph.spec import parse_spec
-from choicegraph.spec_tree import Ref
+from choicegraph.spec_expressions import Ref
 from toy_data import build_context
 from toy_models import PLACE_OD, mode_model, place_sampler, place_spec
 

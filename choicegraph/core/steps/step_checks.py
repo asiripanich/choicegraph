@@ -18,22 +18,22 @@ from typing import TYPE_CHECKING, TypeVar
 import polars as pl
 
 from ... import benefit_units
-from ..._near import near
+from ..._closest_name import near
+from ...compact_columns import WEIGHT
 from ...engine import compile_model, load_coefficients
 from ...errors import SpecError
 from ...kernels.plan import NotPlanned
 from ...kernels.utility_plan import GIVEN_NS
-from ...narrow import WEIGHT
 from ...spec import ChoiceModel
+from ...spec_expressions import SKIM_NS, ZONE_NS, Ref
 from ...spec_files import load_logsum_spec, load_sample_spec, load_via_spec
-from ...spec_tree import SKIM_NS, ZONE_NS, Ref
 from ...yaml_lines import shown
 from ..choices.models import constants_of, overlay_coefficients, overlay_constants
-from ..packages.contract import LOG, LOG_IS_READ, Contract
-from ..packages.decl import Declarations, PackageDecl, StepDecl
-from ..packages.depends import ALL, Touched, label, measure_id, read_by, table_id
-from ..packages.own_code import constants_read, leaves
-from ..tables import expr as cexpr
+from ..packages.declarations import Declarations, PackageDecl, StepDecl
+from ..packages.project_python import constants_read, leaves
+from ..packages.reads_and_writes import LOG, LOG_IS_READ, Contract
+from ..packages.step_dependencies import ALL, Touched, label, measure_id, read_by, table_id
+from ..tables import table_formulas as cexpr
 from ..tables.matrices import OD_MATRICES
 from ..world.links import relations_of
 

@@ -10,7 +10,7 @@ import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.entity_choice import _with_measures, parse_entity_choice
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import CITY
 from projects import write_project

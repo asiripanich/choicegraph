@@ -207,7 +207,7 @@ def _quick_limit(config) -> float:
 @pytest.fixture
 def spawned(monkeypatch) -> None:
     """The processes of a run in blocks start as a user's do, with nothing imported (tests/forked.py)."""
-    monkeypatch.setattr(forked.spawn._Context, "Process", forked.spawn._Process)
+    monkeypatch.setattr(forked.start_process._Context, "Process", forked.start_process._Process)
 
 
 @pytest.fixture

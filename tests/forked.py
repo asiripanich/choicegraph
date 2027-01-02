@@ -1,6 +1,6 @@
 """The processes of a run in blocks, started faster: forked from one that has imported choicegraph, on Linux.
 
-choicegraph spawns them (choicegraph.machine.spawn): each starts Python again and imports Polars, Numba and choicegraph, which
+choicegraph spawns them (choicegraph.machine.start_process): each starts Python again and imports Polars, Numba and choicegraph, which
 in the tests' small projects takes several times as long as its work. A fork server has done that once for all those of a
 test process. It has run nothing, so no thread pool of Polars or Numba is there to break as it forks, and a process gets
 nothing from it but the modules: its environment, its folder, its console and its work come from the test, as when it is
@@ -13,12 +13,12 @@ on Linux the tests that take the fixture `spawned` (conftest.py) do, and a comma
 import os
 import sys
 
-from choicegraph.machine import spawn
+from choicegraph.machine import start_process
 
 IMPORTED = ["choicegraph.core.parallel.blocks", "choicegraph.extensions.activitysim.steps", "numba"]
 
 
-class _Process(spawn._Process):
+class _Process(start_process._Process):
     def __getstate__(self):  # as it is sent; the fork server has the environment and the console of when it started
         from multiprocessing.reduction import DupFd  # which Windows does not have
 
@@ -28,7 +28,7 @@ class _Process(spawn._Process):
     def _Popen(process_obj):
         from multiprocessing.popen_forkserver import Popen
 
-        with spawn._script_hidden():
+        with start_process._script_hidden():
             return Popen(process_obj)
 
     def run(self):
@@ -45,4 +45,4 @@ def use() -> None:
         import multiprocessing.forkserver
 
         multiprocessing.forkserver.set_forkserver_preload(IMPORTED)
-        spawn._Context.Process = _Process
+        start_process._Context.Process = _Process

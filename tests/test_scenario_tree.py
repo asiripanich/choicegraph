@@ -1,5 +1,5 @@
 """A scenario that starts from another one (`extends:` in scenarios/NAME.yaml): what its files say together
-(core.settings.scenarios), its run and what that starts from (core.saved.warm), when it goes (core.side_by_side), and the run
+(core.settings.scenarios), its run and what that starts from (core.saved.warm_start), when it goes (core.several_runs), and the run
 that compare puts beside it."""
 
 import json
@@ -10,13 +10,13 @@ import pytest
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import side_by_side
+from choicegraph.core import several_runs
 from choicegraph.core.check.graph import describe
 from choicegraph.core.project import Project
-from choicegraph.core.saved import warm
+from choicegraph.core.saved import warm_start
 from choicegraph.core.settings import scenarios
 from choicegraph.core.settings.extends import config_rows
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
 from choicegraph.machine.files import delete
@@ -180,7 +180,7 @@ def test_a_run_is_up_to_date_however_its_scenario_is_written(ran):
 def start(root: Path, name: str, **more) -> str:
     """Where the loop of a scenario's run would start, as it says on its first lines."""
     project = Project(ProjectDecl.load(root, scenario=name), options={"households": 30}, build=False)
-    return warm.find(project, "micro", **more).lines[0].removeprefix("loop: starts from ")
+    return warm_start.find(project, "micro", **more).lines[0].removeprefix("loop: starts from ")
 
 
 def test_a_run_starts_from_the_nearest_run_that_it_can(ran):
@@ -231,7 +231,7 @@ class Going:
 
 def test_a_scenario_waits_for_the_one_it_starts_from(tree, tmp_path, monkeypatch):
     events: list[str] = []
-    monkeypatch.setattr(side_by_side, "start", lambda argv, _: Going(argv[argv.index("--scenario") + 1], events))
+    monkeypatch.setattr(several_runs, "start", lambda argv, _: Going(argv[argv.index("--scenario") + 1], events))
     (tree / "scenarios" / "dear.yaml").write_text("constants: {fares: {bus: 3}}\n")
     loop = shutil.copytree(tree / "scenarios", copy_loop(tmp_path / "loop") / "scenarios").parent
     shutil.copy(tree / "constants.yaml", loop)

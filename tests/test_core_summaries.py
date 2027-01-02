@@ -6,7 +6,7 @@ import pytest
 import choicegraph
 from choicegraph import DataError, SpecError
 from choicegraph.core.check.graph import describe
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.tables.summaries import compute, compute_all, merged, parse_summaries, partial, whole_region
 from choicegraph.core.world.links import partitioned_entities

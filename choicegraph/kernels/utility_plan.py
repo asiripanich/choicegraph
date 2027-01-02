@@ -56,9 +56,9 @@ from typing import Any, cast
 
 import numpy as np
 
-from ..evaluator import Evaluator, has_zone
+from ..expression_values import Evaluator, has_zone
 from ..spec import ChoiceModel
-from ..spec_tree import ALT, LEGS, PARAM, VIA_NS, leg_by_alternative, own_destination
+from ..spec_expressions import ALT, LEGS, PARAM, VIA_NS, leg_by_alternative, own_destination
 from .plan import (
     ALT_END,
     GIVEN,

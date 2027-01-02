@@ -16,11 +16,11 @@ from choicegraph.core.estimation import estimation_file
 from choicegraph.core.saved import runs
 from choicegraph.core.saved.results import Results
 from choicegraph.core.settings import validation
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.steps.steps import MatricesStep
-from choicegraph.core.validation import used
+from choicegraph.core.validation import data_used_before
 from choicegraph.core.validation.measure import Saved, compare
-from choicegraph.core.world import aside
+from choicegraph.core.world import homes_kept_aside
 from choicegraph.errors import DataError, SpecError
 from citydata import copy_city
 from roads_city import needs_aequilibrae, project
@@ -120,13 +120,13 @@ def test_data_that_a_calibration_or_an_estimation_used_are_marked(tmp_path):
             "validation/own.csv": "target\n7\n",
         },
     )
-    uses = used.find(ProjectDecl.load(child))
+    uses = data_used_before.find(ProjectDecl.load(child))
     assert not uses.unread
 
     def why(file=None, survey=None, counts=None, forced=False) -> str:
         if counts is not None:
             counts = pl.DataFrame(counts, schema={"link_id": pl.Int64, "period": pl.String}, orient="row")
-        return "; ".join(used.why(uses, file, survey, counts, forced))
+        return "; ".join(data_used_before.why(uses, file, survey, counts, forced))
 
     v = child / "validation"
     table = [  # what is asked, what it says
@@ -165,10 +165,10 @@ def test_the_same_data_saved_another_way_is_still_the_same(tmp_path):
     )
     (base / "calibrations/latin").mkdir()
     (base / "calibrations/latin/calibration.yaml").write_bytes(b"description: caf\xe9\n")
-    uses = used.find(ProjectDecl.load(base))
-    said = "; ".join(used.why(uses, base / "validation/copy.csv", None, None, False))
+    uses = data_used_before.find(ProjectDecl.load(base))
+    said = "; ".join(data_used_before.why(uses, base / "validation/copy.csv", None, None, False))
     assert "holds the same rows as a target file of calibrations/modes" in said
-    assert used.why(uses, None, Path("~/surveyed").expanduser(), None, False)
+    assert data_used_before.why(uses, None, Path("~/surveyed").expanduser(), None, False)
     unread = " | ".join(uses.unread)
     for says in ("calibrations/latin could not be read", "gone.csv is not there", "broken could not be read"):
         assert says in unread
@@ -315,7 +315,7 @@ def test_homes_that_a_survey_keeps_aside_are_read_by_validate_alone(city, capsys
     assert "keep_aside: 33% of its households are left out" in "\n".join(found.lines())
     read = cg.Project(found.decl, build=True).view("households", derived=set())
     everyone = pl.read_parquet(survey / "inputs/households.parquet")
-    assert not aside.kept_aside(read[read.columns[0]], 1 / 3).any()
+    assert not homes_kept_aside.kept_aside(read[read.columns[0]], 1 / 3).any()
     assert 0.6 < read.height / everyone.height < 0.73
 
     # a result of the estimation from when it saw every home: these are no longer unseen
@@ -329,17 +329,17 @@ def test_homes_that_a_survey_keeps_aside_are_read_by_validate_alone(city, capsys
 
 def test_which_homes_are_kept_aside_depends_on_their_ids_alone():
     ids = pl.Series("household_id", range(1, 30_001))
-    one = aside.kept_aside(ids, 1 / 3)
+    one = homes_kept_aside.kept_aside(ids, 1 / 3)
     assert abs(one.mean() - 1 / 3) < 0.01
-    assert aside.kept_aside(ids.reverse(), 1 / 3).reverse().equals(one)
-    assert aside.kept_aside(ids[:10], 1 / 3).equals(one[:10])
-    assert (one & ~aside.kept_aside(ids, 0.5)).sum() == 0  # a bigger share keeps the smaller one's homes
+    assert homes_kept_aside.kept_aside(ids.reverse(), 1 / 3).reverse().equals(one)
+    assert homes_kept_aside.kept_aside(ids[:10], 1 / 3).equals(one[:10])
+    assert (one & ~homes_kept_aside.kept_aside(ids, 0.5)).sum() == 0  # a bigger share keeps the smaller one's homes
     # ids with one remainder, as a survey that numbers its homes by three, spread as any do
-    assert abs(aside.kept_aside(pl.Series(range(3, 90_000, 3)), 1 / 3).mean() - 1 / 3) < 0.01
-    assert [aside.share(v) for v in (None, "1/3", "25%", 0.2)] == [None, 1 / 3, 0.25, 0.2]
+    assert abs(homes_kept_aside.kept_aside(pl.Series(range(3, 90_000, 3)), 1 / 3).mean() - 1 / 3) < 0.01
+    assert [homes_kept_aside.share(v) for v in (None, "1/3", "25%", 0.2)] == [None, 1 / 3, 0.25, 0.2]
     for wrong in ("a third", "1/0", "3/3", 2, 1.5, -0.1, True):
         with pytest.raises(SpecError, match="not a share of the households"):
-            aside.share(wrong)
+            homes_kept_aside.share(wrong)
 
 
 def test_check_reads_the_file_alone(city, capsys):

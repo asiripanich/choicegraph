@@ -132,7 +132,7 @@ def run_view(root: Path, name: str, graph: "SystemGraph | None" = None) -> dict:
     """One saved run: what run.json says, its steps, its summaries, and what an edit made stale. graph: the project's
     (core.status)."""
     from ..core.saved import runs, seeds
-    from ..core.world.layout import Layout
+    from ..core.world.run_folder_layout import Layout
 
     folder = saved_folder(root, name)
     if seeds.is_seeds(folder):
@@ -170,12 +170,12 @@ def run_view(root: Path, name: str, graph: "SystemGraph | None" = None) -> dict:
 
 
 def _found(folder: Path, steps: list[dict]) -> list[dict]:
-    """What looks wrong in a run (core.saved.review), a line of the Results screen each. open: the step of the model that it
+    """What looks wrong in a run (core.saved.odd_results), a line of the Results screen each. open: the step of the model that it
     is about, which the line opens; steps: those of the run."""
-    from ..core.saved import review
+    from ..core.saved import odd_results
 
     ids = {s["name"]: f"{s['package']}.{s['name']}" for s in steps}
     return [
-        {"says": f.says, "do": f.do, "open": ids.get(f.step) if f.code == review.CROWDED else None}
-        for f in review.findings(folder)
+        {"says": f.says, "do": f.do, "open": ids.get(f.step) if f.code == odd_results.CROWDED else None}
+        for f in odd_results.findings(folder)
     ]

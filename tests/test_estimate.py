@@ -15,7 +15,7 @@ from choicegraph.core.estimation import estimate, estimation_file
 from choicegraph.core.estimation.fit import Fitted, ScaleOrder
 from choicegraph.core.reporting.colour import bare
 from choicegraph.core.settings import coefficient_rows, covariance, parameters
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.engine import _normalise_coefs
 from choicegraph.errors import SpecError
 from projects import rewrite

@@ -1,4 +1,4 @@
-"""A small project whose households have a day to look at (core.diary, ui.households): people, their tours and the trips of these,
+"""A small project whose households have a day to look at (core.explain, ui.households): people, their tours and the trips of these,
 in six zones. The first households are written out one by one, each with something of its own to get right; the others are made up
 at random. Five models choose: cars, a workplace among a sample of the zones, the hours of a tour in rounds, and how each tour
 and each trip goes."""
@@ -12,12 +12,12 @@ import numpy as np
 import polars as pl
 
 import choicegraph
-from choicegraph.core.diary import space, ways
-from choicegraph.core.diary.choices import Choice, of_household
-from choicegraph.core.diary.day import Day, read
-from choicegraph.core.diary.options import Options
-from choicegraph.core.diary.rarity import Rarity
-from choicegraph.core.diary.run_to_read import OpenRun
+from choicegraph.core.explain import car_routes, one_choice
+from choicegraph.core.explain.choices import Choice, of_household
+from choicegraph.core.explain.day import Day, read
+from choicegraph.core.explain.how_unusual import Rarity
+from choicegraph.core.explain.option_names import Options
+from choicegraph.core.explain.run_to_read import OpenRun
 from choicegraph.core.project import Project
 from choicegraph.skimstore import SkimStoreWriter
 from choicegraph.ui.dashboard import Dashboard
@@ -367,9 +367,9 @@ def rows_of(whole: Project, household: int) -> dict[str, pl.DataFrame]:
 
 
 def unlike(part: Project, choice: Choice) -> list[str]:
-    """How a choice that is worked out again from the rows of its household (`space.read`) differs from the one that the run
+    """How a choice that is worked out again from the rows of its household (`one_choice.read`) differs from the one that the run
     made; [] for the same."""
-    its = space.read(part, choice.model, choice.key)
+    its = one_choice.read(part, choice.model, choice.key)
     out = [f"note: {note}" for note in its.notes]
     if its.options[its.took] != choice.option or len(set(its.options)) != len(its.options):
         out.append(f"took {its.options[its.took]} of {its.options}, not {choice.option}")
@@ -502,5 +502,5 @@ def on_roads(monkeypatch) -> None:
             line = lambda way: [(float(nodes.x[i]), float(nodes.y[i])) for i in nodes.find(np.array(way))]
             return [(line(way), share) for way, share in found[ride]]
 
-    monkeypatch.setattr(ways, "can", lambda run: True)
-    monkeypatch.setattr(ways, "RoadsOfRun", Roads)
+    monkeypatch.setattr(car_routes, "can", lambda run: True)
+    monkeypatch.setattr(car_routes, "RoadsOfRun", Roads)

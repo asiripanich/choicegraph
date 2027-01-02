@@ -32,17 +32,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from ..._near import closest
+from ..._closest_name import closest
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import at_file
 from ..packages import entity_files, extensions, step_changes
-from ..packages.decl import DEFAULT_CHUNK_MB
-from ..packages.runplan import label_in, package_of, packages_of, parse_flows
+from ..packages.declarations import DEFAULT_CHUNK_MB
+from ..packages.run_order import label_in, package_of, packages_of, parse_flows
 from ..steps.package_files import step_names
 from ..tables import constants
-from ..world.catalog import take_scaling
 from ..world.inputs import changed
+from ..world.skim_catalog import take_scaling
 from . import coefficient_rows, fetch, groups, local, scenario_specs, zone_map
 from .options import FLAGS
 

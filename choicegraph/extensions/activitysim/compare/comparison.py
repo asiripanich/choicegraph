@@ -15,9 +15,9 @@ from typing import Any
 
 import polars as pl
 
-from choicegraph._near import near
+from choicegraph._closest_name import near
 from choicegraph._yaml import read_yaml
-from choicegraph.core.packages.depends import ALL, label, stored
+from choicegraph.core.packages.step_dependencies import ALL, label, stored
 from choicegraph.core.project import Project, open as open_project
 from choicegraph.core.steps.steps import ModelStep
 from choicegraph.errors import ChoicegraphError, DataError, SpecError

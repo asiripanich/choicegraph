@@ -25,10 +25,10 @@ from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
 from ..core.reporting.colour import mark
-from ..core.reporting.words import few, note, rows_of
+from ..core.reporting.text_format import few, note, rows_of
 from ..core.saved import runs
 from ..core.settings import calibration, extends, local, scenarios, validation
-from ..core.settings.project_decl import ProjectDecl
+from ..core.settings.project_settings import ProjectDecl
 from ..errors import SpecError
 from ..machine import interrupt
 from . import scenario_sheet as sheet

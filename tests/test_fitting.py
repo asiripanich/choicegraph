@@ -13,11 +13,11 @@ from choicegraph.chat import explore
 from choicegraph.chat.chat import Chat
 from choicegraph.cli import main
 from choicegraph.core.estimation import fit
-from choicegraph.core.exploring import sense
-from choicegraph.core.exploring.coefficients import of_model
+from choicegraph.core.fit_checks import doubtful_values
+from choicegraph.core.fit_checks.coefficient_meaning import of_model
 from choicegraph.core.project import Project
 from choicegraph.core.settings import calibration
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.steps.steps import ModelStep
 from citydata import copy_city
 
@@ -240,13 +240,13 @@ def mode_choice(tmp_path_factory):
     ],
 )
 def test_a_number_that_makes_no_sense_is_warned_of(mode_choice, name, value, rule, says):
-    assert not sense.doubts(mode_choice)
+    assert not doubtful_values.doubts(mode_choice)
     cells = [x for c in mode_choice if c.name == name for x in c.cells]
-    before = {sense.key(x): x.value for x in cells}
+    before = {doubtful_values.key(x): x.value for x in cells}
     now = [
         replace(c, cells=tuple(replace(x, value=value) for x in c.cells)) if c.name == name else c for c in mode_choice
     ]
-    found = {d.rule: d.says for d in sense.doubts(now, before)}
+    found = {d.rule: d.says for d in doubtful_values.doubts(now, before)}
     assert says in found[rule]
 
 

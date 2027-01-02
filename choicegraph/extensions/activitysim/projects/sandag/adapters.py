@@ -3,7 +3,7 @@
 A zone here is one of SANDAG's small zones (MAZs), under its own number; its large zone (TAZ) is a column.
 
 SANDAG's road and transit skims are between large zones, and its walk and bike values
-between pairs of small zones near each other. choicegraph.twozone.write_two_zone_store
+between pairs of small zones near each other. choicegraph.two_zone_skims.write_two_zone_store
 writes each at its own level, and choicegraph reads them by ActivitySim's rule for two zone systems: the pair's
 own value where there is one, else the value between the pair's large zones, else 0 when
 the large zones have no skim of that name.
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import polars as pl
 
-from choicegraph.twozone import write_two_zone_store
+from choicegraph.two_zone_skims import write_two_zone_store
 
 
 def write_skims(world, table, *, inputs_dir, skims_dir, zone_skims, ignore_skims, pair_skims):

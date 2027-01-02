@@ -14,13 +14,20 @@ import polars as pl
 
 from ..errors import SpecError
 from ..machine import cores
-from .estimation import bundle, estimate as fits, estimation_file as bundles, overview, specifications, writing
-from .exploring import sense
-from .launch import NotRun, say_local
+from .estimation import (
+    estimate as fits,
+    estimation_data,
+    estimation_file as bundles,
+    overview,
+    save_to_project,
+    specifications,
+)
+from .fit_checks import doubtful_values
 from .project import Project
 from .reporting.colour import mark, show
 from .saved import runs
-from .settings.project_decl import ProjectDecl
+from .settings.project_settings import ProjectDecl
+from .start_run import NotRun, say_local
 
 
 @dataclass(frozen=True)
@@ -96,7 +103,7 @@ class EstimationResult:
     @cached_property
     def warnings(self) -> pl.DataFrame:
         """What to doubt before it is kept, a line each: the `rule`, the `coefficients` and what it `says`. They stop nothing."""
-        return sense.read(self.folder)
+        return doubtful_values.read(self.folder)
 
     def accept(self) -> list[str]:
         """Make the new values the project's own, as `choicegraph estimate NAME --accept` does. It changes the project's files.
@@ -104,7 +111,7 @@ class EstimationResult:
         root = _project_of(self.folder, self.name, self.specification)
         if self.specification is None:
             return fits.accept(ProjectDecl.load(root), self.name, self.folder)
-        return writing.replacing(root, writing.fit_of(root, self.name, self.specification)).write()
+        return save_to_project.replacing(root, save_to_project.fit_of(root, self.name, self.specification)).write()
 
 
 def _project_of(folder: Path, name: str, specification: str | None) -> Path:
@@ -112,7 +119,7 @@ def _project_of(folder: Path, name: str, specification: str | None) -> Path:
     near = runs.find_project(folder)
     if near is not None and bundles.results(near, name, specification).resolve() == folder.resolve():
         return near
-    wrote = next(folder.glob(f"*/{bundle.FILE}"), None)
+    wrote = next(folder.glob(f"*/{estimation_data.FILE}"), None)
     if wrote is None:
         raise SpecError(f"{folder} says of no project that it is its")
     return Path(json.loads(wrote.read_text(encoding="utf-8"))["project"])
@@ -133,12 +140,12 @@ def say_sense(found: bundles.Survey, folder: Path, say: Callable[[str], None] = 
     """Say what to doubt in what a fit found, and keep it beside the rest."""
     if not (folder / "cells.csv").is_file():  # nothing was fitted
         return
-    doubts = sense.after_estimation(
+    doubts = doubtful_values.after_estimation(
         Project(found.project, build=False), folder, {m.model: m.package for m in found.models}
     )
-    sense.write(folder, doubts)
-    its = [d for d in doubts if d.rule != sense.FIT]  # the fit has said the others already
-    for line in sense.lines(its) if its or not doubts else ():
+    doubtful_values.write(folder, doubts)
+    its = [d for d in doubts if d.rule != doubtful_values.FIT]  # the fit has said the others already
+    for line in doubtful_values.lines(its) if its or not doubts else ():
         say(mark("care", line) if doubts else line)
 
 
@@ -183,7 +190,7 @@ def compare_specifications(project: str | Path, estimation: str) -> pl.DataFrame
             "before": x.before,
             "bic": x.side.bic if x.side else None,
             "rho_squared": x.side.rho if x.side else None,
-            "warnings": sense.read(x.folder).height if x.side else None,
+            "warnings": doubtful_values.read(x.folder).height if x.side else None,
             "in_project": x.in_project,
             "same_choices": x.same_choices,
         }

@@ -8,7 +8,7 @@ import pytest
 import choicegraph
 from choicegraph.core.check.graph import describe
 from choicegraph.core.steps.step_context import StepContext
-from choicegraph.core.world.catalog import SkimCatalog, SkimSource
+from choicegraph.core.world.skim_catalog import SkimCatalog, SkimSource
 from choicegraph.errors import DataError, SpecError
 from choicegraph.skimstore import SkimStack, SkimStore, SkimStoreWriter, store_digest
 from citydata import add_step, copy_city

@@ -11,13 +11,13 @@ import pytest
 import choicegraph
 from choicegraph import DataError
 from choicegraph.cli import main
-from choicegraph.core.choices.skip import NONE, SkipLimit, parse_skip_limit
+from choicegraph.core.choices.skip_households import NONE, SkipLimit, parse_skip_limit
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.no_alternative import BlankUtilities, NoAlternative, clauses
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from choicegraph.spec import parse_spec
-from choicegraph.spec_tree import unparse
+from choicegraph.spec_expressions import unparse
 from no_alt_project import DATA, ENTITIES, make
 from projects import write_project
 from toy_data import build_context

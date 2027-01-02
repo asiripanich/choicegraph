@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from choicegraph.core.choices.skip import parse_skip_limit
+from choicegraph.core.choices.skip_households import parse_skip_limit
 from choicegraph.core.reporting.progress import HEARTBEAT
 from choicegraph.core.settings.local import Local
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.settings.save import parse as parse_save
-from choicegraph.core.world.store import parse_sample
+from choicegraph.core.world.run_tables import parse_sample
 from choicegraph.errors import SpecError
 from choicegraph.ui import pages, settings
 from choicegraph.ui.answers import Answers

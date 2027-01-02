@@ -10,7 +10,7 @@ import choicegraph
 from choicegraph.core.choices import coefficient_changes
 from choicegraph.engine import _normalise_coefs, compile_model, load_coefficients
 from choicegraph.errors import SpecError
-from choicegraph.evaluator import Evaluator
+from choicegraph.expression_values import Evaluator
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
 from citydata import CITY, copy_city

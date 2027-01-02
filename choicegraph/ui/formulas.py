@@ -29,9 +29,9 @@ import yaml
 
 from .._yaml import compose, load_yaml, split_step, with_names
 from ..errors import SpecError
-from ..labels import names_to_label
 from ..spec import ROOT, ChoiceModel, parse_spec
-from ..spec_tree import one_line
+from ..spec_expressions import one_line
+from ..utility_labels import names_to_label
 from .edits import (
     Change,
     EditError,
@@ -48,7 +48,7 @@ from .parts import ATTRIBUTES, AVAILABILITY, NESTS, PREPARE, SINGLE, sets_of
 from .step_edits import _children, _comments, entry_value, flow, set_value
 
 if TYPE_CHECKING:
-    from ..core.packages.decl import PackageDecl
+    from ..core.packages.declarations import PackageDecl
     from .workspace import Workspace, _Loaded
 
 FORMULA_OPS = ("set_formula", "delete_formula")

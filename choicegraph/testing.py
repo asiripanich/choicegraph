@@ -21,7 +21,7 @@ import polars as pl
 from polars.testing import assert_frame_equal
 
 from .core.project import Project
-from .core.settings.project_decl import ProjectDecl
+from .core.settings.project_settings import ProjectDecl
 
 TINY_MB = 0.01  # a few choosers a chunk on a small project
 LOG_DIGITS = 1e-6  # the choice log keeps seven digits of a probability and a logsum

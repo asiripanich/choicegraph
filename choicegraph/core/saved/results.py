@@ -16,10 +16,10 @@ import numpy as np
 import polars as pl
 
 from ...errors import SpecError
-from ..packages.decl import Declarations
-from ..settings.project_decl import ProjectDecl
+from ..packages.declarations import Declarations
+from ..settings.project_settings import ProjectDecl
 from ..tables.summaries import Summary
-from ..world.layout import Layout
+from ..world.run_folder_layout import Layout
 from . import runs
 
 MANY = 24  # a table with more rows is by zone or the like: its rows are in a CSV, not in what is printed

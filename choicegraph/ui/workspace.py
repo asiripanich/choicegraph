@@ -1,7 +1,7 @@
 """What the app's screens show, read from the project's files: the run order, one step, its model, and whether
 it fits. Every answer is plain JSON (dicts and lists).
 
-A step is named `package.label`, as a saved run names it (core.packages.runplan.step_id). The run order is
+A step is named `package.label`, as a saved run names it (core.packages.run_order.step_id). The run order is
 `describe()`'s plan, the one check and `run` use; whether a step fits is what check says about it. The files are
 read again whenever one of the project's own files (or a parent's, through `extends:`) has changed, so an edit
 made by hand or by an agent shows on the next request.
@@ -22,9 +22,9 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from .. import built
+from .. import running_version
 from .._yaml import NOT_YAML, load_yaml, with_names
-from ..core.packages.runplan import label_in, name_in_list, package_of
+from ..core.packages.run_order import label_in, name_in_list, package_of
 from ..errors import ChoicegraphError, SpecError
 from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
@@ -40,12 +40,12 @@ _GONE = object()  # Workspace._order: the project's own steps: has no entry for 
 
 if TYPE_CHECKING:
     from ..core.check.graph import SystemGraph
+    from ..core.check.missing_files import ToGet
     from ..core.check.problems import Problem
-    from ..core.check.ready import ToGet
-    from ..core.packages.decl import Declarations, PackageDecl, StepDecl
+    from ..core.packages.declarations import Declarations, PackageDecl, StepDecl
     from ..core.packages.step_changes import Names
     from ..core.project import Project
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
     from . import parts
     from .child import Child
     from .given import Given
@@ -148,7 +148,7 @@ class _Loaded:
     def readers(self) -> dict[Path, dict[str, list[str]]]:
         """Coefficients file -> name -> the steps that read it, as check counts them."""
         if self._readers is None:
-            from ..core.check.unread import row_readers
+            from ..core.check.unused_settings import row_readers
             from ..core.steps.step_checks import BAD_SPEC
 
             models = []
@@ -304,7 +304,7 @@ class Workspace:
     def _lacks(self, loaded: _Loaded | None) -> "list[ToGet]":
         """What a run needs and does not find now, whenever the project was read. While the app brings some of it, what it lacked
         before: a file that is there by then may not be whole yet."""
-        from ..core.check.ready import to_get
+        from ..core.check.missing_files import to_get
 
         if self.getting.running():
             return self.getting.lacks
@@ -355,7 +355,7 @@ class Workspace:
         return state
 
     def _decl(self) -> "ProjectDecl":
-        from ..core.settings.project_decl import ProjectDecl
+        from ..core.settings.project_settings import ProjectDecl
 
         return ProjectDecl.load(self.root, flow=self.flow)
 
@@ -394,7 +394,7 @@ class Workspace:
 
     def _read(self, sig: str) -> _State:
         from ..core.check.graph import describe
-        from ..core.packages.runplan import step_id
+        from ..core.packages.run_order import step_id
 
         try:
             decl = self._decl()
@@ -497,7 +497,7 @@ class Workspace:
             "name": self.root.name,
             "error": s.error,
             "signature": _stamp(s.signature, s.lacks),
-            **built.said(),
+            **running_version.said(),
         }
         if s.loaded is not None:
             decl, graph = s.loaded.decl, s.loaded.graph
@@ -567,8 +567,8 @@ class Workspace:
     def graph(self, flow: str | None = None) -> dict:
         """The model system as the Run screen draws it, the id each of its steps has in the app, and what is wrong with
         a step. flow: of another flow of run: than the app shows."""
-        from ..core.check.render import as_dict
-        from ..core.packages.depends import node_id
+        from ..core.check.draw_graph import as_dict
+        from ..core.packages.step_dependencies import node_id
 
         if (other := self.on_flow(flow)) is not self:
             return other.graph()
@@ -1604,7 +1604,7 @@ def _is_model(step: "StepDecl") -> bool:
 def _run_row(name: str, meta: dict, size: int | None) -> dict:
     """A saved run in the list the Run and Results screens show. outcome: its status in one word, also for a run of
     several seeds or a study; opens: whether the Results screen has something to show of it; times: whether it has steps
-    of its own, for the Run screen; study: a study, which the Run screen lists as one, not by its runs; whole: whether it ran every step itself, so that its time says how long one takes; batch: the kind of a batch of test runs (core.batch), whose question has a page of its own."""
+    of its own, for the Run screen; study: a study, which the Run screen lists as one, not by its runs; whole: whether it ran every step itself, so that its time says how long one takes; batch: the kind of a batch of test runs (core.extra_runs), whose question has a page of its own."""
     from ..core.saved import runs
 
     scenario = meta.get("scenario")

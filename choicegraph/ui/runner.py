@@ -1,5 +1,5 @@
 """Starting, watching and stopping what the app runs: `choicegraph run`, `choicegraph study`, `choicegraph calibrate` or a command
-that makes a batch of test runs (core.batch), each in a child process, as from a shell.
+that makes a batch of test runs (core.extra_runs), each in a child process, as from a shell.
 
 The app runs exactly the commands the person could type (commands.py), and the page shows them, so a run started here is the same
 run, saved to the same `runs/NAME`, with the same check before it starts. The app keeps no record of its own: what it shows of a
@@ -86,7 +86,7 @@ def passes_of(folder: Path) -> list[dict]:
 def summarise(path: Path, going: bool = True) -> dict:
     """progress.jsonl as one row per step (package, step number) and pass, in the order the run started them, with how
     many of its processes have started and ended it, its seconds, and the peaks of its processes added up, as steps.csv
-    has them (core.parallel.merge); the passes of its loops that have ended; and the memory held now by the processes
+    has them (core.parallel.join_block_saves); the passes of its loops that have ended; and the memory held now by the processes
     that are in a step (each one's latest line). going: whether the run still goes; in one that ended, a step with no
     end line stopped (a killed process writes none).
     Of a step: seconds, those of its longest process, and until now of one that is in it; held_gb, the most that a process
@@ -196,11 +196,11 @@ def _meta(folder: Path) -> dict:
 def _made_of(folder: Path) -> dict | None:
     """The study.json of a study, or the batch.json of a batch, which make the runs in their folder themselves; None for another
     run."""
-    from ..core.saved import batches, study_runs
+    from ..core.saved import extra_run_files, study_runs
 
     if study_runs.is_study(folder):
         return study_runs.read(folder)
-    return batches.read(folder) if batches.is_batch(folder) else None
+    return extra_run_files.read(folder) if extra_run_files.is_batch(folder) else None
 
 
 def _seconds(meta: dict, going: bool) -> float | None:
@@ -396,7 +396,7 @@ class Runner:
         folder `carry_on`; None for no name, and for one that starts over."""
         from ..core.calibration import calibrate
         from ..core.settings import calibration
-        from ..core.settings.project_decl import ProjectDecl
+        from ..core.settings.project_settings import ProjectDecl
 
         if not name:
             return None, None
@@ -764,7 +764,7 @@ def _batch(meta: dict) -> dict:
 
 
 def _apart(console: list[str], scenario: str) -> list[str]:
-    """What the run of a scenario printed that was made with others (core.side_by_side): those that go at once are said once
+    """What the run of a scenario printed that was made with others (core.several_runs): those that go at once are said once
     they have failed, a little in; one that goes by itself prints under its name."""
     failed = f"   scenario {scenario}: failed"
     by_itself = re.compile(rf"== run \d+ of \d+: scenario {re.escape(scenario)}")

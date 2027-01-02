@@ -4,7 +4,7 @@ The new project is a full copy: it has every file the starter is made of (projec
 and coefficients under packages/) and changes them in place. A starter that extends another is flattened, the way a run's
 config/ is. With `extend=True` its project.yaml says `extends: <starter>` and nothing else, so it keeps only what it changes
 and every fix to the starter reaches it (core.settings.extends); `choicegraph copy STEP` brings in the files of a step to
-edit (core.own_files). Either way project.yaml ends with the settings that people change most and that it does not have, as
+edit (core.copy_step_files). Either way project.yaml ends with the settings that people change most and that it does not have, as
 comments (`often_changed`), and the folder also gets `inputs/` (with a note on which files go there), `runs/` and a
 `.gitignore`.
 """
@@ -28,7 +28,7 @@ from .packages import extensions
 from .saved.runs import CONFIG, relative_to, write_config
 from .settings import calibration, extends, scenarios, segments, studies
 from .tables import constants
-from .world.catalog import parse_catalog
+from .world.skim_catalog import parse_catalog
 
 GITIGNORE = "inputs/\nruns/\nbenchmarks/\nlocal.yaml\n.choicegraph/\n__pycache__/\n"
 OFTEN = "new.yaml"  # a starter's own part of what people change most: what a project that extends it would write
@@ -106,7 +106,7 @@ def copy_whole(start: Path, folder: Path) -> None:
     """Every file that the project `start` is made of, into `folder`: all but its data, its runs, its README and what is
     this machine's (local.yaml). Of a project that extends another it is one project with the files of both, and the
     rows of coefficients: in the packages' CSVs."""
-    from .settings.project_decl import ProjectDecl
+    from .settings.project_settings import ProjectDecl
 
     decl = ProjectDecl.load(start.resolve())
     layers = [layer.folder for layer in decl.chain]

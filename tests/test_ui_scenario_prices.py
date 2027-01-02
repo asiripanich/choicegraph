@@ -5,7 +5,7 @@ import pytest
 import yaml
 
 from choicegraph.chat import about
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import scenario_sheet
 from choicegraph.ui.promote import promote

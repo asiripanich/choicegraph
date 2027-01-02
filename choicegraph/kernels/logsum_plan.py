@@ -46,10 +46,10 @@ import numpy as np
 import polars as pl
 
 from ..data import DataContext, Skims
-from ..evaluator import Evaluator, has_zone
-from ..gathered import EVERY, GATHERING, Read, apart
+from ..expression_values import Evaluator, has_zone
+from ..large_skims import EVERY, GATHERING, Read, apart
 from ..spec import ChoiceModel
-from ..spec_tree import ALT, ALT_LEGS, LEGS, VIA_NS, Ref, _refs
+from ..spec_expressions import ALT, ALT_LEGS, LEGS, VIA_NS, Ref, _refs
 from .plan import (
     ALT_END,
     PAIR,
@@ -123,7 +123,7 @@ class LogsumInputs:
 
 
 Calls = Iterable[tuple[np.ndarray, LogsumInputs]]  # the arrays of each call of a kernel, and the pairs it covers
-DEFAULT_HELD = 2**29  # bytes of skims that one call holds outside a step, which says how many (`gathered.gathering`)
+DEFAULT_HELD = 2**29  # bytes of skims that one call holds outside a step, which says how many (`large_skims.gathering`)
 
 
 class _LogsumPlanner(Planner):

@@ -34,7 +34,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import SpecError
-from .ranges import short
+from .uncertain_numbers import short
 
 FOLDER = "estimations"
 FILE = "covariance.csv"

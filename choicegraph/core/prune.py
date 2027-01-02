@@ -29,10 +29,10 @@ from pathlib import Path
 from ..errors import ChoicegraphError, SpecError
 from ..machine import interrupt
 from ..machine.files import delete, insist
-from .saved import runs, seeds, state as saved_state, study_runs, warm
+from .saved import run_state as saved_state, runs, seeds, study_runs, warm_start
 from .settings import scenarios, segments
-from .settings.project_decl import ProjectDecl
-from .world.layout import Layout
+from .settings.project_settings import ProjectDecl
+from .world.run_folder_layout import Layout
 
 FAILED, CHECKPOINTS, DETAIL, RUN = "failed", "checkpoints", "detail", "run"
 KINDS = (FAILED, CHECKPOINTS, DETAIL)  # that can go from every run at once, in the order they are listed
@@ -182,7 +182,7 @@ class Survey:
             except (ChoicegraphError, OSError):
                 continue
             for of in flows:
-                bases = warm.bases(of, below)
+                bases = warm_start.bases(of, below)
                 parents |= set(bases)
                 if (nearest := next((b for b in bases if b in self.runs), None)) is not None:
                     starts.setdefault(nearest, []).append(scenario)
@@ -413,15 +413,15 @@ def _without_detail(folder: Path) -> None:
 
 def _keep_tables(root: Path, run: Run) -> str:
     """Before the tables of a run go, leave what the Results screen shows of them, for everyone and each segment
-    (core.panels.kept). '' when that is done; else what to say."""
-    from .dashboard.run_to_count import opened
-    from .panels import kept
+    (core.result_tables.results_only_runs). '' when that is done; else what to say."""
+    from .compare_results.run_to_count import opened
+    from .result_tables import results_only_runs
 
     if (Layout(run.folder).outputs / runs.PANELS).is_file() or run.meta.get("saved_run") is False:
         return ""
     try:
         decl = ProjectDecl.load(root, flow=run.meta.get("flow"))
-        kept.write_with_lots(opened(run.folder), segments.read(decl.chain), run.folder)
+        results_only_runs.write_with_lots(opened(run.folder), segments.read(decl.chain), run.folder)
     except Exception as error:  # the project's own Python may stop for any reason, and the disk is still wanted
         why = str(error).strip().partition("\n")[0]
         return f"{run.name}: Results shows its summaries only, as its tables could not be worked out ({why})"

@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 
 from ..core.estimation import estimation_file, specifications
-from ..core.exploring import sense
+from ..core.fit_checks import doubtful_values
 from ..core.saved import runs
 from ..core.settings import calibration
 from ..core.tables import road_counts
@@ -442,7 +442,7 @@ def _careful(shifts: list[dict], loose: list[str], few: list[str]) -> list[str]:
         ),
         (
             "The targets say little about these: a quite different value would meet them as well, so read nothing into it",
-            [s for s in shifts if sense.held_loosely([s["name"]], loose)],
+            [s for s in shifts if doubtful_values.held_loosely([s["name"]], loose)],
         ),
         (
             "These rest on few people of the survey, and may follow what a few happened to do",
@@ -455,7 +455,7 @@ def _careful(shifts: list[dict], loose: list[str], few: list[str]) -> list[str]:
 
 def _doubts(folder: Path) -> list[str]:
     """The warnings of choicegraph on what was found, but for those that _careful says in its own words."""
-    found = sense.read(folder).filter(~pl.col("rule").is_in(["limit", "loose", "few"]))
+    found = doubtful_values.read(folder).filter(~pl.col("rule").is_in(["limit", "loose", "few"]))
     if not found.height:
         return []
     return [

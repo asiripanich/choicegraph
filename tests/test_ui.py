@@ -128,8 +128,8 @@ def test_a_problem_of_a_spec_that_several_steps_read_is_listed_once_at_the_steps
 
 
 def test_the_graph_screen_gets_what_the_exported_page_draws_and_which_step_has_a_problem(tmp_path):
+    from choicegraph.core.check.draw_graph import as_dict
     from choicegraph.core.check.graph import describe
-    from choicegraph.core.check.render import as_dict
 
     root = copy_city(tmp_path / "city")
     ws = Workspace(root)

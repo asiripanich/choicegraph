@@ -11,9 +11,9 @@ import pytest
 from blockdata import city_project, fake_blocks, plan_of, shadow_with_tours, two_loops
 from choicegraph.core.parallel import budget
 from choicegraph.core.saved import runs
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
-from choicegraph.machine import cores, limits, memory
+from choicegraph.machine import cores, memory, system_limits
 
 
 def gb(n: float, asked: bool = False) -> budget.Budget:
@@ -463,7 +463,9 @@ def test_windows_with_an_older_python_runs_at_most_60_blocks_at_once(tmp_path, m
     monkeypatch.setattr(cores, "available", lambda: 96)
     many = ["run", str(project), "--memory", "2000", "--no-compile", "-q"]
     for python, most in (((3, 12), 60), ((3, 13), 96)):
-        monkeypatch.setattr(limits, "sys", SimpleNamespace(platform="win32", version_info=python, maxsize=sys.maxsize))
+        monkeypatch.setattr(
+            system_limits, "sys", SimpleNamespace(platform="win32", version_info=python, maxsize=sys.maxsize)
+        )
         assert main([*many, "--workers", "96"]) == 0
         said = capsys.readouterr().out
         assert ("--workers 96: Python before 3.13" in said and "so 60 at once" in said) == (most == 60)
@@ -497,7 +499,7 @@ def test_shared_processes_divide_the_blocks_the_budget_rounds_up_and_the_user_is
 
 def test_workers_is_a_number_or_auto(tmp_path, capsys):
     from choicegraph.cli import main
-    from choicegraph.core.launch import parse_workers
+    from choicegraph.core.start_run import parse_workers
     from choicegraph.errors import SpecError
 
     assert (

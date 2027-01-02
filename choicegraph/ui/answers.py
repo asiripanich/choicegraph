@@ -3,7 +3,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
 
     GET project         the project: name, parents, flows, check's problems
     GET steps           the run order
-    GET graph?flow=     the model system as the Run screen draws it (core.check.render.as_dict); flow: another one of run:
+    GET graph?flow=     the model system as the Run screen draws it (core.check.draw_graph.as_dict); flow: another one of run:
     GET page/graph?flow=, page/tables   that, or what the tables hold, as a page to save: {name, text} (saved_page.py)
     GET flow?name=      the run order and check's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
@@ -46,7 +46,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET data/check      the check of the input data: the one that goes, and what the last one found (checking.py)
     GET get             the command that brings missing files that the app started last: how it goes, or went (getting.py)
     GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
-    GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
+    GET compare_results/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
     GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
     GET choice?run=&id=&choice=   one of these choices: all that it was made from

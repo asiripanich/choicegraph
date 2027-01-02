@@ -48,7 +48,7 @@ from ..core.settings.coefficient_rows import csv_lines
 from ..errors import SpecError
 from ..machine.files import insist
 from ..spec import split_terms
-from ..spec_tree import one_line
+from ..spec_expressions import one_line
 from . import files
 from .model import NOTE, TERM_KEYS, _term_spans, is_term, item_comment, off_items
 
