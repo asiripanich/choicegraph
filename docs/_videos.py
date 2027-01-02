@@ -1116,7 +1116,7 @@ VIDEOS = (
         "ai-chat-guide",
         "Ask about the page that you have open. The chat explains it, goes to another page and points at the cell that you need.",
         "Recorded with the development version, January 2027",
-        commit="21e128c54ad3136cf932a072cc1130411e04e148",
+        commit="f8936d3c0688bd02206aace0b926537cc031cf74",
         group="videos-app",
     ),
     Video(
