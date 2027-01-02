@@ -9,7 +9,7 @@ import pytest
 
 import choicegraph
 from choicegraph.errors import SpecError
-from choicegraph.shadow import ShadowPrices
+from choicegraph.shadow_prices import ShadowPrices
 from choicegraph.testing import LOG_DIGITS
 from od_project import make as make_od
 from pnr_capacity_project import PNR, make as make_pnr

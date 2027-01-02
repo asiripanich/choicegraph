@@ -11,7 +11,7 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.core import benchmark
-from choicegraph.machine import outside
+from choicegraph.machine import watch_process
 from citydata import copy_city
 
 
@@ -35,13 +35,13 @@ def test_a_shell_that_only_names_a_run_is_not_one():
         "/v/bin/activitysim run",
         "choicegraph study city",
     ):
-        assert outside.RUNNING.search(command), command
+        assert watch_process.RUNNING.search(command), command
     for command in ("bash -c choicegraph run city", "vim choicegraph/core/run.py", "python -m pytest tests"):
-        assert not outside.RUNNING.search(command), command
+        assert not watch_process.RUNNING.search(command), command
 
 
 def test_a_computer_that_is_busy_or_on_battery_is_not_timed(monkeypatch):
-    monkeypatch.setattr(outside, "on_battery", lambda: True)
+    monkeypatch.setattr(watch_process, "on_battery", lambda: True)
     monkeypatch.setattr(benchmark, "unfit", lambda others: ["it is on battery"])
     with pytest.raises(benchmark.NotRun, match="not fit to time on"):
         benchmark._ready(False, print)
@@ -51,7 +51,7 @@ def test_a_computer_that_is_busy_or_on_battery_is_not_timed(monkeypatch):
 def test_the_processes_that_a_process_started_are_seen():
     child = subprocess.Popen([sys.executable, "-I", "-S", "-c", "input()"], stdin=subprocess.PIPE)
     try:
-        assert {os.getpid(), child.pid} <= set(outside.family(os.getpid()))
+        assert {os.getpid(), child.pid} <= set(watch_process.family(os.getpid()))
     finally:
         child.communicate(b"\n")
 
@@ -61,7 +61,7 @@ def test_how_much_of_a_file_is_in_memory(tmp_path):
     (tmp_path / "store").mkdir()
     (tmp_path / "store" / "a.bin").write_bytes(b"1" * 100_000)
     (tmp_path / "store" / "empty").write_bytes(b"")
-    (only,) = outside.cached_files([tmp_path / "store"])
+    (only,) = watch_process.cached_files([tmp_path / "store"])
     only.path.read_bytes()
     assert only.resident() == only.size == 100_000
     only.drop()  # whether the pages leave is the system's to say

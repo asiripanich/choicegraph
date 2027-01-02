@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from choicegraph.core.saved import runs
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 from choicegraph.ui import commands
 from choicegraph.ui.commands import asked, free_name

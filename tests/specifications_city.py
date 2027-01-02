@@ -7,7 +7,7 @@ import polars as pl
 
 import choicegraph as cg
 from choicegraph.core.estimation import estimation_file, specifications
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from surveydata import BODY, CSV, ask, make_city, make_survey
 
 HOUSEHOLDS = 1200

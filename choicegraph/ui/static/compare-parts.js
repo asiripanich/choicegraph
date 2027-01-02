@@ -7,7 +7,7 @@ import { useAsked, Working } from "./compare-asked.js";
 import { moved, rowName, rowsOf, shown, signed, whole } from "./compare-numbers.js";
 import { rowId } from "./compare-state.js";
 
-const ALL = "all", TOGETHER = "together", ALONE = "alone:", LAST = "last:";  // the columns of core.split
+const ALL = "all", TOGETHER = "together", ALONE = "alone:", LAST = "last:";  // the columns of core.change_by_part
 const COUNTED = ["no", "one", "two", "three", "four", "five", "six"];
 const ROOM = 0.32;  // what the axis leaves under the lowest step, as a share of all the steps
 // a name that starts a line: words get a capital, what is written in a file stays as it is

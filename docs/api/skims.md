@@ -7,6 +7,6 @@
 .. autofunction:: choicegraph.omx.export_omx
 .. autofunction:: choicegraph.skimstore.sync_store
 .. autofunction:: choicegraph.skimstore.store_digest
-.. autoclass:: choicegraph.twozone.TwoZoneSkims
-.. autoclass:: choicegraph.twozone.SmallZonesWriter
+.. autoclass:: choicegraph.two_zone_skims.TwoZoneSkims
+.. autoclass:: choicegraph.two_zone_skims.SmallZonesWriter
 ```

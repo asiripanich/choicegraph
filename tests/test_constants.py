@@ -14,9 +14,9 @@ from choicegraph import cli
 from choicegraph.core import compile_kernels
 from choicegraph.core.check.graph import describe
 from choicegraph.core.settings import extends
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.status import status
-from choicegraph.core.tables import constants as constants_file, expr as cexpr
+from choicegraph.core.tables import constants as constants_file, table_formulas as cexpr
 from choicegraph.core.tables.constants import Constants
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model

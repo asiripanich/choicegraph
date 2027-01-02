@@ -8,10 +8,10 @@ import polars as pl
 import pytest
 
 from choicegraph.engine import compile_model
-from choicegraph.evaluator import Evaluator
+from choicegraph.expression_values import Evaluator
 from choicegraph.kernels.utility_plan import plan_utilities, utility_data
 from choicegraph.spec import parse_spec
-from choicegraph.spec_tree import split_period
+from choicegraph.spec_expressions import split_period
 from kerneldata import COEFS, assert_same_bind, bind_both, table_context, table_model
 
 pytestmark = pytest.mark.usefixtures("nan_is_compared")

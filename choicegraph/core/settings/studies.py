@@ -18,9 +18,9 @@
     keep: results                           # or runs: each run whole, as `choicegraph run` leaves it
 
 `choicegraph study fares_and_fuel` makes the runs (core.study). An entry of `vary:` is one input of the study: what
-varies, and its range (core.settings.ranges). Its `name:` is what the results call it, else the entry's own name. `as:`
+varies, and its range (core.settings.uncertain_numbers). Its `name:` is what the results call it, else the entry's own name. `as:`
 instead of a range moves an entry together with another: it changes by the same percent in every run, and the two are
-one input. What an entry stands for in the project is core.settings.drawn's to find.
+one input. What an entry stands for in the project is core.settings.study_draws's to find.
 
     constants      a constant, costPerMile; every number of a table, fare_factor, or one of them, fare_factor[bus]
     skims          skims by name without the period: * any text, a|b either; always percents
@@ -41,13 +41,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..._near import closest, near
+from ..._closest_name import closest, near
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
-from . import covariance, extends, ranges, scenarios
+from . import covariance, extends, scenarios, uncertain_numbers
 from .covariance import Covariance
-from .ranges import Range
+from .uncertain_numbers import Range
 
 if TYPE_CHECKING:
     from .extends import Layer
@@ -218,7 +218,7 @@ def _varied(raw: dict, where: str, lines: dict[tuple, int]) -> tuple[Varied, ...
         input_ = name or (full if count[what] > 1 else what)
         if input_ in called:
             raise SpecError(f"{here}: {called[input_][1]} is called {input_!r} too; give one of them another name:")
-        range_ = ranges.parse({k: v for k, v in entry.items() if k != "name"}, here)
+        range_ = uncertain_numbers.parse({k: v for k, v in entry.items() if k != "name"}, here)
         if heading == SKIMS and not range_.percent:
             raise SpecError(f"{here}: a skim changes by a percent, as {{from: -20%, to: +20%}}")
         if heading != OPTIONS and range_.names:

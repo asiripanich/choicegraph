@@ -22,15 +22,15 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
-from ..machine import cores as _cores, interrupt, outside
+from ..machine import cores as _cores, interrupt, watch_process
 from ..machine.files import delete
 from ..machine.memory import machine_gb, own_bytes
-from ..machine.spawn import python
-from .launch import NotRun, RunRequest, compile_ahead
+from ..machine.start_process import python
 from .project import Project
 from .reporting.colour import mark, show
-from .reporting.words import table
+from .reporting.text_format import table
 from .saved import runs
+from .start_run import NotRun, RunRequest, compile_ahead
 
 RESULT = "benchmark.json"
 BUSY = 1.0  # cores that other programs may use before the computer is busy
@@ -68,7 +68,7 @@ def _watch_own(pid: int, began: float, done: threading.Event, seen: _Seen) -> No
     comes and goes meanwhile would not be seen."""
     while not done.is_set():
         now = time.perf_counter() - began
-        own = sum(own_bytes(p) or 0 for p in outside.family(pid))
+        own = sum(own_bytes(p) or 0 for p in watch_process.family(pid))
         seen.own = max(seen.own, own)
         seen.series.append((round(now, 2), round(own / 1e9, 3)))
         done.wait(EVERY)
@@ -78,40 +78,40 @@ def _watch(pid: int, began: float, files: list | None, done: threading.Event, se
     """Looks at the run until it is done: at its own memory in another thread, and at everything else here, less often."""
     own = threading.Thread(target=_watch_own, args=(pid, began, done, seen), daemon=True)
     own.start()
-    others = outside.Others()
-    swapped = outside.swap_gb()
-    others.busy(outside.family(pid))
+    others = watch_process.Others()
+    swapped = watch_process.swap_gb()
+    others.busy(watch_process.family(pid))
     while not done.is_set():
         now = time.perf_counter() - began
         if files is not None:
             held = sum(f.resident() for f in files)
             seen.skims = max(seen.skims, held)
-            seen.total = max(seen.total, held + sum(own_bytes(p) or 0 for p in outside.family(pid)))
+            seen.total = max(seen.total, held + sum(own_bytes(p) or 0 for p in watch_process.family(pid)))
         if sys.platform != "win32":  # where the whole machine is counted, the run's own work too
-            busy, name = others.busy(outside.family(pid))
+            busy, name = others.busy(watch_process.family(pid))
             seen.others.append(busy)
             if busy > 0.5 and name:
                 seen.busiest[name] = seen.busiest.get(name, 0) + 1
-        grown = None if swapped is None else (outside.swap_gb() or swapped) - swapped
+        grown = None if swapped is None else (watch_process.swap_gb() or swapped) - swapped
         if not anyway and seen.stop is None:
-            if outside.on_battery():
+            if watch_process.on_battery():
                 seen.stop = "the computer went on battery"
             elif grown is not None and grown > SWAP:
                 seen.stop = f"the computer swapped over {SWAP:.0f} GB"
             if seen.stop:
-                interrupt.stop(pid, outside.family(pid)[1:], at_once=True)
+                interrupt.stop(pid, watch_process.family(pid)[1:], at_once=True)
         done.wait(min(SLOWLY, max(0.2, now / 10)))  # more often at the start, for a short run
     own.join()
 
 
-def unfit(others: outside.Others) -> list[str]:
+def unfit(others: watch_process.Others) -> list[str]:
     """Why this computer can't be timed on now; nothing when it can."""
     found = []
-    if outside.on_battery():
+    if watch_process.on_battery():
         found.append("it is on battery")
-    if outside.low_power_mode():
+    if watch_process.low_power_mode():
         found.append("Low Power Mode is on")
-    if running := outside.other_runs():
+    if running := watch_process.other_runs():
         found.append(f"another run is going ({running[0][:80]})")
     others.busy([])
     samples = []
@@ -127,7 +127,7 @@ def unfit(others: outside.Others) -> list[str]:
 
 def _ready(anyway: bool, say: Callable[[str], None]) -> list[str]:
     """Wait until the computer is fit to time on, or refuse. With `anyway`, only say what is wrong with it."""
-    others, until = outside.Others(), time.monotonic() + WAIT
+    others, until = watch_process.Others(), time.monotonic() + WAIT
     said = None
     while found := unfit(others):
         if anyway:
@@ -195,7 +195,7 @@ def _one(command: list[str], folder: Path, number: int, files: list | None, anyw
                 out.write(line)
             code = process.wait()
         except BaseException:
-            interrupt.stop(process.pid, outside.family(process.pid)[1:], at_once=True)
+            interrupt.stop(process.pid, watch_process.family(process.pid)[1:], at_once=True)
             raise
         finally:
             seconds = time.perf_counter() - began
@@ -289,7 +289,7 @@ def benchmark(asked: Benchmark, say: Callable[[str], None] = show) -> dict:
         catalog = project.world.skim_catalog
         catalog.build_stores()
         folders = [*catalog.stores(), *([catalog.small_zones] if catalog.small_zones else [])]
-        files = outside.cached_files(folders)
+        files = watch_process.cached_files(folders)
         command = python("-m", "choicegraph", "run", str(decl.root), *asked.flags)
         for number in range(len(kept) + 1, asked.times + 1):
             if number > 1:
@@ -310,7 +310,7 @@ def benchmark(asked: Benchmark, say: Callable[[str], None] = show) -> dict:
         "project": name,
         "households": kept[0]["households"],
         "choicegraph": runs.version(),
-        "machine": outside.description(None if memory is None else int(memory * 1e9), _cores.machine()),
+        "machine": watch_process.description(None if memory is None else int(memory * 1e9), _cores.machine()),
         "python": sys.version.split()[0],
         "date": datetime.now().date().isoformat(),
         "flags": " ".join(asked.shown),

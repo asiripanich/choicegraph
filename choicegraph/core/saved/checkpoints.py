@@ -36,12 +36,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..._near import near
+from ..._closest_name import near
 from ...errors import SpecError
 from ..settings.save import Checkpoint
-from ..tables.stack import link_file
-from ..world.layout import OUTPUTS, Layout
-from . import runs, state
+from ..tables.join_parquet import link_file
+from ..world.run_folder_layout import OUTPUTS, Layout
+from . import run_state, runs
 
 if TYPE_CHECKING:
     from ..project import Project
@@ -51,7 +51,7 @@ if TYPE_CHECKING:
 class Under:
     """What a run that carries on from a checkpoint of another run is, where it is not the rest of that run: a pass of a
     calibration, whose rows change only files that steps after the checkpoint read (core.calibration.calibrate), or a run of
-    its own that takes the steps before the checkpoint from there (core.reuse), which has options."""
+    its own that takes the steps before the checkpoint from there (core.reused_steps), which has options."""
 
     scenario: str | None
     options: dict[str, Any] | None = None  # those it was given; None: as that run's
@@ -162,7 +162,7 @@ class Writer:
             self.project._save_share(share, done, reuse)
             if self.whole:
                 copy_outputs(self.project.run_dir, share.parent / "whole", reuse)
-                state.link_skims(self.project.world.skim_catalog.version_records(), share.parent / "whole")
+                run_state.link_skims(self.project.world.skim_catalog.version_records(), share.parent / "whole")
                 (share.parent / "whole").mkdir(exist_ok=True)
             self.reuse = reuse.next(share)
         if not self.spec.on:

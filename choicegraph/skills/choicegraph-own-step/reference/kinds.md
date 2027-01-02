@@ -14,23 +14,23 @@ draws a choice for each row and records it, and the next step reads the result.
 <details>
 <summary>The same flow, file by file</summary>
 
-1. `core/launch.py` starts the run, whoever asked for it (`choicegraph run` or `choicegraph.run`): the run's folder, the
-   kernels, and whether it runs in one piece or in blocks. `core/packages/runplan.py` turns `run:` into one list of steps and loops.
+1. `core/start_run.py` starts the run, whoever asked for it (`choicegraph run` or `choicegraph.run`): the run's folder, the
+   kernels, and whether it runs in one piece or in blocks. `core/packages/run_order.py` turns `run:` into one list of steps and loops.
 2. `core/project.py` takes the next step from that list. Each type of step is a class in `core/steps/steps.py`, and
    `core/steps/step_context.py` is what a step sees. The class also draws the step for `choicegraph graph` and checks it for
    `choicegraph check`, with what the types share in `core/steps/step_checks.py`, and says which phase
-   of a run in blocks it belongs to (`core/packages/phases.py`).
-3. It builds a snapshot of the tables the step reads (`core/world/snapshot.py`): the stored
-   frames, plus the derived columns the step needs (`core/packages/depends.py` knows which) and the columns made for this run
-   alone (`core/saved/state.py`).
+   of a run in blocks it belongs to (`core/packages/block_phases.py`).
+3. It builds a snapshot of the tables the step reads (`core/world/table_views.py`): the stored
+   frames, plus the derived columns the step needs (`core/packages/step_dependencies.py` knows which) and the columns made for this run
+   alone (`core/saved/run_state.py`).
 4. A plain model goes to `core/choices/choice.py`; a step that names a kind goes to that kind's
    code in an extension, which calls the same machinery.
 5. `engine.py` binds the compiled model to the rows in chunks. A Numba kernel computes their
    utilities when one fits (see [Kernels](https://cg.amarin.dev/stable/develop/kernels.html)); NumPy computes the rest, from the values
-   `evaluator.py` reads. `zonesample.py` first draws the zones of a model with `sample:`.
-6. Draws come from `rng.py`: each is a function of the seed, the step, the chooser and
+   `expression_values.py` reads. `destination_sampling.py` first draws the zones of a model with `sample:`.
+6. Draws come from `random_draws.py`: each is a function of the seed, the step, the chooser and
    the draw number, so a run repeats exactly.
-7. Choices go to the log (`core/world/log.py`) and the chosen values back to the store. The
+7. Choices go to the log (`core/world/choice_log.py`) and the chosen values back to the store. The
    step's time, memory and engine go to the run table (`core/reporting/progress.py`).
 
 </details>

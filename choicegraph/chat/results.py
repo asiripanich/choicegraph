@@ -12,8 +12,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..core.dashboard.results_screen import RUN, SEEDS
-from ..core.saved import review, runs
+from ..core.compare_results.results_screen import RUN, SEEDS
+from ..core.saved import odd_results, runs
 from ..core.settings import segments
 from ..errors import SpecError
 from ..ui.results import saved_folder
@@ -124,9 +124,9 @@ def _unranged(lines: Sequence[str], run: Mapping) -> list[str]:
 
 
 def _found(dashboard: "Dashboard", names: Iterable[str]) -> list[str]:
-    """What looks wrong in these runs (core.saved.review), told before their numbers. Nothing where nothing does."""
+    """What looks wrong in these runs (core.saved.odd_results), told before their numbers. Nothing where nothing does."""
     root = dashboard.workspace.root
-    lines = [f"- {n}: {f.text}" for n in names for f in review.findings(saved_folder(root, n), few=FEW)]
+    lines = [f"- {n}: {f.text}" for n in names for f in odd_results.findings(saved_folder(root, n), few=FEW)]
     return ["", "choicegraph found", *lines] if lines else []
 
 

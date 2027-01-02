@@ -6,7 +6,7 @@
 
 A row of such a CSV stands for one number, or for several (work|school), and so does a value that project.yaml gives
 itself (core/settings/coefficient_rows.py). A number changes where it stands. One that nothing gives yet gets a row, as
-`choicegraph calibrate --accept` writes it (core/settings/fitted.py): in the CSV that project.yaml names for the model,
+`choicegraph calibrate --accept` writes it (core/settings/fitted_values.py): in the CSV that project.yaml names for the model,
 or in a new one. With its last row a CSV goes, and with the last entry `coefficients:`. Every other line stays as it is.
 """
 
@@ -22,10 +22,10 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import polars as pl
 
 from .._yaml import load_yaml
-from ..core.packages.runplan import label_in
+from ..core.packages.run_order import label_in
 from ..core.settings import coefficient_rows
 from ..core.settings.coefficient_rows import FILE, KEY, Named
-from ..core.settings.fitted import unused
+from ..core.settings.fitted_values import unused
 from ..engine import KEY_SEP, as_coef_table
 from ..errors import SpecError
 from .edits import Change, EditError, _line, _rows, _with_column, edit_rows
@@ -34,7 +34,7 @@ from .model import rows_in
 from .step_edits import _check, _children, _rewritten, flow
 
 if TYPE_CHECKING:
-    from ..core.packages.decl import PackageDecl
+    from ..core.packages.declarations import PackageDecl
     from .workspace import Workspace, _Loaded
 
 PROJECT = "project.yaml"

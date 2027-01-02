@@ -85,7 +85,7 @@ def survey(ws: "Workspace", path: str) -> dict:
     """A survey project by its way from the project's folder: the tables it holds and the columns of
     each that a file tells, or why it can't be used."""
     from ..core.check.surveys import columns
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
 
     root = Path(ws.root).resolve()
     folder = (root / Path(path).expanduser()).resolve()
@@ -114,7 +114,7 @@ def models(project: "Project", words: Words) -> list[dict]:
     """The models that a survey can fit: what the survey must hold for each, and where its choice is read by itself."""
     from ..core.estimation import estimation_file
     from ..core.packages.extensions import find_kind
-    from ..core.settings import fitted
+    from ..core.settings import fitted_values
 
     out, seen = [], set()
     for package in project.packages:
@@ -123,7 +123,7 @@ def models(project: "Project", words: Words) -> list[dict]:
             if step.label in seen or ("kind" in step.options and not find_kind(step.options["kind"]).chooses):
                 continue
             spec, compiled = project._compiled(step)
-            if fitted.table_of(project, compiled) is None:
+            if fitted_values.table_of(project, compiled) is None:
                 continue
             seen.add(step.label)
             one: dict = {"name": step.label, "said": plain_name(step.label), "observed": None, "needs": None}
@@ -259,7 +259,7 @@ def report(ws: "Workspace", loaded: "_Loaded", name: str, specification: str | N
     """What the last fit of an estimation found; `fit` is None when there was none. specification: that of one of its
     specifications, whose values no scenario of the project holds (`standing` and `scenario` are None)."""
     from ..core.estimation import estimate, estimation_file
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
 
     folder, about, words = folder_of(ws, name, specification), _fit(ws, name, specification), loaded.words
     if about is None:

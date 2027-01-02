@@ -395,7 +395,7 @@ The utility is `fixed` plus each column times its coefficient, plus the size ter
 with your own values if you like:
 
 ```python
-from choicegraph.core.estimation.bundle import Bundle
+from choicegraph.core.estimation.estimation_data import Bundle
 
 b = Bundle("my_project/runs/modes/estimation/tour_mode_choice")
 values = b.coefficients["value"].to_numpy().copy()  # one per row of coefficients.csv

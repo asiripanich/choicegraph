@@ -11,9 +11,9 @@ from choicegraph import cli
 from choicegraph.core.check.graph import describe
 from choicegraph.core.check.trace import trace
 from choicegraph.core.choices.models import Models
-from choicegraph.core.packages.depends import ALL
+from choicegraph.core.packages.step_dependencies import ALL
 from choicegraph.core.saved import resume
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
 from choicegraph.ui.results import run_view

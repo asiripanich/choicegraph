@@ -19,14 +19,14 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..core.settings import archive
+from ..core.settings import download
 from ..core.settings.fetch import TABLES, in_shell, quoted
 from ..errors import SpecError
 from .child import Child, refuse_beside
 from .runner import Runner
 
 if TYPE_CHECKING:
-    from ..core.check.ready import ToGet
+    from ..core.check.missing_files import ToGet
     from .workspace import Workspace
 
 
@@ -46,8 +46,8 @@ class Getting(Child):
 
     def start(self, ws: "Workspace", asked: Mapping) -> dict:
         """asked: name, of an entry of fetch:, and command, as the page showed it."""
-        from ..core.check.ready import map_says
-        from ..core.world.catalog import inputs_folder
+        from ..core.check.missing_files import map_says
+        from ..core.world.skim_catalog import inputs_folder
 
         name, state = str(asked.get("name") or ""), ws.state()
         loaded = state.loaded
@@ -59,7 +59,7 @@ class Getting(Child):
             raise SpecError(f"the project's command for {name or 'these files'} is another one now: look at it again")
         refuse_beside(self.beside)
         self.lacks, self.files = state.lacks, fetch.paths(inputs)
-        self.parts, self.all, self.folder = [archive.part_of(fetch, inputs)] if fetch.address else [], False, None
+        self.parts, self.all, self.folder = [download.part_of(fetch, inputs)] if fetch.address else [], False, None
         zones, nodes = map_says(loaded.decl, loaded.decl.options)  # no run needs them, so they are not in lacks
         self.needs = _needs(self.files, (p for t in (*state.lacks, *zones, *nodes) for p in t.files))
         self.before = self._there()
@@ -68,19 +68,19 @@ class Getting(Child):
     def start_all(self, ws: "Workspace") -> None:
         """Bring every file that fetch: of the project has a way to and that is not there: `choicegraph fetch --all --run`. Of a project that was just made from a starter or an example alone,
         whose commands are choicegraph's own."""
-        from ..core.world.catalog import inputs_folder
+        from ..core.world.skim_catalog import inputs_folder
 
         state = ws.state()
         if state.loaded is None:
             return
         inputs = inputs_folder(self.root, state.loaded.decl.options)
-        wanted = [f for f in state.loaded.decl.fetch if not archive.is_here(f, inputs)]
+        wanted = [f for f in state.loaded.decl.fetch if not download.is_here(f, inputs)]
         if not wanted:
             return
         refuse_beside(self.beside)
         self.lacks = state.lacks
         self.files = {name: places for f in wanted for name, places in f.paths(inputs).items()}
-        self.parts, self.all = [archive.part_of(f, inputs) for f in wanted if f.address], True
+        self.parts, self.all = [download.part_of(f, inputs) for f in wanted if f.address], True
         self.needs = {name: places[:1] for name, places in self.files.items()}
         self.before = self._there()
         self.folder, self.held = inputs, _files_in(inputs)

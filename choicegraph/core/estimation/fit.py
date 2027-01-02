@@ -1,4 +1,4 @@
-"""Fitting coefficients to bundles (core.estimation.bundle): the values that make what a survey's people chose most likely.
+"""Fitting coefficients to bundles (core.estimation.estimation_data): the values that make what a survey's people chose most likely.
 
 A bundle gives each chooser's utilities as sums of columns times coefficients, so the likelihood needs neither the
 project nor the skims. `Data` holds one bundle for it, `fit` finds the values, and `Data.support` and `dependent` say
@@ -39,7 +39,7 @@ there: when it is all but there and the likelihood would fall at 0 itself, the c
 The scores are added up by household before their products are, so the tours of one household do not count as
 independent, and weights are allowed for ("robust", "sandwich" or clustered errors).
 
-The weights of a size term (core.estimation.fit_zones) are above 0, so `fit` looks for their logs (`logs`): every value it takes and
+The weights of a size term (core.estimation.fit_destinations) are above 0, so `fit` looks for their logs (`logs`): every value it takes and
 gives is the weight itself, and its error that of the log times the weight.
 """
 
@@ -53,7 +53,7 @@ import numpy as np
 import polars as pl
 
 from ...expressions import apply_numpy
-from .bundle import Bundle
+from .estimation_data import Bundle
 
 CHUNK = 4_000_000  # numbers in the array of derivatives of one chunk of choosers (32 MB)
 LARGE = 20_000  # rows of a chunk from which others join it only when they add no parameter

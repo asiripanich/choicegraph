@@ -4,10 +4,10 @@ Read this before you work on runs in blocks, or on a step, a kind or project cod
 
 `choicegraph run --workers N` / `--blocks B` (N blocks at once) is a run in phases: **shared**, then **blocks** (with a step **together** between two of them where it needs everybody), and **combine**.
 
-`core/parallel/` holds it: `block_plan.make_plan` decides the phase of every step, `blocks.run` starts the run, `Hub` (`hub.py`) runs the phases
+`core/parallel/` holds it: `block_plan.make_plan` decides the phase of every step, `blocks.run` starts the run, `Hub` (`block_manager.py`) runs the phases
 and keeps their time, peaks and saves, `processes.py` starts the processes, and `phase_work.py` is what each of them does, called as
 `work(rank, size, job, team)`. A `Job` is a frozen dataclass (the request, the plan, the phase's place); what one phase starts from is a field of its
-work. What the phases already over leave to the next is `Carried` (`core/steps/team.py`). No module but `project.py` sets a private field of a `Project`.
+work. What the phases already over leave to the next is `Carried` (`core/steps/block_processes.py`). No module but `project.py` sets a private field of a `Project`.
 
 - A household goes to a block by a keyed draw, `World._in_slice`: the households `inputs:` fills take their share in `load_inputs`, an adapter
   by calling `world.sample("households", ...)`. A household and everything linked to it (`links.partitioned_entities`) is in one block, and a
@@ -24,10 +24,10 @@ work. What the phases already over leave to the next is `Carried` (`core/steps/t
   in blocks, `make_plan` falls back to a shared phase up to the last step where households meet.
 - **blocks** (`phase_work.Rest`, which also runs a part together) starts B blocks, K at a time. Each loads only its share of the saves (`core/world/block_rows.py`), runs its steps,
   streams its log, saves its own files and exits. Its `BlockTeam.sum` writes its share to `<save>/sums/`, and `team.once` does nothing.
-- **combine** (`combine.finish`) stacks the blocks' saves file by file (`stack.stack_files`), adds up what blocks left for the whole
-  (`od_matrices` sums), runs the python steps put off, and works out summaries from only the tables and columns they read (`combine.needed`).
+- **combine** (`combine_phase.finish`) stacks the blocks' saves file by file (`join_parquet.stack_files`), adds up what blocks left for the whole
+  (`od_matrices` sums), runs the python steps put off, and works out summaries from only the tables and columns they read (`combine_phase.needed`).
 
-Every process adds its steps to `run.log` (`core/reporting/runlog.py`) and sends the hub its error marked with the step and the line
+Every process adds its steps to `run.log` (`core/reporting/run_log.py`) and sends the hub its error marked with the step and the line
 (`core/reporting/failure.py`). `Board` knows how far the run is, and says it in lines or, on a terminal, as the screen of
 `core/reporting/screen.py`, the only module that draws with Rich. `machine/interrupt.py` keeps Ctrl-C, as Polars can lose it.
 
@@ -42,7 +42,7 @@ phase, a step or `then:` hook that writes a whole table or a measure from divide
 Every block holds the whole tables, so only block 0's part of what they choose or ship counts (`ChoiceLog._merge`, `MatricesStep.run`). Every kind says whether households meet in it (`Kind.meets`, `never` when they do not; leaving it out is an error). An
 extension's step may say it with `meets(options)`; without it the step runs once per block, on that block's households.
 
-A project's own Python that works out one number from all of a divided table's rows gets its block's: `core/steps/own_block.py` finds such lines in the source
+A project's own Python that works out one number from all of a divided table's rows gets its block's: `core/steps/whole_table_values.py` finds such lines in the source
 (`Plan.own_numbers`, a note of `check` and of the run). It stays silent where the code does not say, so that it is seldom wrong.
 
 A loop that reaches past the shared phase runs in passes (`loop_passes.run_passes`): the steps before the loop in one child (`phase_work.shared`); each
@@ -50,15 +50,15 @@ pass is a shared phase (`phase_work.SharedPass`, loop steps up to the last meeti
 once-step, and a child for the once-steps (`phase_work.OncePass`: adds the blocks' `sums/` shares, Msa average, `supply.assign`, returns the skim
 version records). `LoopState.row` (`core/steps/loop.py`) decides whether the demand has settled. Carried between passes: skim versions
 (`SkimCatalog.set_versions`, children never delete them), averaged matrices, the shared phase's shadow prices (`iteration_before` raises in a
-block), what steps keep (`step.keep`: the once-a-pass steps' only), skipped households. After the last pass the steps after the loop run in blocks again and `combine.finish(looped=)` writes `log.loops`,
+block), what steps keep (`step.keep`: the once-a-pass steps' only), skipped households. After the last pass the steps after the loop run in blocks again and `combine_phase.finish(looped=)` writes `log.loops`,
 demand, the merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` and `tests/test_blocks_whole_tables.py` (the run in blocks equals the run of one
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 
 The user does not choose B and K: `memory: 16` in local.yaml or `--memory 16` (GB of own memory, skims not counted; default
-the memory available at start less 10% of the machine's) is the budget (`budget.settle`: never work it out elsewhere), and `core/parallel/budget.py` picks (`core/launch.py` `_split`), one number of blocks for the whole run: as many at once as
+the memory available at start less 10% of the machine's) is the budget (`budget.settle`: never work it out elsewhere), and `core/parallel/budget.py` picks (`core/start_run.py` `_split`), one number of blocks for the whole run: as many at once as
 the cores and 85% of the budget allow, in the fewest blocks that fit, counting the shared phase and the combine phase too. A run that fits in one piece stays in one piece when blocks would
 be less than `WORTH` times as fast (few households, few cores) or could change what it does (`Plan.whole_because`: a number the project's own code works out from every row, a row of two households, a named checkpoint that blocks cannot make). When
-such rows only show once it runs, the process raises `BlocksError`, and `launch.execute` starts again in one piece if nobody asked for blocks. Its estimates are the numbers in
+such rows only show once it runs, the process raises `BlocksError`, and `start_run.execute` starts again in one piece if nobody asked for blocks. Its estimates are the numbers in
 `budget.FIGURES`, the only place they live (`budget.keeping` adds the skim values that a process keeps when the skims do not fit in memory): re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
 prints each phase's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece is as fast (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto`: as many as the cores; `--workers 1`: one at a time), and `--blocks` overrides the count. In
 everything a user reads, the three phases of a run in blocks are "shared", "blocks" and "combine" (`stage` is the name of a group of steps in

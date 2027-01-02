@@ -25,7 +25,7 @@ class Validating(Child):
     def start(self) -> dict:
         from ..core import validate
         from ..core.saved import runs
-        from ..core.settings.project_decl import ProjectDecl
+        from ..core.settings.project_settings import ProjectDecl
 
         refuse_beside(self.beside)
         decl = ProjectDecl.load(self.root)

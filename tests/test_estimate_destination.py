@@ -1,4 +1,4 @@
-"""Destinations over every zone (core.estimation.fit_zones) and models fitted one after the other, each logsum with the values of the
+"""Destinations over every zone (core.estimation.fit_destinations) and models fitted one after the other, each logsum with the values of the
 fit before (estimation_file.run)."""
 
 import json
@@ -13,10 +13,10 @@ import pytest
 import choicegraph as cg
 from choicegraph import engine
 from choicegraph.cli import main
-from choicegraph.core.estimation import bundle, estimate, estimation_file, fit, fit_zones
-from choicegraph.core.estimation.bundle import Bundle
+from choicegraph.core.estimation import estimate, estimation_data, estimation_file, fit, fit_destinations
+from choicegraph.core.estimation.estimation_data import Bundle
 from choicegraph.core.settings import parameters
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.engine import _normalise_coefs
 from choicegraph.errors import DataError
 from choicegraph.spec import parse_spec
@@ -92,18 +92,18 @@ def write(folder: Path, n: int = 150, parts: int = 4, seed: int = 0, sizes: bool
         # what a term of b_size has beside the log
         for file in sorted((folder / "utilities").glob("*.parquet")):
             rewrite(file, lambda df: df.with_columns(b_size=pl.lit(0.0)))
-    (folder / bundle.FILE).write_text(json.dumps(about))
+    (folder / estimation_data.FILE).write_text(json.dumps(about))
     return Bundle(folder)
 
 
 # with more coefficients than `few`, every two of them at once
-@pytest.mark.parametrize("block, few", [(fit_zones.BLOCK, fit_zones.MANY), (100, 1)])
+@pytest.mark.parametrize("block, few", [(fit_destinations.BLOCK, fit_destinations.MANY), (100, 1)])
 def test_the_files_give_the_numbers_of_the_fit_in_memory(tmp_path, monkeypatch, block, few):
-    monkeypatch.setattr(fit_zones, "BLOCK", block)
+    monkeypatch.setattr(fit_destinations, "BLOCK", block)
     b = write(tmp_path / "b")
-    files, whole = fit_zones.open_data(b, TAKES, 5), fit.Data(b, TAKES, 5)
-    assert isinstance(files, fit_zones.Zones) and len(files.files) == 4
-    monkeypatch.setattr(fit_zones, "MANY", few)
+    files, whole = fit_destinations.open_data(b, TAKES, 5), fit.Data(b, TAKES, 5)
+    assert isinstance(files, fit_destinations.Zones) and len(files.files) == 4
+    monkeypatch.setattr(fit_destinations, "MANY", few)
     a, z = files.evaluate(AT, second=True), whole.evaluate(AT, second=True)
     assert a.value == pytest.approx(z.value, rel=1e-13)
     for name in ("gradient", "information", "curvature"):
@@ -119,7 +119,7 @@ def test_the_files_give_the_numbers_of_the_fit_in_memory(tmp_path, monkeypatch, 
 
 def test_the_curvature_is_the_second_derivative(tmp_path):
     """Two values that multiply each other bend the utilities."""
-    data = fit_zones.Zones(write(tmp_path / "b"), TAKES, 5)
+    data = fit_destinations.Zones(write(tmp_path / "b"), TAKES, 5)
     H = [(data.evaluate(AT + h).gradient - data.evaluate(AT - h).gradient) / 2e-5 for h in 1e-5 * np.eye(5)]
     curvature = data.evaluate(AT, second=True).curvature
     assert curvature is not None
@@ -137,15 +137,15 @@ def test_a_few_far_zones_do_not_make_a_coefficient_unknown(tmp_path):
     ).drop("old").select(rows.columns).write_parquet(file)
     takes = np.array([0, 1, 2, 3, -1, -1, -1])
     free, wide = np.ones(4, bool), np.full(4, np.inf)
-    found = fit.fit([fit_zones.Zones(b, takes, 4)], VALUES[:4], -wide, wide, free)
+    found = fit.fit([fit_destinations.Zones(b, takes, 4)], VALUES[:4], -wide, wide, free)
     assert found.converged and found.loose == []
 
 
 def test_the_number_of_threads_changes_nothing(tmp_path, monkeypatch):
     b = write(tmp_path / "b")
-    monkeypatch.setattr(fit_zones.cores, "available", lambda: 3)
-    many, one = fit_zones.open_data(b, TAKES, 5), fit_zones.open_data(b, TAKES, 5, budget_gb=1e-9)
-    assert isinstance(many, fit_zones.Zones) and isinstance(one, fit_zones.Zones)
+    monkeypatch.setattr(fit_destinations.cores, "available", lambda: 3)
+    many, one = fit_destinations.open_data(b, TAKES, 5), fit_destinations.open_data(b, TAKES, 5, budget_gb=1e-9)
+    assert isinstance(many, fit_destinations.Zones) and isinstance(one, fit_destinations.Zones)
     assert (many.threads, one.threads) == (3, 1)
     a, z = many.evaluate(AT, second=True), one.evaluate(AT, second=True)
     assert a.value == z.value and (a.gradient == z.gradient).all() and (a.information == z.information).all()
@@ -156,14 +156,14 @@ def test_files_that_do_not_fit_together_are_refused(tmp_path):
     file = b.files()[1]
     rewrite(file, lambda df: df.with_columns(chosen=False))
     with pytest.raises(DataError, match="each with one choice"):
-        fit_zones.open_data(b, TAKES, 5)
+        fit_destinations.open_data(b, TAKES, 5)
     file.unlink()
     with pytest.raises(DataError, match="its choosers are not those"):
-        fit_zones.open_data(b, TAKES, 5)
+        fit_destinations.open_data(b, TAKES, 5)
     for file in b.files()[1:]:
         file.unlink()
     with pytest.raises(DataError, match="utilities/ holds 38 choosers"):
-        fit_zones.open_data(b, TAKES, 5)
+        fit_destinations.open_data(b, TAKES, 5)
 
 
 # ---------------------------------------------------------------- the size of a zone
@@ -180,9 +180,9 @@ def by_the_rows(b: Bundle, x: np.ndarray) -> float:
 
 
 def test_the_likelihood_with_sizes_and_its_derivatives(tmp_path, monkeypatch):
-    monkeypatch.setattr(fit_zones, "BLOCK", 500)
+    monkeypatch.setattr(fit_destinations, "BLOCK", 500)
     b = write(tmp_path / "b", sizes=True)
-    data = fit_zones.open_data(b, ALL_TAKES, len(HERE))
+    data = fit_destinations.open_data(b, ALL_TAKES, len(HERE))
     at = data.evaluate(HERE, second=True)
     assert at.value == pytest.approx(by_the_rows(b, HERE), rel=1e-12)
     steps = 1e-5 * np.eye(len(HERE))
@@ -190,7 +190,7 @@ def test_the_likelihood_with_sizes_and_its_derivatives(tmp_path, monkeypatch):
     np.testing.assert_allclose(at.gradient, slopes, rtol=1e-5, atol=1e-5)
     second = np.stack([(data.evaluate(HERE + h).gradient - data.evaluate(HERE - h).gradient) / 2e-5 for h in steps])
     np.testing.assert_allclose(at.curvature, -second, rtol=1e-5, atol=1e-4)
-    monkeypatch.setattr(fit_zones, "MANY", 1)
+    monkeypatch.setattr(fit_destinations, "MANY", 1)
     np.testing.assert_allclose(data.evaluate(HERE).information, at.information, rtol=1e-10, atol=1e-10)
     # the units: those that make up most of the size of the zones chosen, one for both groups' sizes, which share w_shops,
     # and one for the other
@@ -216,7 +216,7 @@ def test_weights_of_a_size_are_found(tmp_path):
     weights = np.arange(len(truth)) >= 8
     free = ~np.isin(np.arange(len(truth)), [5, 10, 11])  # of the cost and its value only the product counts
     start = np.where(free, np.where(weights, 1.0, 0.5 * truth), truth)
-    data = fit_zones.open_data(b, np.arange(len(truth)), len(truth))
+    data = fit_destinations.open_data(b, np.arange(len(truth)), len(truth))
     lo = np.where(weights, 1e-3, -np.inf)
     found = fit.fit([data], start, lo, np.full(len(truth), np.inf), free, weights)
     assert found.converged and not found.at_limit.any() and found.x[[10, 11]].tolist() == [1.0, 0.5]
@@ -232,7 +232,7 @@ def test_sizes_that_share_a_weight_have_one_unit(tmp_path, monkeypatch):
     weights = np.arange(len(truth)) >= 8
     start = np.where(weights, 1.0, truth)
     start[10] = 0.2  # a small part of the size, so w_jobs is the unit
-    data = fit_zones.open_data(b, np.arange(len(truth)), len(truth))
+    data = fit_destinations.open_data(b, np.arange(len(truth)), len(truth))
     why: list = [None] * 5 + ["held"] + [None] * (len(truth) - 6)
     estimate._units([data], data.support(start).chosen * start, why)
     free = np.array([w is None for w in why])
@@ -266,7 +266,7 @@ def test_weights_that_start_far_away_come_back(tmp_path, start):
     truth = np.concatenate([VALUES, SIZE_VALUES])
     weights = np.arange(len(truth)) >= 8
     free = ~np.isin(np.arange(len(truth)), [5, 10, 11])
-    data = fit_zones.open_data(b, np.arange(len(truth)), len(truth))
+    data = fit_destinations.open_data(b, np.arange(len(truth)), len(truth))
     lo, hi = np.where(weights, 0.0, -np.inf), np.full(len(truth), np.inf)
     near, far = (fit.fit([data], np.where(free & weights, w, truth), lo, hi, free, weights) for w in (1.0, start))
     assert far.converged and far.value == pytest.approx(near.value, abs=1e-6)
@@ -435,7 +435,7 @@ def test_who_has_no_logsum_is_left_out(people, city, monkeypatch, capsys, kernel
     missing = people[1].filter(pl.Series(x).is_null())["tour_id"].to_list()
     for model in MODELS:
         left = pl.read_parquet(city / f"runs/modes/estimation/{model}/left_out.parquet")
-        assert left["tour_id"].to_list() == missing and set(left["reason"]) == {bundle.BLANK}
+        assert left["tour_id"].to_list() == missing and set(left["reason"]) == {estimation_data.BLANK}
 
 
 def test_the_projects_rows_reach_a_logsum_whose_model_is_not_listed(city, capsys):
@@ -653,7 +653,7 @@ def test_a_zone_the_sample_model_never_draws(city, capsys):
     assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
     b = Bundle(city / "runs/modes/estimation/tour_destination")
     out = pl.read_parquet(b.folder / "left_out.parquet")
-    assert out["reason"].unique().to_list() == [bundle.NEVER_DRAWN] and out.height > 10
+    assert out["reason"].unique().to_list() == [estimation_data.NEVER_DRAWN] and out.height > 10
     assert not pl.concat(b.parts())["alternative"].is_in(out["observed"].cast(pl.Int64).unique().implode()).any()
 
 
@@ -675,7 +675,9 @@ def test_choosers_the_sample_model_cannot_serve_are_left_out(people, city, why, 
     assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0, capsys.readouterr()
     left = pl.read_parquet(city / "runs/modes/estimation/tour_destination/left_out.parquet")
     assert left["tour_id"].to_list() == tours.filter(pl.col("x").is_null())["tour_id"].to_list()
-    assert left["reason"].unique().to_list() == [bundle.BLANK if why == "blank" else bundle.NONE_AVAILABLE]
+    assert left["reason"].unique().to_list() == [
+        estimation_data.BLANK if why == "blank" else estimation_data.NONE_AVAILABLE
+    ]
 
 
 def test_a_size_whose_unit_is_not_held(city, capsys):
@@ -716,7 +718,9 @@ def test_the_terms_whose_weights_are_fitted():
         (["log(1 + dest.jobs)"], []),
         (["log1p(p.a * dest.jobs + dest.area)", "p.k * log1p(p.b * dest.homes)"], [["a"], ["b"]]),
     ]:
-        assert [list(s.weights) for s in bundle.size_terms(parse_spec(raw | {"utilities": terms}))] == found, terms
+        assert [list(s.weights) for s in estimation_data.size_terms(parse_spec(raw | {"utilities": terms}))] == found, (
+            terms
+        )
 
 
 def test_a_size_that_reads_the_choosers_own_destination_is_not_the_alternatives():
@@ -724,7 +728,7 @@ def test_a_size_that_reads_the_choosers_own_destination_is_not_the_alternatives(
     raw = {"model": "m", "unit": "persons", "alternatives": ["zone"], "alternatives_from": "zones"}
     raw |= {"utilities": ["log(p.a * alt.jobs)", "log(p.b * alt.homes * dest.area)"], "coefficients": "m.csv"}
     spec = parse_spec(raw | {"od": {"orig": "chooser.home", "dest": "chooser.goal", "via": "alt"}})
-    assert [list(s.weights) for s in bundle.size_terms(spec)] == [["a"]]
+    assert [list(s.weights) for s in estimation_data.size_terms(spec)] == [["a"]]
 
 
 def test_the_order_is_the_files_and_a_wrong_one_is_refused(city, capsys):

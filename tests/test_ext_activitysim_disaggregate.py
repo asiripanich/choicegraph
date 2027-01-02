@@ -11,7 +11,7 @@ import pytest
 import choicegraph
 from choicegraph.core.check.graph import describe
 from choicegraph.core.status import status
-from choicegraph.core.steps.team import Team
+from choicegraph.core.steps.block_processes import Team
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import disaggregate
 from projects import write_project

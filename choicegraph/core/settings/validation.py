@@ -26,7 +26,7 @@
 
 A measure's keys, and the CSVs behind them, are those of a calibration's target (core.settings.calibration), with three
 limits of its own: `rmse:` (counts only), `at_least:` and `tolerance: geh 5` (counts only: GEH of the hourly volumes).
-`used: true` says that a calibration used these data, where choicegraph cannot see it (core.validation.used).
+`used: true` says that a calibration used these data, where choicegraph cannot see it (core.validation.data_used_before).
 
 There is one file for a project, so it has no name. Nothing in it moves a model.
 """

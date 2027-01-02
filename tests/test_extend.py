@@ -17,7 +17,7 @@ OWN = "choicegraph.extensions"
 
 def _files():
     """The code of the example and of the shipped extensions. The importer and the comparison with an ActivitySim run are
-    commands, not part of a run: the second drives the project's own steps, as `core.steps.replay` does."""
+    commands, not part of a run: the second drives the project's own steps, as `core.steps.call_with_rounds` does."""
     shipped = sorted((ROOT / "choicegraph" / "extensions").rglob("*.py"))  # in one order on every machine of CI
     return [
         ROOT / "examples" / "own_code" / "cg_av" / "cg_av" / "__init__.py",

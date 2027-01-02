@@ -58,12 +58,12 @@ from typing import Any, BinaryIO
 
 import numpy as np
 
-from .ahead import PAGE, Cells, apart, fits, read_ahead
 from .data import CodedMatrix, Skims
 from .errors import DataError
 from .machine.files import delete, insist, note_mapped
-from .machine.limits import ensure_open_files
 from .machine.locks import lock_file
+from .machine.system_limits import ensure_open_files
+from .skim_read_ahead import PAGE, Cells, apart, fits, read_ahead
 
 MANIFEST, DATA = "manifest.json", "skims.bin"  # the manifest is written last: a folder with one holds a whole store
 FILES = {MANIFEST, "zones.npy", DATA, "transposed"}  # a store's own; a step may keep others beside them

@@ -5,7 +5,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.check.graph import describe
-from choicegraph.core.steps.team import _Member
+from choicegraph.core.steps.block_processes import _Member
 from citydata import copy_city
 
 SPEC = """model: access

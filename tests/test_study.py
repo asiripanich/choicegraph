@@ -14,9 +14,9 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core import side_by_side, study_plan
+from choicegraph.core import several_runs, study_plan
 from choicegraph.core.saved import resume, runs, study_runs
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.machine.locks import lock_file
 from choicegraph.ui import commands
 from citydata import Ended, copy_city
@@ -117,9 +117,9 @@ def city(ran, tmp_path, monkeypatch):
         return Ended(int(failed))
 
     City.started, City.fails, City.before, City.homes = [], set(), {}, {}
-    monkeypatch.setattr(side_by_side, "start", start)
+    monkeypatch.setattr(several_runs, "start", start)
     # not time's own: a thread of choicegraph's waits with it on Windows
-    monkeypatch.setattr(side_by_side, "time", SimpleNamespace(perf_counter=time.perf_counter, sleep=lambda s: None))
+    monkeypatch.setattr(several_runs, "time", SimpleNamespace(perf_counter=time.perf_counter, sleep=lambda s: None))
     return City()
 
 

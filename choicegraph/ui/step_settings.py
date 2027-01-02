@@ -32,7 +32,7 @@ from .settings import GONE, row_of, text_of, typed, value_at
 from .words import plain_name, words_for
 
 if TYPE_CHECKING:
-    from ..core.packages.decl import PackageDecl, StepDecl
+    from ..core.packages.declarations import PackageDecl, StepDecl
     from .workspace import Workspace, _Loaded
 
 PROJECT, STEPS, PRICES, WORTH = "project.yaml", "steps", "shadow_pricing", "benefits"

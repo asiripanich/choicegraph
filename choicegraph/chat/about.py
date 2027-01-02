@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..core.packages.decl import HOUSEHOLDS, PERSONS
+from ..core.packages.declarations import HOUSEHOLDS, PERSONS
 from ..core.saved import runs, seeds
 from ..core.settings import segments
 from ..core.world.inputs import SAMPLE_OPTION

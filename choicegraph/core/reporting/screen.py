@@ -23,7 +23,7 @@ import time
 from typing import TYPE_CHECKING, Any, TextIO
 
 from ...machine.memory import own_bytes
-from . import runlog
+from . import run_log
 from .progress import span
 
 if TYPE_CHECKING:
@@ -42,7 +42,7 @@ BAR = 24  # characters
 
 def wanted() -> bool:
     """Whether what the run prints goes to a terminal that can be drawn on."""
-    return runlog.terminal().isatty() and os.environ.get("TERM") not in ("dumb", "unknown")
+    return run_log.terminal().isatty() and os.environ.get("TERM") not in ("dumb", "unknown")
 
 
 class Screen:
@@ -53,7 +53,7 @@ class Screen:
         from rich.file_proxy import FileProxy
         from rich.live import Live
 
-        self.set_up(board, Console(file=runlog.terminal(), highlight=False))
+        self.set_up(board, Console(file=run_log.terminal(), highlight=False))
         self._before = _through(lambda stream: FileProxy(self.console, stream))
         self._live = Live(
             get_renderable=self.draw,
@@ -202,7 +202,7 @@ def _through(wrap: Any) -> list[tuple[Any, TextIO]]:
     back: list[tuple[Any, TextIO]] = []
     for name in ("stdout", "stderr"):
         stream = getattr(sys, name)
-        holder, attr = (stream, "stream") if isinstance(stream, runlog.Tee) else (sys, name)
+        holder, attr = (stream, "stream") if isinstance(stream, run_log.Tee) else (sys, name)
         before = getattr(holder, attr)
         if not before.isatty():  # stderr sent to a file stays there
             continue

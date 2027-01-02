@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..core.packages.runplan import label_in
+from ..core.packages.run_order import label_in
 from ..errors import SpecError
 from . import beside_model
 from .beside_model import items
@@ -104,7 +104,7 @@ def naming(ws: "Workspace", loaded: "_Loaded", model: str) -> Naming:
 
 
 def _naming(ws: "Workspace", loaded: "_Loaded", model: str) -> Naming:
-    from ..spec_tree import Ref
+    from ..spec_expressions import Ref
 
     out = Naming(model, loaded.words)
     found = _models(loaded.project()).get(model)

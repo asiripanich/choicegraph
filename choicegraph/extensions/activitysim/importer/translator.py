@@ -30,7 +30,7 @@ from typing import Any
 
 from polars.exceptions import PolarsError
 
-from choicegraph.core.tables.expr import one_line
+from choicegraph.core.tables.table_formulas import one_line
 from choicegraph.expressions import BINARY
 
 from .constants import Named, NamedList, NamedTable, plain

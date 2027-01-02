@@ -1,5 +1,5 @@
 """What the Explain screen asks of a whole model of a saved run: how many chose each alternative, which groups of choosers chose
-one more than others, and why. core.diary.whole counts, and core.diary.everyone calls the model again; this module puts what comes
+one more than others, and why. core.explain.whole_model counts, and core.explain.why_group_differs calls the model again; this module puts what comes
 out in plain words.
 
     model          the models of the run, what the choosers of one chose, and the groups that differ most in one alternative
@@ -22,12 +22,12 @@ from .dashboard import UNITS, _group, _hour, _place, areas_said
 from .day import asks, number, sentence, took_in_words
 
 if TYPE_CHECKING:
-    from ..core.diary.choices import Choice
-    from ..core.diary.everyone import Counts, Curve
-    from ..core.diary.lines import Line
-    from ..core.diary.whole import Column, Split, Whole
-    from ..core.panels.index import Index
+    from ..core.explain.choices import Choice
+    from ..core.explain.grouped_options import Line
+    from ..core.explain.whole_model import Column, Split, Whole
+    from ..core.explain.why_group_differs import Counts, Curve
     from ..core.project import Project
+    from ..core.result_tables.index import Index
     from .households import Households, OneRun
 
 T = TypeVar("T")
@@ -72,7 +72,7 @@ class WholeModel:
         return sorted((name for name, info in project.log.models.items() if info.chooser in tree), key=place)
 
     def _first(self) -> str:
-        from ..core.panels.choice_sets import telling
+        from ..core.result_tables.choice_sets import telling
 
         steps = {name: self.r.options.step(name) for name in self.models}
         return telling({name: step.load() for name, step in steps.items() if step is not None}) or ""
@@ -80,7 +80,7 @@ class WholeModel:
     # ------------------------------------------------------------------ the answers
     def begin(self) -> dict:
         """What there is to ask about."""
-        from ..core.panels.levels import above
+        from ..core.result_tables.filter_reach import above
 
         return {
             "models": [{"name": name, "says": self._asks(name)} for name in self.models],
@@ -112,7 +112,7 @@ class WholeModel:
 
     def why(self, option: str, by: Column, group: int) -> dict:
         """From the share of everyone to that of a group: the parts that add most to it, each with the coefficients under it."""
-        from ..core.saved import why
+        from ..core.saved import explain_choices
 
         def ask(index: Index) -> tuple:
             whole = self._whole(index, self._number(option))
@@ -132,7 +132,7 @@ class WholeModel:
         }
         try:
             found = work_out()
-        except why.CANNOT as exc:
+        except explain_choices.CANNOT as exc:
             return {**out, "why": because(self.model, exc, self.r.root)}
         adds: dict[str, float] = {}  # parts that are the same in words are one
         terms: dict[str, list[Counts]] = {}
@@ -200,12 +200,12 @@ class WholeModel:
         return {"columns": columns, "by": _named(by), **self._unit(index, by)}
 
     def _drawn(self, said: dict, work_out: Callable[[], Curve]) -> dict:
-        from ..core.saved import why
+        from ..core.saved import explain_choices
 
         out = {"model": self.model, "why": "", "x": [], "shares": [], "now": None, "groups": [], **said}
         try:
             found = work_out()
-        except why.CANNOT as exc:
+        except explain_choices.CANNOT as exc:
             return {**out, "why": because(self.model, exc, self.r.root)}
         return {**out, "x": found.x, "shares": found.shares, "now": found.now}
 
@@ -251,7 +251,7 @@ class WholeModel:
 
     def _telling(self, index: Index, whole: Whole, line: int) -> list[Column]:
         """The columns whose groups are shown, one of those that have the same heading."""
-        from ..core.diary.whole import SHOWN
+        from ..core.explain.whole_model import SHOWN
 
         said: dict[str, Column] = {}
         for by in whole.telling(index, line, 2 * SHOWN):
@@ -277,7 +277,7 @@ class WholeModel:
         ]
 
     def _says(self, line: Line, last: bool) -> str:
-        from ..core.dashboard.could import group_said
+        from ..core.compare_results.could_choose import group_said
 
         if line.others:
             return f"{line.others:,} others"
@@ -299,7 +299,7 @@ class WholeModel:
 
     def _unit_of_distance(self) -> str:
         """Miles, where the project or its words say what its distances are in."""
-        from ..core.diary.lines import skim_of_distance
+        from ..core.explain.grouped_options import skim_of_distance
 
         found = skim_of_distance(self.r.run.decl, self.r.run.tables.zones or "")
         if found is None:
@@ -323,13 +323,13 @@ class WholeModel:
         return {"by": _named(split.by), "says": self._says_column(whole, split.by), "groups": groups}
 
     def _says_groups(self, index: Index, split: Split) -> list[str]:
-        from ..core.dashboard.could import group_said
+        from ..core.compare_results.could_choose import group_said
 
         says, sign = index.meaning(*split.by), self._unit(index, split.by)["sign"]
         return [_group(self.words, group_said(group, says), split.by[1], sign) or "None" for group in split.groups]
 
     def _says_column(self, whole: Whole, by: Column) -> str:
-        from ..core.diary.whole import FAR
+        from ..core.explain.whole_model import FAR
 
         table, name = by
         if name == FAR:

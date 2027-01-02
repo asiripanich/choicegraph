@@ -21,13 +21,13 @@ from dataclasses import asdict, dataclass, field
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, TypeAlias
 
-from ..core.packages.depends import stored
-from ..core.packages.runplan import label_in
+from ..core.packages.run_order import label_in
+from ..core.packages.step_dependencies import stored
 from ..core.tables import constants
-from ..core.tables.expr import AGGREGATES
+from ..core.tables.table_formulas import AGGREGATES
 from ..errors import SpecError
-from ..spec_tree import ALT, LEGS, SKIM_NS, ZONE_NS
-from ..timetable import FEATURES
+from ..spec_expressions import ALT, LEGS, SKIM_NS, ZONE_NS
+from ..time_windows import FEATURES
 from .files import plain, read
 from .page import meaning
 from .parts import ATTRIBUTES, PREPARE, alternatives_of, covers, sets_of
@@ -154,7 +154,7 @@ class _Filled:
 def skims_of(loaded: "_Loaded") -> tuple[list[str], list[str]]:
     """The skims that this machine has, and those that the steps read, as a project without its data has the names of these;
     and the periods that the skims here are of."""
-    from ..core.world.catalog import held_periods, store_folders
+    from ..core.world.skim_catalog import held_periods, store_folders
     from ..skimstore import ALL, is_store
 
     decl = loaded.decl

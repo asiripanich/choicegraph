@@ -1,7 +1,7 @@
 """What the part Network of the Results screen asks: what each road and each piece of the transit network carries in a
 run, and in another beside it, by period.
 
-The numbers are core.dashboard.network's and the places core.diary.nodes', on the map that the other screens draw the zones on
+The numbers are core.compare_results.network's and the places core.explain.network_nodes', on the map that the other screens draw the zones on
 (households.py). This module puts them together, leaves out the links that only join a zone to the roads, and finds the names.
 """
 
@@ -23,9 +23,9 @@ from .workspace import shorter
 if TYPE_CHECKING:
     import polars as pl
 
-    from ..core.dashboard.homes import Used
-    from ..core.dashboard.network import Net, Users, Who
-    from ..core.diary.nodes import Nodes
+    from ..core.compare_results.network import Net, Users, Who
+    from ..core.compare_results.where_users_live import Used
+    from ..core.explain.network_nodes import Nodes
     from ..core.saved.results import Results
 
 NAME = "name"  # the column of a link's or a line's name, in the file that fills its table
@@ -44,8 +44,8 @@ class Roads:
         are on the map that `map` answers for the base; where the zones have no points they have one of their own (`own`).
         A run of other people is not shown unless it is asked for `anyway`, and `refused` says why. households: what to know of the
         run's, where they are others than the base's."""
-        from ..core.dashboard import network
-        from ..core.saved.beside import OtherPeople
+        from ..core.compare_results import network
+        from ..core.saved.compare_two_runs import OtherPeople
 
         refused = ""
         try:
@@ -88,7 +88,7 @@ class Roads:
         """One of them alone. what, of: `link` and its number, `piece` and FROM-TO-TYPE, or `line` and its name."""
         import polars as pl
 
-        from ..core.dashboard import network
+        from ..core.compare_results import network
 
         runs, words = self.dashboard.board.on_network(base, run, anyway), self.dashboard._words()
         if what == "link":
@@ -121,7 +121,7 @@ class Roads:
     def who(self, base: str, run: str, anyway: bool, what: str, by: str, value: str) -> dict:
         """One group on all the roads (what: roads), or on the pieces of the lines and on whole lines (transit): in each run and
         period those that people of the run use, with the group's part, everybody's, and about how many sampled trips that is."""
-        from ..core.dashboard import network
+        from ..core.compare_results import network
 
         if what not in (network.ROADS, network.TRANSIT):
             raise SpecError(f"what: is roads or transit, not {what[:40]!r}")
@@ -155,8 +155,8 @@ class Roads:
         It takes seconds the first time. Only the newest question of a page is worked out: one before it stops."""
         import polars as pl
 
-        from ..core.dashboard import homes
-        from ..core.panels import by_zone
+        from ..core.compare_results import where_users_live
+        from ..core.result_tables import by_zone
 
         self._newest[page] = max(asked, self._newest.get(page, 0))
         runs = self.dashboard.board.on_network(run)[run]
@@ -168,7 +168,7 @@ class Roads:
         for result, its in zip(runs, used, strict=True):
             for each in when:
                 with self._following:
-                    of_period = homes.users(result, its, each, lambda: asked < self._newest[page])
+                    of_period = where_users_live.users(result, its, each, lambda: asked < self._newest[page])
                 if of_period is None:
                     return SUPERSEDED
                 found.append(of_period)
@@ -180,11 +180,17 @@ class Roads:
             among = next((a for a in areas if a[0].column == by), None) or next(
                 (a for a in areas if a[0] is first), None
             )
-        names = [c for c in table.columns if c not in (homes.ZONE, homes.AMOUNT, homes.SAMPLED)]
+        names = [
+            c
+            for c in table.columns
+            if c not in (where_users_live.ZONE, where_users_live.AMOUNT, where_users_live.SAMPLED)
+        ]
         at = {zone: k if among is None else among[0].of[k] for k, zone in enumerate(ids)}
         n = len(ids) if among is None else len(among[0].values)
-        place = np.array([at.get(z, -1) for z in table[homes.ZONE].to_list()], np.int64)
-        amount, sampled = (table[c].to_numpy() / k for c, k in ((homes.AMOUNT, len(runs)), (homes.SAMPLED, 1)))
+        place = np.array([at.get(z, -1) for z in table[where_users_live.ZONE].to_list()], np.int64)
+        amount, sampled = (
+            table[c].to_numpy() / k for c, k in ((where_users_live.AMOUNT, len(runs)), (where_users_live.SAMPLED, 1))
+        )
 
         def summed(its: np.ndarray) -> dict:
             here = its & (place >= 0)
@@ -224,12 +230,15 @@ class Roads:
 
     def _can_follow(self, runs: Mapping[str, Sequence[Results]]) -> dict[str, dict[str, bool]]:
         """run -> roads and transit -> whether it can be told where the people on them live."""
-        from ..core.dashboard import homes, network
+        from ..core.compare_results import network, where_users_live
 
         return {
             name: {
-                what: all(homes.can(r, table) for r in each)
-                for what, table in ((network.ROADS, homes.LINKS), (network.TRANSIT, homes.SEGMENTS))
+                what: all(where_users_live.can(r, table) for r in each)
+                for what, table in (
+                    (network.ROADS, where_users_live.LINKS),
+                    (network.TRANSIT, where_users_live.SEGMENTS),
+                )
             }
             for name, each in runs.items()
         }
@@ -267,19 +276,19 @@ class Roads:
     # ------------------------------------------------------------------ the map
     def _nodes(self, run: str) -> Nodes:
         """The nodes on the map of the run's zones; a run that keeps no tables has no zones, and a map of the network alone."""
-        from ..core.diary import nodes
-        from ..core.diary.zone_names import Places
+        from ..core.explain import network_nodes
+        from ..core.explain.zone_names import Places
 
         try:
             places, given = self.households.ground(run)
         except ChoicegraphError:
             now = self.dashboard.workspace.state().loaded
             places, given = Places(), now.decl.zone_map if now is not None else None
-        return nodes.onto(places, given)
+        return network_nodes.onto(places, given)
 
     def _file(self, table: str, key: str) -> pl.DataFrame | None:
         """The file that fills this table, as the project is now."""
-        from ..core.diary.zone_names import input_rows
+        from ..core.explain.zone_names import input_rows
 
         now = self.dashboard.workspace.state().loaded
         return None if now is None else input_rows(now.decl, now.decl.options, table, key)
@@ -308,10 +317,10 @@ def _used(run: Results, what: str, of: str) -> Used:
     """What `homes` is asked about, as the run has it."""
     import polars as pl
 
-    from ..core.dashboard import homes
+    from ..core.compare_results import where_users_live
 
     if what == "link":
-        return homes.Used(homes.LINKS, "volume", (_number(of),))
+        return where_users_live.Used(where_users_live.LINKS, "volume", (_number(of),))
     if what == "piece":
         start, end, kind = _piece(of)
         here = (pl.col("from_node") == start) & (pl.col("to_node") == end) & (pl.col("type") == kind)
@@ -321,7 +330,7 @@ def _used(run: Results, what: str, of: str) -> Used:
     ids = [] if pieces is None else pieces.filter(here)["segment_id"].unique().sort().to_list()
     if not ids:
         raise SpecError(f"there is no {what[:40]} {of[:80]!r} in {run.name}")
-    return homes.Used(homes.SEGMENTS, "load" if what == "piece" else "boardings", tuple(ids))
+    return where_users_live.Used(where_users_live.SEGMENTS, "load" if what == "piece" else "boardings", tuple(ids))
 
 
 def _by(options: Mapping) -> dict | None:

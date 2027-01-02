@@ -15,8 +15,8 @@ from choicegraph.core.find_ask import (
     wanted,
     watched,
 )
-from choicegraph.core.panels.panels import Panel
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.result_tables.tables_shown import Panel
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.tables.summaries import Summary
 from choicegraph.errors import SpecError
 from citydata import copy_city

@@ -32,10 +32,11 @@ import polars as pl
 
 from . import no_alternative
 from .data import DataContext, key_text
+from .destination_sampling import MOST_CORRECTION, Drawn, draw, keeping_sample_rows
 from .errors import ChoicegraphError, DataError, SpecError
-from .evaluator import Evaluator
+from .expression_values import Evaluator
+from .kernels.engine_used import computed, given, refused
 from .kernels.plan import NotPlanned, TextValue
-from .kernels.report import computed, given, refused
 from .kernels.when_to_use import pays
 from .no_alternative import (
     SHOWN,
@@ -48,7 +49,7 @@ from .no_alternative import (
     diagnose_blank,
     has_blank,
 )
-from .rng import (
+from .random_draws import (
     NestKeys,
     RandomStreams,
     StepStream,
@@ -58,10 +59,9 @@ from .rng import (
     pick,
     pick_with_errors,
 )
-from .shadow import ShadowPrices, for_takers
+from .shadow_prices import ShadowPrices, for_takers
 from .spec import ChoiceModel, prune
-from .spec_files import kept, reused
-from .spec_tree import (
+from .spec_expressions import (
     ALT,
     AT,
     CONSTANT_PREFIX,
@@ -74,10 +74,10 @@ from .spec_tree import (
     of_alternative,
     param_reads_in,
 )
-from .twozone import TwoZoneSkims
-from .viazone import VIA_KEY, with_via
+from .spec_files import kept, reused
+from .two_zone_skims import TwoZoneSkims
+from .via_zone_logsums import VIA_KEY, with_via
 from .yaml_lines import at_file
-from .zonesample import MOST_CORRECTION, Drawn, draw, keeping_sample_rows
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
@@ -594,7 +594,7 @@ class CompiledModel:
         skip_stranded: choosers with no available alternative do not stop the bind; the error
         that would have stopped it is kept as `stranded_error`, for the caller to drop them.
         observed: the row of the alternatives table each chooser is known to have chosen, which makes the sample one
-        to fit coefficients to (`zonesample.draw`).
+        to fit coefficients to (`destination_sampling.draw`).
         past_blanks: with skip_stranded and terms, a missing value in a model whose logsum this one reads does not stop
         the bind either. A fit asks for it; a run never does: skip_failed_households does not reach into a logsum."""
         check_bind(self.spec.name)
@@ -783,7 +783,7 @@ class CompiledModel:
 
     @property
     def draws_via(self) -> bool:
-        """Whether this model's logsum is worked out through a zone drawn for each row (logsum_via:, viazone.py)."""
+        """Whether this model's logsum is worked out through a zone drawn for each row (logsum_via:, via_zone_logsums.py)."""
         return VIA_KEY in self.submodels
 
     def _pairs_via(
@@ -1446,7 +1446,7 @@ class BoundModel(Evaluator):
             linear, fixed, avail = self._numpy_utilities()
             # every model chosen from counts, so that a step that computes utilities never shows a blank engine: the
             # bind asked for no terms (a logsum sub-model's rows are counted where it is called), and a model too
-            # small to be worth a kernel is plain numpy, a refused one gets its note (kernels.report.refused)
+            # small to be worth a kernel is plain numpy, a refused one gets its note (kernels.engine_used.refused)
             if self.spec.alternatives_from or not self.terms:
                 computed(self.spec.name, self.n * self.J, kernel=False)
         if self.picks is not None:  # sample: drawn alternatives only, with the correction
@@ -1768,7 +1768,7 @@ class BoundModel(Evaluator):
 
     def pick_with_errors(self, stream: StepStream, rows: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
         """Explicit error terms: each chooser's column with the highest utility plus error,
-        and the margin it won by (rng.pick_with_errors). An error is keyed by the chooser
+        and the margin it won by (random_draws.pick_with_errors). An error is keyed by the chooser
         and by the alternative: a row of a table by its id, a named one by its name.
         rows: only these choosers (positions or a mask), as when a few draw again."""
         keys = alt_keys(self.alt_ids if self.spec.alternatives_from else self.alt_names)

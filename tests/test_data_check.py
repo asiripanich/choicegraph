@@ -6,7 +6,7 @@ from checked_project import project
 from choicegraph.cli import main as cli
 from choicegraph.core.world import skim_checks
 from choicegraph.skimstore import SkimStack, SkimStore, SkimStoreWriter
-from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims
+from choicegraph.two_zone_skims import SmallZones, SmallZonesWriter, TwoZoneSkims
 
 
 def check(root, capsys, *flags):

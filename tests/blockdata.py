@@ -7,15 +7,15 @@ from pathlib import Path
 from polars.testing import assert_frame_equal
 
 from choicegraph.core.check.graph import describe
-from choicegraph.core.launch import RunRequest
 from choicegraph.core.parallel import blocks
+from choicegraph.core.parallel.block_manager import Outcome
 from choicegraph.core.parallel.block_plan import Plan, make_plan
-from choicegraph.core.parallel.hub import Outcome
 from choicegraph.core.parallel.processes import Job
 from choicegraph.core.project import Project, load
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.start_run import RunRequest
 from choicegraph.core.status import status
-from choicegraph.core.world.layout import Layout
+from choicegraph.core.world.run_folder_layout import Layout
 from citydata import copy_city, copy_loop
 from shadow_project import core, make, solved
 

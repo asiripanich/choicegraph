@@ -25,7 +25,7 @@ from pathlib import Path
 from ..core.choices.coefficient_changes import nearest, numbers_of
 from ..core.settings import coefficient_rows, scenarios
 from ..core.settings.coefficient_rows import FILE, edited
-from ..core.settings.project_decl import ProjectDecl
+from ..core.settings.project_settings import ProjectDecl
 from ..engine import ANY, KEY_SEP, _covers, load_coefficients
 from ..errors import SpecError
 from . import scenario_sheet as sheet

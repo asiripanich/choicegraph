@@ -20,10 +20,10 @@ from typing import Any
 
 from ..core.settings import coefficient_rows, extends, groups, scenarios
 from ..core.settings.coefficient_rows import FILE, edited
-from ..core.settings.project_decl import ProjectDecl
+from ..core.settings.project_settings import ProjectDecl
 from ..core.tables import constants as constants_file
-from ..core.world.catalog import Scaling, by_name, may_meet
 from ..core.world.inputs import change_to, changed
+from ..core.world.skim_catalog import Scaling, by_name, may_meet
 from ..machine.files import insist
 from . import scenario_sheet as sheet
 from .edits import EditError

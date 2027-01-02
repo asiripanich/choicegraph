@@ -11,7 +11,7 @@ import choicegraph
 from choicegraph.core.choices import chunks
 from choicegraph.core.choices.choice import ChoiceResult
 from choicegraph.core.settings import local
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import chunk_counts, copy_city
 from projects import write_project

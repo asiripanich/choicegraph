@@ -1,4 +1,4 @@
-// Which choicegraph this is, beside its name: a release's number, or dev and its commit (choicegraph/built.py). In a tab
+// Which choicegraph this is, beside its name: a release's number, or dev and its commit (choicegraph/running_version.py). In a tab
 // (window.inTab, scripts/ui_tab/page.js) it also opens the same page of another version of the docs site.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { focusOn, useAway } from "./common.js";

@@ -20,13 +20,13 @@ from dataclasses import dataclass
 
 import polars as pl
 
-from .._near import closest
+from .._closest_name import closest
 from ..data import key_text
 from ..errors import SpecError
-from .panels.panels import Panel
+from .result_tables.tables_shown import Panel
 from .saved.results import value_shown
 from .settings import coefficient_rows
-from .settings.project_decl import ProjectDecl
+from .settings.project_settings import ProjectDecl
 from .tables.constants import FILE as CONSTANTS_FILE
 
 CONSTANTS, SKIMS = "constants", "skims"  # headings of a scenario file, and the parts of the Scenarios sheet

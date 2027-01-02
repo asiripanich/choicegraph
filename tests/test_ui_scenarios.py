@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from choicegraph.core.settings import coefficient_rows, extends, groups
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import pages, scenario_sheet
 from choicegraph.ui.workspace import Workspace

@@ -11,7 +11,7 @@ import calibration_city
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.settings import calibration
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 
 TABLES = ("shifts.csv", "cells.csv", "targets.csv", "sensitivity.csv")
 OPT = ["--option", "households=600"]

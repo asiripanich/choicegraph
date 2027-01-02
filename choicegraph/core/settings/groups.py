@@ -12,7 +12,7 @@ or of whole households, by what is known of them before the run: a column that a
 
 Nothing is copied. `apply` declares a derived column for each thing that a group changes: persons have their number, and each
 table that leads to a person (tours, trips) that of its person, and the specs and formulas over these rows read it
-(choicegraph.own_numbers). What is worked out for a zone, or for a household where the group is of some of its members, has
+(choicegraph.group_values). What is worked out for a zone, or for a household where the group is of some of its members, has
 no person to ask, and reads everybody's number; `check` says which steps do.
 """
 
@@ -23,18 +23,18 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
-from ..._near import near
+from ..._closest_name import near
 from ...errors import SpecError
-from ...own_numbers import Key, OwnColumn, OwnNumbers
-from ..packages.decl import HOUSEHOLDS, PERSONS, Declarations
-from ..reporting.words import and_
-from ..tables.expr import constants_read, parse as parse_formula
-from ..world.catalog import Scaling, may_meet, stands_for, take_scaling
+from ...group_values import Key, OwnColumn, OwnNumbers
+from ..packages.declarations import HOUSEHOLDS, PERSONS, Declarations
+from ..reporting.text_format import and_
+from ..tables.table_formulas import constants_read, parse as parse_formula
 from ..world.links import household_links, link_path, partitioned_entities
+from ..world.skim_catalog import Scaling, may_meet, stands_for, take_scaling
 
 if TYPE_CHECKING:
-    from ..packages.depends import Touched
-    from .project_decl import ProjectDecl
+    from ..packages.step_dependencies import Touched
+    from .project_settings import ProjectDecl
     from .scenarios import Scenario
     from .segments import Segment
 
@@ -340,7 +340,7 @@ def check(
 ) -> tuple[list[str], list[Note]]:
     """What is wrong with the groups, and what to know of them: the changes that nothing reads for a person, and the steps
     that go on with everybody's number. steps: what each step of the run reads and writes."""
-    from ..packages.depends import stored  # here to avoid an import cycle
+    from ..packages.step_dependencies import stored  # here to avoid an import cycle
 
     assert decl.own is not None and project.scenario is not None
     own, groups = decl.own, list(project.scenario.groups.values())
@@ -407,7 +407,7 @@ def _known_before(
 
 def made_in_the_run(decl: Declarations, steps: Collection[Touched], segment: Segment) -> list[tuple[str, Touched]]:
     """What a segment reads that a step makes, TABLE.COLUMN, with that step: nobody knows before the run who is in it."""
-    from ..packages.depends import read_by, stored
+    from ..packages.step_dependencies import read_by, stored
 
     makers = {pair: t for t in reversed(list(steps)) for pair in t.writes}
     read = [stored(decl, read_by(decl, table, parse_formula(text))) for table, text in segment.filters.items()]

@@ -46,7 +46,7 @@ from typing import NamedTuple
 import numpy as np
 import polars as pl
 
-from ..._near import near
+from ..._closest_name import near
 from ..._yaml import read_yaml
 from ...data import RowIndex, key_text, key_texts
 from ...errors import DataError, SpecError

@@ -233,7 +233,7 @@ def accept(ws: "Workspace", loaded: "_Loaded", name: str, run: str) -> dict:
     a line each."""
     from ..core.calibration import calibrate
     from ..core.settings import calibration
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
     from .results import saved_folder
 
     cal = calibration.read(loaded.decl.chain, name)

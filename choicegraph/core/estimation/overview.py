@@ -15,9 +15,9 @@ import polars as pl
 from ...errors import ChoicegraphError, SpecError
 from ..project import Project
 from ..reporting.colour import mark
-from ..settings.project_decl import ProjectDecl
-from . import comparison, estimation_file, specifications, writing
-from .comparison import Compared, Side
+from ..settings.project_settings import ProjectDecl
+from . import compare_specifications, estimation_file, save_to_project, specifications
+from .compare_specifications import Compared, Side
 from .specifications import PROJECT
 
 ESTIMATES = "estimates.csv"
@@ -30,7 +30,7 @@ class Listed:
 
     name: str  # PROJECT for the project's own
     description: str | None
-    state: str  # writing.NONE, UNSETTLED, CHANGED or FITTED
+    state: str  # save_to_project.NONE, UNSETTLED, CHANGED or FITTED
     side: Side | None  # over all the models that it fitted
     held: int
     choices: int
@@ -57,41 +57,41 @@ def listing(
     project = cache(lambda: Project(decl, build=False))
 
     def specification(one: str) -> Listed:
-        folder, error, said, state = estimation_file.results(root, name, one), None, None, writing.NONE
+        folder, error, said, state = estimation_file.results(root, name, one), None, None, save_to_project.NONE
         try:
             spec = specifications.read(est, one)
             said = spec.description
-            state = writing.state(Project(spec.over(decl), build=False), folder)
+            state = save_to_project.state(Project(spec.over(decl), build=False), folder)
         except (ChoicegraphError, OSError, KeyError, ValueError) as exc:
             error = str(exc)
-        return _one(one, said, state, folder, writing.holds(project(), folder), error)
+        return _one(one, said, state, folder, save_to_project.holds(project(), folder), error)
 
     def own() -> Listed:
         folder = estimation_file.results(root, name)
-        return _one(PROJECT, est.description, writing.state(project(), folder), folder, True, None)
+        return _one(PROJECT, est.description, save_to_project.state(project(), folder), folder, True, None)
 
     out = [known(one, partial(specification, one)) for one in specifications.names(est)]
     if not any(x.in_project for x in out):
         out.insert(0, known(PROJECT, own))
     first = next((x for x in out if x.side is not None), None)
-    told = None if first is None else (writing.about(first.folder) or {})["choices"]
+    told = None if first is None else (save_to_project.about(first.folder) or {})["choices"]
     return [
         x
-        if x.side is None or told is None or (writing.about(x.folder) or {})["choices"] == told
+        if x.side is None or told is None or (save_to_project.about(x.folder) or {})["choices"] == told
         else replace(x, same_choices=False)
         for x in out
     ]
 
 
 def _one(name: str, said: str | None, state: str, folder: Path, here: bool, error: str | None) -> Listed:
-    about = writing.about(folder)
+    about = save_to_project.about(folder)
     if about is None:
         return Listed(name, said, state, None, 0, 0, here, folder, error=error)
     done = [f for f in about["fits"] if f["not_fitted"] is None]
     held, choices = sum(f["held"] for f in done), sum(f["choosers"] for f in done)
     side = None
-    if state != writing.UNSETTLED and done:
-        sides = [comparison.side_of(f) for f in done]
+    if state != save_to_project.UNSETTLED and done:
+        sides = [compare_specifications.side_of(f) for f in done]
         equal = sum(f["log_likelihood"]["equal_shares"] for f in done)
         end = sum(s.log_likelihood for s in sides)
         bics = [s.bic for s in sides if s.bic is not None]
@@ -109,7 +109,7 @@ def of(listed: Sequence[Listed], name: str) -> Listed:
     if found is None:
         raise SpecError(f"there is no specification {name}; there are {', '.join(x.name for x in listed)}")
     if found.side is None:
-        why = "did not settle" if found.state == writing.UNSETTLED else "has not been fitted"
+        why = "did not settle" if found.state == save_to_project.UNSETTLED else "has not been fitted"
         raise SpecError(f"{name} {why}, so there is nothing to compare")
     return found
 
@@ -117,13 +117,13 @@ def of(listed: Sequence[Listed], name: str) -> Listed:
 def beside(first: Listed, second: Listed) -> list[Compared]:
     """How two of them compare, kept beside the results until one is fitted again."""
     runs = next(p for p in first.folder.parents if p.name not in (specifications.FOLDER,))
-    return comparison.saved(first.folder, second.folder, runs / "compared")
+    return compare_specifications.saved(first.folder, second.folder, runs / "compared")
 
 
 def apart(compared: Sequence[Compared]) -> list[Compared]:
     """Those of the comparisons of two that have something to tell: the models that both write in the same way, as a
     specification of one model leaves the others, are left out where there are others."""
-    return [c for c in compared if c.test != comparison.SAME] or list(compared[:1])
+    return [c for c in compared if c.test != compare_specifications.SAME] or list(compared[:1])
 
 
 def numbers(first: Listed, second: Listed) -> pl.DataFrame:
@@ -152,9 +152,9 @@ def numbers(first: Listed, second: Listed) -> pl.DataFrame:
 
 # ---------------------------------------------------------------- for the console
 _STATES = {
-    writing.NONE: "not fitted yet",
-    writing.UNSETTLED: "did not settle",
-    writing.CHANGED: "changed since it was fitted",
+    save_to_project.NONE: "not fitted yet",
+    save_to_project.UNSETTLED: "did not settle",
+    save_to_project.CHANGED: "changed since it was fitted",
 }
 
 

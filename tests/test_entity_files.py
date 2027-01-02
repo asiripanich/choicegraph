@@ -5,7 +5,7 @@ import yaml
 
 from choicegraph.core.saved.runs import write_config
 from choicegraph.core.settings import extends
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import child_of, copy_city
 

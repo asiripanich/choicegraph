@@ -1,5 +1,5 @@
 """Why the share of an alternative is another in one group of choosers than among everyone: what each part of the utility
-(`labels:` of the spec) adds to it. The Explain screen shows it of a whole model (core.diary.whole).
+(`labels:` of the spec) adds to it. The Explain screen shows it of a whole model (core.explain.whole_model).
 
     everyone                              9.7%
     Cars                                +31.2
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ...engine import BoundModel
-from ...labels import labelled
+from ...utility_labels import labelled
 
 CLOSED = -50.0  # a term below this closes an alternative, as the -999 of some specs does
 _X, _W = np.polynomial.legendre.leggauss(4)

@@ -69,8 +69,8 @@ is a face on it, and nothing can be done only in the app.
     own_folders.py  what the edits of a calibration and of an estimation share: a folder of the project's own, copied when it is inherited
     target_rows.py  the CSV of a target, with a row changed, added or taken out
     entries.py    an entry of a list or a block in a YAML file, put in or taken out, with the comments around it kept
-    dashboard.py  runs beside a base under filters: the numbers of core.dashboard, and the segments it saves
-    households.py one household of a run: its people's day and every choice behind it, in plain words (core.diary)
+    dashboard.py  runs beside a base under filters: the numbers of core.compare_results, and the segments it saves
+    households.py one household of a run: its people's day and every choice behind it, in plain words (core.explain)
     network.py    what the roads and the transit lines carry, on the map of the zones
     static/       the page: plain ES modules and vendored Preact + htm, no build step
 """

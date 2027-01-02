@@ -43,7 +43,7 @@ from typing import Any, cast
 
 import yaml
 
-from .. import spec_tree
+from .. import spec_expressions
 from .._yaml import EXPONENT, STEP_KEYS, compose, load_yaml, scan
 from ..core.packages import step_changes
 from ..yaml_lines import key_lines
@@ -911,7 +911,7 @@ def entry_value(text: str, words: bool) -> object:
             value = load_yaml(text)
         except yaml.YAMLError:
             return text.strip()
-        return value if isinstance(value, (bool, int, float)) else spec_tree.one_line(text)
+        return value if isinstance(value, (bool, int, float)) else spec_expressions.one_line(text)
     return parse_value(text)
 
 

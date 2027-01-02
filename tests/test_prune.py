@@ -9,7 +9,7 @@ import choicegraph
 from blockdata import edit
 from choicegraph.cli import main
 from choicegraph.core import prune
-from choicegraph.core.dashboard.results_screen import Board
+from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.core.saved import runs
 from choicegraph.errors import DataError, SpecError
 from citydata import PACKAGES, copy_city

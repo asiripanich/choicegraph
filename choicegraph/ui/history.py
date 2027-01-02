@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import load_yaml, parsed, with_names
-from ..core.packages.runplan import label_in, name_in_list, package_of
+from ..core.packages.run_order import label_in, name_in_list, package_of
 from ..core.packages.step_changes import KINDS, PLACES, PRICES, afresh, merge
 from ..errors import SpecError
 from ..schema import STEP_SETTINGS

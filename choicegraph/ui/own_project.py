@@ -36,12 +36,12 @@ from .. import __version__
 from ..core import new
 from ..core.packages import extensions
 from ..core.reporting.colour import mark
-from ..core.reporting.words import few, note, rows_of
+from ..core.reporting.text_format import few, note, rows_of
 from ..core.saved import runs
 from ..core.settings import extends, local, scenarios
-from ..core.settings.project_decl import ProjectDecl
-from ..core.world.catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
+from ..core.settings.project_settings import ProjectDecl
 from ..core.world.inputs import SAMPLE_OPTION, adapter, fill, input_file, sample_file
+from ..core.world.skim_catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
 from ..errors import SpecError
 from ..machine.files import delete, discard
 from ..skimstore import MANIFEST, is_store

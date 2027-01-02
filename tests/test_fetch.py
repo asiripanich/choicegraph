@@ -1,4 +1,4 @@
-"""`choicegraph fetch`: the files of a project from the address and checksum in its project.yaml (core.settings.archive)."""
+"""`choicegraph fetch`: the files of a project from the address and checksum in its project.yaml (core.settings.download)."""
 
 import hashlib
 import io
@@ -12,7 +12,7 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
-from choicegraph.core.settings import archive
+from choicegraph.core.settings import download
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
 from getting_app import ask, begin, ended
@@ -43,7 +43,7 @@ class _Site(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def site(monkeypatch):
-    monkeypatch.setattr(archive, "WAITS", (0, 0))
+    monkeypatch.setattr(download, "WAITS", (0, 0))
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("no_proxy", "127.0.0.1")
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Site)

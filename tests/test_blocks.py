@@ -28,20 +28,20 @@ from blockdata import (
     whole_run,
     workplaces,
 )
-from choicegraph.core.choices.rounds import Chain
-from choicegraph.core.launch import RunRequest
-from choicegraph.core.packages.decl import Declarations, EntityDecl
-from choicegraph.core.packages.phases import BLOCKS, COMBINE, ONCE, SHARED
-from choicegraph.core.parallel import blocks, combine
-from choicegraph.core.parallel.merge import _each_key_once, _world
+from choicegraph.core.choices.choice_rounds import Chain
+from choicegraph.core.packages.block_phases import BLOCKS, COMBINE, ONCE, SHARED
+from choicegraph.core.packages.declarations import Declarations, EntityDecl
+from choicegraph.core.parallel import blocks, combine_phase
+from choicegraph.core.parallel.join_block_saves import _each_key_once, _world
 from choicegraph.core.parallel.phase_work import Rest
 from choicegraph.core.project import load
-from choicegraph.core.saved import state
-from choicegraph.core.saved.state import Held
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.saved import run_state
+from choicegraph.core.saved.run_state import Held
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.start_run import RunRequest
 from choicegraph.errors import DataError
 from choicegraph.machine.files import insist
-from choicegraph.timetable import Timetable
+from choicegraph.time_windows import Timetable
 from citydata import copy_city, copy_loop
 
 
@@ -209,7 +209,7 @@ def test_a_python_summary_that_names_a_whole_table_works_in_blocks_as_in_one_pie
         f.write(WORKERS)
     with (travel / "models" / "summaries.yaml").open("a") as f:
         f.write("  workers_per_household: {python: steps.households_by_workers, reads: [households]}\n")
-    want = combine.needed(ProjectDecl.load(project).declarations(None), ["travel"])
+    want = combine_phase.needed(ProjectDecl.load(project).declarations(None), ["travel"])
     assert want["households"] is None and "worker" in want["persons"]
     one = whole_run(project, tmp_path / "one")
     blocks.run(RunRequest(project, quiet=True), plan_of(project), 3, 2, out=tmp_path / "many")
@@ -390,7 +390,7 @@ def test_a_column_of_a_whole_table_that_adds_up_households_is_refused_in_blocks(
 
 def test_a_phase_that_holds_every_household_runs_in_one_process_and_gives_back_its_answer_or_its_error(tmp_path):
     from choicegraph.core.parallel.processes import run_alone
-    from choicegraph.core.steps.team import ALONE
+    from choicegraph.core.steps.block_processes import ALONE
     from choicegraph.errors import DataError
 
     job = empty_job(tmp_path)
@@ -484,7 +484,7 @@ def test_check_shows_the_stage_of_every_step(tmp_path, capsys):
 
 # ------------------------------------------------------------------ the phases
 def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_path):
-    from choicegraph.core.tables.stack import stack_files
+    from choicegraph.core.tables.join_parquet import stack_files
 
     a = pl.DataFrame(
         {"id": [1, 2], "n": pl.Series([1, 2], dtype=pl.Int8), "k": pl.Series(["x", "y"], dtype=pl.Enum(["x", "y"]))}
@@ -514,7 +514,7 @@ def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_pa
     ],
 )
 def test_a_column_has_one_sort_of_values_in_every_block(tmp_path, first, second, said):
-    from choicegraph.core.tables.stack import stack_files
+    from choicegraph.core.tables.join_parquet import stack_files
 
     files = [tmp_path / "0.parquet", tmp_path / "1.parquet"]
     for file, values in zip(files, (first, second)):
@@ -604,7 +604,7 @@ def test_the_state_that_only_some_blocks_have_is_put_together_from_those(tmp_pat
         a_block_left(saves[2], {"tours": stops}, {households: [4]}, {chain: ([9], [3], [8])}),
     ]
     out = tmp_path / "out"
-    saved = state.merge(saves, states, out, frozenset({"tours", "persons", "households"}))
+    saved = run_state.merge(saves, states, out, frozenset({"tours", "persons", "households"}))
     whole = Held(DECL)
     whole.read([(out / "state", saved)])
     # a column that a block did not make is null in its rows, as in one process for a row that no step gave a value
@@ -640,7 +640,7 @@ def test_matrices_save_and_load(tmp_path):
 def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path):
     import multiprocessing as mp
 
-    from choicegraph.core.steps.team import BlockTeam
+    from choicegraph.core.steps.block_processes import BlockTeam
     from choicegraph.core.tables.matrices import Cells, OdMatrices
     from choicegraph.errors import TeamError
 
@@ -658,7 +658,7 @@ def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path)
 
 @pytest.mark.slow
 def test_a_block_loads_its_share_of_a_saved_world_and_the_shares_are_the_world(tmp_path):
-    from choicegraph.core.world.store import World
+    from choicegraph.core.world.run_tables import World
 
     project = city_project(tmp_path)
     whole_run(project, tmp_path / "one")

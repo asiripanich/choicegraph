@@ -8,8 +8,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.settings.project_decl import ProjectDecl
-from choicegraph.core.tables import expr as cexpr
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.tables import table_formulas as cexpr
 
 SANDAG = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "sandag"
 
@@ -77,7 +77,7 @@ def test_trip_matrices_name_ABM3s_files_and_tables():
 def test_scale_operating_cost_gives_the_mean_asked_for(cost):
     from types import SimpleNamespace
 
-    from choicegraph.core.steps.team import Team
+    from choicegraph.core.steps.block_processes import Team
     from choicegraph.extensions.activitysim.vehicles import scale_operating_cost
 
     stored = {}

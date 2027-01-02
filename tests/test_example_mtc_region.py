@@ -10,9 +10,9 @@ import pytest
 import yaml
 
 from choicegraph.core.check.graph import describe
-from choicegraph.core.choices.capacity import Solve
+from choicegraph.core.choices.entity_shadow_prices import Solve
 from choicegraph.core.settings import extends
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from region_project import ROOT, build, load
 
 region = load("mtc_region_sample", ROOT / "benchmarks" / "aequilibrae" / "region.py")

@@ -59,32 +59,32 @@ from ...machine.files import insist
 from ...spec import ChoiceModel
 from ..check.graph import SystemGraph, columns_missing
 from ..choices import coefficient_changes
-from ..packages import depends
+from ..packages import step_dependencies
 from ..packages.extensions import find_kind
 from ..project import Project, with_rows
 from ..reporting.colour import mark, show
 from ..reporting.progress import within
-from ..reporting.words import and_, note as noted, said
+from ..reporting.text_format import and_, note as noted, said
 from ..saved import runs
 from ..saved.checkpoints import Under
 from ..saved.results import ZERO_WHEN_MISSING, key_columns
-from ..settings import calibration, coefficient_rows, fitted, parameters
+from ..settings import calibration, coefficient_rows, fitted_values, parameters
 from ..settings.calibration import OF_FILE, Calibration, Goal, link_of
 from ..settings.options import PASSES_OPTION, STATE_OPTION
 from ..settings.parameters import Cell, Group
-from ..settings.project_decl import ProjectDecl
-from ..steps.call import ModelCall
+from ..settings.project_settings import ProjectDecl
+from ..steps.call_model import ModelCall
 from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep, ShippedStep, models_run
-from ..tables import expr as cexpr, road_counts, summaries
+from ..tables import road_counts, summaries, table_formulas as cexpr
 from ..tables.summaries import Summary
 from ..tables.targets import COUNT, Target, against, as_in, few, lacking, one_target, scaled, used
-from ..world.log import choice_column
+from ..world.choice_log import choice_column
 from . import progress
-from .observed import as_last, made_in
 from .progress import Progress
 from .report import page
 from .solve import SMALL, Solved, SpsaState, leeway, log_ratio, loss, measure, reason_text, solve, spsa
+from .survey_targets import as_last, made_in
 
 FOLDER = runs.CALIBRATION  # runs/<name>/calibration/: what the calibration did
 ABOUT = "about.json"  # in it: how it ended and what its targets count, for a program that shows it
@@ -146,8 +146,8 @@ def _reads(decl, s: Summary) -> set[tuple[str, str]]:
     names = {(table, c) for c in (s.share_of, *s.by) if c}
     for source in (s.where, s.value):
         if source is not None:
-            names |= depends.read_by(decl, table, cexpr.parse(source))
-    return depends.stored(decl, names)
+            names |= step_dependencies.read_by(decl, table, cexpr.parse(source))
+    return step_dependencies.stored(decl, names)
 
 
 def _through_others(decl, s: Summary) -> set[tuple[str, str]]:
@@ -164,12 +164,12 @@ def _through_others(decl, s: Summary) -> set[tuple[str, str]]:
         tree = cexpr.parse(sources.pop())
         own = cexpr.names(tree)
         bases = {p.split(".")[0] for p in cexpr.paths(tree)}  # destination of destination.county_id: its own row's
-        out |= depends.read_by(decl, table, tree) - {(table, n) for n in own | bases}
+        out |= step_dependencies.read_by(decl, table, tree) - {(table, n) for n in own | bases}
         for n in own:
             if n in entity.derived and n not in seen:
                 seen.add(n)
                 sources.append(entity.derived[n])
-    return depends.stored(decl, out)
+    return step_dependencies.stored(decl, out)
 
 
 def _left_blank(project: Any, reads: set[tuple[str, str]], made: tuple, position: int) -> set[str]:
@@ -305,7 +305,7 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
             continue
         why = None
         keep: tuple[str, ...] = ()
-        if model.sequence is not None:  # a call runs its rounds again on scratch state (core.steps.replay)
+        if model.sequence is not None:  # a call runs its rounds again on scratch state (core.steps.call_with_rounds)
             attrs = project.declarations.entities[model.choosers].attrs
             keep = tuple(c for c in model.sequence.keep if c in attrs)
             if not column and keep:
@@ -459,8 +459,8 @@ def _all_reads(decl, pkg: Any, name: str) -> set[tuple[str, str]]:
         if columns is None:
             columns = {*entity.attrs, *(link.name for link in decl.one_links(table))}
         for column in columns:
-            named |= depends.read_by(decl, table, cexpr.parse(column))
-    out = depends.stored(decl, named)
+            named |= step_dependencies.read_by(decl, table, cexpr.parse(column))
+    out = step_dependencies.stored(decl, named)
     for other in s.summaries:
         if other in pkg.summaries:
             out |= _all_reads(decl, pkg, other)
@@ -953,7 +953,7 @@ class _Marginals:
 
 
 def _bound(call: "ModelCall") -> Any:
-    """The call's bound model: one, or for a model that chooses in rounds its rounds (core.steps.replay) as one, each round
+    """The call's bound model: one, or for a model that chooses in rounds its rounds (core.steps.call_with_rounds) as one, each round
     computed on the choices the run logged for the rounds before it."""
     if not call._replayed:
         return call._bound
@@ -1070,7 +1070,9 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
     out: dict[str, str] = {}
     for goal in cal.targets:
         if goal.surveyed and goal.file is None:
-            raise SpecError(f"{goal.where}: is worked out from the survey first (core.calibration.observed.worked_out)")
+            raise SpecError(
+                f"{goal.where}: is worked out from the survey first (core.calibration.survey_targets.worked_out)"
+            )
         if goal.counts is not None:
             out[goal.name] = _declare_counts(project, cal, goal, found)
             continue
@@ -1344,7 +1346,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         if model not in steps:
             continue  # parameters.groups names the closest
         compiled = project._compiled(steps[model][1])[1]
-        own = fitted.table_of(project, compiled)
+        own = fitted_values.table_of(project, compiled)
         if own is not None:
             tables[model], files[model] = own
         elif "kind" in steps[model][1].options:
@@ -2185,7 +2187,9 @@ def _walk(
             if _together(project, d)
             else project.model(d.name, sample="run" if d.destination else None, shadow="run" if d.prices else None)
         )
-        if not call._replayed:  # rounds are run again once the step has logged its choices (core.steps.replay)
+        if (
+            not call._replayed
+        ):  # rounds are run again once the step has logged its choices (core.steps.call_with_rounds)
             call._prepared  # noqa: B018  the rows and tables, read now
         before = _keys(project, d.makes) if d.makes is not None else None
         if d.position + 1 < len(run_plan):
@@ -3021,14 +3025,14 @@ def _row_extra(rows: pl.DataFrame) -> pl.DataFrame:
 def file_of(project: "Project", at: Plan) -> Callable[[Cell], str]:
     """The file that gives a cell its value, as cells.csv names it: project.yaml or the CSV of changed rows its
     `coefficients:` names, for a cell that gives, else the model's coefficients file."""
-    given = fitted.given(project)
+    given = fitted_values.given(project)
 
     def shown(cell: Cell) -> str:
         path = at.files[cell.model]
         by, _ = given.get(path, {}).get(
-            coefficient_rows.row(cell.name, fitted.joined(cell.index, cell.alt)), (None, "")
+            coefficient_rows.row(cell.name, fitted_values.joined(cell.index, cell.alt)), (None, "")
         )
-        return fitted.Edits(project.decl).shown(path if by is None else by.file.resolve())
+        return fitted_values.Edits(project.decl).shown(path if by is None else by.file.resolve())
 
     return shown
 
@@ -3066,7 +3070,7 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     return accepting(decl, cal, run_folder).write()
 
 
-def accepting(decl, cal: Calibration, run_folder: Path) -> fitted.Accepting:
+def accepting(decl, cal: Calibration, run_folder: Path) -> fitted_values.Accepting:
     """What makes the cells a calibration moved the project's own, with nothing written yet. A cell of a CSV in the
     project's folder is written there. A cell of an installed extension's CSV, or of a project this one extends, goes
     to a CSV of changed rows that project.yaml's `coefficients:` names (core.settings.coefficient_rows), and so does a cell
@@ -3107,16 +3111,16 @@ def accepting(decl, cal: Calibration, run_folder: Path) -> fitted.Accepting:
     unlike = (
         f"{said}: {{cell}} is {{now}} now, not the {{value}} the calibration started from; run the calibration again"
     )
-    fitted.check(light, packages, cells, "before", unlike)
-    edits = fitted.Edits(decl, lines=lines)
+    fitted_values.check(light, packages, cells, "before", unlike)
+    edits = fitted_values.Edits(decl, lines=lines)
     edits.cells(light, cells, steps)
     edits.let_go(held)
 
     def right() -> None:
         now = Project(ProjectDecl.load(decl.root, flow=decl.flow), build=False)
-        fitted.check(now, packages, cells, "after", f"{said}: {fitted.NOT_THERE}")
+        fitted_values.check(now, packages, cells, "after", f"{said}: {fitted_values.NOT_THERE}")
 
-    return fitted.Accepting(edits, held, right, "the project itself is calibrated now")
+    return fitted_values.Accepting(edits, held, right, "the project itself is calibrated now")
 
 
 def standing(decl, name: str, run_folder: Path) -> tuple[str, str]:
@@ -3134,7 +3138,7 @@ def standing(decl, name: str, run_folder: Path) -> tuple[str, str]:
     if not set(cells["model"]) <= set(packages):
         return "dropped", run
     try:
-        fitted.check(light, packages, cells, "after", "{cell} is {now}, not {value}")
+        fitted_values.check(light, packages, cells, "after", "{cell} is {now}, not {value}")
     except SpecError:
         return "dropped", run
     return "accepted", run
@@ -3164,7 +3168,7 @@ class Previous:
 
     @classmethod
     def keep(cls, root: Path, name: str, saved) -> "Previous":
-        """Take over the run that `saved` (a launch.Saved that has begun) set aside, and keep the scenario."""
+        """Take over the run that `saved` (a start_run.Saved that has begun) set aside, and keep the scenario."""
         out = cls(root, name, saved.replaced)
         saved.replaced = None  # the calibration settles it, not the run
         aside, held = out._aside, calibration.scenario(root, name)

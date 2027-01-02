@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..packages.runplan import PlanLoop
+from ..packages.run_order import PlanLoop
 from ..tables.matrices import Msa, OdMatrices
 
 

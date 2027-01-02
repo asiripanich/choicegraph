@@ -9,8 +9,8 @@ import yaml
 
 import dashboard_city
 from choicegraph.core import find
-from choicegraph.core.dashboard.results_screen import Board
-from choicegraph.core.saved import batches
+from choicegraph.core.compare_results.results_screen import Board
+from choicegraph.core.saved import extra_run_files
 from choicegraph.errors import ChoicegraphError, SpecError
 from choicegraph.ui import commands, find as page, scenario_sheet
 from choicegraph.ui.workspace import Workspace
@@ -35,7 +35,7 @@ def ws(ran):
     folder = ran / "runs" / "find-walk_limit"
     folder.mkdir(exist_ok=True)
     said = {"kind": "find", "started": "2026-12-28T10:00:00+00:00", "status": "finished", "about": {find.FIND: FOUND}}
-    (folder / batches.FILE).write_text(json.dumps({"name": folder.name, **said}), encoding="utf-8")
+    (folder / extra_run_files.FILE).write_text(json.dumps({"name": folder.name, **said}), encoding="utf-8")
     yield Workspace(ran)
     for left in ("fewer_walks", "mine"):
         (ran / "scenarios" / f"{left}.yaml").unlink(missing_ok=True)
@@ -102,7 +102,7 @@ def test_the_answer_is_kept_as_an_ordinary_scenario(ws):
 
 
 def test_a_search_with_no_answer_keeps_nothing(ws):
-    file = ws.root / "runs" / "find-walk_limit" / batches.FILE
+    file = ws.root / "runs" / "find-walk_limit" / extra_run_files.FILE
     said = json.loads(file.read_text(encoding="utf-8"))
     said["about"][find.FIND]["end"] = None
     file.write_text(json.dumps(said), encoding="utf-8")

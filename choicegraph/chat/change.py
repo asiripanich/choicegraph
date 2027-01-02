@@ -17,10 +17,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, NotRequired, TypedDict
 
-from .._near import closest
-from ..core.packages.decl import HOUSEHOLDS, PERSONS
+from .._closest_name import closest
+from ..core.packages.declarations import HOUSEHOLDS, PERSONS
 from ..core.settings import coefficient_rows, groups, scenarios, segments
-from ..core.world.catalog import _fits
+from ..core.world.skim_catalog import _fits
 from ..ui import scenario_sheet, settings
 from ..ui.edits import Change, EditError
 from ..ui.files import read

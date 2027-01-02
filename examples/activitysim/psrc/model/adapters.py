@@ -3,7 +3,7 @@ zones (TAZs) and one for the pairs of small zones (MAZs) that the maz_to_maz tab
 
 from __future__ import annotations
 
-from choicegraph.twozone import write_two_zone_store
+from choicegraph.two_zone_skims import write_two_zone_store
 
 
 def write_skims(world, table, *, inputs_dir, skims_dir, zone_skims, ignore_skims, pair_skims):

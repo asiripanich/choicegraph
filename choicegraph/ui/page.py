@@ -11,11 +11,11 @@ import re
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
-from ..spec_tree import one_line
+from ..spec_expressions import one_line
 from .words import Words, plain_name
 
 if TYPE_CHECKING:
-    from ..core.packages.decl import Declarations, StepDecl
+    from ..core.packages.declarations import Declarations, StepDecl
 
 LOG = "log"  # what a step lists to read or write the choices themselves
 ROWS = "rows"

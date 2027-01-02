@@ -3,7 +3,7 @@
 import pytest
 
 from choicegraph.core.check.graph import describe
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.errors import SpecError
 from choicegraph.spec_files import load_spec

@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.packages.depends import stored
+from choicegraph.core.packages.step_dependencies import stored
 
 from .found import ColumnFound
 from .known import COLUMNS, rows_of

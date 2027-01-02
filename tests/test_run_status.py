@@ -9,9 +9,9 @@ import pytest
 
 from blockdata import city_project
 from choicegraph.cli import main
-from choicegraph.core.packages.decl import PackageDecl
+from choicegraph.core.packages.declarations import PackageDecl
 from choicegraph.core.parallel.processes import _left
-from choicegraph.core.reporting import run_status as boards, runlog
+from choicegraph.core.reporting import run_log, run_status as boards
 from choicegraph.core.reporting.progress import At
 from choicegraph.core.reporting.run_status import Board, Lines
 from choicegraph.core.steps.steps import PythonStep
@@ -73,9 +73,9 @@ def test_the_heartbeat_comes_every_so_many_seconds_and_never_with_zero_or_quiet(
 
 
 def test_a_detail_goes_to_the_log_alone_also_before_the_log_is_open(tmp_path, capsys):
-    runlog.forget()
-    runlog.say("early", show=False)
-    with runlog.logged(tmp_path / "run.log"):
+    run_log.forget()
+    run_log.say("early", show=False)
+    with run_log.logged(tmp_path / "run.log"):
         for board in (Board(), Board(verbose=True), Board(show=False, verbose=True)):
             board.say("a line")
             board.say("a detail", detail=True)

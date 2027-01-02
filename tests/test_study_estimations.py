@@ -11,9 +11,9 @@ import yaml
 from choicegraph.cli import main
 from choicegraph.core.settings import covariance, studies
 from choicegraph.core.settings.covariance import Estimate
-from choicegraph.core.settings.drawn import Changes
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.settings.studies import ESTIMATED
+from choicegraph.core.settings.study_draws import Changes
 from choicegraph.errors import SpecError
 from projects import write_project
 from surveydata import ask, survey_of

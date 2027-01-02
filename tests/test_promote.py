@@ -12,9 +12,9 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.core.project import Project
-from choicegraph.core.saved import warm
+from choicegraph.core.saved import warm_start
 from choicegraph.core.settings import calibration
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import ChoicegraphError, SpecError
 from choicegraph.ui import promote as promote_module, promote_runs
@@ -240,7 +240,7 @@ def test_the_saved_runs_go_along_and_none_has_to_run_again(ran):
     kept = {p.name: p.read_text() for p in (ran / "runs" / "today" / "config" / "scenarios").iterdir()}
     assert kept == {"today.yaml": text(ran, "today")}
     project = Project(ProjectDecl.load(ran, scenario="toll"), options={"households": 30}, build=False)
-    assert warm.find(project, "micro").lines[0].startswith("loop: starts from the final road times of runs/base ")
+    assert warm_start.find(project, "micro").lines[0].startswith("loop: starts from the final road times of runs/base ")
 
 
 @pytest.mark.slow

@@ -20,17 +20,17 @@ import numpy as np
 import polars as pl
 
 from ...errors import DataError, SpecError
-from ..dashboard.results_screen import Board
-from ..packages.decl import Declarations
-from ..packages.runplan import label_in, package_of
+from ..compare_results.results_screen import Board
+from ..packages.declarations import Declarations
+from ..packages.run_order import label_in, package_of
 from ..saved.results import Results
 from ..settings.validation import Measure
 from ..steps.steps import MatricesStep, ShippedStep
 from ..tables import road_counts, summaries
 from ..tables.summaries import Summary
 from ..tables.targets import Target, against, one_target, sample_scale, used
-from ..world.layout import Layout
 from ..world.links import link_path
+from ..world.run_folder_layout import Layout
 
 CLOSE = 1e-9  # a gap of exactly the limit is inside, whatever floating point makes of it
 ROAD_KIND = "road_kind"  # a column of a file of counts that the report adds up by

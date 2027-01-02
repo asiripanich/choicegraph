@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from ..core import compare_benefits
-from ..core.dashboard.gains import THEIRS
+from ..core.compare_results.who_gains import THEIRS
 from ..core.reporting.colour import bare
 from ..core.settings import segments
 from ..errors import SpecError

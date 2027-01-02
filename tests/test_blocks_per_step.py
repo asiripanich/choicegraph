@@ -22,13 +22,13 @@ from blockdata import (
     whole_run,
     with_steps,
 )
-from choicegraph.core.launch import RunRequest
-from choicegraph.core.packages.phases import SHARED
+from choicegraph.core.packages.block_phases import SHARED
 from choicegraph.core.parallel import blocks, budget
 from choicegraph.core.project import Project, load
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.start_run import RunRequest
 from choicegraph.core.world.block_rows import overlap
-from choicegraph.core.world.layout import WORKING, Layout
+from choicegraph.core.world.run_folder_layout import WORKING, Layout
 from choicegraph.errors import DataError, SpecError
 
 

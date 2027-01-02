@@ -10,10 +10,10 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
-from choicegraph.core.launch import NotRun, RunRequest, _check, execute
 from choicegraph.core.settings import extends, segments
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.settings.segments import Segment
+from choicegraph.core.start_run import NotRun, RunRequest, _check, execute
 from choicegraph.errors import SpecError
 from choicegraph.machine import files
 from dashboard_city import make, seeds_of, shares, tours

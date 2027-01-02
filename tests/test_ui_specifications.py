@@ -4,8 +4,8 @@ import time
 
 import pytest
 
-from choicegraph.core.estimation import estimation_file, writing
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.estimation import estimation_file, save_to_project
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.ui.commands import plan
 from estimation_app import App, Tab
 from specifications_city import FILES, HOME, coefficients, copy, make
@@ -88,10 +88,10 @@ def test_the_terms_of_one_are_changed_as_on_the_page_of_the_step(app, city):
     assert not any("b_rich" in t["text"] for t in out["step"]["model"]["terms"]) and out["step"]["undo"]
     assert "b_rich" not in (city / HOME / f"rich/{FILES}.yaml").read_text()
     assert (city / f"packages/{FILES}.yaml").read_text() == project
-    assert names(app)["rich"]["state"] == writing.CHANGED
+    assert names(app)["rich"]["state"] == save_to_project.CHANGED
     out = write(app, "", last=True)
     assert any("b_rich" in t["text"] for t in out["step"]["model"]["terms"])
-    assert names(app)["rich"]["state"] == writing.FITTED
+    assert names(app)["rich"]["state"] == save_to_project.FITTED
     # a number goes into its own CSV, also where `coefficients:` gives the project's
     file = city / "project.yaml"
     file.write_text(file.read_text() + "coefficients: {tour_mode: {b_pass: 0.55}}\n")
@@ -122,7 +122,9 @@ def test_one_takes_the_place_of_the_projects_model_and_one_undo_takes_it_back(ap
     done = app.do("replace", specification="other")
     assert done["done"] == ahead["replace"]["lines"] and done["changes"]["total"]
     now = names(app)
-    assert now["other"]["in_project"] and now["before_other"]["state"] == writing.FITTED and "project" not in now
+    assert (
+        now["other"]["in_project"] and now["before_other"]["state"] == save_to_project.FITTED and "project" not in now
+    )
     app.do("undo")
     assert {p: p.read_bytes() for p in city.rglob("*") if p.is_file() and "runs" not in p.parts} == before
     assert "taken back" in app.do("undo")

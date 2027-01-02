@@ -13,9 +13,9 @@ from choicegraph._yaml import with_names
 from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.models import load_model, specs_of
 from choicegraph.core.settings import coefficient_rows
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.engine import SAMPLE_KEY, compile_model
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from choicegraph.spec import own_sample, parse_spec
 from choicegraph.spec_files import load_sample_spec, load_spec
 from citydata import PACKAGES, copy_city

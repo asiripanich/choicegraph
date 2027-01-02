@@ -1,5 +1,5 @@
-"""The part Network of the Results screen: where the nodes are on the map (core.diary.nodes), what the links and lines of two
-runs carry side by side (core.dashboard.network), and what the app answers of them (ui.network)."""
+"""The part Network of the Results screen: where the nodes are on the map (core.explain.network_nodes), what the links and lines of two
+runs carry side by side (core.compare_results.network), and what the app answers of them (ui.network)."""
 
 import json
 import shutil
@@ -10,10 +10,10 @@ import pytest
 
 import dashboard_project
 import network_runs
-from choicegraph.core.dashboard import network
-from choicegraph.core.dashboard.results_screen import Board
-from choicegraph.core.diary.nodes import onto
-from choicegraph.core.diary.zone_names import Globe, Places, Way
+from choicegraph.core.compare_results import network
+from choicegraph.core.compare_results.results_screen import Board
+from choicegraph.core.explain.network_nodes import onto
+from choicegraph.core.explain.zone_names import Globe, Places, Way
 from choicegraph.core.saved.results import Results
 from choicegraph.core.settings.zone_map import ZoneMap
 from choicegraph.errors import DataError

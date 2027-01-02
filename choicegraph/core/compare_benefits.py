@@ -3,7 +3,7 @@
     runs/SCENARIO/compare/benefits.csv             a line for everyone, and one for each group
     runs/SCENARIO/compare/SEGMENT/benefits.csv     the same of the people of a segment
 
-The numbers are those of the Results screen (core.dashboard.gains).
+The numbers are those of the Results screen (core.compare_results.who_gains).
 """
 
 from __future__ import annotations
@@ -15,10 +15,10 @@ import polars as pl
 
 from ..errors import SpecError
 from .compare import FOLDER
-from .dashboard.gains import THEIRS
-from .dashboard.results_screen import Board
+from .compare_results.results_screen import Board
+from .compare_results.who_gains import THEIRS
 from .reporting.colour import bare, mark
-from .reporting.words import left, note, right
+from .reporting.text_format import left, note, right
 from .settings import extends, segments
 
 FILE = "benefits.csv"

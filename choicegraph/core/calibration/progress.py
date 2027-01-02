@@ -20,7 +20,7 @@ import polars as pl
 
 from ...errors import SpecError
 from ...machine.files import discard
-from ..reporting.words import and_
+from ..reporting.text_format import and_
 from ..saved import runs
 from .solve import SpsaState, reason_text
 

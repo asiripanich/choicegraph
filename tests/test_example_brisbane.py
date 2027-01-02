@@ -20,8 +20,8 @@ import yaml
 from choicegraph.cli import main
 from choicegraph.core.estimation import estimation_file
 from choicegraph.core.settings import studies
-from choicegraph.core.settings.drawn import Changes
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.settings.study_draws import Changes
 
 CITY = Path(__file__).resolve().parents[1] / "examples" / "brisbane"
 ESTIMATIONS, TOGETHER = (

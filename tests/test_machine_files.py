@@ -1,5 +1,5 @@
 """Moving, replacing and deleting files that are open (machine.files, the skim stores, the kernel sources), and whether a
-process is going (machine.spawn.alive)."""
+process is going (machine.start_process.alive)."""
 
 import contextlib
 import json
@@ -15,13 +15,13 @@ import pytest
 
 from choicegraph import DataError
 from choicegraph.cli import main
-from choicegraph.core.saved import state, study_runs
+from choicegraph.core.saved import run_state, study_runs
 from choicegraph.kernels import runtime
 from choicegraph.machine import files
 from choicegraph.machine.shared_log import open_shared
-from choicegraph.machine.spawn import alive
+from choicegraph.machine.start_process import alive
 from choicegraph.skimstore import SkimStore, SkimStoreWriter, sync_store
-from choicegraph.twozone import SmallZones, SmallZonesWriter
+from choicegraph.two_zone_skims import SmallZones, SmallZonesWriter
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
@@ -166,7 +166,7 @@ def test_a_copy_of_a_store_that_another_program_reads_is_refused_and_stays_whole
 
 def test_what_another_program_reads_stays_and_stops_nothing(tmp_path, held):
     """Taking the state out of a finished run, and the room that a run of a study takes."""
-    for name, act in (("lean", state.drop), ("base_001", study_runs.thin)):
+    for name, act in (("lean", run_state.drop), ("base_001", study_runs.thin)):
         times = _times(tmp_path / name / "state" / "skims" / "iter_02", 1) / "skims.bin"
         others = [tmp_path / name / "state" / f"world{n}" for n in range(20)]  # some are listed after the skims
         for other in others:

@@ -10,7 +10,7 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError
 from choicegraph.omx import write_omx
 from choicegraph.ui import scenario_files, scenario_runs, scenario_sheet

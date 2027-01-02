@@ -9,8 +9,8 @@ import pytest
 
 import choicegraph
 from choicegraph.core.choices import coefficient_changes
-from choicegraph.core.steps import call
-from choicegraph.core.steps.call import ModelCall
+from choicegraph.core.steps import call_model
+from choicegraph.core.steps.call_model import ModelCall
 from choicegraph.errors import DataError, SpecError
 from choicegraph.testing import LOG_DIGITS
 from citydata import CITY, DESTINATION, copy_with_destination
@@ -58,7 +58,7 @@ def test_chunks_give_the_same_results_as_one_piece(stopped, monkeypatch):
 def test_a_table_too_big_for_one_frame_asks_for_choosers_but_logsums_and_shares_stream(stopped, monkeypatch):
     m = stopped.model("tour_destination")
     everyone = m.utilities()
-    monkeypatch.setattr(call, "MAX_CELLS", 100)
+    monkeypatch.setattr(call_model, "MAX_CELLS", 100)
     with pytest.raises(DataError, match=r"ask for some choosers with keys="):
         m.utilities()
     with pytest.raises(DataError, match="ask for some choosers"):

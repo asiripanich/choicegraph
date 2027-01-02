@@ -37,7 +37,7 @@ from .own_folders import Texts, way
 from .step_edits import set_value
 
 if TYPE_CHECKING:
-    from ..core.dashboard.results_screen import Board
+    from ..core.compare_results.results_screen import Board
     from .workspace import Workspace, _Loaded
 
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
@@ -91,7 +91,7 @@ def _aside(ws: "Workspace", loaded: "_Loaded", body: Mapping[str, Any]) -> dict:
 def _against(ws: "Workspace") -> list[str]:
     """What `check --validation` has against the files as they are; none where there is no file."""
     from ..core import validate
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
 
     try:
         decl = ProjectDecl.load(ws.root)

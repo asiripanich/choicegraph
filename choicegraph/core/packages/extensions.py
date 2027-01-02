@@ -126,14 +126,14 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
-from ..._near import near
+from ..._closest_name import near
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import at_file
 
 if TYPE_CHECKING:
     from ..choices.models import ExtensionModel
-    from .decl import Declarations
+    from .declarations import Declarations
 
 GROUP = "choicegraph.packages"
 _BUILTIN = Path(__file__).resolve().parents[2] / "extensions"
@@ -326,7 +326,7 @@ class Kind:
 @dataclass(frozen=True)
 class Library:
     """A Python package that a step needs and that does not come with its extension. When a run's step needs one that is
-    not installed, check, the run and the app say so before the run, with the command (core.check.ready)."""
+    not installed, check, the run and the app say so before the run, with the command (core.check.missing_files)."""
 
     module: str  # what the step imports: aequilibrae
     name: str  # as a message says it: AequilibraE

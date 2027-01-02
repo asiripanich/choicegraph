@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING, Any
 
 from ..core.data_check import REPORT
 from ..core.settings import scenarios
-from ..core.settings.project_decl import ProjectDecl
-from ..core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
+from ..core.settings.project_settings import ProjectDecl
+from ..core.world.skim_catalog import INPUTS_OPTION, SKIMS_OPTION
 from ..errors import ChoicegraphError, SpecError
 from .child import Child, refuse_beside
 from .runner import Runner

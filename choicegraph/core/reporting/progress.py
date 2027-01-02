@@ -11,7 +11,7 @@ sees nothing until it asks. `choicegraph run` shows them (`rows_to`); a script d
 
 chunks is how many chunks of rows the step's sub-models worked through (chunk_mb:), blank when each took all its rows at
 once. engine says what computed the step's sub-models, a compiled kernel or NumPy, and steps.csv adds
-the rows each took and why a kernel was refused (kernels/report.py).
+the rows each took and why a kernel was refused (kernels/engine_used.py).
 
 A step that raises marks its error with the step and the line of the project's own Python (core.reporting.failure), and
 a process of a run in blocks tells the hub which step it is in (`working`), so that the hub can say where a process
@@ -58,12 +58,12 @@ from ...errors import SpecError
 from ...machine import interrupt
 from ...machine.memory import memory
 from ...machine.shared_log import open_shared
-from . import colour, failure, words
+from . import colour, failure, text_format
 from .colour import mark
 
 if TYPE_CHECKING:
-    from ..packages.decl import PackageDecl
-    from ..packages.runplan import PlanLoop
+    from ..packages.declarations import PackageDecl
+    from ..packages.run_order import PlanLoop
     from ..steps.loop import LoopState
     from .run_status import Lines
 
@@ -86,7 +86,7 @@ SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "engine": pl.String,  # kernel, numpy or mixed: what computed its sub-models; null if nothing was computed
     "kernel_pairs": pl.Int64,  # rows or chooser x alternative pairs the kernels computed
     "numpy_pairs": pl.Int64,  # the same for NumPy: no kernel, or too few rows to pay for one
-    "kernel_note": pl.String,  # why a kernel was refused, by model (kernels/report.py)
+    "kernel_note": pl.String,  # why a kernel was refused, by model (kernels/engine_used.py)
     "all_at_once": pl.String,  # why the step bound every row at once, past its chunk_mb (core.choices.chunks.all_at_once); null if it didn't
     "memory_gb": pl.Float64,
     "memory_with_files_gb": pl.Float64,
@@ -335,7 +335,7 @@ class Progress:
 
     def note(self, text: str) -> None:
         """A line about the run among its rows, and so in run.log."""
-        _row(f"  {words.note(text)}")
+        _row(f"  {text_format.note(text)}")
 
     def package(self, pkg: "PackageDecl") -> None:
         """Head the rows of a package's steps."""
@@ -369,7 +369,7 @@ class Progress:
     @contextmanager
     def step(self, pkg: "PackageDecl", i: int, running: "LoopState | None" = None) -> Iterator[dict]:
         """Step i of the package, in the loop that is running (None: in no loop). The block may set "rows",
-        "all_at_once" and the fields of kernels.report.Report.row(), in the dict it gets."""
+        "all_at_once" and the fields of kernels.engine_used.Report.row(), in the dict it gets."""
         interrupt.check()
         name = pkg.steps[i].label
         where = f"{i + 1:>3}  {name:<{self._width(pkg)}}"

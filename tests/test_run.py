@@ -1,4 +1,4 @@
-"""`choicegraph.run` and `choicegraph run` are one way to start a run (core.launch.execute)."""
+"""`choicegraph.run` and `choicegraph run` are one way to start a run (core.start_run.execute)."""
 
 import json
 
@@ -8,7 +8,7 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from blockdata import city_project
 from choicegraph.cli import main
-from choicegraph.core.launch import NotRun, RunRequest
+from choicegraph.core.start_run import NotRun, RunRequest
 from choicegraph.errors import SpecError
 from citydata import copy_city
 

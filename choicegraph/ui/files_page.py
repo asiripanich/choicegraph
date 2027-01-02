@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..core.packages.runplan import package_of
+from ..core.packages.run_order import package_of
 from ..errors import SpecError
 from . import history, own_folder
 from .edits import EditError

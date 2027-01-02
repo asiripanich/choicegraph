@@ -25,7 +25,7 @@ from choicegraph.chat import app, connect, gains, limits, maps, network, results
 from choicegraph.chat.chat import Chat, _without
 from choicegraph.chat.page import _first, page
 from choicegraph.cli import main
-from choicegraph.core.dashboard import apart
+from choicegraph.core.compare_results import separate_process
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import running
 from choicegraph.ui.server import App
@@ -681,7 +681,9 @@ def test_a_chat_is_told_no_folder_of_this_computer(message, said):
 
 # --------------------------------------------------------------------------- who gains, and which change did what
 def test_a_chat_hears_who_gains_from_a_scenario_and_of_no_handful(tmp_path, monkeypatch):
-    monkeypatch.setattr(apart, "PROCESSES", False)  # worked out here, as a process of its own takes a second to start
+    monkeypatch.setattr(
+        separate_process, "PROCESSES", False
+    )  # worked out here, as a process of its own takes a second to start
     root = toll_city.make(tmp_path / SECRET)
     toll_city.run(root, "base")
     toll_city.run(root, "fares", "fares")

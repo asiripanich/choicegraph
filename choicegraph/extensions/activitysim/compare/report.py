@@ -21,7 +21,7 @@ from typing import Any
 import polars as pl
 
 from ....core.reporting.colour import bare, mark
-from ....core.reporting.words import left, right
+from ....core.reporting.text_format import left, right
 from .found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
 
 FOLDER, REPORT = "compare-activitysim", "report.json"

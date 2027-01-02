@@ -4,9 +4,9 @@ from dataclasses import replace
 
 from polars.testing import assert_frame_equal
 
-from choicegraph.core.packages.depends import StepReads
-from choicegraph.core.packages.runplan import LoopDecl, PlanLoop
-from choicegraph.core.world.store import World
+from choicegraph.core.packages.run_order import LoopDecl, PlanLoop
+from choicegraph.core.packages.step_dependencies import StepReads
+from choicegraph.core.world.run_tables import World
 from derived_project import project
 
 

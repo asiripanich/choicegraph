@@ -4,7 +4,7 @@ import ast
 
 import polars as pl
 
-from choicegraph.core.tables.expr import to_polars
+from choicegraph.core.tables.table_formulas import to_polars
 from choicegraph.extensions.activitysim.importer import annotate
 from choicegraph.extensions.activitysim.importer.periods import Periods
 

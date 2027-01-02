@@ -1,7 +1,7 @@
 """What a run read besides the files that its steps name: the inputs, the skims, and the Python that made it.
 
 `resume` keeps what each step read. A person who types `--from` knows what else they changed; a scenario that takes steps from
-another run by itself (core.reuse) has nobody to ask, so a run keeps these too, as it starts, and one of them that is not as it
+another run by itself (core.reused_steps) has nobody to ask, so a run keeps these too, as it starts, and one of them that is not as it
 was makes every step run:
 
     run.json state.inputs  {"<file>": "<bytes> <time> <sha256>"}: the files under inputs:, and the one of sample:. Of a project
@@ -11,7 +11,7 @@ was makes every step run:
     run.json state.engine  "<sha256>" of choicegraph's own Python, which the version does not tell in a working copy, and of
                            the versions of Python and of the libraries that work out its numbers
     run.json state.logs    whose reasons the choice log keeps, and whether it has the margins
-    run.json state.skims   the digest of the skim stores (core.saved.state)
+    run.json state.skims   the digest of the skim stores (core.saved.run_state)
 
 A file with the size and the time that it had is not read again. What this cannot see: a file that the project's own code opens
 by a name that nothing in the project's files says, outside the inputs folder.
@@ -29,12 +29,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...skimstore import MANIFEST
-from ..world.catalog import inputs_folder
 from ..world.inputs import sample_file, table_file
+from ..world.skim_catalog import inputs_folder
 from . import resume, runs
 
 if TYPE_CHECKING:
-    from ..settings.project_decl import ProjectDecl
+    from ..settings.project_settings import ProjectDecl
 
 ENGINE = Path(__file__).resolve().parents[2]
 # folders of a project that hold no code of it

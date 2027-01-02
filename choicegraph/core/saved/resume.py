@@ -18,10 +18,10 @@ module. For every step: the files its settings name, and a hash of the settings,
 For a step whose code runs the models of other steps: what is recorded for those steps too.
 Recorded apart: in state.project the settings of the whole run (seed, method, options, inputs:, skims:). Not recorded:
 what is in the input data. A skim store that is not the one the run read is warned about, and so are the skim versions
-a run wrote that are gone or differ (core.saved.state).
+a run wrote that are gone or differ (core.saved.run_state).
 
 What the tables' declarations say (entities.yaml, or entities: of a package.yaml) is recorded for each step as it reads
-them, from what `describe` notes of the step (core.packages.depends): any package may declare a column that a step of
+them, from what `describe` notes of the step (core.packages.step_dependencies): any package may declare a column that a step of
 another reads. The same goes for constants (constants.yaml, c.name), those that the step's models read and those in the
 formulas of the derived columns it reads: by value, so an edit to one marks only the steps that read it. A step whose
 code may read any table (a prepare: python: function, the models of other steps) is recorded with all of them. Of a run
@@ -66,28 +66,28 @@ from typing import TYPE_CHECKING, NamedTuple
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...skimstore import is_store
-from ...spec_tree import CONSTANT_PREFIX
+from ...spec_expressions import CONSTANT_PREFIX
 from ..choices import coefficient_changes
-from ..choices.capacity import EntityShadowPrice
-from ..choices.skip import OPTION as SKIP_OPTION
-from ..packages import runplan
-from ..packages.decl import StepDecl
-from ..packages.depends import ALL, Touched, node_id, stored
-from ..packages.runplan import label_in, package_of
+from ..choices.entity_shadow_prices import EntityShadowPrice
+from ..choices.skip_households import OPTION as SKIP_OPTION
+from ..packages import run_order
+from ..packages.declarations import StepDecl
+from ..packages.run_order import label_in, package_of
 from ..packages.step_changes import PRICES
-from ..reporting.words import and_
+from ..packages.step_dependencies import ALL, Touched, node_id, stored
+from ..reporting.text_format import and_
 from ..settings import scenario_specs
 from ..settings.options import KERNELS_OPTION, MARGIN_OPTION, REASONS_OPTION, STATE_OPTION
 from ..steps.steps import ModelStep, models_run
-from ..tables import expr as cexpr
-from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION, held_skims, store_folders
-from ..world.model_files import model_files, read_model_files
+from ..tables import table_formulas as cexpr
+from ..world.skim_catalog import INPUTS_OPTION, SKIMS_OPTION, held_skims, store_folders
+from ..world.spec_tables import model_files, read_model_files
 
 if TYPE_CHECKING:
     from ..choices.models import Models
-    from ..packages.decl import PackageDecl
+    from ..packages.declarations import PackageDecl
     from ..project import Project
-    from ..settings.project_decl import ProjectDecl
+    from ..settings.project_settings import ProjectDecl
 
 
 NOT_SET, HASH, NUMBERS = "not set", "sha256 ", "numbers "
@@ -324,12 +324,12 @@ def as_kept(models: Models, step: StepDecl, ran: dict[str, Made]) -> tuple[Made,
 
     A run of choicegraph 0.2.0 kept the files of a model for the model's own step alone. A step that runs the model is
     compared on those too, unless the model's step had not run yet."""
-    was = ran[runplan.step_id(step)]
+    was = ran[run_order.step_id(step)]
     if not was.early:
         return was, made_of(models, step), False
     others = [s for s in models_run(models, step) if s is not step]
-    kept = [s for s in others if runplan.step_id(s) in ran and ran[runplan.step_id(s)].early]
-    before = [was, *(ran[runplan.step_id(s)] for s in kept)]
+    kept = [s for s in others if run_order.step_id(s) in ran and ran[run_order.step_id(s)].early]
+    before = [was, *(ran[run_order.step_id(s)] for s in kept)]
     after = [made_of(models, s, ()) for s in (step, *kept)]
     return _together(before), _together(after), len(kept) < len(others)
 
@@ -346,7 +346,7 @@ def _now_known(models: Models, saved: dict, ran: dict[str, Made]) -> dict[str, M
     kept = by_file(saved)
     if kept is None or in_package_yaml(models) or not kept.same(models):
         return {}
-    steps = {runplan.step_id(s): s for pkg in models.declarations.packages.values() for s in pkg.steps}
+    steps = {run_order.step_id(s): s for pkg in models.declarations.packages.values() for s in pkg.steps}
     return {
         key: made_of(models, steps[key])
         for key, was in ran.items()
@@ -377,7 +377,7 @@ def _complete(project: Project) -> None:
     """Add to what `note` kept of each step what is declared of the columns it reads, with the constants of their
     formulas, and what it writes. A step that ran before the checkpoint that this run carries on from has them already."""
     packages = project.declarations.packages
-    keys = {node_id(name, i): runplan.step_id(s) for name, pkg in packages.items() for i, s in enumerate(pkg.steps)}
+    keys = {node_id(name, i): run_order.step_id(s) for name, pkg in packages.items() for i, s in enumerate(pkg.steps)}
     graph = project._described()
     for touched in () if graph is None else graph.touched:
         key = keys.get(touched.step, "")
@@ -425,7 +425,7 @@ def record(project: Project) -> dict:
         "constants": {"steps": {key: m.constants for key, m in made.items()}, "declared": constants},
         "tables": {key: m.tables for key, m in made.items() if not m.early},
         "writes": {key: m.writes for key, m in made.items() if not m.early},
-        "plan": runplan.saved(project.declarations, project.plan),
+        "plan": run_order.saved(project.declarations, project.plan),
         "declared": tables,
         "files": project._files,
         "draws": _draws(project),
@@ -521,7 +521,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
     if not saved or "plan" not in saved:
         raise SpecError(f"cannot resume {folder}: it was saved before runs recorded their plan; run it again")
     upto = project._upto[0] if project._upto is not None else len(project.plan)
-    why = runplan.compare(saved["plan"], runplan.saved(project.declarations, project.plan), upto)
+    why = run_order.compare(saved["plan"], run_order.saved(project.declarations, project.plan), upto)
     if why:
         raise SpecError(
             f"cannot resume {folder}: the steps before the checkpoint changed: {why}. "

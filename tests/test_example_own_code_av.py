@@ -14,13 +14,13 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.models import load_model
-from choicegraph.core.launch import RunRequest
+from choicegraph.core.packages.block_phases import SHARED
 from choicegraph.core.packages.extensions import find_kind
-from choicegraph.core.packages.phases import SHARED
 from choicegraph.core.parallel import blocks
 from choicegraph.core.parallel.block_plan import make_plan
 from choicegraph.core.project import Project, load
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.start_run import RunRequest
 from choicegraph.errors import SpecError
 
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"

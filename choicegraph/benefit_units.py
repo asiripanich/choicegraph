@@ -8,7 +8,7 @@
         minutes: {SOV_TIME: 1}
 
 A logsum is in utility, which has no unit. Divided by `money` it is dollars, and by `minutes` minutes: that is how
-core.dashboard.benefits says who gains from a scenario, and by how much. Both are of each chooser, as people differ in what a
+core.compare_results.benefits says who gains from a scenario, and by how much. Both are of each chooser, as people differ in what a
 dollar is worth to them.
 
 Nobody sees a wrong number there: the benefits are only too large or too small. So `problems` checks it, with values that are
@@ -28,7 +28,7 @@ import numpy as np
 
 from .errors import SpecError
 from .expressions import apply_numpy
-from .spec_tree import (
+from .spec_expressions import (
     SKIM_NS,
     Expr,
     Key,

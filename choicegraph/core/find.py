@@ -1,6 +1,6 @@
 """`choicegraph find`: the value of one number at which a result is what a person wants, by running the model.
 
-    what is asked (core.find_ask) ──> the values to try (core.find_search) ──> a batch of runs (core.batch)
+    what is asked (core.find_ask) ──> the values to try (core.find_search) ──> a batch of runs (core.extra_runs)
                                             ^                                        │
                                             └──── one number of each run beside the base ┘
 
@@ -29,20 +29,20 @@ import yaml
 from ..errors import SpecError
 from ..skimstore import is_store
 from . import find_ask, find_search
-from .batch import Asked, Batch, asked
 from .check.graph import describe
-from .dashboard.rows import keys_for, measured
+from .compare_results.rows import keys_for, measured
+from .extra_runs import Asked, Batch, asked
 from .find_ask import Knob, Wanted, Watched, show, show_change
 from .find_search import End, Goal, Point
-from .launch import NotRun, refuse_unready
-from .packages.depends import ALL
+from .packages.step_dependencies import ALL
 from .reporting.colour import mark, show as say
-from .reporting.words import note
-from .saved.batches import START
+from .reporting.text_format import note
+from .saved.extra_run_files import START
 from .settings import coefficient_rows, scenarios
-from .settings.fitted import written_by
-from .settings.project_decl import ProjectDecl
-from .world.catalog import Scaling, held_skims, store_folders
+from .settings.fitted_values import written_by
+from .settings.project_settings import ProjectDecl
+from .start_run import NotRun, refuse_unready
+from .world.skim_catalog import Scaling, held_skims, store_folders
 
 FIND = "find"  # the search's own part of batch.json, and the kind of its batch
 MARK = "# written by choicegraph find"  # the first line of a scenario that keeps an answer
@@ -156,7 +156,7 @@ def _asked(batch: Batch, knob: Knob, between: tuple[float, float], args) -> Sear
     }
     start, before = tables[name][1] if name in tables else (None, None)
     if start is None or before is None:
-        from .._near import closest
+        from .._closest_name import closest
 
         raise SpecError(f"--until {args.until}: the base has no table {name}{closest(name, list(tables))}")
     panel = tables[name][0]

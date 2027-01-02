@@ -16,7 +16,7 @@ import od_project as od
 import participation_project as participation
 import pnr_capacity_project as pnr
 from choicegraph.extensions.activitysim.joint import compile_joint
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from citydata import copy_city
 
 

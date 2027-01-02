@@ -18,7 +18,7 @@ from pathlib import Path
 import polars as pl
 
 from choicegraph import Project
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 
 OUT = Path(__file__).resolve().parent
 sys.path.insert(0, str(OUT.parents[2] / "examples" / "mtc" / "estimate"))

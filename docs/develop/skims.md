@@ -43,9 +43,9 @@ households of a chunk live near each other, so it reads few rows of each matrix:
 | The matrices of a model | What is read from the disk |
 |---|---|
 | fit in 70% of the free memory | all of them once, before the first chunk, in one pass |
-| do not fit, a logsum or a mode for one destination each | each matrix once for the whole step, and the values of the step's trips are kept (`choicegraph/gathered.py`) |
-| do not fit, a logsum for each zone of a sample | each matrix once for each chunk and period, and the values of those pairs are kept until they are used (`gathered.apart`) |
-| do not fit, any other model | the pages that a chunk's kernel is about to read, asked for together before it starts (`choicegraph/ahead.py`) |
+| do not fit, a logsum or a mode for one destination each | each matrix once for the whole step, and the values of the step's trips are kept (`choicegraph/large_skims.py`) |
+| do not fit, a logsum for each zone of a sample | each matrix once for each chunk and period, and the values of those pairs are kept until they are used (`large_skims.apart`) |
+| do not fit, any other model | the pages that a chunk's kernel is about to read, asked for together before it starts (`choicegraph/skim_read_ahead.py`) |
 
 - `gathering` goes around a step's chunks and rounds. The first kernel that needs a matrix has the zones of every chooser of the step
   worked out. A matrix is read from end to end, or only its pages when they are under a quarter of it, so nothing waits for one page after another.
@@ -63,7 +63,7 @@ households of a chunk live near each other, so it reads few rows of each matrix:
 
 ## Two zone levels
 
-`TwoZoneSkims` (`choicegraph/twozone.py`) stands where a `SkimStore` would. It turns small
+`TwoZoneSkims` (`choicegraph/two_zone_skims.py`) stands where a `SkimStore` would. It turns small
 zones into positions of large ones, reads the store, and lays the pairs over the answer.
 Pairs are rows sorted by origin and destination: where each origin starts, the
 destinations, and one array per skim. A lookup is a binary search in one origin's row.
@@ -79,7 +79,7 @@ of the pairs where the skim has any.
   them as a file beside the pairs, in `transposed/<digest>`, under the rules of [a transposed matrix](#a-matrix-read-by-column).
 
 A model that computes utilities for every small zone with NumPy, such as an accessibility, works out what it can between large
-zones (`_LargeZones` in `evaluator.py`). An expression that reads a zone only through skims from or to the chooser's own, such as
+zones (`_LargeZones` in `expression_values.py`). An expression that reads a zone only through skims from or to the chooser's own, such as
 `exp((od.TIME + do.TIME) * -0.05)`, is worked out for one small zone of each large one and laid out over them all, then worked out
 again at the listed pairs. The numbers are the same to the last bit. And where a model reads nothing of its origins but skims between
 large zones, `CompiledModel.like_origins` says so, and accessibility computes one origin for each large zone.

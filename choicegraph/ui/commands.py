@@ -5,7 +5,7 @@ one together:
 
     choicegraph run .                  the project as it is, first: the scenarios start from the road times and the shadow prices
                                        that it ends on, and what they change is read against it
-    choicegraph run . --scenario a,b   as many at once as the memory and the cores allow (core.side_by_side), one that another
+    choicegraph run . --scenario a,b   as many at once as the memory and the cores allow (core.several_runs), one that another
                                        starts from (extends:) before it
     choicegraph study NAME             each by itself
 
@@ -41,12 +41,12 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..core.launch import parse_workers
-from ..core.saved import runs, seeds, warm
+from ..core.saved import runs, seeds, warm_start
 from ..core.settings import options as project_options, scenarios, studies
-from ..core.settings.project_decl import ProjectDecl
+from ..core.settings.project_settings import ProjectDecl
 from ..core.settings.save import AUTO
-from ..core.world.store import parse_sample
+from ..core.start_run import parse_workers
+from ..core.world.run_tables import parse_sample
 from ..errors import ChoicegraphError, SpecError
 from ..machine import cores
 from ..machine.memory import parse_memory
@@ -246,13 +246,15 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
             bases, lone = {n: [start] for n in its}, {}
         else:
             bases = {n: _read_against(root, one, set(saves.values()) - {n}) for n, one in its.items()}
-            lone = {n: _above(one)[0] for n, one in its.items() if _above(one) and bases[n][0] != warm.bases(one)[0]}
+            lone = {
+                n: _above(one)[0] for n, one in its.items() if _above(one) and bases[n][0] != warm_start.bases(one)[0]
+            }
         typed, argv = _typed(["run", ".", *words]), ("run", str(root), *words)
         return Command(argv, these, typed, count=len(these) * seeds, way=way, bases=bases, lone=lone)
 
     # the project with each scenario; one that another starts from goes before it
     read = {f"scenario/{each}": ProjectDecl.load(root, flow=flow, scenario=each) for each in of["scenario"]}
-    read = dict(sorted(read.items(), key=lambda it: len(warm.bases(it[1]))))
+    read = dict(sorted(read.items(), key=lambda it: len(warm_start.bases(it[1]))))
     saves = {}  # what each one is -> its usual name
     if BASE in things:
         saves[BASE] = runs.default_name(decl)
@@ -275,7 +277,7 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
 def _read_against(root: Path, decl: ProjectDecl, made: set[str]) -> list[str]:
     """The names of the runs that a scenario's run can stand beside, the nearest first: those that have finished or that go before it
     (made), else the project's own."""
-    names = warm.bases(decl)
+    names = warm_start.bases(decl)
     return [n for n in names if n in made or finished(runs.run_folder(root, n))] or names[-1:]
 
 
@@ -296,7 +298,7 @@ def _study(
     own: dict[str, str],
 ) -> Command:
     """`choicegraph study`, which draws the seeds of its runs itself and shares the machine out among them."""
-    from ..core.launch import option_pairs
+    from ..core.start_run import option_pairs
     from ..core.study import standing
     from ..core.study_plan import Plan
 
@@ -396,7 +398,7 @@ def _find(root: Path, args: dict, several: bool) -> Command:
 
 def _split(root: Path, args: dict, several: bool) -> Command:
     """`choicegraph compare RUN --parts`, which makes the runs that tell the changes of its scenario apart."""
-    from ..core.split import KIND, Split
+    from ..core.change_by_part import KIND, Split
 
     if not several:
         raise SpecError(ONE_PROCESS.format("no runs that tell changes apart"))
@@ -428,12 +430,12 @@ def tried_as(estimation: str, specification: str) -> str:
 
 def _tried(root: Path, args: dict) -> list[Command]:
     """`choicegraph run --scenario` with the scenario that the fit of a specification left beside its results."""
-    from ..core.estimation import writing
+    from ..core.estimation import save_to_project
 
     name, one = (_value(args["tries"], key) for key in ("estimation", "specification"))
-    file = writing.try_out(writing.fit_of(root, name, one))
+    file = save_to_project.try_out(save_to_project.fit_of(root, name, one))
     decl = ProjectDecl.load(root, scenario=file)
-    run, base = _name(runs.saved_as(decl, None)), warm.bases(decl)[0]
+    run, base = _name(runs.saved_as(decl, None)), warm_start.bases(decl)[0]
     words = _flags({"--sample": _sample(args)})
     short = file.relative_to(root).as_posix() if file.is_relative_to(root) else str(file)
     way = (run,) if runs.run_folder(root, run).exists() else ()
@@ -493,7 +495,7 @@ def holds(decl: ProjectDecl) -> dict:
         "memory": "automatic" if decl.memory_gb is None else f"{decl.memory_gb:g} GB",
         "cores": str(decl.cores or f"all {cores.machine()}"),
         "checkpoint": "auto" if (every := decl.save.checkpoints).steps == AUTO else "set" if every.on else "",
-        "base": warm.bases(decl)[-1],
+        "base": warm_start.bases(decl)[-1],
         "options": {name: text_of(value) for name, value in own_options(decl).items()},
     }
 

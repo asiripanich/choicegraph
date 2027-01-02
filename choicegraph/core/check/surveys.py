@@ -1,6 +1,6 @@
 """A survey project: one that `extends:` ours and has the survey's own tables under `inputs:`. An estimation reads what
 its people chose (core.estimation.estimation_file) and a calibration works its targets out from it
-(core.calibration.observed)."""
+(core.calibration.survey_targets)."""
 
 from __future__ import annotations
 
@@ -10,14 +10,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...errors import SpecError
-from ..packages.depends import table_id
-from ..packages.runplan import Ref
+from ..packages.run_order import Ref
+from ..packages.step_dependencies import table_id
 from ..settings import local
-from ..settings.project_decl import ProjectDecl
-from ..world import aside
+from ..settings.project_settings import ProjectDecl
+from ..world import homes_kept_aside
 from ..world.inputs import SAMPLE_OPTION, InputDecl, file_columns, table_file
 from .graph import SystemGraph
-from .ready import missing_inputs
+from .missing_files import missing_inputs
 
 if TYPE_CHECKING:
     from ..settings.extends import Layer
@@ -37,7 +37,7 @@ def as_survey(decl: ProjectDecl, own: list[Layer]) -> ProjectDecl:
         decl = replace(decl, options={k: v for k, v in decl.options.items() if k != SAMPLE_OPTION})
     if own and decl.origins.get("run") not in labels:
         decl = replace(decl, run=[Ref(p) for p in decl.packages if package_file(own, p).is_file()])
-    return replace(decl, survey_part=aside.REST) if decl.keep_aside is not None else decl
+    return replace(decl, survey_part=homes_kept_aside.REST) if decl.keep_aside is not None else decl
 
 
 def package_file(own: list[Layer], package: str) -> Path:

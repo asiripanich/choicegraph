@@ -1,4 +1,4 @@
-"""What stands beside what on the Results screen: core.dashboard.results_screen, and the rows of a panel (core.dashboard.rows)."""
+"""What stands beside what on the Results screen: core.compare_results.results_screen, and the rows of a panel (core.compare_results.rows)."""
 
 import json
 import math
@@ -12,13 +12,13 @@ import polars as pl
 import pytest
 
 import network_runs
-from choicegraph.core.dashboard import network, results_screen as boards, spread
-from choicegraph.core.dashboard.about import About
-from choicegraph.core.dashboard.results_screen import Board
-from choicegraph.core.dashboard.rows import MOST, Column, Shown, keys_for, made
-from choicegraph.core.panels.arrays import folder_of
-from choicegraph.core.panels.index import Table
-from choicegraph.core.panels.panels import Panel
+from choicegraph.core.compare_results import network, range_over_runs, results_screen as boards
+from choicegraph.core.compare_results.results_screen import Board
+from choicegraph.core.compare_results.row_kinds import About
+from choicegraph.core.compare_results.rows import MOST, Column, Shown, keys_for, made
+from choicegraph.core.result_tables.index import Table
+from choicegraph.core.result_tables.index_files import folder_of
+from choicegraph.core.result_tables.tables_shown import Panel
 from choicegraph.core.tables.summaries import Summary
 from choicegraph.errors import SpecError
 from dashboard_city import LIMITS, Side, drawn, edit_meta, make, seeds_of, set_modes, shares, study_of, tables_of, tours
@@ -433,7 +433,7 @@ def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
     short = "short_walks"
     run = city / "runs" / short
     have = SimpleNamespace(everyone=tables_of(run, {}), segments={"low": (LOW, tables_of(run, LOW))}, reached={})
-    monkeypatch.setattr(boards.kept, "read", lambda folder: have)
+    monkeypatch.setattr(boards.results_only_runs, "read", lambda folder: have)
     whole = [Board(city).view("base", ["short_walks"], f) for f in ({}, LOW)]
     edit_meta(run, saved_run=False)
     shutil.rmtree(run / "state")
@@ -528,7 +528,7 @@ def test_a_row_in_every_draw_of_a_study_and_what_moves_it(city):
         for name in ("base", "short_walks")
     }
     row = rows(view, "tour_mode")["walk"]
-    assert view["studies"] == [spread.inputs(folder)]
+    assert view["studies"] == [range_over_runs.inputs(folder)]
     # the values of the project and of the scenario, each with the range of its draws
     assert row["spans"]["limits"] == pytest.approx([min(each["base"][1:]), max(each["base"][1:])])
     train = rows(view, "tour_mode")["train"]
@@ -562,7 +562,7 @@ def test_a_row_in_every_draw_of_a_study_and_what_moves_it(city):
 
 def test_what_a_study_takes_as_uncertain(city):
     folder = drawn(city)
-    study = spread.inputs(folder)
+    study = range_over_runs.inputs(folder)
     assert (study["name"], study["description"], study["scenarios"]) == (
         "limits",
         "how far do people walk?",
@@ -579,7 +579,7 @@ def test_what_a_study_takes_as_uncertain(city):
     )
     assert luck == {"input": "luck", "says": "0, from 0 to 1", "low": None, "high": None}  # no percent of 0
     (folder / "inputs.csv").unlink()  # nothing is drawn yet
-    assert spread.inputs(folder)["inputs"][0]["low"] is None
+    assert range_over_runs.inputs(folder)["inputs"][0]["low"] is None
 
 
 def test_a_study_has_a_base_of_its_own(city, monkeypatch):

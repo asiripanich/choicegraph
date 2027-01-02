@@ -1,5 +1,5 @@
 """The other half of the Explain screen of `choicegraph ui`: every choice of one model of a run, under the filters of the Results
-screen. What it works out with the model is tested in test_diary_whole.py."""
+screen. What it works out with the model is tested in test_whole_model.py."""
 
 import json
 import shutil
@@ -10,7 +10,7 @@ import pytest
 import choicegraph
 import dashboard_city
 from choicegraph.cli import main
-from choicegraph.core.diary import everyone
+from choicegraph.core.explain import why_group_differs
 from choicegraph.errors import SpecError
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
@@ -98,7 +98,7 @@ def test_a_model_that_can_not_be_called_again_says_why(answers, monkeypatch):
         raise SpecError("its spec has changed since")
 
     top = ask(answers, "model")
-    monkeypatch.setattr(everyone.Everyone, "_ask", gone)
+    monkeypatch.setattr(why_group_differs.Everyone, "_ask", gone)
     fresh = Answers(answers.workspace)
     by = next(g["by"] for g in top["groups"] if g["moves"])
     why = ask(fresh, "model/why", option=top["lines"][0]["key"], by=by, group=0)

@@ -1,4 +1,4 @@
-"""Targets that a calibration works out from a survey project (core.calibration.observed)."""
+"""Targets that a calibration works out from a survey project (core.calibration.survey_targets)."""
 
 from pathlib import Path
 
@@ -7,9 +7,9 @@ import pytest
 
 import choicegraph as cg
 from choicegraph.cli import main
-from choicegraph.core.calibration import observed
+from choicegraph.core.calibration import survey_targets
 from choicegraph.core.settings import calibration
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError, SpecError
 from choicegraph.ui.workspace import Workspace
 from surveydata import make_city, make_survey
@@ -60,7 +60,7 @@ def ask(city: Path, targets: str, survey: str = SURVEY, name: str = "modes") -> 
 
 def rows(city: Path, targets: str, survey: str = SURVEY) -> dict[str, pl.DataFrame]:
     """The CSV of each target."""
-    cal = observed.worked_out(ProjectDecl.load(city), ask(city, targets, survey), say=str)
+    cal = survey_targets.worked_out(ProjectDecl.load(city), ask(city, targets, survey), say=str)
     return {g.name: pl.read_csv(g.file, comment_prefix="#") for g in cal.targets if g.file}
 
 

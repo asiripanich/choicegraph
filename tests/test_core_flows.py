@@ -4,9 +4,9 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
-from choicegraph.core.packages.runplan import DEFAULT_FLOW, Ref, parse_flows
+from choicegraph.core.packages.run_order import DEFAULT_FLOW, Ref, parse_flows
 from choicegraph.core.saved import runs
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import copy_city
 

@@ -11,12 +11,12 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core import compare_table
+from choicegraph.core import compare_printout
 from choicegraph.core.compare import Comparison
 from choicegraph.core.compare_many import Compared, compare_many
-from choicegraph.core.dashboard.results_screen import Board
+from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.core.reporting.colour import bare
-from choicegraph.core.saved.beside import edited_between, mean_of, side_by_side, types_in_all
+from choicegraph.core.saved.compare_two_runs import edited_between, mean_of, side_by_side, types_in_all
 from choicegraph.core.saved.results import Results, key_columns
 from choicegraph.errors import SpecError
 from choicegraph.omx import write_omx
@@ -27,7 +27,7 @@ OPT = ["--option", "households=30", "-q", "--no-compile"]
 
 def lines(found: Compared) -> list[str]:
     """What is printed, without its colours."""
-    return [bare(line) for line in compare_table.lines(found)]
+    return [bare(line) for line in compare_printout.lines(found)]
 
 
 def shown(city: Path, run: str = "short_walks", base: str = "base") -> Compared:
@@ -437,7 +437,7 @@ def test_compare_does_not_name_an_option_the_scenario_sets(city):
 # --------------------------------------------------------------------------- several seeds
 @pytest.mark.slow
 def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path, capsys, monkeypatch):
-    from choicegraph.core import side_by_side
+    from choicegraph.core import several_runs
     from choicegraph.core.saved import seeds
 
     def here(argv, console):  # in this process: the runs are small
@@ -445,7 +445,7 @@ def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path,
         code = main(argv[:cut])
         return Ended(code)
 
-    monkeypatch.setattr(side_by_side, "start", here)
+    monkeypatch.setattr(several_runs, "start", here)
     proj = copy_city(tmp_path / "city")
     (proj / "scenarios").mkdir()
     (proj / "scenarios" / "same.yaml").write_text("description: nothing changes\n")
