@@ -16,6 +16,7 @@ calibrations and `calibrated/coefficients/`, from the values in `project/`. Abou
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -42,8 +43,10 @@ import stops
 import survey
 import targets
 import traffic
+import yaml
 import zones
 
+from choicegraph.chat.sharing import BRISBANE, MARK
 from choicegraph.engine import load_coefficients
 
 HERE = Path(__file__).resolve().parent
@@ -148,6 +151,7 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
         for name, table in part.items():
             table.write_parquet(folder / f"{name}.parquet")
         if folder == answers:
+            mark_open(folder, list(part))
             shares = stops.tables(people, tours, part["trips"]) | {"siblings": survey.one_school(people)}
             shares["bell"] = survey.bell(people, tours, part["trips"])
             for name, table in shares.items():
@@ -155,6 +159,13 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
             others = areas, files["residents"][0], project / "skims.omx", project / "other_traffic.omx"
             traffic.make(zone, in_each, part, *others)
         say(f"{len(homes):,} households, {len(people):,} people and {len(tours):,} tours in {folder}")
+
+
+def mark_open(folder: Path, tables: list[str]) -> None:
+    """Note beside the survey's tables that they may be passed on, so that an AI chat may see their records (choicegraph.chat.sharing)."""
+    sums = {f"{name}.parquet": hashlib.sha256((folder / f"{name}.parquet").read_bytes()).hexdigest() for name in tables}
+    said = {"credit": BRISBANE.credit, "asks": BRISBANE.asks, "tables": sums}
+    (folder / MARK).write_text(yaml.safe_dump(said, sort_keys=False, width=110), encoding="utf-8")
 
 
 def same_file(old: str, new: str) -> None:

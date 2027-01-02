@@ -1110,6 +1110,17 @@ VIDEOS = (
         section="#roads-and-lines-on-a-map",
     ),
     Video(
+        "chat-survey-records",
+        "Let the AI chat see records of your survey, if you choose",
+        "1:00",
+        "ai-chat-fit",
+        "It is off until you name the survey. What is then sent, what never is, where it goes, and why the Brisbane example has it on.",
+        "Recorded with the development version, January 2027",
+        commit="312068a9657fb3d22fa9fd2a758fe545141a790b",
+        section="#records-of-a-survey",
+        group="videos-app",
+    ),
+    Video(
         "chat-who-gains",
         "Ask your AI chat who gains",
         "0:57",

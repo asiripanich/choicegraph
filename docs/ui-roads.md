@@ -69,9 +69,9 @@ their share. The list names where it is highest.
 :file: _generated/showcase/video-share-range.html
 ```
 
-![The card of a road in Oakland: 39% of its morning traffic has a low income, likely 26 to 54%, where all roads together have 11%](ui-roads-who-link.png)
+![The card of a road in Oakland: 42% of its morning traffic has a low income, likely 29 to 56%, where all roads together have 11%](ui-roads-who-link.png)
 
-A click on a road or a line says who uses it, and **how sure each share is**. Low income people make up 39% of the drivers on this road, and likely 26 to 54%. The upright
+A click on a road or a line says who uses it, and **how sure each share is**. Low income people make up 42% of the drivers on this road, and likely 29 to 56%. The upright
 line is no part of the range: it is their share on **all roads** together, 11%. It lies outside the range, so this road does have more of them.
 
 - **Pale**, or dim in the dark look, means under 30 sampled trips: too few to tell. A larger sample has fewer pale roads, and so has **Whole day**, which adds up its times.
@@ -111,7 +111,7 @@ The numbers add up to the traffic of residents on the road, or to the boardings 
 ![The day of two women in San Francisco, with Car trips on roads ticked: their car trips follow the streets from home to the shops and to friends, and one walk is a straight dotted line](ui-household-roads.png)
 
 In the **Explain** tab, press the layers button at the top right of the map and tick **Car trips on roads**. The car trips of the [household](ui-results.md#explain) then follow the roads of the run, and its people move along them when
-you play the day. Untick it for straight lines.
+you play the day. Untick it for straight lines. For a household with no car trip it is grey, and it keeps your choice for the next household.
 
 **These are the most used roads, not the trip's own.** An assignment shares out all the drivers between two zones over several ways, and does not say who took which. The map draws the way
 that had the most drivers at that time of day. Click a trip on the map to see the others:

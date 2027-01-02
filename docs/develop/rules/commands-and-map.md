@@ -22,7 +22,7 @@ uv run choicegraph graph PROJECT                                   # draw the mo
 uv run choicegraph ui PROJECT                                      # open the project in the app, in your browser: the run order, each model's utilities and coefficients
 uv run choicegraph mcp PROJECT                                     # let an AI assistant on this computer, such as the Claude desktop app, read a project's totals, write scenarios and run them (Model Context Protocol; needs choicegraph[mcp])
 uv run choicegraph check PROJECT                                   # check declarations, models, links and measures; --data checks the input tables and skims too
-uv run choicegraph estimate NAME PROJECT                           # experimental: fit a model's coefficients to what a survey's people chose
+uv run choicegraph estimate NAME PROJECT                           # fit a model's coefficients to what a survey's people chose
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph list PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph prune PROJECT                                   # free the disk that the runs take: lists what can go, and deletes only what you ask for

@@ -80,7 +80,7 @@ class Why:
 
 @dataclass(frozen=True)
 class Curve:
-    """The share of each line, were a column to hold another value for everybody who is asked about."""
+    """The share of each line, were a column to hold another value for everybody who is asked about, or for the one chooser."""
 
     x: list[float]
     shares: list[list[float]]  # of each x, the share of each line
@@ -241,26 +241,37 @@ class Everyone:
         return work_out
 
     def curve_of_one(self, index: Index, part: Project, whole: Whole, by: Column, key: int) -> Callable[[], Curve]:
-        """The same for one chooser, whose household `part` has."""
+        """The same for one chooser, whose household `part` has. Only what is theirs takes another value: their own row, or the one
+        of their tour, home or zone, and not those of the others of the home or of other zones."""
         held = _numbers(index.held_by(whole.table, by, whole.rows[_even(len(whole), MOVED)]))
         own = _numbers(index.held_by(whole.table, by, whole.rows[whole.keys == key]))
         here = float(own[0]) if len(own) else None
+        links = index.path(whole.table, by).rpartition(".")[0]  # from the chooser to the row that holds the column
 
         def work_out() -> Curve:
-            found = self._moved(part, whole, by, np.array([key]), held, here)
+            rows = _theirs(part, whole.table, key, links)
+            found = self._moved(part, whole, by, np.array([key]), held, here, rows)
             return Curve(found.x, found.shares, here)
 
         return work_out
 
     def _moved(
-        self, part: Project, whole: Whole, by: Column, keys: np.ndarray, held: np.ndarray, here: float | None = None
+        self,
+        part: Project,
+        whole: Whole,
+        by: Column,
+        keys: np.ndarray,
+        held: np.ndarray,
+        here: float | None = None,
+        rows: list[int] | None = None,
     ) -> Curve:
-        """held: what choosers of the run hold, which says how far the curve goes."""
+        """held: what choosers of the run hold, which says how far the curve goes. rows: the only rows that take another value
+        (None: every row of the table)."""
         each = np.unique(held)
         whole_numbers = bool((each == np.round(each)).all())
 
         def at(value: float) -> np.ndarray:
-            with holding(part, _table_of(part, by), by[1].rpartition(".")[2], value):
+            with holding(part, _table_of(part, by), by[1].rpartition(".")[2], value, rows):
                 found = self._ask(
                     part,
                     whole.model,
@@ -343,11 +354,14 @@ class Everyone:
 
 # --------------------------------------------------------------------------- what a column holds, for a while
 @contextmanager
-def holding(part: Project, table: str, column: str, value: float) -> Iterator[None]:
-    """Every row of the table has this value in the column until the end of the block; what is worked out from it follows."""
+def holding(part: Project, table: str, column: str, value: float, rows: list[int] | None = None) -> Iterator[None]:
+    """The rows of the table have this value in the column until the end of the block; what is worked out from it follows.
+    rows: the keys of the only rows that take it (None: every row)."""
     entity, world = part.declarations.entities[table], part.world
+    these = pl.lit(True) if rows is None else pl.col(entity.key).is_in(rows)
     if column in entity.derived:
-        world._hold(table, part.view(table, set()).select(entity.key, pl.lit(value).alias(column)))
+        new = pl.when(these).then(pl.lit(value)).otherwise(pl.col(column)).alias(column)
+        world._hold(table, part.view(table, {column}).select(entity.key, new))
         try:
             yield
         finally:
@@ -355,7 +369,8 @@ def holding(part: Project, table: str, column: str, value: float) -> Iterator[No
         return
     was_held = part.view(table, set(), wide=False).select(entity.key, column)
     dtype = was_held.schema[column]
-    world.update(table, was_held.with_columns(pl.lit(value).cast(dtype, strict=False).alias(column)))
+    new = pl.when(these).then(pl.lit(value).cast(dtype, strict=False)).otherwise(pl.col(column)).alias(column)
+    world.update(table, was_held.with_columns(new))
     try:
         yield
     finally:
@@ -383,7 +398,16 @@ def points(held: np.ndarray, here: float | None = None) -> list[float]:
     whole = bool((each == np.round(each)).all())
     least = float(each.min())
     found = [max(x, least) if x < least else x for x in found if x < high + step * 0.999]
-    return sorted({float(round(x)) if whole else x for x in found})
+    # the chooser's own value is a point too: the page marks the nearest one as it is
+    return sorted({float(round(x)) if whole else x for x in found} | ({here} if here is not None else set()))
+
+
+def _theirs(part: Project, table: str, key: int, links: str) -> list[int]:
+    """The keys of the row at the end of the links from a chooser: itself where there are none, no row where a link is blank."""
+    if not links:
+        return [key]
+    mine = pl.col(part.declarations.entities[table].key) == key
+    return part._following(table, {links}).filter(mine)[links].drop_nulls().to_list()
 
 
 def _table_of(part: Project, by: Column) -> str:

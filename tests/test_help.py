@@ -52,6 +52,7 @@ ELSEWHERE = {
     "chat-map",
     "chat-who-gains",
     "calibrate-from-a-chat",
+    "chat-survey-records",
     "help-on-every-screen",
 }
 
