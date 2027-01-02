@@ -34,7 +34,7 @@ import csv
 import io
 import math
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -168,6 +168,25 @@ class Session:
                 held.mine = now
         held.after = now
         return held
+
+    def count_from(self, base: Mapping[Path, str], now: Mapping[Path, str], came: Callable[[Path], str | None]) -> None:
+        """Count the changes of these files from a base, by the change log, and no longer from when the app started: whoever
+        made them, and whenever. base, now: by file, its plain text. came: what a file that the base does not have began as."""
+        for path in {**base, **now}:
+            was, is_now, held = base.get(path), now.get(path), self.files.get(path)
+            if was == is_now:
+                self.files.pop(path, None)
+                continue
+            text = files.read(path) if is_now is not None and path.exists() else None
+            if was is None:
+                start = came(path)
+                if start is None:
+                    start = held.original if held is not None and held.made else is_now
+            else:
+                start = was
+            original = files.as_was(text, start or "") if text is not None else start or ""
+            mine = original if text is None else text
+            self.files[path] = _File(original, text, mine, made=was is None, taken=text is None)
 
     def write(self, changes: list[Change]) -> None:
         """Write one edit: every file of it, or none."""

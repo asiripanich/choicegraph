@@ -274,6 +274,28 @@ class ChangeLog:
         of = [heads, files] if len(heads) > 1 else body
         return self._add(_id(of), body)
 
+    def add(
+        self, how: str, note: str = "", about: Mapping[str, Any] | None = None, named: list[dict] | None = None
+    ) -> Entry | None:
+        """An entry that changes no file, such as the mark of new defaults. named: the changes that it is about. None when
+        nothing can be written."""
+        named = named or []
+        with self.holding():
+            try:
+                self._refresh()
+                heads = self._last()
+                if len(heads) != 1:
+                    return None
+                body: dict[str, Any] = {"after": heads[0], "at": _now(), "by": who(self.root), "how": how}
+                body |= {"note": note} if note else {}
+                body |= about or {}
+                body |= {"changes": named[:NAMED]} if named else {}
+                body |= {"more": len(named) - NAMED} if len(named) > NAMED else {}
+                one = self._add(_id(body), body)
+                return self._entries[one]
+            except OSError:
+                return None
+
     def _begin(self, disk: State) -> str:
         texts = {rel: {"hash": t} if isinstance(t, str) else "\n".join(t) for rel, t in sorted(disk.items())}
         said = json.dumps(texts, ensure_ascii=False)
@@ -451,15 +473,17 @@ def _stands_in_for(root: Path, rel: Path) -> str | None:
 
 
 def _each(c: Difference) -> list[Difference]:
-    """A model whose values were all given, or taken out, between { and } is as many changes as it has values."""
-    if c.kind != "entry" or len(c.at) != 2 or c.at[0] != "coefficients" or None not in (c.was, c.now):
+    """A model whose values are between { and } is as many changes as there are values that differ."""
+    if c.kind != "entry" or len(c.at) != 2 or c.at[0] != "coefficients":
         return [c]
-    held = load_yaml(c.now or c.was or "")
-    if not isinstance(held, dict) or not held:
+    was: Any = load_yaml(c.was) if c.was else {}
+    now: Any = load_yaml(c.now) if c.now else {}
+    if not isinstance(was, dict) or not isinstance(now, dict) or was == now:
         return [c]
     return [
-        replace(c, at=(*c.at, str(k)), was=None if c.was is None else str(v), now=None if c.now is None else str(v))
-        for k, v in held.items()
+        replace(c, at=(*c.at, str(k)), was=str(was[k]) if k in was else None, now=str(now[k]) if k in now else None)
+        for k in {**was, **now}
+        if was.get(k) != now.get(k)
     ]
 
 

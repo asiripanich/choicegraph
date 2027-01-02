@@ -48,7 +48,8 @@
 - {at: models/loop, name: Say how long a loop runs, says: ["The loop ends at the first of its limits: a number of passes, or demand that hardly moves.", "Type a number and press Enter."], video: loop-limits, docs: ui-run#the-limits-of-a-loop}
 - {at: models/arrange, name: Change the order of the run, says: ["Drag a stage or a step, or use its arrows.", "The page says when a step would come before what it reads."], video: app-arrange, docs: ui-model#the-order-of-the-run}
 - {at: models/add, name: Add a step, says: ["Pick a kind of step and what it is about.", "The page says what would not fit before anything is added."], video: app-add-step, docs: ui-model#add-a-step}
-- {at: models, name: Take a change back, says: ["Ctrl+Z takes back the last edit of this step.", "Show changes, at the bottom, has Undo for each of them."], docs: ui#undo-and-revert}
+- {at: models, name: Take a change back, says: ["Ctrl+Z takes back the last edit of this step.", "Show changes, at the bottom, has Undo for each of them."], docs: ui-changes#undo-and-revert}
+- {at: models, more: [project], name: Make your changes the new defaults, video: new-defaults, says: ["Press Show changes, at the bottom. Tick some changes, or none for all.", "Press Make these the new defaults. The list starts again from there, and Revert all goes back to them.", "No value changes, and no run has to be made again."], docs: ui-changes#new-defaults}
 - {at: models, name: See what a name means, says: ["Point at a dotted name in a formula, or tap it, to see how the model works it out.", "Click a term, then a name under it, to see its value and which step writes it."], docs: ui#what-a-name-is}
 - {at: models, name: Save a model as a page, says: ["The page opens in any browser, for somebody without choicegraph."], video: save-as-a-page, docs: ui-model#save-as-a-page}
 

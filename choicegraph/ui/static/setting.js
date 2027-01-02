@@ -64,19 +64,19 @@ export function Readers({ used, open }) {
 
 // where a value comes from, or what it was and Undo. mine: its changes
 export function From({ row, mine, undo, set }) {
-  const whole = mine.some((x) => x.key.length < row.path.length), made = mine.some((x) => x.here), noted = mine.every((x) => x.kind === "note");
+  const whole = mine.some((x) => x.key.length < row.path.length), noted = mine.every((x) => x.kind === "note");
   const drop = row.own && row.written && !(mine[0] && mine[0].added);  // Undo takes a new one away
-  return html`<div class="sfrom">${mine.length ? html`<span class="was">${noted ? "note changed" : whole ? wasIn(row) : wasOf(mine, made, row)}</span>
-        <button class="link" aria-label=${`Undo ${row.name}`} onClick=${() => whole ? set(row, "") : undo({ items: mine.map((x) => x.id), made_here: made })}>Undo</button>` : html`<span class=${row.written ? "own" : ""}>${row.from}</span>`}
+  return html`<div class="sfrom">${mine.length ? html`<span class="was">${noted ? "note changed" : whole ? wasIn(row) : wasOf(mine, row)}</span>
+        <button class="link" aria-label=${`Undo ${row.name}`} onClick=${() => whole ? set(row, "") : undo({ items: mine.map((x) => x.id) })}>Undo</button>` : html`<span class=${row.written ? "own" : ""}>${row.from}</span>`}
       ${drop ? html`<button class="link" aria-label=${`Delete ${row.name}`} disabled=${(row.used || []).length > 0} title=${(row.used || []).length ? "It is in use" : ""} onClick=${() => set(row, null)}>Delete</button>` : null}</div>`;
 }
 
 // what Undo gives back: the value of before the app, or of when it started for one that had been changed before that too.
 // Where the file had none, that is the value that holds without it
-function wasOf(mine, made, row) {
+function wasOf(mine, row) {
   if (mine.length > 1) return "changed";
   const [c] = mine;
-  const was = made && c.older ? c.held : c.was;
+  const was = c.was;
   if (was === null || was === undefined || was === "") {
     if (c.nothing === "not there") return "new";
     const none = row.control.kind === "ways" && row.control.choices.find((choice) => choice[2] === null);  // As the run

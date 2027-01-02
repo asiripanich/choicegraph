@@ -574,6 +574,38 @@ p.nbar { padding-top: 12px; }
 .chl > .old, .chl > .new { overflow-wrap: anywhere; line-height: 1.4; }
 .chlist .old:not(.nil) { text-decoration: line-through; }
 .chlist .nil { color: var(--mut); font-weight: 400; }
+/* what changed, over the whole app (changes.js) */
+.chpanel { position: fixed; inset: auto 0 0; z-index: 30; display: flex; flex-direction: column; height: min(560px, 72vh); background: var(--page); box-shadow: 0 -14px 40px light-dark(rgb(23 23 28 / .25), rgba(0, 0, 0, .7)); }
+.chpanel > .ptop { flex: none; display: flex; align-items: center; gap: 8px 12px; padding: 9px 20px; background: #18171c; color: #fff; font-size: var(--t-body); color-scheme: dark; border-top: 1px solid light-dark(#18171c, #ffffff40); }
+.chpanel > .chlist { flex: 1 1 0; max-height: none; border-top: 0; }
+.chpanel > .chlist.then { flex: 0 1 auto; max-height: 45%; border-top: 1px solid var(--line); }
+.chpanel > .hist { font-family: var(--sans); font-size: var(--t-body); }
+.chpanel > .savebar { position: static; }
+.pswitch { flex: none; display: flex; border: 1px solid #ffffff66; border-radius: 7px; overflow: hidden; }
+.pswitch button { border: 0; padding: 5px 12px; background: none; color: #fff; font: inherit; cursor: pointer; }
+.pswitch button > span { opacity: .75; }
+.pswitch [aria-pressed="true"] { background: #fff; color: #18171c; font-weight: 600; }
+.ptop input { width: 250px; min-width: 0; border: 1px solid #ffffff66; border-radius: 7px; padding: 5px 10px; background: #2b2930; color: #fff; font: inherit; }
+.ptop .shut { margin-left: auto; border: 1px solid #ffffff66; border-radius: 7px; padding: 5px 12px; background: none; color: #fff; font: inherit; cursor: pointer; }
+.ptop :focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.ptop [aria-pressed="true"]:focus-visible { outline-color: #18171c; }
+.chpanel .since { position: sticky; top: -6px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 4px; padding: 6px 0 8px; border-bottom: 1px solid var(--line); background: var(--page); }
+.chpanel .since label { min-width: 0; }
+.chpanel .since select { max-width: min(100%, 420px); text-overflow: ellipsis; }
+.chpanel input[type="checkbox"] { width: 15px; height: 15px; margin: 0 9px 0 0; vertical-align: -2px; accent-color: var(--acc); }
+.chpanel .chg input[type="checkbox"] { align-self: center; margin-right: -7px; }
+.chpanel .chl.off { opacity: .45; }
+.chpanel > .savebar .txt { width: 230px; }
+@media (max-width: 760px) {  /* all of a phone, with Close where a thumb finds it */
+  .chpanel { top: 0; height: auto; }
+  .chpanel > .ptop { flex-wrap: wrap; padding: 9px 14px; }
+  .ptop > :first-child { order: -2; }
+  .ptop > .shut { order: -1; }
+  .ptop input { flex: 1 1 100%; }
+  .chpanel > .chlist { padding-inline: 14px; }
+  .chpanel .since > .right { margin-left: 0; }
+  .chpanel > .savebar .txt { flex: 1 1 100%; }
+}
 .chlist .since, .chlist p { font: var(--t-body)/1.6 var(--sans); }
 @media (max-width: 700px) {  /* the name takes a line of its own, over what it was and is */
   .chl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; row-gap: 0; }

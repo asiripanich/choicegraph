@@ -72,7 +72,7 @@ class Camera:
         self.page.set_viewport_size({"width": self.width, "height": height})
         self.page.goto("about:blank")
         self.page.goto(self.address + place)
-        self.page.get_by_text(re.compile("problems? found")).first.wait_for()
+        self.page.get_by_text(re.compile("problems? found")).first.wait_for(state="attached")  # a phone hides it
 
     def screen(self) -> bytes:
         self.page.get_by_text(re.compile("^Checking")).first.wait_for(state="hidden")
@@ -161,6 +161,12 @@ def who_changed_what(camera: "Camera", data: Path, folder: Path) -> None:
     camera.page.locator(".lentry", has_text="shadow_pricing").get_by_text("Go back…").click()
     camera.page.get_by_role("button", name="The whole project").wait_for()
     camera.shoot("ui-project-log")
+    camera.go("project/simulation", height=760)
+    camera.page.get_by_role("button", name="Show changes").click()
+    camera.page.get_by_label("All of tour_mode_choice").check()
+    camera.page.get_by_role("button", name=re.compile("^Make these")).click()
+    camera.page.get_by_label("A name for them, if you like").fill("Calibrated to 2026")
+    camera.shoot("ui-new-defaults")
 
 
 def type_number(page: Page, label: str, number: str) -> None:
@@ -210,7 +216,7 @@ def edits(camera: Camera) -> None:
         type_number(page, label, number)
     page.get_by_role("button", name="Show changes").click()
     camera.shoot("ui-edit")
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_text("Everything is back as it was").wait_for()
     camera.go("activitysim.free_parking")
     page.get_by_role("button", name="More about this step").click()
@@ -222,14 +228,14 @@ def edits(camera: Camera) -> None:
     page.get_by_text("2 things changed").wait_for(timeout=5000)
     page.get_by_role("button", name="More about this step").click()
     camera.shoot("ui-steps")
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_text("Everything is back as it was").wait_for()
     camera.go("activitysim.workplace_location", height=760)
     page.get_by_role("button", name=re.compile("^Settings")).click()
     type_number(page, "Zones sampled for each person", "50")
     page.get_by_text("was 30").wait_for()
     camera.shoot("ui-step-settings")
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_text("Everything is back as it was").wait_for()
     camera.go("activitysim.cdap", height=760)
     page.get_by_role("button", name=re.compile("^Interactions")).click()
@@ -249,7 +255,7 @@ def edits(camera: Camera) -> None:
     page.keyboard.press("Enter")
     page.get_by_text("was 120").wait_for()
     camera.shoot("ui-tables")
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_text("Everything is back as it was").wait_for()
 
 
@@ -315,7 +321,7 @@ def settings(camera: Camera, project: Path) -> None:
     camera.shoot("ui-project-files-refused")
     page.get_by_role("button", name="Cancel").click()
     page.get_by_role("button", name="Show changes").click()
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_text("Everything is back as it was").wait_for()
 
 
@@ -359,7 +365,7 @@ def term_lines(camera: Camera) -> None:
     page.mouse.move(0, 0)
     camera.shoot("ui-term-lines")
     page.keyboard.press("Escape")
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_text("Everything is back as it was").wait_for()
 
 
@@ -452,7 +458,7 @@ def only_what_changed(camera: Camera, project: Path) -> None:
     page.get_by_role("button", name=re.compile(r"^Run \d+ steps again")).wait_for()
     camera.shoot("ui-run-only-changed")
     camera.go("activitysim.stop_frequency")
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_text("Everything is back as it was").wait_for()
 
 
@@ -482,6 +488,11 @@ def few_need(camera: Camera, project: Path, data: Path) -> None:
     camera.shoot("ui-run-rare")
 
 
+def revert_all(page: Page) -> None:
+    page.get_by_role("button", name="Revert all…").click()
+    page.get_by_role("button", name=re.compile(r"^Revert (it|all \d+)$")).click()
+
+
 def the_loop(camera: Camera) -> None:
     """The page of a loop beside the run order, with a limit that was changed."""
     page = camera.page
@@ -492,8 +503,9 @@ def the_loop(camera: Camera) -> None:
     page.wait_for_timeout(700)
     page.screenshot(path=camera.out / "ui-loop.png", clip={"x": 0, "y": 52, "width": 1000, "height": 440})
     print("ui-loop")
-    page.get_by_role("button", name="Revert all").click()
-    page.get_by_role("button", name="Revert only what changed since").click()  # not what the example itself changes
+    page.get_by_role("button", name="Show changes").click()
+    page.get_by_role("button", name=re.compile("^Undo .*passes")).click()  # not what the example itself changes
+    page.get_by_role("button", name="Close").click()
     page.get_by_text("at most 10 passes").first.wait_for()
 
 
@@ -577,7 +589,7 @@ def first_page(camera: Camera, home: Path) -> None:
         threading.Thread(target=app.serve_forever, daemon=True).start()
         page.set_viewport_size({"width": 1360, "height": 1035})  # tall enough for the list of examples
         page.goto(app.url)
-        page.get_by_role("radio", name=re.compile("^Brisbane")).check()
+        page.get_by_role("radio", name=re.compile("^Brisbane")).first.check()
         page.get_by_role("form", name="From a starter").get_by_label("Name").fill("my_brisbane")
         asim = page.get_by_role("form", name="From ActivitySim")
         asim.get_by_label("Configs folder", exact=True).fill("~/asim/configs")

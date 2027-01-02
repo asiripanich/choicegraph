@@ -560,10 +560,10 @@ def _words(entries: list[RunEntry] | None) -> str | None:
     )
 
 
-def _base(loaded: "_Loaded", then: dict | None, theirs: dict | None) -> dict | None:
+def _base(ws: "Workspace", loaded: "_Loaded", then: dict | None, theirs: dict | None) -> dict | None:
     """What the flows are compared with: the parent's, when this project runs the parent's packages in the same loops or
-    runs the parent's own, else what they were before the app wrote them."""
-    if theirs is None or then is None:
+    runs the parent's own, else, and with defaults of its own, what they were before the changes."""
+    if theirs is None or then is None or not ws.from_starter(loaded):
         return theirs if then is None else then
 
     def held(flows: dict) -> set[str]:
@@ -585,7 +585,7 @@ def changed(ws: "Workspace", loaded: "_Loaded") -> list[Changed]:
         return []
     old: dict = then or theirs or {}
     apps = apps or theirs or {}
-    base = _base(loaded, old, theirs) or {}
+    base = _base(ws, loaded, old, theirs) or {}
     now = loaded.decl.flows
 
     def runs(flows: dict, name: str) -> Arrangement | None:
@@ -610,7 +610,7 @@ def take_back(ws: "Workspace", loaded: "_Loaded", text: str, names: list[str], m
     then_text = original if _flows(original) is not None or parent is None else parent.text
     theirs = _flows(parent.text) if parent else None
     then = _flows(then_text) or {}
-    to_parents = not made_here and _base(loaded, then, theirs) == theirs
+    to_parents = not made_here and _base(ws, loaded, then, theirs) == theirs
     if parent and theirs and to_parents:
         then, then_text = theirs, parent.text
     raw = load_yaml(then_text)

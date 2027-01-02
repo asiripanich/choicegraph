@@ -20,7 +20,8 @@ first page, which opens and makes projects, has answers of its own (first_page.p
     GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed, specifications, pair, ahead, terms: an estimation, from setting it up to what it
                              found (estimation_setup.py), and going: the one that the app started (run_estimation.py)
     GET settings?page=  one page of the project's own settings: constants (settings_pages.py)
-    GET log             who changed what, when: q, who, n (change_log_page.py)
+    GET log             who changed what, when: q, who, on, n (change_log_page.py)
+    GET defaults/start  what is otherwise than where the log begins (new_defaults.py)
     GET disk            the runs, what they take and what of them can go (disk_page.py)
     GET assistants      how the AI assistants of this computer stand with the project, for the page Connect to AI (connect_to_ai.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
@@ -67,6 +68,8 @@ first page, which opens and makes projects, has answers of its own (first_page.p
     POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
     POST log/back       go back by the change log: {id, one, head}; dry: true only says what would change
+    POST defaults       make changes of the list the project's new defaults: {items, name}, or {undo} (new_defaults.py); dry: true only
+                             says what goes with them
     POST disk           delete what was ticked: {picks: [[kind, run], ...]}; dry: true only says what it would free
     POST assistants     {do}: connect the Claude desktop app, or start and stop the address for the others (connect_to_ai.py)
     POST edit           one edit of a model's files: {step, file, op, ...} (spec_edits.py); answers the step again. Or of a settings
@@ -130,6 +133,7 @@ from . import (
     formula_names,
     households,
     network,
+    new_defaults,
     open_folder,
     promote_in_app,
     run_study,
@@ -160,6 +164,7 @@ CHANGES = {
     "undo",
     "dashboard/segment",
     "log/back",
+    "defaults",
 }
 
 
@@ -295,6 +300,8 @@ class Answers:
                 return self.tabs.front()
             case "changes":
                 return {"changes": ws.changes()}
+            case "defaults/start":
+                return new_defaults.start(ws, query)
             case "runs":
                 return ws.runs()
             case "carry":
@@ -334,6 +341,8 @@ class Answers:
         match route:
             case "log/back":
                 return change_log_page.would(ws, body) if body.get("dry") else change_log_page.back(ws, body)
+            case "defaults":
+                return new_defaults.do(ws, body)
             case "disk":
                 if body.get("dry"):
                     return disk_page.would(ws, body)

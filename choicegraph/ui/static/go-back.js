@@ -8,11 +8,12 @@ export const timeOf = (e) => { const d = new Date(e.at); return `${two(d.getHour
 const when = (e) => `${e.point ? "" : "before "}${timeOf(e)} on ${dayOf(e.at)}`;
 
 const side = (v, none, of) => v === null ? html`<span class=${`${of} nil`}>${none}</span>` : html`<span class=${of}>${v === "" ? "blank" : v}</span>`;
-const sides = (c) => c.was === "" && c.now === "" ? html`<span></span><span></span>` : html`${side(c.was, c.none[0], "old")}${side(c.now, c.none[1], "new")}`;
+export const sides = (c) => c.was === "" && c.now === "" ? html`<span></span><span></span>` : html`${side(c.was, c.none[0], "old")}${side(c.now, c.none[1], "new")}`;
 const how = (e) => !e.to ? e.how : e.to.one ? `went back on the change of ${timeOf(e.to)}, ${dayOf(e.to.at)}` : `went back to ${when(e.to)}`;
 
 // rows: as the server gives them, the newest first; ask: asks whether to go back by one; on: the id of the one that is asked about
-export function LogRows({ rows, ask, on }) {
+// unmake: takes the new defaults back that the list of changes counts from
+export function LogRows({ rows, ask, on, unmake }) {
   let day = "";
   return rows.map((e) => {
     const its = dayOf(e.at), head = its === day ? null : html`<h3 class="lday" key=${its}>${day = its}</h3>`;
@@ -20,7 +21,7 @@ export function LogRows({ rows, ask, on }) {
     const who = html`<span class="mono mut">${timeOf(e)}</span><span class="lby">${e.by}</span>`;
     const said = html`<span class="mut lhow">${how(e)}${e.note ? html`<br />“${e.note}”` : null}</span>`;
     const more = e.more ? html`<div class="lr more"><span></span><span></span><span class="mut">and ${plural(e.more, "more change")}</span></div>` : null;
-    const first = e.title ? html`<div class="lr point">${who}<span class="wide"><b>${e.title}</b> <span class="mut">${e.says}</span></span><span></span>${go}</div>` : null;
+    const first = e.title ? html`<div class="lr point">${who}<span class="wide"><b>${e.title}</b> ${e.note ? html`“${e.note}” ` : null}<span class="mut">${e.undone ? "taken back since" : e.says}</span>${e.counts ? html` <button class="link" aria-label=${`Undo the new defaults of ${timeOf(e)} on ${dayOf(e.at)}`} onClick=${() => unmake(e)}>Undo</button>` : null}</span><span></span>${go}</div>` : null;
     return html`${head}<div class=${`lentry${on === e.id ? " on" : ""}`} key=${e.id}>${first}
       ${e.changes.map((c, k) => { const top = !first && !k; return html`<div class=${`lr${top ? "" : " more"}`}>${top ? who : html`<span></span><span></span>`}
         <span class="lname">${soft(c.of)} <b>${soft(c.name)}</b> <span class="mut">${c.at}</span></span>${sides(c)}${top ? said : html`<span></span>`}${top ? go : html`<span></span>`}</div>`; })}${more}</div>`;
@@ -72,7 +73,14 @@ export function useGoBack(post, after) {
     return send({ id: entry.id, head: would.head, ...(one ? { one: true } : {}) }, text);
   };
   const undo = () => send({ id: said.entry, head: said.entry }, "You are back where you were.");
-  return { asking, said, error, busy, ask, cancel, go, undo };
+  const unmake = async (entry) => {
+    turn.current++;
+    setAsking(null); setSaid(null); setBusy(true); setError(null);
+    const out = await post({ undo: entry.id }, fail, "defaults");
+    setBusy(false);
+    if (out) { setSaid({ text: "They are changes again, and in the list. No value changed.", entry: null }); after(); focusOn(() => document.querySelector('.chpanel .pswitch [aria-pressed="true"], .logp .link')); }
+  };
+  return { asking, said, error, busy, ask, cancel, go, undo, unmake };
 }
 
 // The list of what would change, and the question under it; else `idle`

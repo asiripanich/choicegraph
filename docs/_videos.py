@@ -164,6 +164,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "new-defaults",
+        "Make your changes the new defaults",
+        "0:56",
+        "ui-changes",
+        "Changes that are agreed become the defaults of the project, and the list of changes starts again from there.",
+        "Recorded with the development version, January 2027",
+        commit="18a58e7b673b09b9b630a2fdae07500b4d7669ff",
+        section="#new-defaults",
+        group="videos-app",
+    ),
+    Video(
         "free-disk-space",
         "Free the disk that your runs take",
         "0:58",

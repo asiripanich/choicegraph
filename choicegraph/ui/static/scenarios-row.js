@@ -11,7 +11,7 @@ export const changesOf = (changes, file, path) => changes.groups.flatMap((g) => 
 
 // What a cell was, and the way back. its: the changes that this is about
 export const Undo = ({ its, says, label, undo }) => html`<span class="scn-was"><span>${says.length > 30 ? "changed" : says}</span>
-  <button class="link" aria-label=${`Undo ${label}`} onClick=${() => undo({ items: its.map((x) => x.id), made_here: its.some((x) => x.here) })}>Undo</button></span>`;
+  <button class="link" aria-label=${`Undo ${label}`} onClick=${() => undo({ items: its.map((x) => x.id) })}>Undo</button></span>`;
 
 // Who a change is for: everybody, or a segment of the project. Another one gets a row of its own for the same thing
 function WhoFor({ r, groups, pick }) {
