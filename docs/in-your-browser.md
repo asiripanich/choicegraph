@@ -29,7 +29,7 @@ server that an assistant could reach, so here Gumbel shows you a recorded demo: 
 ![The recorded demo over the app: free transit beside base in the Results tab, a ring around the row Transit, and Gumbel below it says that transit gains 9.2 points of all tours](_static/in-your-browser-gumbel.png)
 
 - **The demo is a recording.** An AI assistant's tools were called on the Bay Area example, and the pictures are of the app as it followed. It doesn't touch the model in your tab.
-- **Try it yourself** lists the steps on your own computer. [Ask from an AI chat](ai-chat.md) explains them.
+- **Get it on your computer** lists the steps. [Ask from an AI chat](ai-chat.md) explains them.
 - **Hide Gumbel** sends it away, and this browser remembers. To have it back, open <a href="in-your-browser/index.html?gumbel">the page with `?gumbel`</a>.
 
 (two-examples)=

@@ -59,7 +59,7 @@ SCENES = (
             ("point_at", {"what": "The largest clear changes"}),
         ],
         "text=The largest clear changes",
-        "",
+        "list",
     ),
     (
         [
@@ -77,7 +77,7 @@ SCENES = (
 )
 FACTS = {
     2: ("Transit: went from 30.8% to 40.1% (+9.2 points", "Walk: went from 42.2% to 35.8% (−6.4", "By car: went from 10.1% to 9.7% (−0.4"),
-    4: ("No car", f"{MODE} (person 1): Walk,", f"{MODE} (person 1): Walk to bus,"),
+    4: (f"{MODE} (person 1): Walk,", f"{MODE} (person 1): Walk to bus, 40.9%", "- Walk: 51"),
 }  # fmt: skip
 
 WEBP = """async (png) => {
@@ -96,11 +96,13 @@ async def address(app: asyncio.subprocess.Process) -> str:
 
 
 async def ring_on(page: Page, its: str) -> list[float]:
-    """Where the ring goes: around what the chat points at, or the row of it, or an element. In parts of the picture."""
-    points = its in ("", "row")
+    """Where the ring goes: around what the chat points at, or the row or the list that it begins, or an element. In parts of the picture."""
+    points = its in ("", "row", "list")
     box = await page.locator(".chat-points" if points else its).first.bounding_box()
     if its == "row":
         box["width"] = WIDE - 36 - box["x"]
+    if its == "list":
+        box["height"] = HIGH - 8 - box["y"]
     edge = 0 if points else 6
     left, top = max(4, box["x"] - edge), max(4, box["y"] - edge)
     right, low = min(WIDE - 4, box["x"] + box["width"] + edge), min(HIGH - 4, box["y"] + box["height"] + edge)

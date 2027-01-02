@@ -303,7 +303,7 @@ def test_gumbel_greets_shows_its_demo_and_stays_away_when_it_is_told_to(opened, 
         demo.get_by_role("img", name=f"{no} of 5").wait_for()
         page.wait_for_function("document.querySelector('.tg-picture img')?.naturalWidth > 2000")
         demo.locator(".tg-answer").wait_for()
-        demo.get_by_role("button", name="Next" if no < 5 else "Try it yourself").click()
+        demo.get_by_role("button", name="Next" if no < 5 else "Get it on your computer").click()
     steps = page.get_by_role("dialog", name="Work with Gumbel on your computer")
     assert "choicegraph ui myregion --mcp" in steps.inner_text()
     steps.get_by_text("not out yet").wait_for()  # as versions.json has no such release

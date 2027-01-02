@@ -9,7 +9,7 @@ const DOES = [["Ask “what if”", "It runs beside your model."], ["Look togeth
 const KEY = "choicegraph.gumbel";  // what this browser remembers: "met", so that its note stays folded, or "away"
 const SINCE = [0, 9];  // the release that has all of what the demo shows
 const ANSWERS = 1500;  // ms from a question to its answer
-const WORD = 300, LEAST = 4000;  // ms to read a word, and a picture
+const WORD = 330, LOOKS = 3000;  // ms to read a word, and to look at a picture
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const at = (name) => new URL(name, document.baseURI).href;
 const memory = {  // a browser can refuse it: then each visit is the first
@@ -47,7 +47,7 @@ function Greeting({ stage, step, of }) {
     <h1>Hi, I'm Gumbel</h1>
     <p>In the installed app, your AI assistant works with you through me. This is what we do there:</p>
     <ul>${DOES.map(([what, says]) => html`<li><b>${what}</b><span>${says}</span></li>`)}</ul>
-    <div class="tg-loads"><progress max=${of} value=${step} aria-label="Starting the app"></progress><span>${stage || "Starting"}…</span></div>
+    <div class="tg-loads"><b>Opening choicegraph: travel demand models, here in your browser</b><progress max=${of} value=${step} aria-label="Starting the app"></progress><span>${stage || "Starting"}…</span></div>
   </section>`;
 }
 
@@ -55,7 +55,7 @@ function Note({ open, go, fold, hide }) {
   return html`<div class="tg-corner">${open ? html`<section class="tg-says" aria-label="Gumbel">
       <header><b>The app is ready</b><${Shut} says="Close the note" act=${fold} /></header>
       <p>I'm here if you want to see how your AI assistant and I work on this model, in the installed app.</p>
-      <footer><button class="btn strong" onClick=${() => go("demo")}>See a recorded demo</button><button class="btn" onClick=${() => go("try")}>Try it yourself</button>
+      <footer><button class="btn strong" onClick=${() => go("demo")}>See a recorded demo</button><button class="btn" onClick=${() => go("try")}>Get it on your computer</button>
         <button class="tg-link" title="It comes back when you open this page with ?gumbel" onClick=${hide}>Hide Gumbel</button></footer></section>` : null}<${Place} /></div>`;
 }
 
@@ -73,7 +73,7 @@ function Over({ name, kind, leave, children }) {
   return html`<div class="tg-over"><section class=${kind} role="dialog" aria-modal="true" aria-label=${name} tabindex="-1" ref=${box}>${children}</section></div>`;
 }
 
-// A picture of the app with the ring. Where the window is small it is larger than its frame, and goes slowly along the ring, or from `from` to it
+// A picture of the app with the ring. Where the window is small it is larger than its frame, and goes slowly along the ring and back, or from `from`
 function Picture({ scene, answered, lasts }) {
   const frame = useRef(null), [size, setSize] = useState([0, 0]), [loaded, setLoaded] = useState(false), [x, y, wide, high] = scene.ring, begins = scene.from ?? x;
   useLayoutEffect(() => {
@@ -84,9 +84,9 @@ function Picture({ scene, answered, lasts }) {
     return () => sees.disconnect();
   }, []);
   const [w, h] = size, whole = h * 1440 / 820, width = Math.max(whole, w), along = width > w + 2;
-  const keep = (v) => Math.min(0, Math.max(w - width, v)), from = keep(20 - begins * width), to = still.matches ? from : keep(w - 20 - (x + wide) * width);
+  const keep = (v) => Math.min(0, Math.max(w - width, v)), from = keep(20 - begins * width), to = keep(w - 20 - (x + wide) * width);
   return html`<div class="tg-frame" ref=${frame}>
-    <div class="tg-picture" style=${`width: ${width}px; transform: translateX(${along ? (answered ? to : from) : (w - width) / 2}px); transition-duration: ${answered ? Math.max(1, lasts / 1000 - 3) : 0}s`}>
+    <div class="tg-picture" style=${`width: ${width}px; --from: ${along ? from : (w - width) / 2}px; --to: ${along ? to : (w - width) / 2}px; animation-duration: ${lasts}ms; animation-play-state: ${answered ? "running" : "paused"}`}>
       <img src=${at(`demo/${scene.picture}`)} alt="The choicegraph app, as it was then" onLoad=${() => setLoaded(true)} />
       ${answered && loaded ? html`<i class=${`tg-ring ${scene.does === "points" ? "chat-points" : ""}`} style=${`left: ${x * 100}%; top: ${y * 100}%; width: ${wide * 100}%; height: ${high * 100}%`}></i>` : null}
     </div></div>`;
@@ -95,7 +95,7 @@ function Picture({ scene, answered, lasts }) {
 function Demo({ act, leave, go }) {
   const [all, setAll] = useState(null), [wrong, setWrong] = useState(false), [k, setK] = useState(0), [plays, setPlays] = useState(!still.matches), [answered, setAnswered] = useState(false);
   useEffect(() => { recorded().then(setAll, () => setWrong(true)); }, []);
-  const scene = all && all[k], lasts = scene ? Math.max(LEAST, WORD * scene.says.split(" ").length) : 0, last = all && k === all.length - 1;
+  const scene = all && all[k], lasts = scene ? LOOKS + WORD * scene.says.split(" ").length : 0, last = all && k === all.length - 1;
   useEffect(() => {
     if (!scene) return;
     if (all[k + 1]) new Image().src = at(`demo/${all[k + 1].picture}`);
@@ -111,13 +111,18 @@ function Demo({ act, leave, go }) {
     return () => clearTimeout(later);
   }, [plays, answered, k]);
   const turn = (to) => { setPlays(false); setK(to); };
+  useEffect(() => {
+    const key = (e) => { const to = k + ({ ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0); if (to !== k && all && all[to]) turn(to); };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [all, k]);
   return html`<${Over} name="Recorded demo of Gumbel in the installed app" kind="tg-demo" leave=${leave}>
     <header><b class="tg-tape">Recorded demo</b><span>Gumbel in the installed app, with an AI assistant</span><${Shut} says="Close the demo" act=${leave} /></header>
     ${scene ? html`<${Picture} key=${k} scene=${scene} answered=${answered} lasts=${lasts} />` : html`<div class="tg-frame"><p role="status">${wrong ? "The demo could not be fetched. Close it and try again." : "Fetching the demo…"}</p></div>`}
     <div class="tg-talk"><${Place} /><div class="tg-words" role="status">${scene ? html`<p class="tg-asked"><span>You ask</span> ${scene.asked}</p>${answered ? html`<p class="tg-answer">${scene.says}</p>` : null}` : null}</div></div>
     <footer>${scene && !last ? html`<button class="btn" onClick=${() => setPlays(!plays)}>${plays ? "Pause" : "Play"}</button>` : html`<span></span>`}
       <span class="tg-dots" aria-label=${all ? `${k + 1} of ${all.length}` : null} role="img">${(all || []).map((_, i) => html`<i class=${i === k ? "on" : ""}></i>`)}</span>
-      <span class="tg-turn"><button class="btn" disabled=${!scene || !k} onClick=${() => turn(k - 1)}>Back</button>${last ? html`<button class="btn strong" onClick=${() => go("try")}>Try it yourself</button>` : html`<button class="btn strong" disabled=${!scene} onClick=${() => turn(k + 1)}>Next</button>`}</span></footer>
+      <span class="tg-turn"><button class="btn" disabled=${!scene || !k} onClick=${() => turn(k - 1)}>Back</button>${last ? html`<button class="btn strong" onClick=${() => go("try")}>Get it on your computer</button>` : html`<button class="btn strong" disabled=${!scene} onClick=${() => turn(k + 1)}>Next</button>`}</span></footer>
   </${Over}>`;
 }
 
@@ -166,7 +171,7 @@ function All({ loads, folder }) {
   useEffect(() => {
     if (screen !== "note") return;
     const app = document.getElementById("app"), works = (e) => { if (app.contains(e.target)) fold(); };
-    const heard = ["pointerdown", "keydown", "wheel"];
+    const heard = ["pointerdown", "input", "wheel"];
     for (const name of heard) document.addEventListener(name, works, { passive: true, capture: true });
     return () => { for (const name of heard) document.removeEventListener(name, works, { capture: true }); };
   }, [screen]);
@@ -202,7 +207,7 @@ function All({ loads, folder }) {
     ${screen === "greets" ? html`<${Greeting} ...${loads} of=${STAGES} />` : corner ? html`<${Note} open=${screen === "note"} go=${setScreen} fold=${leave} hide=${hide} />` :
       screen === "demo" ? html`<${Demo} act=${setDoes} leave=${leave} go=${setScreen} />` : html`<${Try} folder=${folder} leave=${leave} go=${setScreen} />`}
     <button class="tg-face" ref=${face} style=${style || "visibility: hidden"} tabindex=${corner ? 0 : -1} aria-hidden=${corner ? null : "true"} aria-expanded=${corner ? String(screen === "note") : null} aria-label="Gumbel, the mascot: what it does in the installed app" title=${screen === "folded" ? "What Gumbel does in the installed app" : null}
-      onClick=${() => { if (screen === "folded") setScreen("note"); else if (screen === "note") leave(); }}><${Gumbel} does=${does} /></button>
+      onClick=${() => { if (screen === "folded") { setScreen("note"); setTimeout(() => all.current.querySelector(".tg-says .strong").focus()); } else if (screen === "note") leave(); }}><${Gumbel} does=${does} /></button>
   </div>`;
 }
 
@@ -222,6 +227,6 @@ export function greet(example) {
   if (asksFor()) memory.set("");
   if (memory.get() === "away") return;
   box = document.createElement("div");
-  document.body.append(box);
+  document.querySelector(".in-tab").after(box);  // near the top, where the Tab key comes to it soon
   draw();
 }
