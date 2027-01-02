@@ -104,6 +104,12 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 
 </details>
 
+## Seeing a change before the merge
+
+A pull request that changes `docs/`, `choicegraph/ui/` or `scripts/ui_tab/` gets a copy of the site of its own, with the app to try in the
+browser. A few minutes after a push, the links are at the end of the description, and they name the commit they show. Only the owner's
+pull requests from this repository get one. The copy is public, and nothing of it is committed.
+
 ## Making a release
 
 ```{raw} html
