@@ -618,7 +618,7 @@ $ choicegraph graph examples/mtc/loop --packages activitysim -o activitysim.svg
 
 `-o page.html` writes one file that opens in any browser, with no network.
 <a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc/loop</code></a>. The [Run tab](ui-run.md#the-graph) of
-`choicegraph ui` has the same drawing, always up to date, and **Save as a page** there writes this file.
+`choicegraph ui` has the same drawing, always up to date.
 
 ![the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange](ui-graph-table.png)
 

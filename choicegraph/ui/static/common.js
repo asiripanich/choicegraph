@@ -246,14 +246,14 @@ export const named = (text, names) => text.split(NAMES).map((part, i) => i % 2 &
 // puts the keyboard on this, where the button that was pressed goes away
 export const focusNow = (what) => { if (what) what.focus({ preventScroll: true }); };
 
-// A button that saves a page the server makes (ui/saved_page.py) as a file, where the browser saves its downloads.
-// of: which one; says: what it is good for; said(text): shows what went wrong
-export function SavePage({ of, says, said }) {
+// A button that saves the page of the tables (ui/saved_page.py) as a file, where the browser saves its downloads.
+// says: what it is good for; said(text): shows what went wrong
+export function SavePage({ says, said }) {
   const [state, setState] = useState("");  // "", busy, or done for a moment
   const save = async () => {
     setState("busy");
     try {
-      const { name, text } = await api(`page/${of}`);
+      const { name, text } = await api("page/tables");
       const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type: "text/html" })), download: name });
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60_000);  // Safari asks the person first, and reads it after that

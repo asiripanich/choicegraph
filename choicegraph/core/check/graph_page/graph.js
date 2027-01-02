@@ -130,7 +130,7 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
   root.classList.add("graph");
   root.replaceChildren(
     ...(parts.bar ? [parts.bar] : []),
-    el("div", { className: "g-bar" }, find, names, none, el("div", { className: "g-far", role: "group", ariaLabel: "How far to follow" }, ...reaches), key, ...(parts.end ? [parts.end] : [])),
+    el("div", { className: "g-bar" }, find, names, none, el("div", { className: "g-far", role: "group", ariaLabel: "How far to follow" }, ...reaches), key),
     el("div", { className: "g-body" }, draw, panel),
     ...(parts.foot ? [parts.foot] : []));
   let ran = null;  // what the run that is shown says of each step

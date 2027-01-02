@@ -848,16 +848,6 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
-        "save-as-a-page",
-        "Save as a page",
-        "0:41",
-        "ui-model",
-        "The graph of a model, or what its tables hold, becomes one file that opens in any browser, for someone who has no choicegraph.",
-        commit="5fabd93045db39b5149950633593f4538dce0948",
-        section="#save-as-a-page",
-        group="videos-app",
-    ),
-    Video(
         "rarely-needed",
         "What few runs need",
         "0:42",
