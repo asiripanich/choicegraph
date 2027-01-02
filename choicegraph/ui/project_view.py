@@ -24,6 +24,8 @@ import yaml
 
 from .. import running_version
 from .._yaml import NOT_YAML, load_yaml, with_names
+from ..core.editing import new_defaults
+from ..core.editing.change_log import ChangeLog
 from ..core.editing.files import plain, read, settings_files
 from ..core.editing.spec_edits import Change, EditError, NotRead, Session, change
 from ..core.packages.run_order import label_in, name_in_list, package_of
@@ -31,7 +33,7 @@ from ..errors import ChoicegraphError, SpecError
 from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
 from .plain_names import Words, plain_name, words_for
-from .settings import GONE
+from .settings import GONE, kind_of
 from .step_settings import settings_of, starter_value
 
 PRICES = "shadow_pricing"  # the setting of a step that says how its spec's shadow prices are found
@@ -247,6 +249,10 @@ class Workspace:
         self._lock = threading.RLock()  # held while the files are read, and from reading to writing in an edit
         self._checking = threading.Lock()  # held while check checks the project after an edit; never inside _lock
         self.session = Session()  # what the app has written, to show as lines and to undo
+        self._log = ChangeLog(self.root)  # a reader of its own: it waits for no edit that holds the log
+        self.base: new_defaults.Base | None = (
+            None  # what the changes are counted from; None: no log yet, so from when the app started
+        )
         self.turned: Turned | None = None  # a scenario that the app made the project, until it is another's turn
         from .compare_activitysim import Against
         from .data_check import Checking
@@ -346,6 +352,7 @@ class Workspace:
         sig = self._files_signature()
         state = self._state
         if state is None or state.signature != sig or state.lacks != self._lacks(state.loaded):
+            self._count()
             state = self._state = self._read(sig)
             loaded = state.loaded
             folders = [layer.folder.resolve() for layer in loaded.decl.chain] if loaded else []
@@ -353,6 +360,41 @@ class Workspace:
                 self._folders = folders
                 state.signature = self._files_signature()
         return state
+
+    def _count(self) -> None:
+        """Count what changed from the base that the change log has, when it has one."""
+        from ..core.editing.change_log import _reads, _stands_in_for
+
+        log = self._log
+        try:
+            self.base = base = new_defaults.counted(log)
+            now = {} if base is None else log.now()
+        except OSError:
+            return
+        if base is None:
+            return
+
+        def came(path: Path) -> str | None:
+            rel = path.relative_to(self.root)
+            kind = kind_of(rel.as_posix())
+            if kind in ("constants", "entities") or rel.suffix == ".csv" and rel.parts[0] != "packages":
+                return ""  # it only says what is otherwise, so each of its lines is a change
+            if (held := _stands_in_for(self.root, rel)) is not None:
+                return held
+            text = new_defaults.first_held(log, rel.as_posix())
+            return "\n".join(text) if isinstance(text, list) else None
+
+        began = dict(base.files)
+        for rel, text in base.files.items():
+            if text != now.get(rel) and not _reads(rel, text):
+                began[rel] = new_defaults.first_that_reads(log, base, rel) or text
+        whole = [r for r in {**began, **now} if not any(isinstance(x.get(r), str) for x in (began, now))]
+        then, is_now = ({self.root / r: "\n".join(x[r]) for r in whole if r in x} for x in (began, now))
+        self.session.count_from(then, is_now, came)
+
+    def from_starter(self, loaded: _Loaded) -> bool:
+        """Whether changes are counted from the project that this one extends: until it has defaults of its own."""
+        return len(loaded.decl.chain) > 1 and (self.base is None or self.base.mark is None)
 
     def _decl(self) -> "ProjectDecl":
         from ..core.settings.project_settings import ProjectDecl
@@ -363,6 +405,7 @@ class Workspace:
         """After an edit: the files as they are now, with check's answer from before it, so that the edit shows at once;
         the next question has the project checked again. An edit of the steps themselves is read whole."""
         old = self._state.loaded if self._state is not None else None
+        self._count()
         self._state = None  # unless the files read below, the whole reading says what is wrong
         if old is None:
             return

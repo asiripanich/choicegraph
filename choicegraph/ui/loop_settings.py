@@ -347,7 +347,7 @@ def changed(ws: "Workspace", loaded: "_Loaded") -> list[Changed]:
     out = []
     for (flow_name, name), now in limits_of(loaded.decl.flows).items():
         at = (flow_name, name)
-        base = theirs.get(at) or then.get(at)
+        base = (ws.from_starter(loaded) and theirs.get(at)) or then.get(at) or theirs.get(at)
         if base is None:
             continue
         for key in NAMES:

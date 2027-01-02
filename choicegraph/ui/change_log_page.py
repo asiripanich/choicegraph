@@ -1,6 +1,7 @@
 """The Change log page of the Project tab: who changed which setting, when, and going back (core/editing/change_log.py, go_back.py).
 
-    shown(ws, query)   the entries, the newest first: {q: a part of a name, who: one person, n: the most entries}
+    shown(ws, query)   the entries, the newest first: {q: a part of a name, who: one person, on: a step or a page as the
+                       list of changes groups them, n: the most entries}
     would(ws, body)    what going back to an entry gives: {id, dry: true}. `whole` has what changes for the whole project, and `one`
                        for what this entry changed alone; `head` is the last entry that this was worked out from
     back(ws, body)     go back: {id, one: true for that entry's changes alone, head}. Answers with the entry that it is
@@ -17,11 +18,11 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import load_yaml
-from ..core.editing import change_log, go_back
+from ..core.editing import change_log, go_back, new_defaults
 from ..core.editing.change_log import Entry
 from ..core.editing.spec_edits import EditError
 from ..core.editing.step_edits import flow
-from ..core.packages.run_order import label_in
+from ..core.packages.run_order import label_in, name_in_list
 from ..core.settings import coefficient_rows
 from .change_history import GROUPS, _page_of
 from .settings import GONE, kind_of, schema_at, value_at
@@ -41,10 +42,11 @@ def shown(ws: "Workspace", query: Mapping[str, str]) -> dict:
     log = change_log.of(ws.root)
     entries = log.entries()[::-1]
     last, by_id = log.last(), {e.id: e for e in entries}
-    wanted, who = " ".join(query.get("q", "").lower().split()), query.get("who", "")
+    wanted, who = query.get("q", ""), query.get("who", "")
     most = int(query.get("n") or MOST)
     rows: list[dict] = []
-    words = Words(ws)
+    words, on = Words(ws), _names_on(ws, query.get("on", ""))
+    undone = {e.said["unmark"] for e in entries if "unmark" in e.said}
     minutes = Counter(e.at[:16] for e in entries)
     exact = {e.id for e in entries if minutes[e.at[:16]] > 1}  # the seconds tell them apart
     for e in entries:
@@ -53,16 +55,40 @@ def shown(ws: "Workspace", query: Mapping[str, str]) -> dict:
         row = _row(words, e, by_id)
         if row["to"]:
             row["to"]["exact"] = e.said["back"] in exact
+        if on is not None:
+            row["changes"] = [c for c, raw in zip(row["changes"], e.changes) if c["of"] in on or raw["of"] in on]
+            if not row["changes"]:
+                continue
         if wanted:
-            row["changes"] = [c for c in row["changes"] if wanted in " ".join((c["of"], c["name"], c["at"])).lower()]
-            if not row["changes"] and wanted not in f"{row['title']} {e.note}".lower():
+            row["changes"] = [c for c in row["changes"] if _fits(wanted, c)]
+            if not row["changes"] and not _has(wanted, f"{row['title']} {e.note}"):
                 continue
         if len(rows) == most:
             return {"rows": rows, "older": True, "people": _people(entries), "total": len(entries)}
         row["exact"] = e.id in exact
+        row["undone"] = e.id in undone
+        row["counts"] = ws.base is not None and ws.base.mark == e and e.how == new_defaults.NEW
         row["back"] = not (e.id in last and go_back.is_point(e)) and bool(e.after or go_back.is_point(e))
+        row["back"] = row["back"] and (bool(e.files) or go_back.is_point(e))
         rows.append(row)
     return {"rows": rows, "older": False, "people": _people(entries), "total": len(entries)}
+
+
+def fitting(ws: "Workspace", words: "Words", named: Iterable[Mapping], query: Mapping[str, str]) -> list[dict]:
+    """Changes in the words of the app: those that fit `q` and `on`."""
+    wanted, on = query.get("q", ""), _names_on(ws, query.get("on", ""))
+    said = ((c, words.change(c)) for c in named)
+    return [new for raw, new in said if (on is None or raw["of"] in on or new["of"] in on) and _fits(wanted, new)]
+
+
+def _fits(wanted: str, change: Mapping[str, Any]) -> bool:
+    return _has(wanted, " ".join(str(change[k] or "") for k in ("of", "name", "at", "was", "now")))
+
+
+def _has(wanted: str, text: str) -> bool:
+    """Whether a text has every word, also of a name that is written with _."""
+    text = text.lower()
+    return all(word in text for word in wanted.lower().split())
 
 
 def would(ws: "Workspace", body: Mapping[str, Any]) -> dict:
@@ -113,6 +139,18 @@ def _asked(ws: "Workspace", body: Mapping[str, Any]) -> tuple[change_log.ChangeL
     return log, entry
 
 
+def _names_on(ws: "Workspace", group: str) -> set[str] | None:
+    """What the log calls a step, or a page of the Project tab; None for the whole project."""
+    if not group:
+        return None
+    page = _page_of(group)
+    if page in GROUPS:
+        return {GROUPS[page][0].format(group.removeprefix(page))}
+    loaded = ws.state().loaded
+    files = {} if loaded is None else loaded.files(ws)
+    return {label_in(group), name_in_list(group), *(path.stem for path, steps in files.items() if group in steps)}
+
+
 def _head(log: change_log.ChangeLog) -> str:
     return " ".join(log.last())
 
@@ -130,6 +168,10 @@ def _row(words: "Words", e: Entry, by_id: Mapping[str, Entry]) -> dict:
     elif e.how == change_log.JOINED:
         title = "Brought together"
         says = f"the work of {' and '.join(dict.fromkeys(by_id[a].by for a in e.after if a in by_id)) or 'two people'}"
+    elif e.how == new_defaults.NEW:
+        title, says = "New defaults", "the list of changes starts again from here"
+    elif e.how == new_defaults.UNDONE:
+        title, says = "New defaults taken back", "what they took is in the list of changes again"
     changes = [words.change(c) for c in e.changes]
     if not changes and not title:
         changes = [_plain(rel) for rel in e.files]

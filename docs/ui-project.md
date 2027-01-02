@@ -39,7 +39,7 @@ on each page of the tab, in [the app](ui.md).
 Type a value and press Enter, or pick one: it is saved at once. **Empty the box**, and the grey value holds again. A value that the file cannot take is refused, with
 the reason.
 
-The bar at the bottom counts these changes together with [those of the models](ui.md#undo-and-revert). **Revert this page** takes back the open page.
+The bar at the bottom counts these changes together with [those of the models](ui-changes.md#undo-and-revert). **Revert this page** takes back the open page.
 
 ## Which value holds
 

@@ -180,6 +180,7 @@ def test_a_result_that_would_not_load_is_refused_and_nothing_is_logged(city):
     assert (city / "project.yaml").read_text() == text and ask(answers)["rows"][0]["id"] == newest
 
 
+@pytest.mark.slow  # it reads the whole MTC starter
 def test_what_the_project_said_nothing_of_shows_the_starters_value(tmp_path):
     project = tmp_path / "mine"
     project.mkdir()

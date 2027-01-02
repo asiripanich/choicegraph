@@ -178,16 +178,38 @@ def _named(raw: Any) -> Iterator[str]:
 def _bases(ws: "Workspace", loaded: "_Loaded") -> dict[Path, tuple[str, list[str], bool]]:
     """The files that may hold changes -> (what to compare them with, their steps, whether that is a starter's)."""
     out = {}
+    starters = ws.from_starter(loaded)
     for path, steps in loaded.files(ws).items():
         if not ws.owned(path):
             continue
         starter = None  # a package.yaml of the project's own is the package itself, not a changed copy of a starter's
         if steps[0] != ORDER:
             starter = starter_of(ws, loaded.declarations.packages[package_of(steps[0])], path)
+        if starter is not None and not starters and path in ws.session.files and not ws.session.made(path):
+            starter = None  # the project's own defaults have a copy of their own
+        elif starter is not None and not starters and path not in ws.session.files:
+            continue  # it is as it is in them
         base = read(starter) if starter is not None else ws.session.original(path)
         if base is not None:
             out[path] = (plain(base), steps, starter is not None)
+    for path in () if starters else ws.session.files:  # a copy that the project's own defaults have, and that is gone
+        below = None if path.exists() else _below(ws, loaded, path)
+        if below is not None and not ws.session.made(path) and below.resolve() in loaded.files(ws):
+            out[path] = (plain(ws.session.original(path) or ""), loaded.files(ws)[below.resolve()], False)
     return out
+
+
+def _below(ws: "Workspace", loaded: "_Loaded", path: Path) -> Path | None:
+    """The starter's file that is read where the project has none of its own at this path."""
+    rel = path.relative_to(ws.root).parts
+    package = loaded.declarations.packages.get(rel[1]) if rel[0] == "packages" and len(rel) > 2 else None
+    return None if package is None else starter_of(ws, package, path)
+
+
+def _stands(ws: "Workspace", loaded: "_Loaded", path: Path) -> str:
+    """What is read for a file of the project: its own text, or the starter's."""
+    below = None if path.exists() else _below(ws, loaded, path)
+    return read(below or path)
 
 
 def needless(ws: "Workspace", paths: Iterable[Path]) -> list[Change]:
@@ -209,9 +231,9 @@ def changes(ws: "Workspace") -> list[Item]:
         return []
     out: list[Item] = []
     for path, (base, steps, starter) in _bases(ws, loaded).items():
-        now, original = plain(read(path)), _plain(ws.session.original(path))
+        now, original = plain(_stands(ws, loaded, path)), _plain(ws.session.original(path))
         original = now if original is None else original  # the app has not written it: every change is older
-        mine = _plain(ws.session.mine(path)) or now
+        mine = _plain(ws.session.mine(path)) or now if path.exists() else now
         try:
             found = changes_between(base, now, path.suffix, original)
             when = origins(found, base, original, now, path.suffix)
@@ -390,7 +412,11 @@ def listing(ws: "Workspace") -> dict:
             group["files"].append(i.file)
         said = asdict(i)
         del said["path"], said["of"], said["numbers"]
+        if i.kind == "setting" and i.key and i.key[-1] == PRICES:  # a step without shadow prices has them off
+            said["nothing"] = "off"
         group["items"].append(said)
+    from . import new_defaults
+
     counts: dict[str, int] = {}
     for i in items:
         for sid in i.steps:
@@ -399,6 +425,7 @@ def listing(ws: "Workspace") -> dict:
         "groups": list(groups.values()),
         "counts": counts,
         "total": len(items),
+        "base": new_defaults.said(ws),
         "back": bool(ws.session.reverted) and not items,
         "can_bring_back": bool(ws.session.reverted),
     }
@@ -427,7 +454,7 @@ def _group(sid: str) -> tuple[str, str]:
 def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
     """Settings changed, steps moved and steps taken out in `steps:` of the project's own project.yaml."""
     path = ws.root / PROJECT
-    extends, original = len(loaded.decl.chain) > 1, ws.session.original(path)
+    extends, original = ws.from_starter(loaded), ws.session.original(path)
     text = read(path)
     old = _parts(ws, loaded, original if original is not None else text)
     apps = ws.session.mine(path) or text
@@ -685,6 +712,7 @@ def take_back(
     be. made_here: only what the app changed since it started, so a number changed before that too goes back to what it
     was then."""
     loaded, found = ws.state().loaded, changes(ws)
+    made_here = made_here or loaded is not None and len(loaded.decl.chain) > 1 and not ws.from_starter(loaded)
     wanted = None if ids is None else set(ids)
     items = [i for i in found if (i.id in wanted if wanted is not None else step is None or step in i.steps)]
     items = [i for i in items if i.here or not made_here]
@@ -698,7 +726,7 @@ def take_back(
         its = [path for path, (_, steps, _) in bases.items() if step is None or step in steps]
         if every:  # project.yaml is of every step: what one step's revert leaves there is not of that step
             its += dict.fromkeys([ws.root / PROJECT, *(path for path in settings if path.exists())])
-        others = [path for path in its if ws.session.mine(path) == read(path)]
+        others = [path for path in its if path.exists() and ws.session.mine(path) == read(path)]
     made: list[Change] = []
     for path in dict.fromkeys([*(i.path for i in items if not i.numbers), *others]):
         mine = [i for i in items if i.path == path and not i.numbers]
@@ -708,6 +736,14 @@ def take_back(
                 there_now = read(whole_file) if whole_file.exists() else None
                 then_ = None if ws.session.made(whole_file) else ws.session.original(whole_file)
                 made.append(Change(whole_file, there_now, then_))
+            continue
+        if not path.exists() and path in settings:
+            left = settings_changed.take_back(ws, loaded, path, "", _keys(mine), made_here)
+            made.append(Change(path, None, ws.session.original(path) if all(i in mine for i in there) else left))
+            continue
+        if not path.exists():  # a copy comes back, but for the changes that stay
+            now, base = plain(_stands(ws, loaded, path)), bases[path][0]
+            made.append(Change(path, None, without(base, now, path.suffix, [i.of for i in mine])))
             continue
         text, original = read(path), ws.session.original(path)
         # with everything the app changed goes the file as it was before, byte for byte, unless someone else changed
@@ -827,7 +863,7 @@ def _held_only(ws: "Workspace", loaded: "_Loaded", path: Path, bases: dict, stay
         return True  # a settings file: what stays of it was there before the app
     if path != ws.root / PROJECT:
         return {c.id for c in changes_between(bases[path][0], plain(then), path.suffix)} == {i.of for i in stay}
-    if len(loaded.decl.chain) < 2:  # compared with what it was then
+    if not ws.from_starter(loaded):  # compared with what it was then
         return True
     parts = {sid: p for sid, p in _parts(ws, loaded, then).items() if not _adds(ws, loaded, sid, p)}
     had = {(sid, key, said[3]) for sid, p in parts.items() for key, said in p.items()}
@@ -843,7 +879,7 @@ def _project_without(
     apps = plain(ws.session.mine(path) or "") == text  # nobody else wrote beside the app's lines
     old = entries_of(ws, loaded, original)
     named = dict(zip(old, (load_yaml(original) or {}).get("steps") or {}))
-    starter = len(loaded.decl.chain) > 1 and not made_here
+    starter = ws.from_starter(loaded) and not made_here
     mine = plain(ws.session.mine(path) or text)
     for sid in dict.fromkeys(i.steps[0] for i in items):
         there = sid in old and (not starter or old[sid] is not None and not ws.lists(loaded, sid))

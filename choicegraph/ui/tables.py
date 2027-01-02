@@ -315,14 +315,14 @@ def own_file(loaded: "_Loaded", path: Path) -> "PackageDecl | None":
     return loaded.declarations.packages.get(path.parent.name)
 
 
-def sides(loaded: "_Loaded", path: Path, texts: list[dict]) -> tuple[dict, list[dict]]:
+def sides(loaded: "_Loaded", path: Path, texts: list[dict], from_starter: bool = True) -> tuple[dict, list[dict]]:
     """(what the tables are compared with, what holds with each of these contents of the project's file: as it is now, before
     the app, and as the app left it)."""
     pkg = own_file(loaded, path)
     under = [] if pkg is None else [e for _, e in below(loaded, pkg, path)]
     name = path.parent.name
     out = [united(raw.get("entities"), under, name) for raw in texts]
-    return base_of(united({}, under, name), out[1]), out
+    return base_of(united({}, under, name), out[1]) if from_starter else out[1], out
 
 
 def take_back(loaded: "_Loaded", path: Path, text: str, then: dict, keys: Iterable[tuple], made_here: bool) -> str:

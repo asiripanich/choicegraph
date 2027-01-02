@@ -41,7 +41,7 @@ On other pages:
 (a-calibration)=
 (the-limits-of-a-loop)=
 
-**Set up and run**: [project settings](ui-project.md), [scenarios side by side](ui-scenarios.md), [studies](ui-studies.md), [a run or a calibration](ui-run.md), [an estimation](ui-estimate.md).
+**Set up and run**: [your changes and new defaults](ui-changes.md), [project settings](ui-project.md), [scenarios side by side](ui-scenarios.md), [studies](ui-studies.md), [a run or a calibration](ui-run.md), [an estimation](ui-estimate.md).
 
 (results)=
 (the-report-of-a-calibration)=
@@ -201,34 +201,12 @@ back as meant, or that is of a read-only file is refused with the reason, and no
 
 ### Undo and revert
 
-![Four coefficients changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](ui-edit.png)
+![The list of changes over the app: four coefficients of two models, each with the old value, the new one and Undo. The bar under it counts them](ui-edit.png)
 
-The bar at the bottom counts what the project changes. **Show changes** lists each one, the old value and the new:
+The bar at the bottom counts what the project changes. **Show changes** lists each one, with **Undo** beside it. **Undo** in the bar takes back your last
+edit of this page, **Revert this model** all changes of a step, and **Revert all…** every change, after a question.
 
-| Button | Takes back |
-|---|---|
-| **Undo**, in the bar | your last edit of this page, whole. **Redo** makes it again |
-| **Undo**, beside a change | that one |
-| **Revert this model** | all changes of a step |
-| **Revert all** | every change |
-| **Bring my changes back**, or **Undo the last revert** | the revert itself |
-
-In a project that [extends](concepts/changing-a-project.md#extending-another-project) a starter, a change is any difference from the starter, also one made by
-hand. In a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
-
-<details>
-<summary>What a revert takes back, and what it leaves</summary>
-
-- **Changes from before the app started, or made by hand**: a revert asks first. **Revert only what changed since** keeps them.
-- **The order of the terms** does not change the utility, so it is no change. **Undo** takes a move back, and so does **Revert all**.
-- **The order of the steps** in a package.yaml of your own is one change, under **Run order**. **Revert the order** changes only which steps run and
-  where: their settings, and the steps you added by hand, stay.
-- **A step that you added** by hand under `steps:` in project.yaml is no change. What you then change of it in the app is one.
-- **A step moved by hand** in the lists of a project that owns its files is listed while a move made in the app is, and goes back too.
-- **Comments** on a step's lines, and right above them, go and come back with the step.
-- A revert that cannot be done exactly, or that would leave a project that does not load, is refused with the reason.
-
-</details>
+When your changes are how the project should be, [make them its defaults](ui-changes.md#new-defaults): the list then starts again from there.
 
 ## Settings and run order
 
@@ -316,6 +294,7 @@ ui-look
 ui-start
 ui-project
 ui-model
+ui-changes
 ui-scenarios
 ui-studies
 ui-run

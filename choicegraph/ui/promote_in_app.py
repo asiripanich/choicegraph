@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.editing import change_log
 from ..core.editing.spec_edits import EditError, Session
 from ..core.saved import runs
 from . import promote, promote_runs, scenario_sheet as sheet
@@ -98,7 +99,9 @@ def back(ws: "Workspace") -> dict:
             raise EditError(
                 "something was changed or run since, which the project as it was would not fit: make what it was the project again"
             )
-        turned.out.back()
+        made = next((e.id for e in reversed(change_log.of(ws.root).entries()) if e.how == change_log.PROMOTED), None)
+        with change_log.written(ws.root, change_log.APP, about={"unmark": made} if made else None):
+            turned.out.back()
         ws.turned, ws.session = None, turned.session
         ws.runner.forget()
         ws._reread()

@@ -152,8 +152,9 @@ def ran(tmp_path_factory):
 
 @pytest.fixture
 def city(ran, tmp_path):
-    """The test city with two runs: base, and short_walks, where walking is rare. Each test has its own copy."""
-    return shutil.copytree(ran, tmp_path / "city")
+    """The test city with two runs: base, and short_walks, where walking is rare. Each test has its own copy, and
+    a change log that begins as the app opens it."""
+    return shutil.copytree(ran, tmp_path / "city", ignore=shutil.ignore_patterns("history"))
 
 
 @pytest.fixture
@@ -224,6 +225,11 @@ def go(page, app, place: str = "") -> None:
 
 def words(page, selector: str) -> str:
     return " ".join(page.locator(selector).first.inner_text().split())
+
+
+def revert_all(page):
+    page.get_by_role("button", name="Revert all…").click()
+    page.get_by_role("button", name=re.compile(r"^Revert (it|all \d+)$")).click()
 
 
 def sees(page, text: str, within: str = "body") -> None:
@@ -436,7 +442,7 @@ def changed(city, tmp_path):
 
 def test_a_number_of_a_starter_is_changed_in_a_row_of_the_projects_own(changed, page, tmp_path):
     rows, theirs = tmp_path / "kid" / CHANGED, tmp_path / "city" / CSV
-    was, starter = rows.read_bytes(), theirs.read_bytes()
+    starter = theirs.read_bytes()
     go(page, changed, "travel.tour_mode")
     sees(page, "a coefficient you change goes to coefficients/tour_mode.csv", ".where")
     for label, shown, typed in [("^Constant, Shared ride", "-1.4", "-1.25"), ("^B pass", "0.8", "1.1")]:
@@ -448,10 +454,12 @@ def test_a_number_of_a_starter_is_changed_in_a_row_of_the_projects_own(changed, 
     sees(page, "2 numbers changed", ".savebar")
     assert rows.read_text(encoding="utf-8").split() == ["name,index,value", "asc,low/shared_ride,-1.25", "b_pass,,1.1"]
     assert sorted(p.name for p in (tmp_path / "kid").iterdir()) == ["coefficients", "history", "project.yaml"]
-    page.get_by_role("button", name="Revert all").click()
-    page.get_by_role("button", name="Revert only what changed since").click()
-    sees(page, "1 number changed", ".savebar")
-    assert rows.read_bytes() == was and theirs.read_bytes() == starter
+    revert_all(page)
+    sees(page, "Everything is back as it was", ".savebar")  # the starter's own numbers, and not the accepted ones
+    assert not rows.exists() and theirs.read_bytes() == starter
+    page.get_by_role("button", name="Bring my changes back").click()
+    sees(page, "2 numbers changed", ".savebar")
+    assert rows.read_text(encoding="utf-8").split() == ["name,index,value", "asc,low/shared_ride,-1.25", "b_pass,,1.1"]
 
 
 def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, city):
@@ -471,7 +479,7 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     page.locator(".head").get_by_role("button", name="1 problem", exact=True).click()
     sees(page, "transit_past", ".head .pop")
     assert spec.read_bytes() == was.replace(b"p.b_pass * transit_pass", b"p.b_pass * transit_past") != was
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     sees(page, "No problems found", "header")
     sees(page, "No problems", ".head .fits")
     assert spec.read_bytes() == was
@@ -546,7 +554,7 @@ def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, pa
     page.get_by_role("button", name="Edit: late, Train").click()
     page.get_by_role("button", name="Delete", exact=True).click()
     sees(page, "1 thing changed", ".savebar")
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     sees(page, "Everything is back as it was", ".savebar")
     assert spec.read_text(encoding="utf-8") == was
 
@@ -849,7 +857,7 @@ def test_a_household_gets_a_number_for_a_group_that_had_none(child, page, tmp_pa
     models = tmp_path / "packages/activitysim/models"
     assert "types: [1, 7, 8]" in (models / "cdap.yaml").read_text(encoding="utf-8")
     sees(page, "2 things changed", ".savebar")
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_text("Everything is back as it was").wait_for()
     assert not models.exists()
 
@@ -1674,6 +1682,7 @@ def test_a_term_that_is_switched_off_stays_in_the_file_as_a_comment(app, page, c
     has_rows(page, "Constant", "Several parts", "B one car", "# B pass")
     page.get_by_role("button", name="Show changes").click()
     sees(page, "switched off", ".chlist")
+    page.keyboard.press("Escape")
     page.get_by_role("button", name="Delete: B pass").click()
     has_rows(page, "Constant", "Several parts", "B one car", "Several parts")
     assert "b_pass" not in "".join(lines_of(spec))
@@ -3580,7 +3589,7 @@ def test_a_scenario_is_copied_renamed_and_deleted_from_its_menu(app, page, city)
     page.get_by_role("button", name="Delete it").click()
     page.get_by_role("button", name="What to do with short_walks").wait_for(state="detached")
     assert [p.name for p in folder.iterdir()] == ["shorter.yaml"] and (city / "runs/short_walks").is_dir()
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_role("button", name="What to do with short_walks").wait_for()
     assert [p.name for p in folder.iterdir()] == ["short_walks.yaml"]
 
@@ -3708,7 +3717,7 @@ def test_what_starts_from_a_deleted_scenario_keeps_its_numbers_or_goes_too(app, 
     question.get_by_role("button", name="Delete all of them").click()
     sees(page, "There is no scenario yet.")
     assert not folder.exists()
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     asks(page, "short_walks", "Delete it")
     question.get_by_role("button", name="Delete it").click()  # what is picked before one picks
     sees(page, "short_walks is deleted. shorter kept its numbers.", ".savebar")
@@ -3971,7 +3980,7 @@ def test_the_numbers_of_two_keys_are_a_table_of_one_scenario_at_a_time(app, page
     table.get_by_role("button", name="Low", exact=True).click()
     table.get_by_role("button", name="As in the project again").click()
     sees(page, "3 numbers are as in the project again.", ".savebar")
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
 
 
 def test_the_numbers_of_a_coefficient_on_a_phone(app, page, city):
@@ -4105,7 +4114,7 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     page.get_by_label("Households here").select_option("share")
     page.get_by_role("button", name="Undo Households here").wait_for()
     assert (city / "local.yaml").read_text(encoding="utf-8") == "sample: 10%\n"
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     sees(page, "Everything is back as it was", ".savebar")
     assert file.read_text(encoding="utf-8") == before and not (city / "local.yaml").exists()
 
@@ -4142,7 +4151,7 @@ def test_a_file_shows_its_changed_lines_and_is_changed_as_text(app, page, city):
     sees(page, "1 line changed in the app", ".pbar")
     assert view.locator(".pnew").inner_text().split("\t")[-1].endswith("seed: 7")
     assert page.url.endswith("#project/files/project.yaml")
-    page.get_by_role("button", name="Hide changes").click()
+    page.locator(".chpanel").wait_for(state="detached")  # it lay over the lines
 
     view.get_by_role("button", name="Edit as text").click()
     box = page.get_by_label("The text of project.yaml")
@@ -4171,7 +4180,7 @@ def test_a_file_shows_its_changed_lines_and_is_changed_as_text(app, page, city):
     view.get_by_role("button", name="Check and save").click()
     sees(page, "was changed while you wrote; nothing was written", ".pbad")
     view.get_by_role("button", name="Cancel").click()
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     sees(page, "Everything is back as it was", ".savebar")
     assert file.read_text(encoding="utf-8") == before
 
@@ -4404,7 +4413,7 @@ def test_an_answer_from_before_a_revert_does_not_bring_the_changes_back(app, pag
     page.keyboard.press("Enter")
     while not late:
         page.wait_for_timeout(50)
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     sees(page, "Everything is back as it was", ".savebar")
     route, answer = late[0]
     with page.expect_response(re.compile("/api/changes")):
@@ -4480,7 +4489,7 @@ def test_a_calibration_is_set_up_run_accepted_and_taken_back_with_no_file_opened
     page.get_by_text("The project now has these coefficients").wait_for()
     assert (city / CSV).read_text() != before and not (city / "scenarios" / "more_train.yaml").exists()
     page.get_by_role("button", name="Models").click()
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_text("Everything is back as it was").wait_for()
     assert (city / CSV).read_text() == before
 
@@ -4520,7 +4529,7 @@ def test_an_estimation_is_set_up_fitted_and_accepted_with_no_file_opened(surveye
     step.get_by_text("Next: run your project with its new coefficients").wait_for()
     assert (city / CSV).read_text() != before and not (city / "scenarios/modes_estimated.yaml").exists()
     page.get_by_role("button", name="Models").click()
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_text("Everything is back as it was").wait_for()
     assert (city / CSV).read_text() == before
 
@@ -4590,7 +4599,7 @@ def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed
     page.get_by_role("button", name="Change it for this one").wait_for(state="detached")
     assert yaml.safe_load(mine.read_text())["fixed"] == {"tour_mode": ["asc[*/ferry]"]}
     page.get_by_role("button", name="Models").click()
-    page.get_by_role("button", name="Revert all").click()
+    revert_all(page)
     page.get_by_text("Everything is back as it was").wait_for()
     assert beside.read_text() == text
 
@@ -6736,6 +6745,24 @@ def test_help_says_what_can_be_done_on_the_screen_that_is_open(app, helped):
     expect(page.locator(".help")).to_have_count(0)
 
 
+def test_a_screen_that_was_just_left_does_not_bring_its_address_back(app, page):
+    """The browser tells of a new address a little later; an answer for Results that comes in between must not put its own there."""
+    page.add_init_script("""addEventListener("hashchange", (e) => {
+        if (!window.slow || e.again) return;
+        e.stopImmediatePropagation();
+        setTimeout(() => { const later = new Event("hashchange"); later.again = true; dispatchEvent(later); }, 1000);
+    });""")
+    held = []
+    page.route("**/api/dashboard/runs", lambda route: held.append(route))
+    with page.expect_request("**/api/dashboard/runs"):
+        page.goto(f"{app.url}#results")
+    page.evaluate("window.slow = true; location.hash = 'summary'")
+    with page.expect_response("**/api/dashboard/runs"):
+        held[0].continue_()
+    page.wait_for_timeout(1200)
+    assert page.url.endswith("#summary")
+
+
 def test_help_finds_a_topic_and_plays_its_video_and_gives_the_keyboard_back(app, helped):
     from playwright.sync_api import expect
 
@@ -6847,6 +6874,54 @@ def test_a_scenarios_shadow_pricing_method_is_picked_on_a_phone_too(serve, page,
     box.select_option(label="Expected demand")
     page.get_by_role("button", name="Show changes").click()  # a long name takes a line, and crushes nothing
     assert page.locator(".chl > .new").first.bounding_box()["width"] > 40
+
+
+def test_some_changes_become_the_new_defaults_and_the_list_starts_again_from_them(app, page, city):
+    go(page, app, "project/simulation")
+    page.get_by_role("textbox", name="Random seed").fill("7")
+    page.keyboard.press("Enter")
+    sees(page, "1 number changed")
+    page.get_by_role("button", name="Monte Carlo draws").click()
+    sees(page, "2 things changed")
+    before = (city / "project.yaml").read_bytes()
+    page.get_by_role("button", name="Show changes").click()
+    panel = page.get_by_role("region", name="Changes")
+    panel.get_by_role("button", name="This page 2").click()
+    panel.get_by_role("checkbox", name="Random seed").check()
+    panel.get_by_role("searchbox", name="Find a change").fill("How a choice")  # a tick that is hidden does not count
+    panel.get_by_role("button", name="Make this one the new default…").click()
+    page.get_by_role("alertdialog", name="New defaults").get_by_role("button", name="Cancel").click()
+    panel.get_by_role("searchbox", name="Find a change").fill("")
+    panel.get_by_role("button", name="Make this one the new default…").click()
+    question = page.get_by_role("alertdialog", name="New defaults")
+    sees(page, "The other one stays in the list.")
+    question.get_by_role("textbox", name="A name for them").fill("the seed of 2026")
+    question.get_by_role("button", name="Make default").click()
+    sees(page, "1 value is a default of this project now.")
+    sees(page, "1 thing changed", ".savebar")
+    assert (city / "project.yaml").read_bytes() == before
+
+    page.get_by_role("button", name="Show changes").click()
+    assert "the seed of 2026" in page.locator(".since option").first.inner_text()
+    panel.get_by_role("combobox").select_option("start")
+    sees(page, "Random seed", ".chl")
+    panel.get_by_role("button", name="History").click()
+    sees(page, "New defaults", ".lr.point")
+    page.keyboard.press("Escape")
+    panel.wait_for(state="detached")
+    page.get_by_role("button", name="Revert all…").click()
+    sees(page, "It goes back to your defaults.")
+    page.get_by_role("button", name="Keep it").click()
+    sees(page, "1 thing changed", ".savebar")
+    revert_all(page)
+    sees(page, "Everything is back as it was", ".savebar")
+    assert "seed: 7" in (city / "project.yaml").read_text(encoding="utf-8")
+    page.get_by_role("button", name="Show history").click()
+    panel.get_by_role("button", name="Undo the new defaults").click()
+    sees(page, "They are changes again, and in the list.")
+    sees(page, "taken back since", ".lr.point")
+    page.keyboard.press("Escape")
+    sees(page, "1 number changed", ".savebar")
 
 
 def test_the_change_log_shows_who_changed_what_and_goes_back(app, page, city):

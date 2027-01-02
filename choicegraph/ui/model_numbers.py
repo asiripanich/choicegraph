@@ -143,6 +143,11 @@ def _starters(ws: "Workspace", pkg: "PackageDecl", csv: Path) -> bool:
     return starter_of(ws, pkg, csv) is not None
 
 
+def _from_starter(ws: "Workspace", loaded: "_Loaded", pkg: "PackageDecl", csv: Path) -> bool:
+    """Whether the changes of its numbers are counted from a starter's CSV."""
+    return ws.from_starter(loaded) and _starters(ws, pkg, csv)
+
+
 def over(ws: "Workspace", loaded: "_Loaded", pkg: "PackageDecl", csv: Path) -> list[dict]:
     """The files that give numbers of this CSV in its place, and how many each gives."""
     table = _table_of(pkg, csv)
@@ -240,7 +245,7 @@ def _less(ws: "Workspace", loaded: "_Loaded", pkg: "PackageDecl", csv: Path, wan
     """The same, without those that are now what the project has without them, but for a number that a project with a CSV
     of its own gave before the app."""
     below = _below(ws, loaded, pkg, csv)
-    then = {} if _starters(ws, pkg, csv) else given_then(ws, loaded, ws.session.original).own
+    then = {} if _from_starter(ws, loaded, pkg, csv) else given_then(ws, loaded, ws.session.original).own
     back = [w.text and all(equal(below.get(n.at), w.text) and n not in then for n in w.numbers) for w in want]
     return [replace(w, text=None) if same else w for w, same in zip(want, back)]
 
@@ -311,7 +316,7 @@ def changed(ws: "Workspace", loaded: "_Loaded") -> Iterator[Changed]:
         csv = pkg.find(of[1])
         if csv is None or csv.resolve() not in loaded.files(ws):  # no step of the run reads it
             continue
-        starters, below = _starters(ws, pkg, csv), _below(ws, loaded, pkg, csv)
+        starters, below = _from_starter(ws, loaded, pkg, csv), _below(ws, loaded, pkg, csv)
         at = {number: (r, column) for number, r, column in _cells(rows_of(ws, loaded, pkg, csv)[1])}
         # what went with a cell of the CSV is that cell's change; what went by itself is one here
         away = () if starters else _cells_then(ws, csv) - below.keys()
@@ -392,7 +397,7 @@ def take_back(
         assert csv is not None  # its numbers were read
         its = [n for n in both if n.of == of]
         if csv.resolve() in loaded.files(ws):
-            back = made_here or not _starters(ws, pkg, csv)
+            back = made_here or not _from_starter(ws, loaded, pkg, csv)
             to |= {n: then.own.get(n) if back else None for n in its if n in some}
             if back:  # a changed row that went with a row of the CSV comes back with it
                 again = _again(ws, pkg, csv, made)

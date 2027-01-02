@@ -143,11 +143,12 @@ def changes_of(ws: "Workspace", loaded: "_Loaded") -> Iterator[Changed]:
 
 def _of_file(ws: "Workspace", loaded: "_Loaded", path: Path) -> Iterator[Changed]:
     kind, session = kind_of(path.relative_to(ws.root).as_posix()), ws.session
-    if not path.exists():
+    gone = not path.exists()
+    if gone and kind != "constants":  # of constants each is a change, also when the file went with the last of them
         if session.taken(path) and not session.made(path):
             yield Changed(path, (), "there", GONE, "there", True, False)
         return
-    text, original, mine = plain(read(path)), session.original(path), session.mine(path)
+    text, original, mine = "" if gone else plain(read(path)), session.original(path), "" if gone else session.mine(path)
     if session.made(path) and kind in WHOLE:
         apps = mine is None or plain(mine) == text
         yield Changed(path, (), GONE, "new", GONE, apps, not apps)
@@ -164,11 +165,11 @@ def _of_file(ws: "Workspace", loaded: "_Loaded", path: Path) -> Iterator[Changed
     base = then
     if kind == "constants":
         below = parents(loaded)
-        base = {**below, **{k: v for k, v in then.items() if k not in below}}
         now, then, apps_ = (over(below, x) for x in (now, then, apps_))
+        base = {**below, **then, **below} if ws.from_starter(loaded) else then
     found = differences(base, now, one=ONE_VALUE if kind == "project" else ()) if kind != "entities" else iter(())
     if kind == "entities":
-        base, (now, then, apps_) = tables.sides(loaded, path, [now, then, apps_])
+        base, (now, then, apps_) = tables.sides(loaded, path, [now, then, apps_], ws.from_starter(loaded))
         found = tables.differences(base, now)
         then, apps_ = {"entities": then}, {"entities": apps_}
     others = []
