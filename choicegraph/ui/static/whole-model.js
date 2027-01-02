@@ -119,12 +119,12 @@ function Chosen({ its, place, go, many, query, again }) {
     go(to);
     requestAnimationFrame(() => { const r = side.current && side.current.getBoundingClientRect(); if (r && r.top > innerHeight - 200) side.current.scrollIntoView({ behavior: "smooth" }); });
   };
-  return html`<div class="wm-alts" role="group" aria-label="Alternative">${its.lines.map((l, i) => html`<button key=${l.key} class="wm-alt" aria-pressed=${i === its.line} title=${l.says} onClick=${() => pick(i)}>
+  return html`<div class="wm-alts" role="group" aria-label="Alternative">${its.lines.map((l, i) => html`<button key=${l.key} class="wm-alt" data-this=${l.says} aria-pressed=${i === its.line} title=${l.says} onClick=${() => pick(i)}>
       <span>${l.says}</span><b>${percent(l.share)}</b><small>${whole(l.chosen)}</small><i style=${{ width: `${100 * l.share / most}%` }}></i></button>`)}</div>
     ${!its.groups.length ? html`<section class="ccard wm-card"><h3>Who chose ${line.says}</h3><p class="mut">${line.share > 0.9995 ? `All ${many} chose it.` : line.share ? "No group of them chose it more than another." : `None of the ${many} chose it.`}</p></section>`
     : html`<div class="wm-two"><section class="ccard wm-card" data-visual><${Visual} name=${`who chose ${line.says}`} side>${of}<//><h3>Who chose ${line.says}</h3><div class="wm-groups">${its.groups.map((g) => html`<div key=${g.by}>
         ${g.moves ? html`<button class="wm-by" aria-pressed=${curve === g.by} title=${`If only ${g.says.toLowerCase()} changed`} onClick=${() => show(curve === g.by ? { curve: "" } : { curve: g.by, by: "", group: "" })}>${g.says}<${Line} /></button>` : html`<h4>${g.says}</h4>`}
-        ${g.groups.map((x, i) => x.of ? html`<button key=${i} class="wm-g" aria-pressed=${!curve && g === by && i === at} title=${`${x.says}: ${whole(x.of)} ${many}`} onClick=${() => show({ by: g.by, group: i, curve: "" })}>
+        ${g.groups.map((x, i) => x.of ? html`<button key=${i} class="wm-g" data-this=${`${g.says}: ${x.says}`} aria-pressed=${!curve && g === by && i === at} title=${`${x.says}: ${whole(x.of)} ${many}`} onClick=${() => show({ by: g.by, group: i, curve: "" })}>
           <span>${x.says}${x.of < 100 ? html` <small class="mut">of ${whole(x.of)}</small>` : null}</span><span class="wm-track"><i style=${{ width: `${100 * x.share / top}%` }}></i><u style=${{ left: `${100 * line.share / top}%` }}></u>${curve === g.by ? html`<em style=${{ left: `${100 * x.share / top}%` }}></em>` : null}</span><span class="cnum">${percent(x.share)}</span></button>` : null)}</div>`)}</div>
         <p class="wm-key mut"><u></u>everyone, ${percent(line.share)}</p></section>
       <div class="wm-side" ref=${side}>${curve ? html`<${Moved} its=${its} line=${its.line} curve=${curve} query=${query} again=${again} go=${go} pick=${pick} />`

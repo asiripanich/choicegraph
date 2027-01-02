@@ -6933,6 +6933,23 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         )
         page.keyboard.press("Escape")
         expect(ring).to_have_count(0)
+        rows.nth(1).locator("td").first.click()  # "why this one?"
+        this = f"They clicked: {both[1]}, column base, in tour_mode"
+        assert asked(chat.current_page).startswith(this)
+        meant = page.locator("[data-meant]")
+        expect(meant).to_have_count(1)
+        rows.nth(1).locator("td").first.click()
+        expect(meant).to_have_count(0)
+        page.wait_for_timeout(1000)  # it has to rest
+        assert asked(chat.current_page).startswith("Their pointer rests on: " + this.partition(": ")[2])
+        asked(chat.open_app, page="run")
+        page.get_by_label("Save it as").fill("only-mine")
+        page.get_by_label("Save it as").click()
+        page.wait_for_timeout(1000)
+        told = asked(chat.current_page)
+        assert "Save it as" in told and "only-mine" not in told, "the name of the box, never what is typed in it"
+        page.get_by_label("Save it as").fill("")
+        asked(chat.open_app, page="results", run="base", named="tour_mode", part="table")
         asked(chat.open_app, run="base", show="roads")
         whole_map = page.get_by_role("button", name="Show it all")
         expect(page.locator(".zm-items")).to_be_visible()

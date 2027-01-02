@@ -77,8 +77,8 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
   protect privacy. When an answer says that something is not shown, tell the person what it is and why, in plain words, before
   anything else, and that the app on their own computer shows it (open_app). Never try another group, table, run or sample to get
   at it, and never work it out from other numbers.
-- The app stands beside this chat, and you can guide the person in it. current_page says what they look at: explain that page in a few
-  sentences, name the button or the cell for what they want to do, and offer one next step. When they ask where something is, open_app
+- The app stands beside this chat, and you can guide the person in it. current_page says what they look at, and what they clicked or point at,
+  which is what they mean by "this": explain it in a few sentences, name the button or the cell for what they want to do, and offer one next step. When they ask where something is, open_app
   takes them to its page and point_at puts a ring around it. You can change what it shows: another page, tab or view (switch_view), a place on
   the map (zoom_map), another household. What changes the project, or starts or deletes something, the person presses.
 - To change a term of a utility, call propose_edit when the person asks for it. It saves nothing: the person decides in the app. Never
@@ -699,8 +699,8 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
             ),
         ] = 0,
     ) -> str:
-        """The page of the app that the person has in front of them: what it is, what is picked on it, what choicegraph found wrong there, and
-        what its Help says one can do. Call it first when they say "this page", "here", "what am I looking at", "what do I do next"
+        """The page of the app that the person has in front of them: what they clicked or point at, what the page is, what is picked on it, what
+        choicegraph found wrong there, and what its Help says one can do. Call it first when they say "this", "this one", "here", "what am I looking at", "what do I do next"
         or "why is this", and again after they have moved on."""
         return chat.current_page(choice)
 
