@@ -17,7 +17,7 @@ from ..core.saved import seeds
 from ..core.settings import calibration
 from ..errors import SpecError
 from ..ui import find as goal_seek
-from . import project_summary, results, validation_in_words
+from . import change_log_in_words, project_summary, results, validation_in_words
 from .maps import _meant, _none, _some
 
 if TYPE_CHECKING:
@@ -79,6 +79,7 @@ def _ids(ws: "Workspace") -> Sequence[str]:
     return [step["id"] for step in ws.steps()["steps"]]
 
 
+LOG = "change_log"
 PROJECT = {
     "input_tables": Page("Project › Input tables, the files of households, persons and zones", "project/data"),
     "skims": Page("Project › Skims, their files and factors", "project/skims"),
@@ -91,7 +92,7 @@ PROJECT = {
     "disk_space": Page("Project › Disk space, what runs take", "project/disk"),
     "connect_to_ai": Page("Project › Connect to AI: the setup of an AI assistant, and what it may read", "project/ai"),
     "settings_files": Page("Project › Settings files", "project/files"),
-    "change_log": Page("Project › Change log: who changed which setting, when, and going back", "project/log"),
+    LOG: Page("Project › Change log: who changed which setting, when, and going back", "project/log"),
 }
 OTHER = {
     "run_order": Page("Models › Arrange, the order of the run", "run:"),
@@ -168,6 +169,11 @@ def find(dashboard: "Dashboard", page: str, named: str = "", run: str = "", part
     if page in (HOUSEHOLD, WHOLE):
         return _explain(ws, page, named, run)
     its = {**PROJECT, **OTHER}[page]
+    if page == LOG and named:
+        return (
+            f"#{its.at}/{_part(' '.join(change_log_in_words.words_of(named)))}",
+            f", on {its.says}, at the changes of {named}",
+        )
     if not named:
         return f"#{its.at}", f", on {its.says}"
     if its.have is None:

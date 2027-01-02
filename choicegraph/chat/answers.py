@@ -26,6 +26,7 @@ from . import (
     before_fitting,
     calibrate_and_estimate,
     change_by_part,
+    change_log_in_words,
     household_in_words,
     maps,
     network,
@@ -119,6 +120,9 @@ class Chat:
         text, chart = self.explore.look(model, by, survey, where, observed, run)
         self._chart = chart or self._chart
         return text
+
+    def change_log(self, about: str = "", days: int = 0) -> str:
+        return change_log_in_words.told(self.workspace, about, days)
 
     def coefficients(self, model: str) -> str:
         return project_summary.coefficients(self.workspace, model)

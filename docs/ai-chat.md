@@ -287,7 +287,7 @@ can't make it.
 <summary>What else goes along, and what the limits don't do</summary>
 
 **What goes along.** The AI also reads what you wrote or named in your project: the descriptions of constants, scenarios, segments and summaries, the comments
-beside constants, the words of coefficients and steps, the labels and codes of your input columns, the formulas of segments, and the names
+beside constants, the notes of the change log, the words of coefficients and steps, the labels and codes of your input columns, the formulas of segments, and the names
 of places on a map. Ask your organisation first if any of this is confidential. The AI also hears the name of each project that you have open.
 
 **What the limits don't do.** They keep answers to totals. They are **not a guarantee of privacy**:

@@ -656,6 +656,20 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         return chat.current_page(choice)
 
     @said
+    def change_log(
+        about: Annotated[
+            str,
+            Field(
+                description="What the change is of, such as: mode choice, cost, seed, a scenario. Empty: all changes"
+            ),
+        ] = "",
+        days: Annotated[int, Field(description="How many days back, such as 7 for this week. 0: all")] = 0,
+    ) -> str:
+        """What was changed in the settings of this project, when, how, and the value before. Use it for "what changed", "when did we change"
+        and "what was it before". It changes nothing. To show it: open_app at the page change_log, with the same words in named."""
+        return chat.change_log(about, days)
+
+    @said
     def zoom_map(
         place: Annotated[
             str,
@@ -926,6 +940,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
     for fn, title, hints in (
         (about_project, "What the project is", reads),
         (coefficients, "The coefficients of a model", reads),
+        (change_log, "What was changed, and when", reads),
         (write_scenario, "Write a new scenario", adds),
         (name_group, "Name a group of people", adds),
         (run_scenario, "Run a scenario", adds),

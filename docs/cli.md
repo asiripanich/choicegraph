@@ -1108,6 +1108,7 @@ To connect an assistant from the app in its place, by a button or an address, st
 |---|---|
 | `about_project` | the constants, skims and models that a scenario can change, the scenarios and the runs |
 | `coefficients` | the coefficients of one model, with their values and what each is of |
+| `change_log` | [what was changed](ai-chat-guide.md#what-changed-and-when) in the settings, when, and the value before |
 | `write_scenario` | writes a new file of `scenarios/`, checked first, and says each number before and after. A change can be for [one group of people](one-group.md) |
 | `name_group` | adds a group of people to `segments.yaml`, by what is known of them before a run |
 | `run_scenario` | runs it, and the project as it is first where that has no run yet; [with several seeds](ai-chat.md#how-sure-is-it) when you ask how sure it is |
