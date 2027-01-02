@@ -17,7 +17,7 @@ from ..core.saved import seeds
 from ..core.settings import calibration
 from ..errors import SpecError
 from ..ui import find as goal_seek
-from . import project_summary, results
+from . import project_summary, results, validation_in_words
 from .maps import _meant, _none, _some
 
 if TYPE_CHECKING:
@@ -34,6 +34,8 @@ PARTS = {
     "nests": "Nests",
     "settings": "Settings",
 }
+# the tabs of an estimation (static/estimate.js) -> what the app calls them
+FITS = {"setup": "Set-up", "specifications": "Specifications", "result": "Result"}
 # how the page of the results shows its numbers -> what the app calls it (VIEWS in ui/static/compare-state.js)
 LOOKS = {"change": "Change", "values": "Values", "table": "Table"}
 SAME = {
@@ -41,6 +43,7 @@ SAME = {
     "utilities": "table",
     "coefficients": "table",
     "terms": "table",
+    "set_up": "setup",
     "prepared_columns": "prepare",
 }
 
@@ -120,6 +123,7 @@ VIEWS = {
     "run_details": ("the run details: times, memory and settings", "how"),
 }
 MODEL, RESULTS, HOUSEHOLD, WHOLE = "model", "results", "explain_household", "explain_model"
+ESTIMATION = "set_up_estimation"
 BESIDES = {
     "the",
     "a",
@@ -151,8 +155,12 @@ def find(dashboard: "Dashboard", page: str, named: str = "", run: str = "", part
     ws, page, part = dashboard.workspace, plain(page), part_of(part)
     if page not in NAMES:
         raise SpecError(f"no page {page!r} in the app; there are {', '.join(NAMES)}")
-    if part and page not in (MODEL, RESULTS):
-        raise SpecError(f"part is for the pages {MODEL} and {RESULTS}: leave it out")
+    if page == "estimate" and named:  # the list has no page of one: that is where it is set up, fitted and read
+        page = ESTIMATION
+    if part and page not in (MODEL, RESULTS, ESTIMATION):
+        raise SpecError(f"part is for the pages {MODEL}, {RESULTS} and {ESTIMATION}: leave it out")
+    if part and page == ESTIMATION and not (named and part in FITS):
+        raise SpecError(f"say in named which estimation, and in part one of {', '.join(FITS)}")
     if page == MODEL:
         return _model(ws, named, part)
     if page in VIEWS:
@@ -168,7 +176,18 @@ def find(dashboard: "Dashboard", page: str, named: str = "", run: str = "", part
     if not have:
         raise SpecError(f"the project has no {its.named} yet: leave named out")
     picked = _one(named, have, its.named)
-    return f"#{its.at}/{_part(picked)}", f", on {its.says}, at {_short(picked)}"
+    tab, called = (f"?tab={part}", f", at its tab {FITS[part]}") if part else ("", "")
+    return f"#{its.at}/{_part(picked)}{tab}", f", on {its.says}, at {_short(picked)}{called}"
+
+
+def run_of(dashboard: "Dashboard", page: str, named: str) -> str:
+    """The run of a page that is of one alone, where the chat names none: the one that is validated, or that the calibration in named
+    made; "" for other pages."""
+    if page == "validation":
+        return validation_in_words.run_of(dashboard)
+    if page == "calibration_report" and named:
+        return _one(named, _calibrations(dashboard.workspace) or [named], "calibration")
+    return ""
 
 
 def _model(ws: "Workspace", named: str, part: str) -> tuple[str, str]:
@@ -224,7 +243,13 @@ def _view(dashboard: "Dashboard", page: str, named: str, run: str, part: str) ->
     where = f", on {says} of {run}" + (f" beside {base}" if beside else "")
     if part:
         where += f", as {LOOKS[part]}"
-    if named:
+    if named and page == "validation":
+        picked = _one(named, validation_in_words.measures(dashboard), "measure of the validation")
+        state["measure"] = picked
+        where += f", at {picked}"
+    elif named and page == "calibration_report" and _one(named, [run], "calibration"):
+        pass  # it is the run itself
+    elif named:
         if page not in (RESULTS, "alternatives", "effect_of_each_change", "shadow_pricing"):
             raise SpecError(f"the page {page} is of the whole run: leave named out")
         view = dashboard.view(base, [beside] if beside else [], {})

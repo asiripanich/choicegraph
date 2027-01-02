@@ -90,7 +90,7 @@ def test_a_run_from_before_an_edit_and_a_column_that_is_not_there_are_told(city,
     assert main(["estimate", "modes", str(city), "--look"]) == 0
     told = capsys.readouterr().out
     assert "the run base is from before the project changed" in told and "beside the saved run base" in told
-    assert "Tell the person first: the run base" in Chat(city).explore.look("tour_mode", observed="tours.said")
+    assert "Tell the person first: the run base" in Chat(city).look("tour_mode", observed="tours.said")
 
 
 def test_a_survey_is_found_from_the_project_and_beside_it(city, tmp_path, monkeypatch):
@@ -272,12 +272,15 @@ def test_the_chat_is_told_the_weights_inside_a_time():
 def test_the_chat_looks_and_tells_no_handful(made):
     chat = Chat(made / "city", wait=60)
     assert "(look): survey" in chat.about_project()
-    told = chat.explore.look("tour_mode", observed="tours.said")
+    told = chat.look("tour_mode", observed="tours.said")
     assert "train 26.9%, model 38.2% (more than chance)" in told and "ferry" not in told and "walk" not in told
     assert "bike 19.8%;" not in told and "bike 19.8%, model" not in told  # a handful of the saved run took a bike
     assert "the model's share is not shown for" in told
     assert "- left out: 2 shares" in told and "Tell the person so" in told and "Nothing ran" in told
-    by = chat.explore.look("tour_mode", by="period", observed="tours.said")
+    drawn = {r["label"]: r for r in chat._chart["parts"][0]["rows"]}
+    assert drawn["Train"]["by"] == "+11.2" and drawn["Train"]["clear"]
+    assert "Ferry" not in drawn and "Bike" not in drawn, "the chart holds no more than the words"
+    by = chat.look("tour_mode", by="period", observed="tours.said")
     assert "- AM, " in by and "ferry" not in by
     assert str(made) not in told + by
 
@@ -295,7 +298,7 @@ def test_the_chat_looks_and_tells_no_handful(made):
 )
 def test_the_chat_says_why_it_does_not_tell_of_one(made, how, why):
     with pytest.raises(cg.ChoicegraphError, match=why):
-        Chat(made / "city").explore.look("tour_mode", **{"observed": "tours.said", **how})
+        Chat(made / "city").look("tour_mode", **{"observed": "tours.said", **how})
 
 
 def test_what_is_left_out_can_not_be_worked_out():

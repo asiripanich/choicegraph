@@ -39,6 +39,8 @@ from ..core.tables import table_formulas as cexpr
 from ..errors import ChoicegraphError, DataError, SpecError
 from ..ui import estimation_setup
 from ..ui.formula_names import skims_of
+from ..ui.plain_names import plain_name
+from . import note_figure
 from .calibrate_and_estimate import _among, _many, apart
 from .privacy_limits import PLACES
 from .results import FEW
@@ -141,12 +143,14 @@ class Explore:
 
     def look(
         self, model: str, by: str = "", survey: str = "", where: str = "", observed: str = "", run: str = ""
-    ) -> str:
-        """The choice of a model in the survey beside the saved run: by which columns they are furthest apart, or by one column."""
+    ) -> tuple[str, dict | None]:
+        """The choice of a model in the survey beside the saved run: by which columns they are furthest apart, or by one column; and
+        a chart of it, None where there is no run or nothing to show."""
         folder = self.survey_of(survey)
         shared = self.shares.why(folder)
         project = self.workspace._loaded().project()
         package, step = project._step(model)
+        observed = observed or self._observed(folder, step.label)
         listed = estimation_file._listed(
             project, estimation_file.Wanted(model, observed or None), package.name, step.label
         )
@@ -171,11 +175,27 @@ class Explore:
             out += _shares(whole, bool(shared))
             if by:
                 out += ["", f"By {by}", *_shares(at.at(by), bool(shared))]
+                whole = at.at(by)
             elif at.run is not None:
                 out += ["", *_misses(at.misses(lambda one: _nameable(one, bool(shared))))]
             else:
                 out += ["", f"Columns that they can be told apart by: {', '.join(offered)}"]
-        return "\n".join([*out, "", SHARED.format(why=shared) if shared else WHY, NEXT])
+            chart = note_figure.beside(
+                _nameable(whole, bool(shared)), f"{plain_name(step.label)}: the model beside the survey"
+            )
+        return "\n".join([*out, "", SHARED.format(why=shared) if shared else WHY, NEXT]), chart
+
+    def _observed(self, survey: Path, model: str) -> str:
+        """The column of the survey that holds the choice, as an estimation of the project says it; "" where none does."""
+        chain = self.workspace._loaded().decl.chain
+        for name in estimation_file.names(chain):
+            with _passed_over():
+                its = estimation_file.read(chain, name)
+                if its.survey.resolve() == survey.resolve():
+                    found = [w.observed for w in its.models if w.model.rpartition(".")[2] == model and w.observed]
+                    if found:
+                        return found[0]
+        return ""
 
     # ---------------------------------------------------------------- records
     def records(

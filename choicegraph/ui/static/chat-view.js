@@ -3,12 +3,17 @@
 import { findNamed, seen, WAITS } from "./chat-pointer.js";
 import { leave, writes } from "./common.js";
 
-const VIEWS = ["nav button", ".cviews button", ".cnet-times button", ".pswitch button", ".hh-views button", ".views button", ".zm-zoom button", ".hh-step button", ".hh-chip", ".hh-lab", ".hh-mini", ".hh-reach",
+const VIEWS = ["nav button", ".cviews button", ".cnet-times button", ".pswitch button", ".hh-views button", ".views button", ".zm-zoom button", ".hh-step button", ".hh-chip", ".hh-lab", ".hh-mini", ".hh-reach", ".sp-name",
   "button[aria-label='Random household']", ".visual-tools button:first-of-type", "button[aria-expanded]", "summary"].join(", ");
 const OF_PEOPLE = ".hh-chip, .hh-lab, .hh-reach";  // whose names are those of people and places of a household
 const LARGE = /\b(large|larger|expand|enlarge|big|bigger|full ?screen|maximi[sz]e)\b/, SHUT = /\b(close|shut|smaller|collapse|minimi[sz]e|shrink|reduce)\b/;
 const CARDS = new Set(["open", "it", "the", "a", "this", "map", "chart", "graph", "table", "view", "make", "to"]);  // words beside the name of a card
 
+const TOGGLES = /^(show|hide|fewer|less|close)\b/i;  // names that say what a press does, and not what a press opens
+const opened = (e) => e.matches("summary") ? e.parentElement.open : e.getAttribute("aria-expanded") === "true";
+const nameOf = (e) => (e.getAttribute("aria-label") || e.innerText).replace(/\s+/g, " ").replace(/^[▸▾]\s*/, "").trim().slice(0, 120);
+// the part that is to be closed: "close Cars" is the open one called Cars
+const toClose = (what, root) => SHUT.test(what) ? findNamed(what.replace(SHUT, ""), root, (e) => allowed(e) && opened(e), true) : null;
 const allowed = (e) => e.matches(VIEWS) && !e.disabled;
 const inSight = (e) => { const b = e.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; };
 
@@ -28,7 +33,7 @@ function sizer(what) {
 // or edits: there is such a button, and it does more than show something
 export async function press(what) {
   const until = Date.now() + WAITS, root = () => document.querySelector("[data-large]") || document;
-  const find = () => sizer(what) || findNamed(what, root(), allowed, true);
+  const find = () => sizer(what) || toClose(what.toLowerCase(), root()) || findNamed(what, root(), allowed, true);
   let e = find();
   while (!e && Date.now() < until) {
     await new Promise((go) => setTimeout(go, 150));
@@ -36,9 +41,9 @@ export async function press(what) {
   }
   if (!e) return { why: findNamed(what, root(), (b) => b.matches("button, a[href]"), true) ? "edits" : "missing", name: "" };
   if (writes()) return { why: "writes", name: "" };
-  const name = e.matches(OF_PEOPLE) ? "" : (e.getAttribute("aria-label") || e.innerText).replace(/\s+/g, " ").trim().slice(0, 120);
+  const name = e.matches(OF_PEOPLE) ? "" : nameOf(e);
   if (!seen(e)) e.scrollIntoView({ block: "center" });
-  const on = ["aria-pressed", "aria-current"].some((a) => ["true", "page"].includes(e.getAttribute(a)));
+  const on = ["aria-pressed", "aria-current"].some((a) => ["true", "page"].includes(e.getAttribute(a))) || opened(e) && !SHUT.test(what.toLowerCase()) && !TOGGLES.test(nameOf(e));  // what is open already stays so
   if (!on && leave()) e.click();
   return { why: "", name };
 }
