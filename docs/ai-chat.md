@@ -2,7 +2,7 @@
 
 **Ask your AI assistant what a change would do, and it runs your model and shows you the result.** Connect it once, and it reaches every project
 that you have open in choicegraph on your computer. It works with the Claude desktop app, Claude Code, an editor or any other AI assistant that speaks the
-[Model Context Protocol](https://modelcontextprotocol.io). There is no key to get and no website to sign in to.
+[Model Context Protocol](https://modelcontextprotocol.io).
 
 ```{raw} html
 :file: _generated/showcase/video-ask-from-an-ai-chat.html
@@ -157,7 +157,7 @@ $ choicegraph mcp myregion
 
 ## Several projects
 
-Open each in choicegraph. There is nothing more to connect, and nothing to start again:
+Open each in choicegraph. There is nothing more to connect:
 
 ![One chat and one connection, which reaches every project that is open. You ask what happens in brisbane if transit costs half as much, and the connection asks brisbane alone. Every answer starts with the name of its project](_static/chat-projects.svg)
 
@@ -207,7 +207,6 @@ The chat is quick for a question. [The app](ui.md) shows what the chat never get
 ![The app on the results of half_fares beside base: vehicle miles fall by 5.9%, and the runs and the choice models are listed on the left](_static/chat-open-app.png)
 
 - **It opens on what you talk about**: a run beside the one it is read against, a model at its coefficients, the scenarios, or [any other page](ai-chat-guide.md#pages-it-can-open).
-- **One app per project.** If `choicegraph ui` already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI assistant.
 - **Leave it open beside the chat**, and the AI is [your guide in it](ai-chat-guide.md). It is told which page you have open, and can take you to another.
 - **The AI can't press or type anything in the app.** It is yours, and it can change the project itself.
 
@@ -254,7 +253,6 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 - **It never changes your project.** Every change, a coefficient's too, goes into a new file of `scenarios/`. To make one the project's own,
   use [the app](ui.md) or edit the file. It can add a group of people to `segments.yaml`, which changes no result by itself.
 - **It never overwrites or deletes** a scenario or a finished run, and it stops only the runs that it started.
-- **It can't open the app on another computer.**
 - **It can't accept [a calibration or an estimation](ai-chat-fit.md).**
 - **It can't change what belongs to one zone, road or person**, such as a parking price, or a model's formulas.
 

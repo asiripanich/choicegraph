@@ -80,7 +80,9 @@ class OpenProjects:
             wanted = _plain(called)
             found = [p for p in have if _plain(p.name) == wanted] or [p for p in have if wanted in _plain(p.name)]
             if len(found) != 1:
-                raise SpecError(f"no open project is {called!r}. Open now: {names}")
+                raise SpecError(
+                    f"no open project is {called!r}. Open now: {names}. The person can open another one in choicegraph"
+                )
             return found[0]
         if len(have) == 1:
             return have[0]

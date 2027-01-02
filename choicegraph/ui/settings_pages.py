@@ -524,13 +524,15 @@ def _ai(ws: "Workspace", loaded: "_Loaded") -> dict:
     from ..chat.shared_surveys import MOST, Shares
     from .estimation_setup import surveys
 
-    always = f"Results for 20 or more households or persons, the names and values of the settings, and the name {name_of(ws.root)}."
+    always = (
+        f"Results for 20 or more households or persons, the names and values of the settings, and the project's name."
+    )
     file, shares = _project(ws, loaded), Shares(ws.root)
     share = file.row(
         ai_chat.KEY,
         ai_chat.SIMULATED,
         control={"kind": "switch", "on": "Shared", "off": "Not shared"},
-        says="The household that you have open in Explain, once there is a run: its people, trips, places and choices. Holds at once, for every assistant.",
+        says="The household that you have open in Explain, once there is a run: its people, trips, places and choices. For this project alone, and every assistant.",
         warn=shared(ws.root)[1],
     )
     rows, have = [share], {s["name"]: (ws.root / s["path"]).resolve() for s in surveys(ws, loaded)}
@@ -552,8 +554,10 @@ def _ai(ws: "Workspace", loaded: "_Loaded") -> dict:
         )
     return {
         "title": "Connect to AI",
-        "says": "Ask an AI assistant about this project. It runs your models and answers with the results.",
-        "groups": [_group(rows, "What the AI may read", "It goes to the company behind your assistant")],
+        "says": "Connect an AI assistant once, for all your projects. It runs your models and answers with the results.",
+        "groups": [
+            _group(rows, f"What the AI may read of {name_of(ws.root)}", "It goes to the company behind your assistant")
+        ],
         "always": always,
     }
 
