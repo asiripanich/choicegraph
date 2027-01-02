@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" font-family="Inter, system-ui, sans-serif" font-size="13" role="img" aria-label="Ana and Ben each change the project in their own copy. The log of each has the same start. After Git brings the two together, one entry, joined, follows both.">
+  <defs><marker id="c" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--cg-rest, #9a96a6)"/></marker></defs>
+  <text class="cg-title" x="10" y="18">Two people change one project, and Git brings them together</text>
+  <g fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)">
+    <rect x="10" y="85" width="120" height="48" rx="8"/><rect x="190" y="40" width="150" height="48" rx="8"/>
+    <rect x="390" y="40" width="150" height="48" rx="8"/><rect x="290" y="130" width="150" height="48" rx="8"/>
+    <rect x="610" y="85" width="140" height="48" rx="8"/>
+  </g>
+  <g text-anchor="middle">
+    <text class="cg-name" x="70" y="114">log begins</text>
+    <text class="cg-name" x="265" y="60">Ana</text><text x="265" y="78" font-size="12">seed 0 → 7</text>
+    <text class="cg-name" x="465" y="60">Ana</text><text x="465" y="78" font-size="12">sample 10%</text>
+    <text class="cg-name" x="365" y="150">Ben</text><text x="365" y="168" font-size="12">costPerMile 21</text>
+    <text class="cg-name" x="680" y="105">joined</text><text x="680" y="123" font-size="12">has all three</text>
+  </g>
+  <g stroke="var(--cg-rest, #9a96a6)" marker-end="url(#c)">
+    <line x1="130" y1="100" x2="188" y2="70"/><line x1="340" y1="64" x2="388" y2="64"/><line x1="540" y1="68" x2="608" y2="98"/>
+    <line x1="130" y1="118" x2="288" y2="150"/><line x1="440" y1="150" x2="608" y2="120"/>
+  </g>
+</svg>

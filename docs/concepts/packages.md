@@ -308,4 +308,5 @@ To make your own, see [Writing an extension](../develop/extensions.md), which ha
 :hidden:
 
 changing-a-project
+change-log
 ```

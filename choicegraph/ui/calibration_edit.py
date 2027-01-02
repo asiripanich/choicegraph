@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .._yaml import load_yaml
+from ..core.editing import change_log
 from ..core.editing.spec_edits import Change, EditError
 from ..core.editing.step_edits import _block, flow, set_value
 from ..core.settings.calibration import FILE, FOLDER, names
@@ -248,5 +249,6 @@ def accept(ws: "Workspace", loaded: "_Loaded", name: str, run: str) -> dict:
         ws.session.write(changes)
         it.right()
 
-    ws._write_if_it_loads(texts.changes, write)
+    with change_log.written(ws.root, change_log.CALIBRATED, name):
+        ws._write_if_it_loads(texts.changes, write)
     return {"name": name, "done": it.lines, "changes": ws.changes()}

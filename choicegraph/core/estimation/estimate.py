@@ -60,12 +60,13 @@ from ...spec_expressions import is_constant_name
 from ...via_zone_logsums import VIA_KEY
 from ..choices.entity_choice import EntityChoice
 from ..choices.models import own_file
+from ..editing import change_log
 from ..packages.extensions import package_roots
 from ..project import Project
 from ..reporting.colour import mark
 from ..reporting.text_format import note
 from ..settings import covariance, parameters, scenarios
-from ..settings.fitted_values import NOT_THERE, Accepting, Edits, Held, check, table_of
+from ..settings.fitted_values import ESTIMATE_MARK, NOT_THERE, Accepting, Edits, Held, check, table_of
 from ..settings.project_settings import ProjectDecl
 from ..steps.package_files import step_names
 from ..steps.steps import ModelStep, StepDecl
@@ -81,7 +82,6 @@ if TYPE_CHECKING:
 SIDECAR = ".parameters.yaml"  # beside a spec: the parameters: and fixed: of its coefficients file
 NO_LIMIT = (-math.inf, math.inf)  # move: of an entry that gives none: a limit nobody wrote stops no estimate
 MIN_CHOOSERS = 10
-MARK = "# written by choicegraph estimate"  # the first line of a scenario that holds an estimation's result
 FIT = "fit.json"
 LIKELIHOOD = "likelihood.parquet"  # beside the bundle of a model: how likely the fit makes each chooser's choice
 # why a number is held
@@ -943,7 +943,7 @@ def finish(
     assert at is not None
     told = [r for lot in lots for r in lot.told] if all(lot.converged for lot in lots) else []
     head = (
-        f"{MARK} {est.name}; it is replaced by the next fit, and `choicegraph estimate {est.name} --accept` moves its rows "
+        f"{ESTIMATE_MARK} {est.name}; it is replaced by the next fit, and `choicegraph estimate {est.name} --accept` moves its rows "
         "into the project"
     )
     description = f"coefficients estimated by {est.name}" + (f": {est.description}" if est.description else "")
@@ -1218,13 +1218,16 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
 def scenario(root: str | Path, name: str) -> Held:
     """Its own name and not the estimation's: a run of it is saved in runs/ beside the estimation's folder."""
     path = Path(root) / scenarios.FOLDER / f"{name}_estimated.yaml"
-    return Held(path, MARK, f"{path} was not written by an estimation, which would replace it: rename one of them")
+    return Held(
+        path, ESTIMATE_MARK, f"{path} was not written by an estimation, which would replace it: rename one of them"
+    )
 
 
 def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
     """Make the values of the last fit the project's own (`accepting`), and take its scenario away. Returns what was done, a
     line each."""
-    return accepting(decl, name, folder).write()
+    with change_log.written(decl.root, change_log.ESTIMATED, name):
+        return accepting(decl, name, folder).write()
 
 
 def accepting(decl: ProjectDecl, name: str, folder: Path) -> Accepting:

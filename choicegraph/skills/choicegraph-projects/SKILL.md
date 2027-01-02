@@ -111,7 +111,7 @@ inputs:                         # which file of inputs/ fills which table
 sample: 10%                     # only when not all households: 5000, 10%, a list of ids or a file of them
 ```
 
-Leave out what has its default (`seed: 0`, `method: eet`; the ActivitySim starters set `method: monte_carlo`, to draw as ActivitySim does). This machine's settings go in `local.yaml`, which is not in Git, and nowhere else: its folders (`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key that `check` does not know stops it, with a message: do what it says.
+Leave out what has its default (`seed: 0`, `method: eet`; the ActivitySim starters set `method: monte_carlo`, to draw as ActivitySim does). This machine's settings go in `local.yaml`, which is not in Git, and nowhere else: its folders (`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key that `check` does not know stops it, with a message: do what it says. `history/` is the log of every change of the settings, with who, when and the value before: choicegraph writes it, so never edit it, and keep it in Git.
 
 ### Change a model
 

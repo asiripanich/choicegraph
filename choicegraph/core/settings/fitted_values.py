@@ -37,6 +37,9 @@ if TYPE_CHECKING:
 
 
 # --------------------------------------------------------------------------- the scenario that holds them
+ESTIMATE_MARK = "# written by choicegraph estimate"  # the first line of one that holds an estimation's result
+
+
 def written_by(path: Path, mark: str) -> bool:
     """Whether a scenario file starts with the line that a command puts on top of its own."""
     return path.is_file() and path.read_text(encoding="utf-8").startswith(mark)

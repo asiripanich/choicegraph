@@ -106,6 +106,7 @@ from functools import partial
 from http import HTTPStatus
 from typing import Any
 
+from ..core.editing import change_log
 from ..errors import ChoicegraphError
 from ..machine.files import insist
 from . import (
@@ -141,6 +142,19 @@ from .background_command import refuse_beside
 from .open_tabs import OpenTabs
 from .project_view import Workspace
 
+# the orders that change settings files of the project: each is an entry of its change log
+CHANGES = {
+    "edit",
+    "calibration",
+    "summary",
+    "validation",
+    "estimation",
+    "terms",
+    "promote",
+    "undo",
+    "dashboard/segment",
+}
+
 
 def error(status: int, why: str) -> tuple[int, str]:
     return status, json.dumps({"error": why})
@@ -164,6 +178,7 @@ class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
         self.tabs = OpenTabs()
+        self._seen = ""  # the signature that the change log last looked at
         self._read_anew()
 
     def _read_anew(self) -> None:
@@ -187,7 +202,10 @@ class Answers:
 
     def to_order(self, route: str, body: dict) -> tuple[int, str]:
         """The answer to POST `route`, once it is done."""
-        return said(self._done, route, body)
+        if route not in CHANGES or body.get("dry"):
+            return said(self._done, route, body)
+        with change_log.written(self.workspace.root, change_log.APP):
+            return said(self._done, route, body)
 
     def _settled(self, route: str, query: Mapping[str, str]) -> object:
         """The answer, asked for again when a file changed under it: an edit, an undo or a fit may take out a file that was
@@ -260,7 +278,7 @@ class Answers:
             case "against/model":
                 return compare_activitysim.model(ws, name)
             case "signature":
-                return {"signature": ws.signature()}
+                return {"signature": self._signature()}
             case "there":
                 return self.tabs.front()
             case "changes":
@@ -291,6 +309,13 @@ class Answers:
         if first == "network":
             return network.ask(self.roads, route, query)
         return households.ask(self.households, route, query)
+
+    def _signature(self) -> str:
+        """Of the project's files, which the page asks for all the time: what was changed by hand is logged as it shows."""
+        now = self.workspace.signature()
+        if now != self._seen and change_log.notice(self.workspace.root):
+            self._seen = now
+        return now
 
     def _done(self, route: str, body: dict) -> object:
         ws = self.workspace

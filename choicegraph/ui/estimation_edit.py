@@ -29,6 +29,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.editing import change_log
 from ..core.editing.spec_edits import Change, EditError
 from ..core.editing.step_edits import _block, _children, _join, _lines, flow, set_value
 from ..core.estimation import estimate, estimation_file, specifications as core
@@ -277,5 +278,6 @@ def accept(ws: "Workspace", name: str) -> dict:
         ws.session.write(changes)
         it.right()
 
-    ws._write_if_it_loads(texts.changes, write)
+    with change_log.written(ws.root, change_log.ESTIMATED, name):
+        ws._write_if_it_loads(texts.changes, write)
     return {"name": name, "done": it.lines, "changes": ws.changes()}

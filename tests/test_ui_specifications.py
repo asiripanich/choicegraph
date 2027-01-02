@@ -113,7 +113,7 @@ def test_a_nest_is_made_in_one(app, city):
 
 
 def test_one_takes_the_place_of_the_projects_model_and_one_undo_takes_it_back(app, city):
-    before = {p: p.read_bytes() for p in city.rglob("*") if p.is_file() and "runs" not in p.parts}
+    before = {p: p.read_bytes() for p in city.rglob("*") if p.is_file() and not {"runs", "history"} & {*p.parts}}
     ahead = app.ask("ahead", name="modes", specification="other")
     assert ahead["replace"]["error"] is None and ahead["replace"]["kept"] == "before_other"
     assert ahead["keep"]["name"] == "other" and "scenarios/other.yaml" in ahead["keep"]["files"]
@@ -126,7 +126,9 @@ def test_one_takes_the_place_of_the_projects_model_and_one_undo_takes_it_back(ap
         now["other"]["in_project"] and now["before_other"]["state"] == save_to_project.FITTED and "project" not in now
     )
     app.do("undo")
-    assert {p: p.read_bytes() for p in city.rglob("*") if p.is_file() and "runs" not in p.parts} == before
+    assert {
+        p: p.read_bytes() for p in city.rglob("*") if p.is_file() and not {"runs", "history"} & {*p.parts}
+    } == before
     assert "taken back" in app.do("undo")
 
 

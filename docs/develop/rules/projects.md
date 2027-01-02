@@ -27,6 +27,9 @@ outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `t
 
 ## Project folders
 
+Code that writes settings files of a project does so inside `change_log.written(root, how)` (`core/editing/change_log.py`), which logs what it changed; the app's
+orders that do are in `CHANGES` of `ui/answers.py`.
+
 A project is a folder with `project.yaml`; read `docs/concepts/packages.md` and `docs/concepts/changing-a-project.md` before
 changing how packages, extensions or kinds are found.
 

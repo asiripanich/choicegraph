@@ -773,7 +773,7 @@ def _maker(column: Column) -> dict | None:
 
     if written_by(column.path, calibration.MARK):
         return {"kind": "calibration", "name": column.name, "run": calibration.run_of(column.path)}
-    if written_by(column.path, estimate.MARK):
+    if written_by(column.path, estimate.ESTIMATE_MARK):
         return {"kind": "estimation", "name": column.name.removesuffix("_estimated"), "run": None}
     from .find import made_by
 
@@ -1209,7 +1209,7 @@ def _without_mark(text: str) -> list[str]:
     from ..core.settings import calibration
 
     lines = text.splitlines(keepends=True)
-    if text.startswith((calibration.MARK, estimate.MARK, FOUND)):
+    if text.startswith((calibration.MARK, estimate.ESTIMATE_MARK, FOUND)):
         while lines and lines[0].startswith("#"):
             del lines[0]
     return lines

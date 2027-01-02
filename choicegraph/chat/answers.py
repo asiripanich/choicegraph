@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path, PurePath
 
 from ..core.change_by_part import Split
+from ..core.editing import change_log
 from ..core.saved import runs, seeds
 from ..core.saved.seeds import FEWEST
 from ..core.settings import scenarios
@@ -172,11 +173,13 @@ class Chat:
 
     # ---------------------------------------------------------------- writing and running
     def write_scenario(self, name: str, description: str, changes: Sequence[new_scenario.Asked]) -> str:
-        said = new_scenario.write(self.dashboard, name, description, changes)
+        with change_log.written(self.workspace.root, change_log.CHAT):
+            said = new_scenario.write(self.dashboard, name, description, changes)
         return "\n".join([f"Wrote the scenario {name}. It changes, and nothing else:", *said, "It has not run yet."])
 
     def name_group(self, name: str, description: str, persons: str = "", households: str = "") -> str:
-        return new_scenario.name_group(self.dashboard, name, description, persons, households)
+        with change_log.written(self.workspace.root, change_log.CHAT):
+            return new_scenario.name_group(self.dashboard, name, description, persons, households)
 
     def run_scenario(self, scenario: str = "", sample: str = "", seeds: int = 0) -> str:
         """Run a scenario, or the project as it is, with the households and the seed of the run that it is read against.

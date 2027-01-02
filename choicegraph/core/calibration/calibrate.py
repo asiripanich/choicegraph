@@ -59,6 +59,7 @@ from ...machine.files import insist
 from ...spec import ChoiceModel
 from ..check.graph import SystemGraph, columns_missing
 from ..choices import coefficient_changes
+from ..editing import change_log
 from ..packages import step_dependencies
 from ..packages.extensions import find_kind
 from ..project import Project, with_rows
@@ -3067,7 +3068,8 @@ def _read_cells(path: Path) -> pl.DataFrame:
 def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     """Make the cells a calibration moved the project's own (`accepting`), and take its scenario away. Returns what was
     done, a line each."""
-    return accepting(decl, cal, run_folder).write()
+    with change_log.written(decl.root, change_log.CALIBRATED, cal.name):
+        return accepting(decl, cal, run_folder).write()
 
 
 def accepting(decl, cal: Calibration, run_folder: Path) -> fitted_values.Accepting:

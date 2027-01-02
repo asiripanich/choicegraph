@@ -31,6 +31,7 @@ from ..skimstore import is_store
 from . import find_ask, find_search
 from .check.graph import describe
 from .compare_results.rows import keys_for, measured
+from .editing import change_log
 from .extra_runs import Asked, Batch, asked
 from .find_ask import Knob, Wanted, Watched, show, show_change
 from .find_search import End, Goal, Point
@@ -302,8 +303,9 @@ def keep(decl: ProjectDecl, name: str, search: Search, run: str) -> Path:
     path = _free(decl, name)
     assert search.end is not None and search.end.best is not None
     text = kept_text(search.knob, search.end.best.x, search.watched.said, search.wanted.text, run)
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    with change_log.written(decl.root, change_log.SOUGHT, run):
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding="utf-8")
     return path
 
 

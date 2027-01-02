@@ -1289,7 +1289,9 @@ class Project:
             )
         replaced = runs.prepare(folder, protect=() if self._saved_run is None else (self._saved_run,))
         try:
-            runs.Record.start(folder, self.decl.root, self.name, self.decl.seed, git=False)
+            had = runs.read(self.run_dir) if runs.is_run(self.run_dir) else {}
+            began = {k: v for k, v in had.items() if k == runs.CHANGE_LOG}  # of the run that it is
+            runs.Record.start(folder, self.decl.root, self.name, self.decl.seed, git=False, **began)
             checkpoints.copy_outputs(self.run_dir, folder, reuse)
             if self._upto is None and kept_passes.root(self.run_dir).is_dir():
                 shutil.copytree(kept_passes.root(self.run_dir), kept_passes.root(folder), copy_function=link_file)

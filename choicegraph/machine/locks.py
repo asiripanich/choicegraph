@@ -53,3 +53,13 @@ def lock_file(path: Path, waiting=None, mode: int = 0o600) -> Iterator[None]:
         yield
     finally:
         os.close(fd)  # closing the file releases the lock
+
+
+@contextmanager
+def lock_if_free(path: Path, mode: int = 0o600) -> Iterator[bool]:
+    """Hold an exclusive lock on the file at `path`, as `lock_file` does, unless it is taken: then False, at once."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, mode)
+    try:
+        yield _try_lock(fd, wait=False)
+    finally:
+        os.close(fd)
