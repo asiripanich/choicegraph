@@ -34,6 +34,15 @@ PARTS = {
     "nests": "Nests",
     "settings": "Settings",
 }
+# how the page of the results shows its numbers -> what the app calls it (VIEWS in ui/static/compare-state.js)
+LOOKS = {"change": "Change", "values": "Values", "table": "Table"}
+SAME = {
+    "utility": "table",
+    "utilities": "table",
+    "coefficients": "table",
+    "terms": "table",
+    "prepared_columns": "prepare",
+}
 
 
 @dataclass(frozen=True)
@@ -95,30 +104,59 @@ OTHER = {
     "set_up_validation": Page("the page that sets up the validation", "validation"),
     "new_summary": Page("the page that adds a summary table of your own", "summary"),
 }
+NOT_YET = {
+    "validated": "it was not compared with observed data yet. The page validate does that",
+    "calibration": "it is not the run of a calibration",
+}
 # of a run beside the one that it is read against -> what it is, and its `show` in the address (ui/static/compare-state.js)
 VIEWS = {
     "results": ("the results", ""),
-    "options": ("the options that people could choose", "could"),
+    "alternatives": ("the alternatives that people could choose", "could"),
+    "shadow_pricing": ("the shadow pricing: whether it settled, and how near each zone came to its target", "shadow"),
+    "validation": ("the validation: the run beside what was observed", "validation"),
+    "calibration_report": ("the calibration: how near it came to its targets", "calibration"),
     "who_gains": ("who gains", "gains"),
     "effect_of_each_change": ("the effect of each change", "parts"),
     "run_details": ("the run details: times, memory and settings", "how"),
 }
-MODEL, HOUSEHOLD, WHOLE = "model", "explain_household", "explain_model"
+MODEL, RESULTS, HOUSEHOLD, WHOLE = "model", "results", "explain_household", "explain_model"
+BESIDES = {
+    "the",
+    "a",
+    "model",
+    "models",
+    "step",
+    "table",
+    "view",
+    "page",
+    "results",
+}  # words around a name, and no part of it
 NAMES = (MODEL, *PROJECT, *OTHER, *VIEWS, HOUSEHOLD, WHOLE)
+
+
+def plain(name: str) -> str:
+    """A page or a part as a person may say it, by its name here: Shadow pricing is shadow_pricing."""
+    return "_".join(name.casefold().replace("-", " ").replace("_", " ").split())
+
+
+def part_of(name: str) -> str:
+    """table view, Utility and the like: table."""
+    short = plain(name).removesuffix("_view").removesuffix("_tab")
+    return SAME.get(short, short)
 
 
 def find(dashboard: "Dashboard", page: str, named: str = "", run: str = "", part: str = "") -> tuple[str, str]:
     """The address of a page after the app's own, and where that is, for the chat. run: of the pages that are of one; the others
     are of the project, whichever run was talked about."""
-    ws = dashboard.workspace
+    ws, page, part = dashboard.workspace, plain(page), part_of(part)
     if page not in NAMES:
         raise SpecError(f"no page {page!r} in the app; there are {', '.join(NAMES)}")
-    if part and page != MODEL:
-        raise SpecError(f"part is for the page {MODEL}: leave it out")
+    if part and page not in (MODEL, RESULTS):
+        raise SpecError(f"part is for the pages {MODEL} and {RESULTS}: leave it out")
     if page == MODEL:
         return _model(ws, named, part)
     if page in VIEWS:
-        return _view(dashboard, page, named, run)
+        return _view(dashboard, page, named, run, part)
     if page in (HOUSEHOLD, WHOLE):
         return _explain(ws, page, named, run)
     its = {**PROJECT, **OTHER}[page]
@@ -153,8 +191,10 @@ def _model(ws: "Workspace", named: str, part: str) -> tuple[str, str]:
     return f"#{_part(picked)}?tab={part}", f"{where}, at its tab {PARTS[part]} where it has one"
 
 
-def _view(dashboard: "Dashboard", page: str, named: str, run: str) -> tuple[str, str]:
+def _view(dashboard: "Dashboard", page: str, named: str, run: str, part: str) -> tuple[str, str]:
     says, show = VIEWS[page]
+    if part and part not in LOOKS:
+        raise SpecError(f"no part {part!r} of the results: {', '.join(LOOKS)}")
     if not run:
         raise SpecError(f"the page {page} is of a run: say which one")
     base = results.base_of(dashboard, run)
@@ -172,17 +212,25 @@ def _view(dashboard: "Dashboard", page: str, named: str, run: str) -> tuple[str,
         raise SpecError(
             f"{run} is no run with one seed of a scenario that changes several things, so it has no page {page}"
         )
-    state = {"base": base, "runs": beside, "show": show}
-    if show and show != "how":
+    if page in ("validation", "calibration_report"):  # of a run alone
+        key = "validated" if page == "validation" else "calibration"
+        saved: dict = next((r for r in dashboard.workspace.runs()["runs"] if r["name"] == run), {})
+        if not saved.get(key):
+            raise SpecError(f"{run} has no page {page}: " + NOT_YET[key])
+        base, beside = run, ""
+    state = {"base": base, "runs": beside, "show": show, "view": part if part != "change" else ""}
+    if show in ("could", "gains", "parts"):
         state["of"] = beside
     where = f", on {says} of {run}" + (f" beside {base}" if beside else "")
+    if part:
+        where += f", as {LOOKS[part]}"
     if named:
-        if page not in ("results", "options", "effect_of_each_change"):
+        if page not in (RESULTS, "alternatives", "effect_of_each_change", "shadow_pricing"):
             raise SpecError(f"the page {page} is of the whole run: leave named out")
         view = dashboard.view(base, [beside] if beside else [], {})
         state["open"] = _one(named, [p["name"] for p in view["panels"]], "table")
-        if page == "options" and (why := view["tabs"].get(state["open"], {}).get("could")):
-            raise SpecError(f"the options of {state['open']} can't be shown: {why}")
+        if show in ("could", "shadow") and (why := view["tabs"].get(state["open"], {}).get(show)):
+            raise SpecError(f"{says} of {state['open']} can't be shown: {why}")
         where += f", at {state['open']}"
     return "#results?" + urlencode({k: v for k, v in state.items() if v}), where
 
@@ -223,7 +271,8 @@ def _one(asked: str, have: Sequence[str], what: str) -> str:
             return have[same[0]]
     words = [name.replace("_", " ") for name in shorts]
     said = asked.replace("_", " ")
-    near = _meant(said, words) or _none(said, words, what)
+    less = " ".join(w for w in said.split() if w.casefold() not in BESIDES)  # the tour mode choice model
+    near = _meant(said, words) or _meant(less, words) or _none(said, words, what)
     if len(near) > 1:
         raise SpecError(f"{asked!r} could be {len(near)} of them: {_some(have[k] for k in near)}. Ask the person which")
     return have[near[0]]

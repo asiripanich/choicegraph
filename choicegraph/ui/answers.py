@@ -356,10 +356,12 @@ class Answers:
                 return self.tabs.here(body)
             case "go":
                 figure = body.get("figure")
-                place, point, note, question = (
-                    str(body.get(key) or "") for key in ("place", "point", "note", "question")
+                place, point, note, question, zoom, press = (
+                    str(body.get(key) or "") for key in ("place", "point", "note", "question", "zoom", "press")
                 )
-                return self.tabs.go(place, point, note, question, figure if isinstance(figure, dict) else None)
+                return self.tabs.go(
+                    place, point, note, question, zoom, press, figure if isinstance(figure, dict) else None
+                )
             case "calibration":
                 return calibration_edit.edit(ws, body)
             case "estimation":

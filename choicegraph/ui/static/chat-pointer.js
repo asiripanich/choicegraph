@@ -2,7 +2,8 @@
 // and takes no click, so what it is around is pressed as ever. Any click, or Esc, puts it away.
 const CONTROLS = "button, a[href], summary, input, select, textarea, [role=tab], [role=button]";
 const NAMED = `${CONTROLS}, h1, h2, h3, h4, th, label, [aria-label], [title]`;
-const WAITS = 3500, LOOKS = 150;  // milliseconds that a page has to draw it, and between two looks
+export const WAITS = 3500;
+const LOOKS = 150;  // milliseconds that a page has to draw it, and between two looks
 
 const LONG = 120;  // letters: a text that is longer is no name, but what a part of the page holds
 const TEXTS = `${CONTROLS}, h1, h2, h3, h4, th, label, span[title]`;
@@ -12,23 +13,25 @@ const plain = (s) => clean(s).replace(/[_\s]+/g, " ").toLowerCase();
 const text = (e) => { const its = e.matches(TEXTS) && !e.matches("select, textarea") ? clean(e.innerText) : ""; return its.length > LONG ? "" : its; };
 const names = (e) => [e.getAttribute("aria-label"), e.matches("button") ? "" : e.title, e.placeholder, text(e)].map(plain).filter(Boolean);
 const called = (e) => (clean(e.getAttribute("aria-label")) || text(e) || clean(e.title) || clean(e.placeholder)).slice(0, LONG);
-const seen = (e) => { const box = e.getBoundingClientRect(); return e.checkVisibility({ visibilityProperty: true }) && box.width > 3 && box.height > 3; };
+export const seen = (e) => { const box = e.getBoundingClientRect(); return e.checkVisibility({ visibilityProperty: true }) && box.width > 3 && box.height > 3; };
 
 // the thing that a name means: the one called just that, else the one with the fewest other words beside those that were said
-export function findNamed(what, root = document) {
+// allowed(element): whether it may be that one; begins: each word that was said begins one of its name, and is not just somewhere in it
+export function findNamed(what, root = document, allowed = () => true, begins = false) {
   const want = plain(what), words = want.split(/[\s,]+/).filter(Boolean);
   if (!words.length) return null;
   let best = null;
   for (const e of root.querySelectorAll(NAMED)) {
     if (e.closest(".chat-points, .help, .skip")) continue;
-    const fits = names(e).filter((n) => words.every((w) => n.includes(w)));
+    if (!allowed(e)) continue;
+    const fits = names(e).filter((n) => words.every((w) => begins ? ` ${n}`.includes(` ${w}`) : n.includes(w)));
     if (!fits.length || !seen(e)) continue;
     const exact = fits.includes(want), rest = Math.min(...fits.map((n) => n.length));
     const rank = [exact ? 0 : 1, exact ? 0 : rest, e.matches("input, select, textarea") ? 0 : e.matches(CONTROLS) ? 1 : 2, e.closest("main") ? 0 : 1];
     const better = best && rank.map((r, i) => r - best.rank[i]).find(Boolean);
     if (!best || better < 0) best = { e, rank };
   }
-  if (!best && want.includes(",")) return findNamed(want.slice(0, want.lastIndexOf(",")), root);  // a cell that the row has not: the row
+  if (!best && want.includes(",")) return findNamed(want.slice(0, want.lastIndexOf(",")), root, allowed, begins);  // a cell that the row has not: the row
   return best && best.e;
 }
 

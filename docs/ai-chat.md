@@ -208,7 +208,7 @@ The chat is quick for a question. [The app](ui.md) shows what the chat never get
 
 - **It opens on what you talk about**: a run beside the one it is read against, a model at its coefficients, the scenarios, or [any other page](ai-chat-guide.md#pages-it-can-open).
 - **Leave it open beside the chat**, and the AI is [your guide in it](ai-chat-guide.md). It is told which page you have open, and can take you to another.
-- **The AI can't press or type anything in the app.** It is yours, and it can change the project itself.
+- **The AI can move what the app shows**, such as [a map to a place](ai-chat-guide.md#what-it-can-move-for-you). Whatever changes the project, you press.
 
 ### Straight to a map
 
