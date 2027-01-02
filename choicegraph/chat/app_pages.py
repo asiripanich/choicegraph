@@ -145,9 +145,11 @@ def part_of(name: str) -> str:
     return SAME.get(short, short)
 
 
-def find(dashboard: "Dashboard", page: str, named: str = "", run: str = "", part: str = "") -> tuple[str, str]:
+def find(
+    dashboard: "Dashboard", page: str, named: str = "", run: str = "", part: str = "", against: str = ""
+) -> tuple[str, str]:
     """The address of a page after the app's own, and where that is, for the chat. run: of the pages that are of one; the others
-    are of the project, whichever run was talked about."""
+    are of the project, whichever run was talked about. against: the run that it stands beside, where one was named."""
     ws, page, part = dashboard.workspace, plain(page), part_of(part)
     if page not in NAMES:
         raise SpecError(f"no page {page!r} in the app; there are {', '.join(NAMES)}")
@@ -156,7 +158,7 @@ def find(dashboard: "Dashboard", page: str, named: str = "", run: str = "", part
     if page == MODEL:
         return _model(ws, named, part)
     if page in VIEWS:
-        return _view(dashboard, page, named, run, part)
+        return _view(dashboard, page, named, run, part, against)
     if page in (HOUSEHOLD, WHOLE):
         return _explain(ws, page, named, run)
     its = {**PROJECT, **OTHER}[page]
@@ -191,13 +193,13 @@ def _model(ws: "Workspace", named: str, part: str) -> tuple[str, str]:
     return f"#{_part(picked)}?tab={part}", f"{where}, at its tab {PARTS[part]} where it has one"
 
 
-def _view(dashboard: "Dashboard", page: str, named: str, run: str, part: str) -> tuple[str, str]:
+def _view(dashboard: "Dashboard", page: str, named: str, run: str, part: str, against: str) -> tuple[str, str]:
     says, show = VIEWS[page]
     if part and part not in LOOKS:
         raise SpecError(f"no part {part!r} of the results: {', '.join(LOOKS)}")
     if not run:
         raise SpecError(f"the page {page} is of a run: say which one")
-    base = results.base_of(dashboard, run)
+    base = results.base_of(dashboard, run, against)
     beside = "" if run == base else run
     if page in ("who_gains", "effect_of_each_change") and not beside:
         raise SpecError(f"{run} stands beside no other run, so it has no page {page}: give the run of a scenario")

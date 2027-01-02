@@ -6761,15 +6761,16 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         assert "not saved" in asked(chat.open_app, page="constants") and "scenarios" in page.url
         number.fill(was)
         assert "a ring around 'New scenario'" in asked(chat.point_at, "new scenario", "Press this")
-        ring, button = page.locator(".chat-points"), page.get_by_role("button", name="New scenario")
-        expect(ring).to_contain_text("Press this")
+        ring, button = page.locator(".chat-points:visible"), page.get_by_role("button", name="New scenario")
+        note = page.locator(".chat-points-says")
+        expect(note).to_contain_text("Press this")
         around, inside = ring.bounding_box(), button.bounding_box()
         assert around["x"] < inside["x"] and around["y"] < inside["y"]
         button.click()  # the ring takes no click
         expect(ring).to_have_count(0)
         page.wait_for_timeout(50)
         assert "nothing called 'zebra'" in asked(chat.point_at, "zebra")
-        assert "Names like it there: walk_limit" in asked(chat.point_at, "walk_limt")
+        assert "names like it there: walk_limit" in asked(chat.point_at, "walk_limt")
         assert "shows the note" in asked(chat.note_in_app, "Two <b>runs</b>.\nNo change.", "What is here?")
         says, face = page.locator(".cn-says"), page.locator(".cn-face")
         expect(says).to_contain_text(
@@ -6791,7 +6792,8 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         both = [rows.nth(n).locator("th").inner_text() for n in (0, 1)]
         told = asked(chat.point_at, f"{both[0]}; {both[1]}; zebra", "These two")
         assert "nothing called 'zebra'" in told and all(name.split()[0] in told for name in both)
-        expect(ring.filter(has_text="These two")).to_have_count(1)
+        expect(note).to_contain_text("These two")
+        expect(ring).to_have_count(1)
         row, around = rows.nth(0).bounding_box(), ring.first.bounding_box()
         assert around["width"] >= row["width"] - 1 and around["height"] > 1.8 * row["height"], (
             "one ring for two rows that touch"

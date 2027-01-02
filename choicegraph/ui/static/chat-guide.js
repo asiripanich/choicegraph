@@ -5,7 +5,7 @@ import { api, OTHERS, writes } from "./common.js";
 import { showNote } from "./chat-note.js";
 import { press } from "./chat-view.js";
 import { mapTo } from "./map-places.js";
-import { pointAt } from "./chat-pointer.js";
+import { clearRings, pointAt } from "./chat-pointer.js";
 import { drawn } from "./page-drawn.js";
 
 const TAB = Math.random().toString(36).slice(2);
@@ -31,9 +31,10 @@ export function useGuide(at, visit) {
         const { go } = await api("here", { ...state(), ...more });
         if (go) {
           const did = go.zoom ? await mapTo(go.zoom) : go.press ? await press(go.press) : null, rings = go.point ? await pointAt(go.point, go.note) : null;
-          const missing = rings && !rings.names.some(Boolean), name = did ? did.name : rings ? (missing ? rings.near : rings.names).join("\n") : "";
+          const missing = rings && !rings.some((r) => r.name), name = did ? did.name : rings ? JSON.stringify(rings) : "";
           let why = did ? did.why : missing ? "missing" : go.place && busy() ? "writes" : "";
           if (go.place && !why) {
+            clearRings();
             now.current.visit(go.place);
             if (!await drawn(DRAWS)) why = "loading";
           }

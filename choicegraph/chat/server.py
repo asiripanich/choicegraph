@@ -598,6 +598,9 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
                 "speak of. Empty: as the page is"
             ),
         ] = "",
+        against: Annotated[
+            str, Field(description="The run to show it beside; empty: the run that the scenario starts from")
+        ] = "",
     ) -> str:
         """Open the choicegraph app in the browser of the person's computer, on any of its pages. Call it when the person asks to open or
         see something in the app, where to change or find something, or what the chat may not show: a model and its coefficients, the
@@ -605,7 +608,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         on its first page. A page of the app that they have in front of them goes there, and Back returns. Roads and lines without the app:
         network_map. Another place on the map that is open: zoom_map. Another household, or why one did something: household_in_app. Another
         tab or view of the page that is open: switch_view. What changes the project the person presses: point_at it."""
-        return chat.open_app(run, show, named, time, change, page, part, segment)
+        return chat.open_app(run, show, named, time, change, page, part, segment, against)
 
     @said
     def current_page(
@@ -725,7 +728,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
                 (
                     told.text,
                     SHOWN if draws else DRAWING if ranges else "",
-                    chat.best_shown(draws, "results", run, table, segment),
+                    chat.best_shown(draws, "results", run, table, segment, against),
                 ),
             )
         )
@@ -767,7 +770,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         and for each group, with the range that chance leaves. Call it when the person asks what a change is worth, who is better or
         worse off, or whether it is fair. It needs a run of the scenario and of what it is read against, and a model that says what a
         dollar is worth; where it can't tell, it says why. It can take a minute: then call it again."""
-        return answered(ctx, chat.who_gains(run, against, by, segment), "who_gains", run, "", segment)
+        return answered(ctx, chat.who_gains(run, against, by, segment), "who_gains", run, "", segment, against)
 
     @said
     @drawn

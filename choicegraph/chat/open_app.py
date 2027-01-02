@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import threading
@@ -61,10 +62,11 @@ class Opened:
         open_tabs.OpenTabs.go says it."""
         return self._order({"place": place})[0]
 
-    def point(self, at: str, note: str) -> tuple[str, str]:
-        """Put rings around things on the open page, with "; " between their names, and a note beside them: why not, and a line for each with
-        its name there, empty where the page has it not. missing: it has none of them, and the lines are names like the first."""
-        return self._order({"point": at, "note": note})
+    def point(self, at: str, note: str) -> tuple[str, list[dict]]:
+        """Put rings around things on the open page, with a semicolon between their names, and a note beside them: why not, and for each {name,
+        out, near}, as ui/static/chat-pointer.js says them."""
+        why, said = self._order({"point": at, "note": note})
+        return why, json.loads(said) if said else []
 
     def zoom(self, place: str) -> tuple[str, str]:
         """Take the map on the open page to a place, or to all, in or out (ui/static/map-places.js): why not, and the names."""

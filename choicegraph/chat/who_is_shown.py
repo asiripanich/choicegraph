@@ -80,18 +80,20 @@ def narrowed(ws: "Workspace", place: str, segment: str, before: str) -> tuple[st
     return address, f", {still}counting {words(ws, kept)}{hint}"
 
 
-def other(ws: "Workspace", place: str, page: str, run: str, table: str, segment: str) -> str:
+def other(ws: "Workspace", place: str, page: str, run: str, base: str, table: str, segment: str) -> str:
     """What the open page of the results shows that an answer is not of, "" where the two are of the same.
-    page: the one that shows such an answer, by its name in app_pages."""
+    page: the one that shows such an answer, by its name in app_pages; base: the run that it stands beside, or the run itself."""
     asked, kept = query(place), filters(place)
     have = segments.read(ws._loaded().decl.chain)
     out, show, now = [], app_pages.VIEWS[page][1], asked.get("show", "")
-    if now != show and (show or now not in ("could", "map")):
+    if now != show:
         out.append("another view")
     if run not in (asked.get("base", ""), *asked.get("runs", "").split(",")):
         out.append("another run")
-    if table and asked.get("open", "") not in ("", table):
-        out.append("another table")
+    elif asked.get("base", "") != base:
+        out.append(f"beside {asked.get('base', '')}, not {base}")
+    if asked.get("open", "") not in ("", table):
+        out.append("another table" if table else "one table alone")
     if kept != (have[segment].filters if segment in have else {}):
         out.append(words(ws, kept))
     return " and ".join(out)
