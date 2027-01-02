@@ -2,7 +2,7 @@
 // what the chat points at, moves the map, presses a button that only shows something else, or shows a note of it, when the person asks the chat to (ui/open_tabs.py).
 // It says also the name of what the person clicked or rests the pointer on (chat-this.js). Nothing else leaves the page: what is typed here does not, only whether something is not saved yet.
 import { useEffect, useRef } from "./vendor/preact-htm.js";
-import { api, OTHERS, writes } from "./common.js";
+import { api as server, OTHERS, writes } from "./common.js";
 import { showNote } from "./chat-note.js";
 import { press } from "./chat-view.js";
 import { mapTo } from "./map-places.js";
@@ -23,6 +23,11 @@ export function useGuide(at, visit) {
     if (!OTHERS) return;  // the app in a web page has no chat beside it
     let used = Date.now(), timer = null, over = false, acts = false, last = 0;  // acts: it does what the chat asked, whose number is last: a report meanwhile would be told of it once more
     const points = listen(() => report());
+    const api = async (order, body, how) => {  // each answer says also whether an AI asks, so what is pointed at is of use
+      const said = await server(order, body, how);
+      points.heeds(Boolean(said && said.asks));
+      return said;
+    };
     const front = () => { if (document.hasFocus()) used = Date.now(); };
     const busy = () => writes() || Boolean(document.querySelector("dialog[open]"));
     const state = () => ({ tab: TAB, place: location.hash.slice(1), at: now.current.at, shown: !document.hidden, writes: busy(), away: (Date.now() - used) / 1000, this: points.says() });
@@ -32,8 +37,7 @@ export function useGuide(at, visit) {
       if (over) return;  // a page that closes may still be told that it is hidden
       front();
       try {
-        const { go, asks } = await api("here", { ...state(), ...more });
-        points.heeds(Boolean(asks));
+        const { go } = await api("here", { ...state(), ...more });
         if (go) {
           if (go.number === last) return;
           acts = true;
