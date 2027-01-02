@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7d6dc0aed96803b3f2f76b827e6e620db0065660">7d6dc0a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c9013855153fe6f5c5b3aaf66f3d4ffbf8e6abd4">c901385</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -407,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../whats-new/next.html">Next</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../whats-new/0.6.html">0.6</a></li>
@@ -465,7 +466,7 @@
 <p>Read this when your change adds or changes something a user does, reads or types, and before release work.</p>
 <section id="changelog-guides-help-and-the-features-table">
 <h2>Changelog, guides, Help and the features table<a class="headerlink" href="#changelog-guides-help-and-the-features-table" title="Link to this heading">¶</a></h2>
-<p>A new feature goes in <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code> and in its guide, and a main one also gets a section in <code class="docutils literal notranslate"><span class="pre">docs/whats-new/&lt;release&gt;.md</span></code>: what it lets a user do, its video (<code class="docutils literal notranslate"><span class="pre">{clips}</span> <span class="pre">NAME</span></code>, from <code class="docutils literal notranslate"><span class="pre">docs/_videos.py</span></code>)
+<p>A change that a user can see goes in a file of its own, <code class="docutils literal notranslate"><span class="pre">changes/&lt;short-name&gt;.md</span></code>, and in its guide. Never write in <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>: a release joins the files (<code class="docutils literal notranslate"><span class="pre">changes/README.md</span></code> shows one, <code class="docutils literal notranslate"><span class="pre">tests/test_changes.py</span></code> holds them to it). A main feature also gets <code class="docutils literal notranslate"><span class="pre">docs/whats-new/next-&lt;short-name&gt;.md</span></code>, one <code class="docutils literal notranslate"><span class="pre">##</span></code> section: what it lets a user do, its video (<code class="docutils literal notranslate"><span class="pre">{clips}</span> <span class="pre">NAME</span></code>, from <code class="docutils literal notranslate"><span class="pre">docs/_videos.py</span></code>)
 and how to try it. The docs build stops when a video of that table is on none of these pages.</p>
 <p>What the Help panel of the app says is in <code class="docutils literal notranslate"><span class="pre">docs/_help.yaml</span></code>: a new screen gets its topics there, and so does a new thing to do: a test asks for a topic for each video about the app. <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/update_help.py</span></code> writes them for the app, also after a change of <code class="docutils literal notranslate"><span class="pre">docs/_videos.py</span></code> (<code class="docutils literal notranslate"><span class="pre">tests/test_help.py</span></code>).</p>
 <p><code class="docutils literal notranslate"><span class="pre">docs/features.md</span></code> says what Python, the command line, the app and the AI chat can each do: something new that a user can do gets a row there, or a mark in one.</p>

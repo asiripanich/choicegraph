@@ -4,7 +4,7 @@ Read this when your change adds or changes something a user does, reads or types
 
 ## Changelog, guides, Help and the features table
 
-A new feature goes in `CHANGELOG.md` and in its guide, and a main one also gets a section in `docs/whats-new/<release>.md`: what it lets a user do, its video (`{clips} NAME`, from `docs/_videos.py`)
+A change that a user can see goes in a file of its own, `changes/<short-name>.md`, and in its guide. Never write in `CHANGELOG.md`: a release joins the files (`changes/README.md` shows one, `tests/test_changes.py` holds them to it). A main feature also gets `docs/whats-new/next-<short-name>.md`, one `##` section: what it lets a user do, its video (`{clips} NAME`, from `docs/_videos.py`)
 and how to try it. The docs build stops when a video of that table is on none of these pages.
 
 What the Help panel of the app says is in `docs/_help.yaml`: a new screen gets its topics there, and so does a new thing to do: a test asks for a topic for each video about the app. `python scripts/update_help.py` writes them for the app, also after a change of `docs/_videos.py` (`tests/test_help.py`).

@@ -35,6 +35,7 @@ pick one  ──►  name it  ──►  Create and download  ──►  Run tab
 | **Bay Area (MTC)** | ActivitySim's small example of San Francisco, the quickest to run | 8 MB |
 | **San Diego (SANDAG)** | SANDAG's model. You bring its data: the Run tab says which files | nothing |
 | **Brisbane, with road traffic** | South East Queensland with every home, road traffic in a loop, estimations and calibrations. A whole run takes about an hour | 540 MB |
+| **Brisbane, the TASHA way** | To learn from: each home [plans its day together](brisbane-tasha.md) and shares the car. No road traffic | 540 MB |
 | **Bay Area, with road traffic** | MTC's small example with its roads and transit lines, in a loop | 22 MB |
 | **ActivitySim's examples** | San Francisco with vehicles, Atlanta, Washington, Seattle, Southeast Michigan | 60 to 90 MB |
 | **A project of mine** | a copy of, or one that reads from, a project you have | nothing |

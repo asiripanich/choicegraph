@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7d6dc0aed96803b3f2f76b827e6e620db0065660">7d6dc0a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c9013855153fe6f5c5b3aaf66f3d4ffbf8e6abd4">c901385</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -407,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/next.html">Next</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.6.html">0.6</a></li>
@@ -616,8 +617,8 @@ blocks. Then move what fewer readers need to a page under it, with a hidden <cod
 people search and don't read through, are named in the test. <strong>An address never changes</strong>: where a section moves to another page, leave
 <code class="docutils literal notranslate"><span class="pre">(old-heading)=</span></code> above the line that links there, so that old links still land. Where the other page has that very label, write
 <code class="docutils literal notranslate"><span class="pre">&lt;span</span> <span class="pre">id=&quot;old-heading&quot;&gt;&lt;/span&gt;</span></code> in the line instead: Sphinx refuses a label that two pages have.</p>
-<p><strong>A new feature goes in three places:</strong> its guide, <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>, and, when it is one of a release's main features, a section under
-<a class="reference internal" href="../whats-new/index.html"><span class="std std-doc">What's new</span></a> (<code class="docutils literal notranslate"><span class="pre">docs/whats-new/0.3.md</span></code> for 0.3). A section says what the feature lets a user do, plays its video
+<p><strong>A new feature goes in three places:</strong> its guide, a file of its own in <code class="docutils literal notranslate"><span class="pre">changes/</span></code> (<a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/changes/README.md">how</a>), and, when it is one of a
+release's main features, a file <code class="docutils literal notranslate"><span class="pre">docs/whats-new/next-NAME.md</span></code> for <a class="reference internal" href="../whats-new/index.html"><span class="std std-doc">What's new</span></a>. Nobody writes in <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>, so two pull requests never change the same lines. A section says what the feature lets a user do, plays its video
 (a <code class="docutils literal notranslate"><span class="pre">clips</span></code> block with the video's name in <code class="docutils literal notranslate"><span class="pre">docs/_videos.py</span></code>), and ends with how to try it. The build stops when a video is
 in that table and on no page of What's new. A new release's page goes first in the menu list at the end of <code class="docutils literal notranslate"><span class="pre">docs/whats-new/index.md</span></code>.</p>
 <p>The page of <a class="reference internal" href="../in-your-browser.html"><span class="std std-doc">the no-install version</span></a> is made by <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">python</span> <span class="pre">scripts/ui_tab/build.py</span></code> in <code class="docutils literal notranslate"><span class="pre">docs/_generated/in-your-browser</span></code>,
@@ -661,7 +662,8 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">python</span> <span class="pre">benchmarks/release/run.py</span> <span class="pre">COMMIT</span></code> on the maintainer's Mac, and the same with <code class="docutils literal notranslate"><span class="pre">--four-cores</span></code> on a Linux machine of 4
 cores. It writes <code class="docutils literal notranslate"><span class="pre">docs/_benchmark.json</span></code> and puts its figures on the pages and charts, so nobody types one. Read what it leaves to you,
 and the changed pages: the words around the figures, such as how they were measured, are still yours.</p></li>
-<li><p><strong>Open the release pull request</strong> with those figures: the version in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, the date in <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>, and the release's description in
+<li><p><strong>Open the release pull request</strong> with those figures: the version in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, what <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/changes.py</span> <span class="pre">release</span> <span class="pre">X.Y.Z</span></code> makes of <code class="docutils literal notranslate"><span class="pre">changes/</span></code>
+(the changelog and the page of What's new), and the release's description in
 <code class="docutils literal notranslate"><span class="pre">.github/release-notes/X.Y.Z.md</span></code>, a copy of <code class="docutils literal notranslate"><span class="pre">TEMPLATE.md</span></code> beside it. For a new X.Y its checks fail until <a class="reference internal" href="#public-figures">the public figures</a>,
 the roadmap and the README's video are of that release. When the release holds work by others than the maintainer, its <strong>🙏 Thanks</strong> section
 names each of them, with what they did and their pull request.</p></li>

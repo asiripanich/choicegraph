@@ -93,8 +93,8 @@ people search and don't read through, are named in the test. **An address never 
 `(old-heading)=` above the line that links there, so that old links still land. Where the other page has that very label, write
 `<span id="old-heading"></span>` in the line instead: Sphinx refuses a label that two pages have.
 
-**A new feature goes in three places:** its guide, `CHANGELOG.md`, and, when it is one of a release's main features, a section under
-[What's new](../whats-new/index.md) (`docs/whats-new/0.3.md` for 0.3). A section says what the feature lets a user do, plays its video
+**A new feature goes in three places:** its guide, a file of its own in `changes/` ([how](https://github.com/asiripanich/choicegraph/blob/main/changes/README.md)), and, when it is one of a
+release's main features, a file `docs/whats-new/next-NAME.md` for [What's new](../whats-new/index.md). Nobody writes in `CHANGELOG.md`, so two pull requests never change the same lines. A section says what the feature lets a user do, plays its video
 (a `clips` block with the video's name in `docs/_videos.py`), and ends with how to try it. The build stops when a video is
 in that table and on no page of What's new. A new release's page goes first in the menu list at the end of `docs/whats-new/index.md`.
 
@@ -115,7 +115,8 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
    `uv run python benchmarks/release/run.py COMMIT` on the maintainer's Mac, and the same with `--four-cores` on a Linux machine of 4
    cores. It writes `docs/_benchmark.json` and puts its figures on the pages and charts, so nobody types one. Read what it leaves to you,
    and the changed pages: the words around the figures, such as how they were measured, are still yours.
-2. **Open the release pull request** with those figures: the version in `pyproject.toml`, the date in `CHANGELOG.md`, and the release's description in
+2. **Open the release pull request** with those figures: the version in `pyproject.toml`, what `python scripts/changes.py release X.Y.Z` makes of `changes/`
+   (the changelog and the page of What's new), and the release's description in
    `.github/release-notes/X.Y.Z.md`, a copy of `TEMPLATE.md` beside it. For a new X.Y its checks fail until [the public figures](#public-figures),
    the roadmap and the README's video are of that release. When the release holds work by others than the maintainer, its **🙏 Thanks** section
    names each of them, with what they did and their pull request.
