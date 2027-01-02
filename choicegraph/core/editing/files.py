@@ -73,7 +73,7 @@ def header_at(lines: list[str]) -> int:
     return next((n for n, s in enumerate(lines) if s.strip() and not s.lstrip().startswith("#")), len(lines))
 
 
-def _lines(text: str) -> list[str]:
+def lines_of(text: str) -> list[str]:
     return re.findall(r"[^\n]*\n|[^\n]+", text)
 
 
@@ -83,8 +83,8 @@ def as_was(original: str, edited: str) -> str:
     mark = MARK if original.startswith(MARK) else ""
     if "\r\n" not in original:
         return mark + edited
-    had = _lines(original.removeprefix(MARK))
-    now = _lines(edited)
+    had = lines_of(original.removeprefix(MARK))
+    now = lines_of(edited)
     windows = original.count("\r\n") * 2 > original.count("\n")
     out = []
     matcher = difflib.SequenceMatcher(a=[plain(s) for s in had], b=now, autojunk=False)
@@ -112,18 +112,18 @@ def put_back(before: str, after: str, now: str, apart: bool) -> str | None:
     belong to the one above it); rows of a CSV stand alone."""
     if now == after:
         return before
-    base = _lines(after)
-    ours, since = _hunks(base, _lines(before)), _hunks(base, _lines(now))
+    base = lines_of(after)
+    ours, since = hunks(base, lines_of(before)), hunks(base, lines_of(now))
     if any(_touch(a, b, apart) for a in ours for b in since):
         return None
-    return _with_hunks(base, [*ours, *since])
+    return with_hunks(base, [*ours, *since])
 
 
 def carried(other: str, after: str, now: str, apart: bool) -> tuple[str, str]:
     """`other`, and `after`, each with what changed from `after` to `now`, but for the changes that touch lines where
     the two differ. A line that goes in one place and comes in another has moved: both are carried, or neither."""
-    base = _lines(after)
-    ours, since = _hunks(base, _lines(other)), _hunks(base, _lines(now))
+    base = lines_of(after)
+    ours, since = hunks(base, lines_of(other)), hunks(base, lines_of(now))
     if not ours:
         return now, now
     clear = [b for b in since if not any(_touch(a, b, apart) for a in ours)]
@@ -132,13 +132,13 @@ def carried(other: str, after: str, now: str, apart: bool) -> tuple[str, str]:
         halves = [c for c in clear if _moves(base, b, c) or _moves(base, c, b)]
         clear = [c for c in clear if c not in halves]
         alone += halves
-    return _with_hunks(base, [*ours, *clear]), _with_hunks(base, clear)
+    return with_hunks(base, [*ours, *clear]), with_hunks(base, clear)
 
 
 Hunk = tuple[int, int, list[str]]  # the lines from the first number to before the second become these
 
 
-def _hunks(base: list[str], to: list[str]) -> list[Hunk]:
+def hunks(base: list[str], to: list[str]) -> list[Hunk]:
     ops = difflib.SequenceMatcher(a=base, b=to, autojunk=False).get_opcodes()
     return [(i1, i2, to[j1:j2]) for tag, i1, i2, j1, j2 in ops if tag != "equal"]
 
@@ -154,7 +154,7 @@ def _moves(base: list[str], a: Hunk, b: Hunk) -> bool:
     return any(s.strip() and s in b[2] and base.count(s) == 1 for s in base[a[0] : a[1]])
 
 
-def _with_hunks(base: list[str], hunks: list[Hunk]) -> str:
+def with_hunks(base: list[str], hunks: list[Hunk]) -> str:
     out: list[str] = []
     at = 0
     for i1, i2, new in sorted(hunks, key=lambda c: (c[0], c[1])):

@@ -112,6 +112,57 @@ def disk_space(camera: "Camera", data: Path, folder: Path) -> None:
     camera.shoot("ui-project-disk")
 
 
+def month_of_changes(project: Path) -> None:
+    """A change log as two people fill it in a month: in the app, by hand, and with a calibration that was accepted."""
+    from choicegraph.core.editing import change_log
+
+    now, settings = ["", ""], project / "project.yaml"
+    was = change_log._now, change_log.who
+    change_log._now, change_log.who = lambda: now[0], lambda root: now[1]  # type: ignore[assignment]
+
+    def change(when: str, who: str, how: str, before: str, after: str, note: str = "", file: Path = settings) -> None:
+        now[:] = when, who
+        with change_log.written(project, how, note):
+            text = file.read_text(encoding="utf-8") if file.exists() else ""
+            assert before in text, before
+            file.write_text(text.replace(before, after, 1), encoding="utf-8")
+
+    found = """
+coefficients:
+  tour_mode_choice:
+    coef_ivt[work]: -0.021
+    coef_ivt[school]: -0.019
+  auto_ownership:
+    coef_density_0_10_no_workers[1]: -0.25
+"""
+    app, hand = change_log.APP, change_log.BY_HAND
+    now[:] = "2026-12-01T09:00:00Z", "Ben"
+    change_log.of(project).look()
+    change("2026-12-04T10:47:00Z", "Ben", app, "activitysim/mtc\n", "activitysim/mtc\nmethod: eet\n")
+    change("2026-12-04T10:58:00Z", "Ben", app, "method: eet", "seed: 7\nmethod: eet")
+    change(
+        "2026-12-04T11:02:00Z", "Ben", app, "", "costPerMile: 21\n", "Fuel price of 2026", project / "constants.yaml"
+    )
+    change("2026-12-11T16:18:00Z", "Ana", change_log.CALIBRATED, "\n# coefficients:", f"{found}\n# coefficients:")
+    steps = "\nsteps:\n  workplace_location: {shadow_pricing: null}\n\n# steps:"
+    change("2026-12-17T15:40:00Z", "Ben", hand, "\n# steps:", steps)
+    change("2026-12-28T10:05:00Z", "Ana", app, "seed: 7", "seed: 11")
+    change("2026-12-28T10:32:00Z", "Ana", app, "coef_ivt[work]: -0.021", "coef_ivt[work]: -0.0225")
+    change_log._now, change_log.who = was
+
+
+def who_changed_what(camera: "Camera", data: Path, folder: Path) -> None:
+    """The Change log page, with the question before the project goes back."""
+    folder.mkdir()
+    project = new(folder, "region", data, settings="")
+    month_of_changes(project)
+    camera.serve(project)
+    camera.go("project/log", height=860)
+    camera.page.locator(".lentry", has_text="shadow_pricing").get_by_text("Go back…").click()
+    camera.page.get_by_role("button", name="The whole project").wait_for()
+    camera.shoot("ui-project-log")
+
+
 def type_number(page: Page, label: str, number: str) -> None:
     page.wait_for_timeout(500)  # the page may still be reading the files again after the last edit
     page.get_by_role("textbox", name=label).first.fill(number)
@@ -696,6 +747,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         assistant(camera, project)
         saved_tables(camera, project)
         disk_space(camera, data, folder / "disk")
+        who_changed_what(camera, data, folder / "log")
         only_what_changed(camera, project)
         few_need(camera, folder / "segments", data)
         phone = browser.new_context(device_scale_factor=2, has_touch=True, is_mobile=True).new_page()

@@ -46,3 +46,8 @@ docs/_generated/
 choicegraph/extensions/activitysim/projects/*/prototype_mtc/
 choicegraph/extensions/activitysim/projects/*/sandag-abm3-example/
 choicegraph/extensions/activitysim/projects/*/skims/
+
+# the change logs of the projects that are in this repository, which the app and the runs write
+/examples/**/history/
+/tests/data/**/history/
+/choicegraph/extensions/activitysim/projects/*/history/

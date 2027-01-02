@@ -20,6 +20,7 @@ first page, which opens and makes projects, has answers of its own (first_page.p
     GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed, specifications, pair, ahead, terms: an estimation, from setting it up to what it
                              found (estimation_setup.py), and going: the one that the app started (run_estimation.py)
     GET settings?page=  one page of the project's own settings: constants (settings_pages.py)
+    GET log             who changed what, when: q, who, n (change_log_page.py)
     GET disk            the runs, what they take and what of them can go (disk_page.py)
     GET assistants      how the AI assistants of this computer stand with the project, for the page Connect to AI (connect_to_ai.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
@@ -65,6 +66,7 @@ first page, which opens and makes projects, has answers of its own (first_page.p
     GET network/homes?run=&what=&of=&time=   where those live who use one road, or one line, of a run
     POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
+    POST log/back       go back by the change log: {id, one, head}; dry: true only says what would change
     POST disk           delete what was ticked: {picks: [[kind, run], ...]}; dry: true only says what it would free
     POST assistants     {do}: connect the Claude desktop app, or start and stop the address for the others (connect_to_ai.py)
     POST edit           one edit of a model's files: {step, file, op, ...} (spec_edits.py); answers the step again. Or of a settings
@@ -108,12 +110,14 @@ from functools import partial
 from http import HTTPStatus
 from typing import Any
 
+from ..core.editing import change_log
 from ..errors import ChoicegraphError
 from ..machine.files import insist
 from . import (
     add_step,
     calibration_edit,
     calibration_setup,
+    change_log_page,
     compare_activitysim,
     compare_results,
     continue_run,
@@ -144,6 +148,20 @@ from .connect_to_ai import Assistants
 from .open_tabs import OpenTabs
 from .project_view import Workspace
 
+# the orders that change settings files of the project: each is an entry of its change log
+CHANGES = {
+    "edit",
+    "calibration",
+    "summary",
+    "validation",
+    "estimation",
+    "terms",
+    "promote",
+    "undo",
+    "dashboard/segment",
+    "log/back",
+}
+
 
 def error(status: int, why: str) -> tuple[int, str]:
     return status, json.dumps({"error": why})
@@ -167,6 +185,7 @@ class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
         self.tabs = OpenTabs()
+        self._seen = ""  # the signature that the change log last looked at
         self.assistants = Assistants(workspace)
         self._read_anew()
 
@@ -191,7 +210,10 @@ class Answers:
 
     def to_order(self, route: str, body: dict) -> tuple[int, str]:
         """The answer to POST `route`, once it is done."""
-        return said(self._done, route, body)
+        if route not in CHANGES or body.get("dry"):
+            return said(self._done, route, body)
+        with change_log.written(self.workspace.root, change_log.APP):
+            return said(self._done, route, body)
 
     def _settled(self, route: str, query: Mapping[str, str]) -> object:
         """The answer, asked for again when a file changed under it: an edit, an undo or a fit may take out a file that was
@@ -229,6 +251,8 @@ class Answers:
                 return formula_names.names_of(ws, query.get("id", ""), query.get("file") or None)
             case "settings":
                 return settings_pages.page(ws, query.get("page", ""))
+            case "log":
+                return change_log_page.shown(ws, query)
             case "disk":
                 return disk_page.shown(ws)
             case "assistants":
@@ -266,7 +290,7 @@ class Answers:
             case "against/model":
                 return compare_activitysim.model(ws, name)
             case "signature":
-                return {"signature": ws.signature()}
+                return {"signature": self._signature()}
             case "there":
                 return self.tabs.front()
             case "changes":
@@ -298,9 +322,18 @@ class Answers:
             return network.ask(self.roads, route, query)
         return households.ask(self.households, route, query)
 
+    def _signature(self) -> str:
+        """Of the project's files, which the page asks for all the time: what was changed by hand is logged as it shows."""
+        now = self.workspace.signature()
+        if now != self._seen and change_log.notice(self.workspace.root):
+            self._seen = now
+        return now
+
     def _done(self, route: str, body: dict) -> object:
         ws = self.workspace
         match route:
+            case "log/back":
+                return change_log_page.would(ws, body) if body.get("dry") else change_log_page.back(ws, body)
             case "disk":
                 if body.get("dry"):
                     return disk_page.would(ws, body)

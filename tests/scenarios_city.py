@@ -45,9 +45,14 @@ def ran(root: Path) -> Path:
 
 
 def contents(root: Path) -> dict[str, bytes]:
-    """Every file in a folder by its path, but what Results keeps of a run once it has read it."""
+    """Every file in a folder by its path, but what Results keeps of a run once it has read it, and the
+    change log, which only grows."""
     its = {p.relative_to(root).as_posix(): p for p in sorted(root.rglob("*")) if p.is_file()}
-    return {name: path.read_bytes() for name, path in its.items() if "/state/dashboard/" not in name}
+    return {
+        name: path.read_bytes()
+        for name, path in its.items()
+        if "/state/dashboard/" not in name and not name.startswith("history/")
+    }
 
 
 def below(root: Path) -> dict[str, str]:

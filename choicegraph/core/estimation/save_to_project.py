@@ -28,6 +28,7 @@ from ..._yaml import compose, load_yaml, to_yaml
 from ...engine import load_coefficients
 from ...errors import ChoicegraphError, SpecError
 from ...machine.files import insist
+from ..editing import change_log
 from ..project import Project
 from ..settings import coefficient_rows, covariance, parameters, scenarios
 from ..settings.fitted_values import NOT_THERE, Edits, check, joined, table_of
@@ -171,7 +172,8 @@ def keep(root: str | Path, fit: Fit, name: str, description: str = "") -> list[P
     """The specification as a scenario of the project. Returns its files, its own first."""
     folder = Path(root) / scenarios.FOLDER
     not_taken(ProjectDecl.load(root), name)
-    return write_files(folder, scenario_files(fit, name, description))
+    with change_log.written(root, change_log.ESTIMATED, f"kept as the scenario {name}"):
+        return write_files(folder, scenario_files(fit, name, description))
 
 
 def not_taken(decl: ProjectDecl, name: str) -> None:
@@ -198,6 +200,7 @@ class Replacing:
     texts: dict[Path, bytes | None]  # every file, None for one that goes
     lines: list[str]  # what is done, a line each
     after: list[str]  # what to do then: estimations to fit again, calibrations, scenarios that no longer fit
+    name: str  # of the specification
     kept: str  # what the model that the project has is called as a specification
     right: Callable[[], None]  # raises when the project does not read as it should with them
     root: Path
@@ -223,7 +226,8 @@ class Replacing:
                     path.write_bytes(data)
                 raise
 
-        edits.write(right)
+        with change_log.written(self.root, change_log.ESTIMATED, self.name):
+            edits.write(right)
         self.copy_results()
         return [*self.lines, *self.after]
 
@@ -281,7 +285,7 @@ def replacing(root: str | Path, fit: Fit) -> Replacing:
     if there is None and state(project, old := estimation_file.results(root, est.name)) == FITTED:
         copies = [(old, estimation_file.results(root, est.name, kept))]
     after = _after(decl, fit)
-    return Replacing(out, edits.lines, after, kept, right, Path(root), copies)
+    return Replacing(out, edits.lines, after, name, kept, right, Path(root), copies)
 
 
 def _csvs(spec: Specification) -> list[tuple[str, Path]]:

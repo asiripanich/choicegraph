@@ -103,7 +103,7 @@ export function ChangeBar({ changes, step, says, saving, idle, undo, turns = nul
       const mine = all.filter((c) => c.steps.includes(g.step));
       return html`<div class="chg"><b>${g.name}</b><button class="link" data-of=${`step ${g.step}`} aria-label=${g.step ? `${revertWords(g.kind)}: ${g.name}` : null} onClick=${() => revert({ step: g.step }, mine)}>${revertWords(g.kind)}</button>
           <span class="mut mono sm files">${g.files.map((f, k) => html`${k ? ", " : ""}<a href=${`#${fileAddress(f)}`} title="See its lines">${f}</a>`)}</span></div>
-        ${g.items.map((c) => html`<div class=${`chl${c.kind === "number" ? "" : " t"}`} key=${c.id}>
+        ${g.items.map((c) => html`<div class="chl" key=${c.id}>
           <span title=${`${c.name} ${c.at}`}>${c.name} <span class="mut">${c.at}</span></span>
           <span class="old">${shown(c, c.was)}</span><span class="new">${gone(c, c.now)}</span>
           <button class="link" data-of=${c.id} aria-label=${`Undo ${c.name} ${c.at}`} onClick=${() => c.here ? revert({ items: [c.id] }, [c]) : undo({ items: [c.id] })}>Undo</button></div>`)}`;
