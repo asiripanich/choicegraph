@@ -25,6 +25,7 @@ from ..core.editing.step_edits import flow
 from ..core.packages.run_order import label_in, name_in_list
 from ..core.settings import coefficient_rows
 from .change_history import GROUPS, _page_of
+from .connect_to_ai import is_claude
 from .settings import GONE, kind_of, schema_at, value_at
 from .settings_changed import group_of, parents, said, said_of_none
 from .settings_pages import METHODS
@@ -35,6 +36,15 @@ if TYPE_CHECKING:
 MOST = 200  # entries that the page is given at once
 LONGEST = 300  # letters of a value
 HOW = {change_log.APP: "in the app", change_log.CHAT: "by an AI chat"}
+
+
+def _how(e: change_log.Entry) -> str:
+    if (by := e.said.get("assistant")) is None:
+        return HOW.get(e.how, e.how)
+    called = (
+        "Claude" if is_claude(by) else by
+    )  # an edit that it proposed, and that the person saved (proposed_edits.py)
+    return f"proposed by an AI chat{f' ({called})' if called else ''}, saved in the app"
 
 
 def shown(ws: "Workspace", query: Mapping[str, str]) -> dict:
@@ -176,7 +186,7 @@ def _row(words: "Words", e: Entry, by_id: Mapping[str, Entry]) -> dict:
     if not changes and not title:
         changes = [_plain(rel) for rel in e.files]
     return {
-        "id": e.id, "at": e.at, "by": e.by, "how": HOW.get(e.how, e.how), "note": e.note, "point": go_back.is_point(e),
+        "id": e.id, "at": e.at, "by": e.by, "how": _how(e), "note": e.note, "point": go_back.is_point(e),
         "title": title, "says": says, "changes": changes, "more": e.more,
         "to": None if to is None else {"at": to.at, "point": go_back.is_point(to), "one": bool(e.said.get("one"))},
     }  # fmt: skip
