@@ -6777,7 +6777,14 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         page.keyboard.type("bus")
         assert "not saved" in asked(chat.open_app, page="scenarios")
         assert page.url.endswith("travel.tour_mode")
+        expect(face).to_have_attribute("title", "Gumbel waits for your Save")
         page.keyboard.press("Escape")
+        expect(face).to_have_attribute("title", "Gumbel rests")
+        pupil = face.locator(".gu-pupil").first
+        chat.app.at_work("thinks")
+        expect(face).to_have_attribute("title", "Gumbel thinks")
+        before = pupil.get_attribute("cx")
+        expect(pupil).not_to_have_attribute("cx", before)
 
 
 HELPED = {  # places of the app (their hash), and the topic that Help opens there

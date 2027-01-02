@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..errors import ChoicegraphError
 from . import app_pages, before_fitting, maps, open_page
 from .answers import Chat
+from .at_work import told
 from .connect import called
 from .map_page import page
 from .new_scenario import Asked
@@ -797,7 +798,8 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
 
     def asked(fn: Callable[..., R], by_name: bool = False) -> Callable[..., R]:
         """The tool, as the AI sees it: with the parameter project where there may be several."""
-        return with_project(every, fn, by_name, ToolError) if every else fn
+        tells = told(fn, lambda word: chat.app.at_work(word), lambda: chat.chart)
+        return with_project(every, tells, by_name, ToolError) if every else tells
 
     def titled(title: str) -> str:
         return f"{name}: {title}" if name else title

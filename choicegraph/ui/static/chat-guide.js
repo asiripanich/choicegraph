@@ -2,7 +2,7 @@
 // what the chat points at, or shows a note of it, when the person asks the chat to (ui/open_tabs.py). Nothing else leaves the page: what is typed here does not, only whether something is not saved yet.
 import { useEffect, useRef } from "./vendor/preact-htm.js";
 import { api, OTHERS, writes } from "./common.js";
-import { showNote } from "./chat-note.js";
+import { gumbelDoes, showNote } from "./chat-note.js";
 import { pointAt } from "./chat-pointer.js";
 
 const TAB = Math.random().toString(36).slice(2);
@@ -24,7 +24,8 @@ export function useGuide(at, visit) {
       if (over) return;  // a page that closes may still be told that it is hidden
       front();
       try {
-        const { go } = await api("here", { ...state(), ...more });
+        const { go, does } = await api("here", { ...state(), ...more });
+        gumbelDoes(does);
         if (go) {
           const name = go.point ? await pointAt(go.point, go.note) : "", why = go.point ? name ? "" : "missing" : go.place && busy() ? "writes" : "";
           if (go.place && !why) now.current.visit(go.place);

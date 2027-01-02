@@ -5,14 +5,13 @@
 .chat-note > * { pointer-events: auto; }
 .cn-face { flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 14px; background: none; cursor: pointer; transform-origin: 50% 100%; filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--cn-violet) 33%, transparent)); }
 .cn-face svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.cn-eyes { transform-origin: 21px 19px; }
-.cn-hump { transform-origin: 50% 100%; }
-.cn-curve { stroke-dasharray: 1.1; stroke-dashoffset: 0; }
 .cn-says, .cn-dots { position: relative; box-sizing: border-box; border: 1.5px solid var(--cn-edge); background: var(--page); box-shadow: 0 10px 34px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .6)); transform-origin: 100% 100%; }
 .cn-says { width: 380px; max-width: calc(100vw - 98px); padding: 10px 16px 14px; border-radius: 16px; line-height: 1.5; overflow-wrap: anywhere; }
 /* a shadow at the edge where there is more to scroll to: the covers move with the text, the shadows stay */
 .cn-text { max-height: 40vh; overflow: auto; background: linear-gradient(var(--page) 30%, transparent) 0 0 / 100% 28px no-repeat local, linear-gradient(transparent, var(--page) 70%) 0 100% / 100% 28px no-repeat local,
   radial-gradient(farthest-side at 50% 0, color-mix(in srgb, var(--cn-violet) 40%, transparent), transparent) 0 0 / 100% 10px no-repeat, radial-gradient(farthest-side at 50% 100%, color-mix(in srgb, var(--cn-violet) 40%, transparent), transparent) 0 100% / 100% 10px no-repeat; }
+.cn-plain { width: auto; max-width: 260px; margin-bottom: 4px; padding: 10px 14px; border-radius: 12px; font-size: var(--t-small); }
+.cn-plain::before { bottom: 14px; }
 .cn-asked { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cn-says p { margin: 6px 0 0; }
 .cn-says header { display: flex; align-items: center; gap: 8px; color: var(--acc); font-size: var(--t-small); }
@@ -31,11 +30,6 @@
 .cn-dots i:nth-child(3) { background: var(--cn-sun); }
 @media (prefers-reduced-motion: no-preference) {
   .cn-face { animation: cn-arrive .8s cubic-bezier(.3, 1.5, .5, 1); }
-  .cn-eyes { animation: cn-blink 5s 2s 3; }
-  .chat-note.thinking .cn-face { animation: cn-arrive .8s cubic-bezier(.3, 1.5, .5, 1), cn-sway .7s .8s ease-in-out infinite alternate; }
-  .chat-note.thinking .cn-curve { animation: cn-draw 1s ease-in-out infinite; }
-  .chat-note.thinking .cn-hump { animation: cn-breathe .5s ease-in-out infinite alternate; }
-  .chat-note.thinking .cn-look { transform: translate(.5px, -2px); }
   .chat-note.said .cn-face { animation: cn-hop .7s ease-out; }
   .cn-says { animation: cn-pop .35s cubic-bezier(.3, 1.5, .5, 1); }
   .cn-dots { animation: cn-pop .3s .5s backwards; }
@@ -45,12 +39,8 @@
 }
 @keyframes cn-arrive { from { transform: translateY(130px) scale(.8, 1.2); } 70% { transform: translateY(0) scale(1.12, .86); } to { transform: none; } }
 @keyframes cn-hop { 25% { transform: translateY(0) scale(1.14, .84); } 55% { transform: translateY(-16px) rotate(7deg) scale(.95, 1.07); } 82% { transform: translateY(0) scale(1.08, .92); } to { transform: none; } }
-@keyframes cn-sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
-@keyframes cn-draw { from { stroke-dashoffset: 1.1; } to { stroke-dashoffset: 0; } }
-@keyframes cn-breathe { to { transform: scaleY(1.25); } }
 @keyframes cn-bob { from { transform: translateY(3px); } to { transform: translateY(-3px); } }
 @keyframes cn-pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes cn-blink { 0%, 4%, 100% { transform: none; } 2% { transform: scaleY(.1); } }
 @media (min-width: 900px) { body:has(.help) .chat-note { right: 360px; } }
 @media (max-width: 600px) { .chat-note { right: 12px; gap: 12px; } }
 /* its tables and its chart */
