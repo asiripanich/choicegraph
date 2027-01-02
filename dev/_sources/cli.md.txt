@@ -1117,7 +1117,7 @@ To connect an assistant from the app in its place, by a button or an address, st
 | `current_page` | which page of the app you have open, [what you clicked or point at](ai-chat-guide.md#say-this-and-it-knows), and [what you can do there](ai-chat-guide.md) |
 | `point_at` | puts a ring around a button, a cell or a row of that page, or up to four of them, with a note |
 | `zoom_map` | takes the map of that page [to a place by its name](ai-chat-guide.md#what-it-can-move-for-you) |
-| `switch_view` | presses a tab or a view of that page, or opens its map large: what changes only what is shown |
+| `switch_view` | presses a tab or a view of that page, opens its map large, or goes back to what was there before the chat moved it: what changes only what is shown |
 | `household_in_app` | opens a household at random in Explain, or one choice of the one that is open |
 | `note_in_app` | adds a table, a chart or a few words of the AI [in a corner of that page](ai-chat-guide.md#more-from-the-ai-inside-the-app) |
 | `propose_edit` | puts an edit of a utility on the page of that model, where [you save it or not](ai-chat-edit.md) |

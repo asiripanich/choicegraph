@@ -1321,7 +1321,9 @@ function start(box) {
   }
   // what the names of this map are of, for who looks a place up (map-places.js); null while there is nothing to see
   const known = () => !g || !v.w ? null : { g, zones: props.zones, lines: props.lines || null, ground: props.zones.globe && props.ground && props.ground.names ? props.ground.names().map((p) => ({ ...p, ...placed([p], props.zones.globe)[0] })) : [] };
-  return { show, stop, zoom, all, to, names: known };
+  // gives what takes the map back to where it is now
+  const stay = () => { const was = aim(), its = free; return () => { if (!g) return; if (!its) { all(); return; } freed(true); fly({ k: was.k, x: was.x, y: was.y }, 400, true); }; };
+  return { show, stop, zoom, all, to, names: known, stay };
 }
 
 // What an item is to the plan: not where people are, nor how much of a path is drawn. Two paths with one key have one way, as when a

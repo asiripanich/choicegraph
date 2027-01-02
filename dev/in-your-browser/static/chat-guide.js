@@ -7,17 +7,20 @@ import { gumbelDoes, showNote } from "./chat-note.js";
 import { press } from "./chat-view.js";
 import { mapTo } from "./map-places.js";
 import { clearRings, pointAt } from "./chat-pointer.js";
+import { goBack, moves, visitsBy } from "./chat-moves.js";
 import { drawn } from "./page-drawn.js";
 import { listen } from "./chat-this.js";
 
 const TAB = Math.random().toString(36).slice(2);
 const SHOWN = 1000, HIDDEN = 30000;  // milliseconds between two reports
+const BACK = /^(go )?back$/i;  // what the AI asks for when the person says: go back
 const DRAWS = 3500;  // milliseconds that a page has to be drawn before the chat hears that it still loads; GOES_IN of open_tabs.py is longer
 
 // at: the screen (placeOf in help.js); visit(address): goes there
 export function useGuide(at, visit) {
   const now = useRef({});
   now.current = { at, visit };
+  visitsBy(visit);
   const say = useRef(null);
   useEffect(() => {
     if (!OTHERS) return;  // the app in a web page has no chat beside it
@@ -39,14 +42,16 @@ export function useGuide(at, visit) {
           if (go.number === last) return;
           acts = true;
           last = go.number;
-          const did = go.zoom ? await mapTo(go.zoom) : go.press ? await press(go.press) : null, rings = go.point ? await pointAt(go.point, go.note) : null;
+          const moved = moves(), did = go.zoom ? await mapTo(go.zoom) : go.press ? BACK.test(go.press.trim()) ? await goBack() : await press(go.press) : null, rings = go.point ? await pointAt(go.point, go.note) : null;
           const missing = rings && !rings.some((r) => r.name), name = did ? did.name : rings ? JSON.stringify(rings) : "";
           let why = did ? did.why : missing ? "missing" : go.place && busy() ? "writes" : "";
           if (go.place && !why) {
             clearRings();
             now.current.visit(go.place);
             if (!await drawn(DRAWS)) why = "loading";
+            moved("opened this page");
           }
+          if (did && !did.why && !BACK.test(go.press || "")) { if (go.press) await drawn(DRAWS); moved(go.zoom ? "moved the map" : "changed what this page shows", did.back); }
           if (!go.place && !go.point && !did) showNote(go.question, go.note, go.figure);
           setTimeout(() => { report({ did: go.number, why, name }); acts = false; }, 50);  // once the page has the new address
           return;
