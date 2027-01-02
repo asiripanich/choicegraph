@@ -1,6 +1,7 @@
 // The Project screen: the settings that hold for every run of the project, one page at a time (ui/settings_pages.py),
 // and the files that hold them (project-files.js).
 import { html, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { ChangeLog } from "./change-log.js";
 import { api, Fold } from "./common.js";
 import { Always, ConnectToAI } from "./connect-to-ai.js";
 import { DataCheck } from "./data-check.js";
@@ -27,8 +28,10 @@ const GROUPS = [["Inputs", [
   ["ai", "Connect to AI", "setup, what it may read"],
 ]], ["Files", [
   ["files", "Settings files", "the files themselves"],
+  ["log", "Change log", "who changed what, go back"],
 ]]].filter(([, pages]) => pages.length);
 export const PAGES = GROUPS.flatMap(([, pages]) => pages);
+const OWN = ["files", "disk", "log"];  // the pages that are no rows of settings
 
 // name: the open page; file: of the Files page, the open file; visit: goes to an address; post: sends an edit; reads: the times the project was read; open: a step
 export function ProjectScreen({ name, file, visit, changes, post, undo, reads, open, notices, bar }) {
@@ -40,7 +43,7 @@ export function ProjectScreen({ name, file, visit, changes, post, undo, reads, o
   const edits = useRef(0);
   const shown = (p) => { edits.current++; setPage(p); };
   useEffect(() => {
-    if (name === "files" || name === "disk") return;
+    if (OWN.includes(name)) return;
     let stop = false;
     const asked = edits.current;  // an edit meanwhile answers with a newer page
     api(`settings?page=${encodeURIComponent(name)}`).then((p) => { if (!stop && edits.current === asked) { setPage(p); setError(null); } },
@@ -62,7 +65,7 @@ export function ProjectScreen({ name, file, visit, changes, post, undo, reads, o
     </aside>
     <main class="page">
       ${notices}
-      ${name === "files" ? html`<${ProjectFiles} file=${file} visit=${(to) => visit(fileAddress(to))} save=${post} reads=${reads} />` : name === "disk" ? html`<${DiskSpace} reads=${reads} />` : html`${error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : null}
+      ${name === "files" ? html`<${ProjectFiles} file=${file} visit=${(to) => visit(fileAddress(to))} save=${post} reads=${reads} />` : name === "disk" ? html`<${DiskSpace} reads=${reads} />` : name === "log" ? html`<${ChangeLog} reads=${reads} post=${post} />` : html`${error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : null}
       ${here ? html`<div class="head"><h1>${here.title}</h1><p class="mut say">${here.says}</p></div>
         ${top === "tables" ? html`<${TablePage} key=${here.table} page=${here} changes=${changes} post=${post} shown=${shown} undo=${undo} open=${open} visit=${(to) => visit(`project/${to}`)} said=${setError} />` : html`<div class="sheet settings">
           ${top === "data" || top === "skims" ? html`<${DataCheck} reads=${reads} />` : null}
@@ -75,6 +78,6 @@ export function ProjectScreen({ name, file, visit, changes, post, undo, reads, o
           ${g.add ? html`<${AddRow} key=${name} add=${g.add} names=${g.rows.map((r) => r.path[g.add.path.length])} page=${name} post=${post} shown=${shown} />` : null}</section>`)}
           ${here.fetches ? html`<${Fetches} rows=${here.fetches} changes=${changes} set=${set} undo=${undo} open=${open} post=${post} shown=${shown} />` : null}
           <p class="mut sm sfile">Saved in ${files.map((f, i) => html`${i ? i === files.length - 1 ? " and " : ", " : ""}<span class="mono">${f}</span>`)}.${top === "ai" ? " Your assistant keeps the setup, on this computer." : ""}</p></div>`}` : error ? null : html`<p class="loading">Reading the settings…</p>`}`}
-      ${name === "disk" ? null : bar}
+      ${name === "disk" || name === "log" ? null : bar}
     </main></div>`;
 }

@@ -569,13 +569,14 @@ p.nbar { padding-top: 12px; }
 .chg .link { flex: none; white-space: nowrap; }
 .chg .files { min-width: 0; overflow-wrap: anywhere; font-size: var(--t-small); }
 .chg .files a { color: inherit; }
-.chl { display: grid; grid-template-columns: minmax(300px, 560px) 90px 90px 50px; gap: 12px; align-items: baseline; }
+.chl { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 50px; gap: 12px; align-items: baseline; }  /* the same columns in every row */
 .chl > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chl.t { grid-template-columns: minmax(170px, 260px) minmax(0, 1fr) minmax(0, 1fr) 50px; }
-.chl.t > .old, .chl.t > .new { overflow-wrap: anywhere; line-height: 1.4; }
-.chlist .old { text-decoration: line-through; }
+.chl > .old, .chl > .new { overflow-wrap: anywhere; line-height: 1.4; }
+.chlist .old:not(.nil) { text-decoration: line-through; }
+.chlist .nil { color: var(--mut); font-weight: 400; }
+.chlist .since, .chlist p { font: var(--t-body)/1.6 var(--sans); }
 @media (max-width: 700px) {  /* the name takes a line of its own, over what it was and is */
-  .chl, .chl.t { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .chl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; row-gap: 0; }
   .chl > span:first-child { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
 }
 

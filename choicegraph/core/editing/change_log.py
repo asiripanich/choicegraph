@@ -64,7 +64,7 @@ NEW_FILE = 5  # a new file with more in it than this is one change
 BEGAN, JOINED, BY_HAND = "log begins", "joined", "by hand"
 APP, CHAT = "app", "AI chat"
 CALIBRATED, ESTIMATED, PROMOTED = "calibration accepted", "estimation accepted", "scenario made the project"
-SOUGHT, COPIED = "goal seek", "copied to edit"
+SOUGHT, COPIED, WENT_BACK = "goal seek", "copied to edit", "went back"
 
 _BESIDE = {
     ".gitattributes": "*.jsonl text eol=lf merge=union\n*.gz binary\n",
@@ -130,6 +130,16 @@ class ChangeLog:
         with self._held:
             self._refresh()
             return self._state(one)
+
+    def now(self) -> State:
+        """The settings files as they are on the disk."""
+        with self._held:
+            return self._disk()
+
+    def named(self, then: State, now: State) -> list[dict]:
+        """What changed from one state to another, by name."""
+        with self._held:
+            return self._named(then, now)
 
     def last(self) -> list[str]:
         """The entries that none follows: one, but for two or more after Git brought two people's logs together."""
@@ -222,18 +232,20 @@ class ChangeLog:
         finally:
             self._held.release()
 
-    def look(self, how: str = BY_HAND, note: str = "", patient: bool = False) -> str | None:
+    def look(
+        self, how: str = BY_HAND, note: str = "", patient: bool = False, about: Mapping[str, Any] | None = None
+    ) -> str | None:
         """Log what the files hold now that the last entry does not, and give the id of the last entry. patient: leave
         a change that is not finished, where a file does not read, or Git left a conflict in it, for the next look. None when
-        nothing can be written."""
+        nothing can be written. about: more that the entry says of itself."""
         with self.holding():
             try:
                 self._refresh()
-                return self._look(how, note, patient)
+                return self._look(how, note, patient, about or {})
             except OSError:
                 return None
 
-    def _look(self, how: str, note: str, patient: bool) -> str | None:
+    def _look(self, how: str, note: str, patient: bool, about: Mapping[str, Any]) -> str | None:
         heads, disk = self._last(), self._disk()
         then = self._state(heads[0]) if heads else None
         changed = [rel for rel in {**(then or {}), **disk} if (then or {}).get(rel) != disk.get(rel)]
@@ -247,6 +259,8 @@ class ChangeLog:
         body["how"] = how if len(heads) == 1 else JOINED
         if note and len(heads) == 1:
             body["note"] = note
+        if len(heads) == 1:
+            body |= about
         files = {rel: _differs(then.get(rel), disk.get(rel)) for rel in sorted(changed)}
         named = self._named(then, disk)
         for other in heads[1:]:  # what neither side had: a conflict that someone settled, or a change made since
@@ -337,7 +351,7 @@ def of(root: str | Path) -> ChangeLog:
 
 
 @contextmanager
-def written(root: str | Path, how: str, note: str = "") -> Iterator[None]:
+def written(root: str | Path, how: str, note: str = "", about: Mapping[str, Any] | None = None) -> Iterator[None]:
     """Inside the block, code changes settings files of the project: what it changes is one entry, and what was changed before
     it another, "by hand". In a block inside another one, it is the inner one that says how."""
     log = of(root)
@@ -348,7 +362,7 @@ def written(root: str | Path, how: str, note: str = "") -> Iterator[None]:
             yield
         finally:
             log._hows.pop()
-            log.look(how, note)
+            log.look(how, note, about=about)
 
 
 def notice(root: str | Path) -> bool:

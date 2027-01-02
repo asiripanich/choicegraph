@@ -79,6 +79,7 @@ PROJECT = {
     "disk_space": Page("Project › Disk space, what runs take", "project/disk"),
     "connect_to_ai": Page("Project › Connect to AI: the setup of an AI assistant, and what it may read", "project/ai"),
     "settings_files": Page("Project › Settings files", "project/files"),
+    "change_log": Page("Project › Change log: who changed which setting, when, and going back", "project/log"),
 }
 OTHER = {
     "run_order": Page("Models › Arrange, the order of the run", "run:"),

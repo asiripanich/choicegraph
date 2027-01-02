@@ -20,6 +20,7 @@ first page, which opens and makes projects, has answers of its own (first_page.p
     GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed, specifications, pair, ahead, terms: an estimation, from setting it up to what it
                              found (estimation_setup.py), and going: the one that the app started (run_estimation.py)
     GET settings?page=  one page of the project's own settings: constants (settings_pages.py)
+    GET log             who changed what, when: q, who, n (change_log_page.py)
     GET disk            the runs, what they take and what of them can go (disk_page.py)
     GET assistants      how the AI assistants of this computer stand with the project, for the page Connect to AI (connect_to_ai.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
@@ -65,6 +66,7 @@ first page, which opens and makes projects, has answers of its own (first_page.p
     GET network/homes?run=&what=&of=&time=   where those live who use one road, or one line, of a run
     POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
+    POST log/back       go back by the change log: {id, one, head}; dry: true only says what would change
     POST disk           delete what was ticked: {picks: [[kind, run], ...]}; dry: true only says what it would free
     POST assistants     {do}: connect the Claude desktop app, or start and stop the address for the others (connect_to_ai.py)
     POST edit           one edit of a model's files: {step, file, op, ...} (spec_edits.py); answers the step again. Or of a settings
@@ -115,6 +117,7 @@ from . import (
     add_step,
     calibration_edit,
     calibration_setup,
+    change_log_page,
     compare_activitysim,
     compare_results,
     continue_run,
@@ -156,6 +159,7 @@ CHANGES = {
     "promote",
     "undo",
     "dashboard/segment",
+    "log/back",
 }
 
 
@@ -247,6 +251,8 @@ class Answers:
                 return formula_names.names_of(ws, query.get("id", ""), query.get("file") or None)
             case "settings":
                 return settings_pages.page(ws, query.get("page", ""))
+            case "log":
+                return change_log_page.shown(ws, query)
             case "disk":
                 return disk_page.shown(ws)
             case "assistants":
@@ -326,6 +332,8 @@ class Answers:
     def _done(self, route: str, body: dict) -> object:
         ws = self.workspace
         match route:
+            case "log/back":
+                return change_log_page.would(ws, body) if body.get("dry") else change_log_page.back(ws, body)
             case "disk":
                 if body.get("dry"):
                     return disk_page.would(ws, body)
