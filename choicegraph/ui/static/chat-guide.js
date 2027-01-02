@@ -32,9 +32,9 @@ export function useGuide(at, visit) {
       if (over) return;  // a page that closes may still be told that it is hidden
       front();
       try {
-        const { go, asks, does } = await api("here", { ...state(), ...more });
+        const { go, asks, does, line } = await api("here", { ...state(), ...more });
         points.heeds(Boolean(asks));
-        gumbelDoes(does);
+        gumbelDoes(does, line);
         if (go) {
           if (go.number === last) return;
           acts = true;

@@ -1351,7 +1351,13 @@ class Project:
         """The run has run_dir to itself from here on, and its run.json says it is running. replaced: the run that was
         there (runs.prepare), which goes when this one is saved in its place."""
         self._replaced = replaced
-        runs.Record.start(self.run_dir, self.decl.root, self.name, self.decl.seed, git=False)
+        size: dict[str, Any] = {
+            "flow": self.decl.flow,
+            "options": self.options,
+        }  # by which others tell how long it may take
+        if self._carried_on is not None:
+            size["carried_on"] = self._carried_on
+        runs.Record.start(self.run_dir, self.decl.root, self.name, self.decl.seed, git=False, **size)
         self._take(self.run_dir)
 
     def _take(self, folder: Path, key: str | None = None) -> None:

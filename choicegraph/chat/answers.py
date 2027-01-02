@@ -77,6 +77,7 @@ class Chat:
         self.roads = Roads(self.dashboard, self.households)
         self.wait = wait
         self.app = open_app.Opened(self.workspace)
+        self.workspace.runner.began = lambda names: self.app.at_work("runs", runs=names)
         self.gains = who_gains.Gains(self.dashboard, wait)
         self.shares = shared_surveys.Shares(Path(self.workspace.root))  # the surveys that are shared record by record
         self.fits = calibrate_and_estimate.Fits(self.workspace, wait, self.shares)

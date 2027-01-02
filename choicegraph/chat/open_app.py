@@ -82,13 +82,13 @@ class Opened:
         """Show a note of the AI in a corner of the open app, with a chart (note_figure.py) or none: "" once it is there, else why not."""
         return self._order({"note": text, "question": question, "figure": figure})[0]
 
-    def at_work(self, word: str) -> None:
+    def at_work(self, word: str, **more: object) -> None:
         """Say what the AI does now, for the mascot of the app. It does not wait for the app."""
-        self._teller.say(word)
+        self._teller.say(word, **more)
 
-    def _tell(self, word: str) -> None:
+    def _tell(self, order: dict[str, object]) -> None:
         if there := open_apps.find(self.root, self.flow):
-            there.ask("at_work", {"does": word})
+            there.ask("at_work", order)
 
     def _order(self, order: dict[str, object]) -> tuple[str, str]:
         there = open_apps.find(self.root, self.flow)

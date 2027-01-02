@@ -153,6 +153,7 @@ from .background_command import refuse_beside
 from .connect_to_ai import Assistants
 from .open_tabs import OpenTabs
 from .project_view import Workspace
+from .work_line import WorkLine
 
 # the orders that change settings files of the project: each is an entry of its change log
 CHANGES = {
@@ -192,7 +193,8 @@ class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
         self.tabs = OpenTabs()
-        self.at_work = AtWork(workspace.runner.status)
+        self.line = WorkLine(workspace.runner)
+        self.at_work = AtWork(self.line.status)
         self._seen = ""  # the signature that the change log last looked at
         self.assistants = Assistants(workspace)
         self._read_anew()
@@ -356,9 +358,11 @@ class Answers:
             case "assistants":
                 return self.assistants.do(body)
             case "here":
-                return {**self.tabs.here(body), "does": self.at_work.now(bool(body.get("writes")))}
+                does = self.at_work.now(bool(body.get("writes")))
+                return {**self.tabs.here(body), "does": does, "line": self.line.now(does, self.at_work.tool())}
             case "at_work":
-                return self.at_work.say(str(body.get("does") or ""))
+                ws.runner.of_chat.update(str(name) for name in body.get("runs") or ())
+                return self.at_work.say(str(body.get("does") or ""), str(body.get("tool") or ""))
             case "go":
                 figure = body.get("figure")
                 place, point, note, question, zoom, press = (
