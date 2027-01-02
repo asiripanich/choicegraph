@@ -3,7 +3,7 @@
 // docs/_help.yaml. Pictures and videos come from the docs' site and from GitHub, and only once the panel is open.
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { focusOn } from "./common.js";
-import { LookChoice } from "./look.js";
+import { LookChoice } from "./light-dark.js";
 import { TOPICS } from "./help-topics.js";
 
 const SITE = "https://cg.amarin.dev/";

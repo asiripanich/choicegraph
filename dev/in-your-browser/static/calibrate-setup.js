@@ -5,7 +5,7 @@ import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { MovesEntry } from "./calibrate-moves.js";
 import { PickTarget, TargetCard } from "./calibrate-targets.js";
 import { api, Box, first, kept, Pick, plural, useKept } from "./common.js";
-import { CALIBRATE, Next, Where } from "./next.js";
+import { CALIBRATE, Next, Where } from "./next-steps.js";
 
 const EMPTY = { name: "", description: "", targets: [], parameters: [], method: "newton", passes: "", through: "", flow: "", watch: [], survey: null };
 const METHODS = [

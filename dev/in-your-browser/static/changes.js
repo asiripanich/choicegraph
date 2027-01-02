@@ -18,7 +18,7 @@ function wordFor(items) {
   return items.every((c) => c.kind === "number" || c.kind === "loop" || c.kind === "key" && isNumber(c.was) && isNumber(c.now)) ? "number" : "thing";
 }
 
-// what kind of thing a group of changes is of (ui/history.py), as its button and the bar call it
+// what kind of thing a group of changes is of (ui/change_history.py), as its button and the bar call it
 const REVERT = { order: "the order", page: "this page" };
 const revertWords = (kind) => `Revert ${REVERT[kind] || `this ${kind}`}`;
 function placesOf(groups) {
@@ -54,7 +54,7 @@ export function calledNow(names, as, most = 2) {
   return and(its.slice(0, more === 1 ? most + 1 : most).map(([was, now]) => html`${as(was)} is called ${as(now)}`).concat(more > 1 ? [`${more} more have other names`] : []));
 }
 
-// A scenario that was made the project (ui/promotion.py), which one press takes back for as long as nothing was changed or run since.
+// A scenario that was made the project (ui/promote_in_app.py), which one press takes back for as long as nothing was changed or run since.
 // brief: what became of the rest is said on the Scenarios tab alone
 function Turned({ name, keep, others, names, left, brief, undo }) {
   const b = (x) => html`<b>${soft(x)}</b>`, stay = Object.entries(left);

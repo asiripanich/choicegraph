@@ -1,5 +1,5 @@
 // The runs that one press of Start asked for, as lines of the panel: how each stands and how long it took. They go one after the
-// other, scenarios several at once where they fit (ui/runner.py). A click on a name shows its times on the graph.
+// other, scenarios several at once where they fit (ui/run_queue.py). A click on a name shows its times on the graph.
 import { html } from "./vendor/preact-htm.js";
 import { clock } from "./run-times.js";
 import { plural } from "./common.js";

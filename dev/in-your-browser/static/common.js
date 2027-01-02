@@ -197,7 +197,7 @@ export function tint(v, scale) {
   return v > 0 ? blue(a) : orange(a);
 }
 
-// The colour of a number as its term uses it (ui/effects.py): turned round where the term takes it away, none where
+// The colour of a number as its term uses it (ui/coefficient_effect.py): turned round where the term takes it away, none where
 // more or less likely has no meaning, and a pale one that says only which way when it multiplies an amount
 export function shade(v, how, scale) {
   if (!v || !how.sign) return "transparent";

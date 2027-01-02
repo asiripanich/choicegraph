@@ -345,7 +345,7 @@ button.wm-step:hover, button.wm-step[aria-expanded="true"] { background: var(--h
 .wm-terms p { margin: 0; overflow-wrap: anywhere; }
 .wm-terms b { margin-left: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-/* the shares, if only one thing changed (curve.js) */
+/* the shares, if only one thing changed (what-if-curve.js) */
 .wc { --wm-to: light-dark(#7d44ea, #a57bff); --wm-still: light-dark(#b9bbc7, #5d5f6e); min-height: 300px; touch-action: pan-y; }
 .wc-wait { min-height: 382px; }  /* as high as the chart will be, so that nothing under it moves */
 .wc svg { display: block; }

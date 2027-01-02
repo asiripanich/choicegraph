@@ -1,13 +1,13 @@
 // The box that a formula is written in: its names as pills with the caret among them, and by the caret the list of what can come
-// next. What a key does to the formula is in caret.js, and what the list has in suggest.js. terms.js puts the rest around it: the
+// next. What a key does to the formula is in caret.js, and what the list has in suggest.js. edit-terms.js puts the rest around it: the
 // plain name, the line that says what is wrong, and Save.
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import * as caret from "./caret.js";
 import { fmt, keyOf, plural, tint } from "./common.js";
-import { GLYPH, Icon, piece, Pill, shown } from "./pills.js";
+import { GLYPH, Icon, piece, Pill, shown } from "./formula-pills.js";
 import { readBy, suggest } from "./suggest.js";
 import { callAround, join, noteIn } from "./syntax.js";
-import { COEF } from "./vocab.js";
+import { COEF } from "./formula-names.js";
 
 const SPACE = 8;  // px that the list keeps from the edges of the window
 

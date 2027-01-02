@@ -1,7 +1,7 @@
 // The page of a step that is not a choice model: what it reads, what it writes, and its settings.
 import { html, useState } from "./vendor/preact-htm.js";
 import { plural } from "./common.js";
-import { Steps } from "./shares.js";
+import { Steps } from "./probability-table.js";
 import { StepSettings } from "./step-settings.js";
 
 export function Flow({ step, edit, undo, changes, open }) {

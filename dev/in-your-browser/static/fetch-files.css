@@ -1,4 +1,4 @@
-/* What a run lacks, and the commands that bring it (getting.js). */
+/* What a run lacks, and the commands that bring it (fetch-files.js). */
 .toget p { margin: 4px 0; }
 .toget > div { margin-top: 10px; }
 .toget code { display: block; margin: 4px 0 8px; font-family: var(--mono); font-size: var(--t-code); background: var(--paper, transparent); border: 1px solid var(--edge); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }

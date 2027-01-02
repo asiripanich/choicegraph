@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c4863776047f1d9a28ac3410fc9b9f3923705d55">c486377</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f7a5936d81574993633657a5e537d64795e1ff0f">f7a5936</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1072,7 +1072,7 @@
         <span class="k">return</span> <span class="n">path</span> <span class="k">if</span> <span class="n">path</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">texts</span> <span class="k">else</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">terms</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">.ui.edits</span><span class="w"> </span><span class="kn">import</span> <span class="n">edit_terms</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.ui.spec_edits</span><span class="w"> </span><span class="kn">import</span> <span class="n">edit_terms</span>
 
         <span class="n">spec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_spec</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">term</span> <span class="ow">in</span> <span class="n">terms</span><span class="p">:</span>
@@ -1089,7 +1089,7 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">drop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">names</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">.spec_expressions</span><span class="w"> </span><span class="kn">import</span> <span class="n">one_line</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">.ui.edits</span><span class="w"> </span><span class="kn">import</span> <span class="n">_terms_of</span><span class="p">,</span> <span class="n">edit_terms</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.ui.spec_edits</span><span class="w"> </span><span class="kn">import</span> <span class="n">_terms_of</span><span class="p">,</span> <span class="n">edit_terms</span>
 
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
             <span class="n">hit</span> <span class="o">=</span> <span class="kc">False</span>

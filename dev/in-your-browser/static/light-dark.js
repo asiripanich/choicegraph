@@ -15,7 +15,7 @@ const root = document.documentElement, computer = matchMedia("(prefers-color-sch
 const YEAR = 365 * 24 * 60 * 60;
 const CHOICES = [["", "As this device"], ["light", "Light"], ["dark", "Dark"]];
 
-const chosen = () => root.dataset.look || "";  // look-first.js has read it; the page of an AI chat (chat/map.html) says light
+const chosen = () => root.dataset.look || "";  // light-dark-first.js has read it; the page of an AI chat (chat/map.html) says light
 export const isDark = () => chosen() ? chosen() === "dark" : computer.matches;
 
 const told = new Set();  // what wants to know of a change

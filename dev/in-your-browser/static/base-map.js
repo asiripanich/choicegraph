@@ -1,4 +1,4 @@
-// What lies under a map of zones, for somebody who wants to see where they are: a quiet one, light or dark (quiet.js),
+// What lies under a map of zones, for somebody who wants to see where they are: a quiet one, light or dark (quiet-base-map.js),
 // the map of OpenStreetMap, or one from an address of the reader's own. zone-map.js draws it for any screen whose zones say where on the
 // earth they are:
 //

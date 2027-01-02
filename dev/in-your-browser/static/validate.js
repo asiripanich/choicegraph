@@ -1,9 +1,9 @@
 // Validating, on the Run screen: where the comparison of the base run stands, the one thing to press now, and the measures
-// with their limits. `choicegraph validate` compares (validating.py), and validation.js sets the data up.
+// with their limits. `choicegraph validate` compares (run_validation.py), and validation.js sets the data up.
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { api, coded, plural } from "./common.js";
-import { Next, Where } from "./next.js";
-import { Comparing, useValidating } from "./validating.js";
+import { Next, Where } from "./next-steps.js";
+import { Comparing, useValidating } from "./run-validation.js";
 
 export const VALIDATE = ["Set up", "Compare", "Read"];
 

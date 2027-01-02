@@ -1,5 +1,5 @@
 // What the names of a formula are, and what may be typed for each. The model says what the names that it reads already mean
-// (model.names); every other name that a formula here can read is in the server's list (GET names, ui/vocabulary.py), which is
+// (model.names); every other name that a formula here can read is in the server's list (GET names, ui/formula_names.py), which is
 // asked for when a formula is opened. A formula is a term, an attribute, a rule of what is on offer, or a prepared column:
 // the last is worked out for the choosers alone, so it reads their columns by bare names, and no coefficient. Two settings are
 // written here as well: an end of the way that the skims are read for ("end"), and the time of day for that ("period").

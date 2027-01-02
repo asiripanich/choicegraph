@@ -1,4 +1,4 @@
-/* The project against an ActivitySim run (against.js), and the way to it from Results. */
+/* The project against an ActivitySim run (compare-activitysim.js), and the way to it from Results. */
 .ag-way { display: grid; gap: 2px; justify-items: start; margin-top: 18px; }
 .ag h1 { font-size: var(--t-title); overflow-wrap: anywhere; }
 .ag h1:focus { outline: 0; }

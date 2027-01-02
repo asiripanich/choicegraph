@@ -1,10 +1,10 @@
 // The quiet map, light and dark: land, water, woods and parks, roads and the names of places in a few pale colours, so that those of a result
 // stay what their key says. What there is to draw comes from OpenFreeMap (openfreemap.org), which gives the whole of OpenStreetMap away in tiles,
-// without a key: shapes, not pictures, so the page paints them here in colours of its own, a square at a time, as grounds of ground.js. The
+// without a key: shapes, not pictures, so the page paints them here in colours of its own, a square at a time, as grounds of base-map.js. The
 // names are not in the squares: zone-map.js puts them over the result, where there is room.
 //
 // A tile is a "Mapbox Vector Tile" (github.com/mapbox/vector-tile-spec), and its layers are those of openmaptiles.org/schema.
-import { DARK, LIGHT } from "./ground.js";
+import { DARK, LIGHT } from "./base-map.js";
 
 const TILES = "https://tiles.openfreemap.org/planet/latest/{z}/{x}/{y}.pbf", FINEST = 14;  // the last zoom that has tiles: they hold all there is
 const SUBURBS = 11;  // the first zoom whose tiles have the names of suburbs

@@ -4,7 +4,7 @@ import { html, useMemo, useState } from "./vendor/preact-htm.js";
 import { useAsked, Working } from "./compare-asked.js";
 import { colours, inOrder } from "./compare-map.js";
 import { whole } from "./compare-numbers.js";
-import { onPage } from "./look.js";
+import { onPage } from "./light-dark.js";
 import { canJoin, drawnOf, joined } from "./zone-areas.js";
 
 const PAGE = Math.random().toString(36).slice(2);  // this page, so that the server can drop its older questions

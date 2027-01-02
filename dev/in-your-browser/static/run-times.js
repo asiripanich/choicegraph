@@ -1,5 +1,5 @@
 // What a run says of its steps, for the Run screen: the time on each row of the graph, the passes of a loop, and the panel's
-// tables. A run is what the server says of it (ui/runner.py): its progress has a row for each step and pass, with the blocks.
+// tables. A run is what the server says of it (ui/run_queue.py): its progress has a row for each step and pass, with the blocks.
 import { html } from "./vendor/preact-htm.js";
 import { labelOf, plural } from "./common.js";
 

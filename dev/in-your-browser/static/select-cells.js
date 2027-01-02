@@ -1,6 +1,6 @@
 // Many numbers of a table at once, as in a spreadsheet: they are chosen with the mouse, with Shift and the arrow keys, or by their
 // row or column, and then multiplied, added to, set, filled down or right, copied, or pasted over. The table says while it is drawn what
-// each of its lines has (`line`), and a number (Num in sheet.js) asks here first what a key does. Which numbers are chosen is painted on
+// each of its lines has (`line`), and a number (Num in model-table.js) asks here first what a key does. Which numbers are chosen is painted on
 // the rows without drawing them again: a table has thousands of numbers, and the mouse goes over many of them in a second.
 import { createContext, html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { fillOf, fit, readNumber, rowsOf, textOf } from "./clipboard.js";
@@ -52,7 +52,7 @@ class Range {
   told = null;  // what the bar says of the last thing that was done: {text, bad}
   busy = 0;
   bars = () => {};  // draws the bar again
-  pads = () => {};  // and the number keys of a phone (pad.js)
+  pads = () => {};  // and the number keys of a phone (phone-number-keys.js)
   root = null;  // the element that scrolls: .sheet
   own = null;  // the number that has the keyboard, and where on the screen it was when it got it
   touched = 0;
@@ -163,7 +163,7 @@ class Range {
     if (!this.root.contains(document.activeElement) || !document.activeElement.matches(".num")) this.keyboard();
   }
 
-  // what was chosen, {a, b, by}, went along with its rows, this many lines down (lines.js)
+  // what was chosen, {a, b, by}, went along with its rows, this many lines down (move-terms.js)
   again({ a, b, by }, down) {
     const at = (x) => x && { ...x, l: x.l + down };
     if (!this.lines[at(a).l] || b && !this.lines[at(b).l]) return;

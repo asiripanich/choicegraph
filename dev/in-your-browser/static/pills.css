@@ -1,4 +1,4 @@
-/* A formula: its names as pills (pills.js), and the box that it is written in (write.js). Whose data a name is gives its colour:
+/* A formula: its names as pills (formula-pills.js), and the box that it is written in (formula-box.js). Whose data a name is gives its colour:
    the tables of the project are 1 to 6, the rest is the same in every project. A pill has its picture too, so no colour is
    needed to tell them apart. */
 .w-1 { --w: light-dark(#0b5f8f, #7cc3ec); --wb: light-dark(#e3f0f8, #12293a); --wl: light-dark(#b9d8ea, #23495f); }

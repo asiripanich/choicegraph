@@ -1,5 +1,5 @@
 // The Next strip, on the page of a job that takes several steps: the steps, where you are in them, and the one thing to press now.
-// It stays in sight while the page scrolls (next.css). What to say comes from what the page has read already.
+// It stays in sight while the page scrolls (next-steps.css). What to say comes from what the page has read already.
 import { html } from "./vendor/preact-htm.js";
 
 export const ESTIMATE = ["Choose", "Set up", "Fit", "Read", "Accept"], CALIBRATE = ["Choose", "Set up", "Run", "Read", "Accept"];

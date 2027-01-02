@@ -4,7 +4,7 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, plural, soft, useKept } from "./common.js";
 import { axis } from "./compare-numbers.js";
-import { useStart, useWould } from "./run-would.js";
+import { useStart, useWould } from "./run-preview.js";
 
 const EMPTY = { what: "", table: "", picked: [], value: "", is: "", low: "", high: "", within: "", runs: "", more: false, again: false };
 const FIRST = 3;  // runs that go at the same time at the start

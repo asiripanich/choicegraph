@@ -1,4 +1,4 @@
-// The comparison of the base run with its observed data, as a job of the app: `choicegraph validate` (validating.py).
+// The comparison of the base run with its observed data, as a job of the app: `choicegraph validate` (run_validation.py).
 // A page that starts one, or finds one going, asks until it has ended.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api } from "./common.js";

@@ -4,7 +4,7 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { numberIn, readNumber, rowsOf } from "./clipboard.js";
 import { and, Box, first, focusOn, fmt, plural, soft } from "./common.js";
-import { timesIn, timesOf } from "./range.js";
+import { timesIn, timesOf } from "./select-cells.js";
 import { Cell, changesOf, NoCell, Row, Undo, whyNot } from "./scenarios-row.js";
 import { isStudy, RANGE } from "./scenarios-study.js";
 import { bandOf, ownerOf, Under } from "./scenarios-tree.js";

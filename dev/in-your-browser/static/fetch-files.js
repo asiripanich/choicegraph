@@ -1,5 +1,5 @@
 // What a run needs and does not find on this machine, each with the command that brings it. A command of the project's own (fetch: of
-// project.yaml) can be run from here (ui/getting.py), after one more question; one that installs a Python package is only shown.
+// project.yaml) can be run from here (ui/fetch_files.py), after one more question; one that installs a Python package is only shown.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, OTHERS, sentence } from "./common.js";
 import { useAsked, Why } from "./folders.js";

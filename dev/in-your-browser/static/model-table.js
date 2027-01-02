@@ -1,16 +1,16 @@
 // The table of a choice model: a row for each term, a column for each option, and in each cell a number that can be
-// edited. The server lays it out (ui/sheet.py) and says which cell of the CSV each number is; this draws it.
+// edited. The server lays it out (ui/model_table.py) and says which cell of the CSV each number is; this draws it.
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { bands, blue, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useDraft, useKept } from "./common.js";
 import { readNumber } from "./clipboard.js";
-import { copyOf, lined, MoveTools, OffLink, OffRow, placeOf, TermTools, useLines } from "./lines.js";
+import { copyOf, lined, MoveTools, OffLink, OffRow, placeOf, TermTools, useLines } from "./move-terms.js";
 import { Briefs, madeIn, marked, pieceAt, Pointed, useAsked } from "./names.js";
-import { onPhone, Pad } from "./pad.js";
-import { formulaOf, Views } from "./pills.js";
-import { boxOf, Chosen, Grip, RangeBar, ranged, timesIn, timesOf, useRange } from "./range.js";
+import { onPhone, Pad } from "./phone-number-keys.js";
+import { formulaOf, Views } from "./formula-pills.js";
+import { boxOf, Chosen, Grip, RangeBar, ranged, timesIn, timesOf, useRange } from "./select-cells.js";
 import { Segments } from "./segments.js";
-import { newRows, oneLine, TermEditor, useWriting } from "./terms.js";
-import { Names, Spec } from "./vocab.js";
+import { newRows, oneLine, TermEditor, useWriting } from "./edit-terms.js";
+import { Names, Spec } from "./formula-names.js";
 
 const nameWidth = (px) => `min(${px}px, var(--names, 300px))`;  // the least width of the names of the rows: --names is small on a phone (app.css)
 const NO_CELL = -1;
@@ -91,7 +91,7 @@ export function useNumbers(model, changes) {
 // One number that can be edited, in every cell it stands for. Enter saves it and goes to the number below; ×0.9 multiplies what is
 // there. A number typed while the one before is on its way to the file waits for the answer, and is then an edit of what the file
 // holds. It is sent wherever the keyboard is by then: only what is typed since it came back to the cell waits, or goes with Escape.
-// Where it stands in a range of numbers, a key may be for all of them (range.js).
+// Where it stands in a range of numbers, a key may be for all of them (select-cells.js).
 export function Num({ cells, label, edit, narrow, box, kind }) {
   const [text, setText] = useState(null);  // what is typed and not confirmed yet; null when nothing is
   const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet
@@ -161,7 +161,7 @@ export function Num({ cells, label, edit, narrow, box, kind }) {
     if (to) to.focus(); else own.current.blur();
   };
   const key = (e) => {
-    if (e.altKey) return;  // for its row (lines.js)
+    if (e.altKey) return;  // for its row (move-terms.js)
     const { selectionStart, selectionEnd, value: said } = own.current;
     if (range && range.key(e, { typed: live.text, whole: selectionStart === 0 && selectionEnd === said.length, drop: () => put(null) })) return;
     if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); below(1); }
@@ -176,7 +176,7 @@ export function Num({ cells, label, edit, narrow, box, kind }) {
     onMouseDown=${press}
     data-typed=${text !== null || null}
     onFocus=${(e) => { if (range) range.focused(e.target); if (locked) return; e.target.value = text === null ? now : text; focused(true); e.target.select(); }}
-    onInput=${type} onBlur=${(e) => { if (range) range.left(e.target); if (own.current || !range) save(); }} onKeyDown=${key} />`;  // no own: it goes away (range.js)
+    onInput=${type} onBlur=${(e) => { if (range) range.left(e.target); if (own.current || !range) save(); }} onKeyDown=${key} />`;  // no own: it goes away (select-cells.js)
 }
 
 // the first number of a row, or of the rows under it that belong to the same term
@@ -197,7 +197,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
   const terms = model.terms;
   const here = `${step.id}|${model.file}`;
   const [row, setRow] = useKept(`${here}|row`, null);  // the open row: {index, text} of its first term
-  const [editing, write, shut] = useWriting();  // the term that is written: index and text as it was opened (terms.js)
+  const [editing, write, shut] = useWriting();  // the term that is written: index and text as it was opened (edit-terms.js)
   const [opened, setOpened] = useKept(`${here}|opened`, {});  // heads that show each of their columns
   const [split, setSplit] = useState({});
   const [made, setMade] = useState([]);  // coefficients that are new: they show a number for each option, though all are 0
@@ -229,7 +229,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
     write({ of: { index: i, text: terms[i].text }, typed, at, called, copy: { typed, called, own, like, label: sheet.labels[i] } });
   };
   const lines = useLines({ model, edit, range, locked, copy, opened: row, selected, pick });
-  // how: what ended the writing (terms.js). The keyboard goes to the first number of a term that has a new one, else back to its row
+  // how: what ended the writing (edit-terms.js). The keyboard goes to the first number of a term that has a new one, else back to its row
   const done = (held, how, made) => {
     shut(held);
     if (how === "left") return;
@@ -288,7 +288,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
     const rows = model.rows.filter((r) => r.name === name);  // no term reads it
     return { scale: numbers.scale, heads: [sum("", rows.flatMap((r) => model.columns.map((c) => (r.values[c] || "").trim() === "" ? null : Number(r.values[c]))))] };
   };
-  // a row as a line of the range (range.js): for each head, the cells that its number stands for, of which the blank ones only when all are
+  // a row as a line of the range (select-cells.js): for each head, the cells that its number stands for, of which the blank ones only when all are
   const lineAt = (ref, label, term) => range.line({
     names: [label, ref ? ref.name : ""], heads: titles, ids, term, keep: () => ref && ref.span === "each" && !runOf(ref) ? ref.name : null,
     places: () => {
@@ -516,7 +516,7 @@ function Detail({ model, some, asked, lines, start, notes, writing, writer }) {
   </div>`;
 }
 
-// What a coefficient is multiplied by, hour by hour, in words (shape_of in ui/hours.py), or as the spec writes it
+// What a coefficient is multiplied by, hour by hour, in words (shape_of in ui/schedule_hours.py), or as the spec writes it
 function eachHour({ shape, text }, word, unit, name) {
   const { is, at, times, most } = shape;
   const by = (x) => `${most ? `, ${most} at most` : ""}${x === 1 ? "" : `, times ${fmt(x)}`}`;

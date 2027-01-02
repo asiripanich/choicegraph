@@ -1,15 +1,15 @@
-// Writing a term, or another formula of a spec: its plain name, the box with its names as pills (write.js) or the text of the
+// Writing a term, or another formula of a spec: its plain name, the box with its names as pills (formula-box.js) or the text of the
 // file, a line that says what is wrong with it so far, and Save. Enter saves it, and so does going on to something else once it
 // is whole, as with a number of the table; Escape drops it. On a phone it is a page of its own.
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import * as caret from "./caret.js";
 import { giveKeyboard, leave, useDraft, useTall, usePhone } from "./common.js";
-import { calledAs } from "./lines.js";
-import { Icon } from "./pills.js";
+import { calledAs } from "./move-terms.js";
+import { Icon } from "./formula-pills.js";
 import { faults, fresh, nameFor, suggest } from "./suggest.js";
 import { join, noteIn, pieces, same } from "./syntax.js";
-import { bare, COEF, Spec, useNames } from "./vocab.js";
-import { FormulaBox } from "./write.js";
+import { bare, COEF, Spec, useNames } from "./formula-names.js";
+import { FormulaBox } from "./formula-box.js";
 
 // new rows for a coefficient that a term names, whole from the start: of 0, one for each index that the other
 // coefficients read by the same index have ("*", every index, when there is none), with a number for each option when
@@ -46,7 +46,7 @@ export function oneLine(text) {
 // The formula that is written now, of a table or of a list: [held, open(more), shut(held)]. held is {text: the formula as it was
 // opened, null for a new one; name: its plain name then; at: the piece that was clicked}, and TermEditor keeps in it what is
 // written, so this outlives the row that it is written in. Another one opens once this one is saved, or may be dropped. A new one that
-// is a copy has what copyOf says (lines.js) in copy, with called: its name then, and label: that of the first one
+// is a copy has what copyOf says (move-terms.js) in copy, with called: its name then, and label: that of the first one
 export function useWriting() {
   const [held, setHeld] = useState(null), now = useRef(null);
   now.current = held;
@@ -97,7 +97,7 @@ function origin(copy, ps, name) {
 // held: see useWriting. term: which term it is, null for a new one. save({text, name, rows}): whether it could be saved; name is
 // left out when it was not touched, and rows are those of the coefficients that the term adds. close(how, made): "enter", "tab",
 // "left" when the person went on to something else, or "cancel"; made: it has a number that is new. children: what else is asked
-// for, above the box; ready: whether that is answered. remove: takes the entry out. numbersOf: see write.js
+// for, above the box; ready: whether that is answered. remove: takes the entry out. numbersOf: see formula-box.js
 export function TermEditor({ model, section = "terms", held, term = null, what = "term", title, word = "Save", below, save, close, remove, children, ready = true, hint, numbersOf }) {
   const names = useNames(model, section), { view } = useContext(Spec), raw = view === "text", small = usePhone();
   const [, draw] = useState(0);

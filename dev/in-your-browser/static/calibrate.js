@@ -1,11 +1,11 @@
 // Calibrating, on the Run screen: the calibrations to pick from, what the picked one will do, the form that starts it, and
-// how near each pass came while it goes. The plan comes from ui/calibrations.py, the passes from ui/runner.py.
+// how near each pass came while it goes. The plan comes from ui/calibration_list.py, the passes from ui/run_queue.py.
 import { html, useState } from "./vendor/preact-htm.js";
 import { apart, Sample, value } from "./calibration.js";
 import { first, labelOf, plural, soft } from "./common.js";
-import { CALIBRATE, Next, Where } from "./next.js";
-import { given, Rare } from "./run-rare.js";
-import { useStart, useWould } from "./run-would.js";
+import { CALIBRATE, Next, Where } from "./next-steps.js";
+import { given, Rare } from "./run-more-options.js";
+import { useStart, useWould } from "./run-preview.js";
 
 const passes = (n) => `${n} ${n === 1 ? "pass" : "passes"}`;
 
@@ -63,7 +63,7 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, hol
 // Of a list of calibrations, those that can go on: each in the run of its name, and in runs of other names
 export const cuts = (list) => list.flatMap((c) => [...(c.stopped ? [{ name: c.name, run: c.name, stopped: c.stopped }] : []), ...(c.others || []).map((at) => ({ name: c.name, run: at.run, stopped: at }))]);
 
-// c: one of them, with how far it came (ui/calibrations.py)
+// c: one of them, with how far it came (ui/calibration_list.py)
 export function CarryOn({ c, send, check }) {
   const s = c.stopped;
   const [typed, setTyped] = useState("");

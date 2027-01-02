@@ -1,13 +1,13 @@
 // An estimation: the survey, the models it says something of, and which of their numbers are fitted to it; starting it; and what it
 // found (estimate-report.js). A new one stays on the page until it is made. One of the project is written with each edit
-// (ui/estimation_edit.py); what the page shows comes from ui/estimation_setup.py, and how a fit goes from ui/estimating.py.
+// (ui/estimation_edit.py); what the page shows comes from ui/estimation_setup.py, and how a fit goes from ui/run_estimation.py.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { MovesEntry, Pattern } from "./calibrate-moves.js";
 import { numeric, useAsked, useReadOnce } from "./calibrate-setup.js";
 import { api, Box, first, kept, Pick, plural, Tick, useKept, useSent } from "./common.js";
 import { NumberTable } from "./estimate-numbers.js";
 import { Found } from "./estimate-report.js";
-import { ESTIMATE, Next, point, Where } from "./next.js";
+import { ESTIMATE, Next, point, Where } from "./next-steps.js";
 import { Specifications } from "./estimate-specifications.js";
 
 const EMPTY = { name: "", description: "", survey: "", models: [] };  // models: [{name, written: {observed, weight, sample}}]

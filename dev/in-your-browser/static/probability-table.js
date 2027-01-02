@@ -3,7 +3,7 @@
 import { html, useRef, useState } from "./vendor/preact-htm.js";
 import { blue, hourName, labelOf, leave, percent, plural, soft, useDraft, useTall } from "./common.js";
 import { Segments } from "./segments.js";
-import { Files } from "./sheet.js";
+import { Files } from "./model-table.js";
 
 const ROWS_SHOWN = 40;
 

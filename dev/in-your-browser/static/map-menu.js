@@ -1,8 +1,8 @@
-// The button over a map that opens its menu: what the screen can draw on it, and the choice of what lies under it (ground.js): nothing, the quiet map, as light or dark as the app or the other way,
+// The button over a map that opens its menu: what the screen can draw on it, and the choice of what lies under it (base-map.js): nothing, the quiet map, as light or dark as the app or the other way,
 // OpenStreetMap, or an address of the reader's own. It says who is asked for it.
 import { Box, useAway } from "./common.js";
-import { DARK, LIGHT, NONE, OWN, paintedAs, QUIET, STREETS, wrong } from "./ground.js";
-import { useDark } from "./look.js";
+import { DARK, LIGHT, NONE, OWN, paintedAs, QUIET, STREETS, wrong } from "./base-map.js";
+import { useDark } from "./light-dark.js";
 import { html, useRef, useState } from "./vendor/preact-htm.js";
 
 const kindsIn = (dark) => [[NONE, "None"], [QUIET, "Quiet"], dark ? [LIGHT, "Quiet, light"] : [DARK, "Quiet, dark"], [STREETS, "OpenStreetMap"], [OWN, "Your own address"]];

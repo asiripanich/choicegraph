@@ -1,10 +1,10 @@
 // A formula as it is read: each name is a pill that says what it is in a word or two, coloured by whose data it is. The same
-// pieces stand in the box that a formula is written in (write.js). The person picks how the names show (Views): in words, as
+// pieces stand in the box that a formula is written in (formula-box.js). The person picks how the names show (Views): in words, as
 // the file names them, or the text of the file as it is.
 import { html, useContext, useMemo } from "./vendor/preact-htm.js";
 import { usePhone } from "./common.js";
 import { comparedWith, pieces } from "./syntax.js";
-import { bare, COEF, Names, Spec } from "./vocab.js";
+import { bare, COEF, Names, Spec } from "./formula-names.js";
 
 const PATHS = {
   house: "M2.5 7.6 8 3l5.5 4.6M4 6.6V13h8V6.6",
@@ -28,7 +28,7 @@ export const GLYPH = { "*": "×", "==": "=", "!=": "≠", ">=": "≥", "<=": "�
 const words = (key) => key === "alt" ? "alternative" : key.replace(/_/g, " ");
 
 // How the piece at i shows: {as: its kind on the page, text, title, look: whose it is, by: the key that a coefficient is read
-// by}. mean(i): what the name there is (vocab.js), or null. view: words or names
+// by}. mean(i): what the name there is (formula-names.js), or null. view: words or names
 export function shown(names, ps, i, view, mean) {
   const { k, t, key, name } = ps[i], file = view === "names";
   if (k === "coef") {

@@ -1,10 +1,10 @@
 // The terms of a table as lines, as in an editor of code: one is moved with the mouse, by its name, or with Alt and the arrow keys,
 // copied with a number of its own, and switched off, which leaves it in the file as a comment and here as a row that is only read.
-// A key is for the rows of the numbers that are chosen (range.js), or else for the one that the keyboard is in.
+// A key is for the rows of the numbers that are chosen (select-cells.js), or else for the one that the keyboard is in.
 import { html, useState } from "./vendor/preact-htm.js";
 import { keyed } from "./caret.js";
 import { ALT, CTRL, focusNow, keyOf, plural, SHIFT } from "./common.js";
-import { ranged } from "./range.js";
+import { ranged } from "./select-cells.js";
 import { closing, COMPARE, comparedWith, join, pieces } from "./syntax.js";
 
 const FAR = 6;  // px that the mouse goes with its button down before it takes a row along
@@ -208,7 +208,7 @@ export function useLines(given) {
   return lines;
 }
 
-// what the element that scrolls needs, for its numbers (range.js) and for its lines
+// what the element that scrolls needs, for its numbers (select-cells.js) and for its lines
 export function lined(lines) {
   const { onMouseDown, onKeyDown, ...more } = ranged(lines.range);
   return { ...more,
@@ -247,7 +247,7 @@ export function OffRow({ lines, k, label, formula, cols, children }) {
 }
 
 // ------------------------------------------------------------------ a copy
-// What the writer opens for a copy of a term (terms.js): {typed: its text, at: the piece of it that is likely to change, which is the last
+// What the writer opens for a copy of a term (edit-terms.js): {typed: its text, at: the piece of it that is likely to change, which is the last
 // value that a name is compared with, own, like}. Where one coefficient stands in front of all the rest, own is that one, {name, key}:
 // the copy is written without it, and gets a number that is called by what is written. Else each coefficient has a new name in the text,
 // and like says which one it was

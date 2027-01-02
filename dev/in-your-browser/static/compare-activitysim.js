@@ -1,4 +1,4 @@
-// The project against a finished ActivitySim run (ui/against.py), opened from Results: the folder to compare with, each model beside
+// The project against a finished ActivitySim run (ui/compare_activitysim.py), opened from Results: the folder to compare with, each model beside
 // what ActivitySim chose, and of one model why its first choices that differ came out as they did.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, plural, sentence } from "./common.js";

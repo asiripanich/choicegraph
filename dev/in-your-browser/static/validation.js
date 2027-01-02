@@ -6,7 +6,7 @@ import { useAsked, useReadOnce } from "./calibrate-setup.js";
 import { boxed, filed, numberIn, PickTarget } from "./calibrate-targets.js";
 import { api, Box, first, Pick, plural, soft } from "./common.js";
 import { ValidateNext } from "./validate.js";
-import { Comparing, useValidating } from "./validating.js";
+import { Comparing, useValidating } from "./run-validation.js";
 
 const LONG = 30;  // rows, or areas, that a card shows
 const NOTE = "The model's own shares are not shown here, so that the limit is not set to fit them.";

@@ -1,5 +1,5 @@
 // Save a scenario as a project of its own: the question that comes first. The server makes the new folder beside this project,
-// and nothing changes here (ui/own_project.py). In a browser tab it leaves as a zip (scripts/ui_tab/page.js).
+// and nothing changes here (ui/scenario_as_project.py). In a browser tab it leaves as a zip (scripts/ui_tab/page.js).
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { and, api, plural, sentence } from "./common.js";
 import { Answers, Ask, few, mono } from "./scenarios-forms.js";

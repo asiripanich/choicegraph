@@ -2,7 +2,7 @@
 // way to the number beside or below. They write in the number as its own keys would, so everything else of it stays the same.
 import { html, useEffect, useLayoutEffect, useState } from "./vendor/preact-htm.js";
 import { fmt, plural } from "./common.js";
-import { timesIn } from "./range.js";
+import { timesIn } from "./select-cells.js";
 
 export const onPhone = matchMedia("(pointer: coarse) and (max-width: 760px)");
 const DIGITS = "789⌫456±123×0.".split("");
