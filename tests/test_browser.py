@@ -6509,6 +6509,7 @@ CHAT_OPENS = {  # a page that a chat can open -> what is picked on it, and a tex
     "run_size": ({}, "h1", "Run size and speed"),
     "saved_outputs": ({}, "h1", "Saved outputs"),
     "disk_space": ({}, "h1", "Disk space"),
+    "connect_to_ai": ({}, "h1", "Connect to AI"),
     "settings_files": ({}, "h1", "Settings files"),
     "run_order": ({}, "h1", "Arrange the run"),
     "add_step": ({}, "h1", "Add a step"),

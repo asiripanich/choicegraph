@@ -14,6 +14,7 @@ on each page of the tab, in [the app](ui.md).
 | **Runs** | [Run size and speed](#run-size-and-speed) | households, memory and cores |
 | | [Saved outputs](#saved-outputs) | tables and choices, checkpoints, the folder of the runs |
 | | [Disk space](#disk-space) | what the runs take, and deleting some of it |
+| **AI assistant** | [Connect to AI](#connect-to-ai) | the setup of an AI assistant, and what it may read |
 | **Files** | [Settings files](#settings-files) | the files themselves |
 
 **Coming from ActivitySim:** the tab stands for `settings.yaml`, the `CONSTANTS:` of each model's YAML, and options such as `chunk_size`.
@@ -170,6 +171,16 @@ they free together. Press it, and the app asks once more, with what you lose. Th
 
 A run that is going, or that a going run starts from, can't be ticked. Inputs, skims and models are never touched.
 The same from a terminal: [`choicegraph prune`](cli.md#prune).
+
+## Connect to AI
+
+Connects an AI assistant on this computer to the project, so that you can [ask from a chat](ai-chat.md). Pick the one that you use and do its three
+steps. The page ticks each by itself. How it works, and for whom: [Connect it](ai-chat.md#connect-it).
+
+![The page Connect to AI, with the steps of the Claude desktop app and, under them, what the AI may read](ui-connect-to-ai.png)
+
+Under the steps stands **what the AI may read**. Totals and settings always go to it. **Share simulated households** lets it read
+[the household on your screen](ai-chat-guide.md#the-household-on-your-screen), and nothing of a survey.
 
 (files)=
 ## Settings files

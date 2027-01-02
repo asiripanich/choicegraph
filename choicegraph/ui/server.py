@@ -31,9 +31,10 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from ..core.check.draw_graph import GRAPH_PAGE
 from ..core.reporting.colour import mark, show
-from ..errors import SpecError
+from ..errors import ChoicegraphError, SpecError
 from . import open_apps
 from .answers import Answers, error, said
+from .connect_to_ai import PAGE
 from .first_page import PROJECT, Start
 from .project_view import Workspace
 
@@ -96,6 +97,11 @@ class App(ThreadingHTTPServer):
     @property
     def url(self) -> str:
         return f"http://{HOST}:{self.port}/?token={self.token}"
+
+    def server_close(self) -> None:
+        for answers in self.open.values():
+            answers.assistants.stop()
+        super().server_close()
 
     def handle_error(self, request, client_address) -> None:
         if not isinstance(sys.exception(), ConnectionError):  # a browser that closes its window hangs up
@@ -221,13 +227,17 @@ class Handler(BaseHTTPRequestHandler):
         return self.server.open.get(unquote(self.headers.get("X-Project", "")) or self.server.home)
 
 
-def serve(project: str | Path | None, port: int = 0, open_browser: bool = True, flow: str | None = None) -> int:
+def serve(
+    project: str | Path | None, port: int = 0, open_browser: bool = True, flow: str | None = None, mcp: bool = False
+) -> int:
     """Run the app until Ctrl-C. Prints the address with its token. project: None, or a folder that holds no project, for the
-    first page, where one is opened or made."""
+    first page, where one is opened or made. mcp: AI assistants can use the project at an address, for as long as the app runs."""
     here = Path(project or ".").resolve()
     first = here.is_dir() and not (here / PROJECT).exists()
     if first and flow:
         raise SpecError(f"--flow is of a project, and {here} holds none")
+    if first and mcp:
+        raise SpecError(f"--mcp connects AI assistants to a project, and {here} holds none")
     workspace = None if first else Workspace(here, flow=flow)
     try:
         app = App(workspace or here, port)
@@ -235,17 +245,27 @@ def serve(project: str | Path | None, port: int = 0, open_browser: bool = True, 
         raise SpecError(
             f"port {port} of {HOST} can't be used ({exc.strerror}); leave --port out for a free one"
         ) from None
+    at = ""
+    if mcp:
+        try:
+            at = app.answers.assistants.serve()
+        except ChoicegraphError as exc:
+            app.server_close()
+            raise SpecError(f"--mcp: {exc} choicegraph ui without --mcp opens the page that does this") from None
     if workspace is None:
         show(f"{mark('strong', 'choicegraph ui:')} {here} holds no project; the page opens one, or makes one")
     else:
         show(f"{mark('strong', 'choicegraph ui:')} {workspace.root}")
         app.start.recent.add(workspace.root)
     show(f"open {mark('next', app.url)}")
+    if mcp:
+        show(f"AI assistants: {mark('next', at)}")
+        show(mark("quiet", "Give it to your assistant once, or press Connect on the page that opens. Keep it to yourself."))
     show(mark("quiet", "Ctrl-C stops it. The files stay the truth: edit them by hand and the page follows."))
     if workspace is not None:  # read while the browser opens
         threading.Thread(target=workspace.state, name="choicegraph-ui-warm", daemon=True).start()
     if open_browser:
-        webbrowser.open(app.url)
+        webbrowser.open(f"{app.url}#{PAGE}" if mcp and not app.answers.assistants.connected() else app.url)
     try:
         with open_apps.noted(app):
             app.serve_forever()

@@ -31,6 +31,7 @@ SCREENS = {
     "project/size": "Choose the households",
     "project/keep": "Change a constant or a setting",
     "project/disk": "Free the disk that runs take",
+    "project/ai": "Connect an AI chat",
     "project/files": "See what the project holds",
     "models": "Change a coefficient or a term",
     "models/add": "Reorder the run, or add a step",

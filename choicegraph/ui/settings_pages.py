@@ -9,6 +9,7 @@
     tables/NAME  a table and what each of its columns holds (tables.py)
     simulation   how a choice is drawn: the method, the seed, someone with no available alternative
     size         how many households a run takes, and the memory and cores that this computer gives it
+    ai           what an AI chat may read beyond totals, under the steps that connect one (connect_to_ai.py)
     keep         what a run keeps beside its results: `save:` of project.yaml
 
 A page has what belongs together, whichever file it is in: a row of local.yaml says that it is for this computer only.
@@ -29,7 +30,7 @@ from typing import TYPE_CHECKING, Any
 from ..core.choices.reasons import parse_reasons
 from ..core.choices.skip_households import parse_skip_limit
 from ..core.packages.declarations import DEFAULT_CHUNK_MB, HOUSEHOLDS
-from ..core.settings import local
+from ..core.settings import ai_chat, local
 from ..core.settings.options import named
 from ..core.settings.save import AUTO, parse_checkpoints, parse_passes
 from ..core.tables import constants
@@ -514,6 +515,26 @@ def _size(ws: "Workspace", loaded: "_Loaded") -> dict:
     }
 
 
+def _ai(ws: "Workspace", loaded: "_Loaded") -> dict:
+    from ..chat.connect import name_of  # here: the chat needs the app itself
+    from ..chat.household_in_words import shared
+
+    always = f"Results for 20 or more households or persons, the names and values of the settings, and the name {name_of(ws.root)}."
+    share = _project(ws, loaded).row(
+        ai_chat.KEY,
+        ai_chat.SIMULATED,
+        control={"kind": "switch", "on": "Shared", "off": "Not shared"},
+        says="The household that you have open in Explain: its people, trips, places and choices. Holds at once, for every assistant.",
+        warn=shared(ws.root)[1],
+    )
+    return {
+        "title": "Connect to AI",
+        "says": "Ask an AI assistant about this project. It runs your models and answers with the results.",
+        "groups": [_group([share], "What the AI may read", "It goes to the company behind your assistant")],
+        "always": always,
+    }
+
+
 def folder(ws: "Workspace", loaded: "_Loaded", key: str, empty: str, says: str) -> dict:
     """The row of a folder that this computer has elsewhere."""
     here = _local(ws, loaded)
@@ -536,4 +557,5 @@ PAGES: dict[str, Callable[["Workspace", "_Loaded"], dict]] = {
     "simulation": _simulation,
     "size": _size,
     "keep": _keep,
+    "ai": _ai,
 }

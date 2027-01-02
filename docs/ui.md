@@ -289,6 +289,8 @@ When the app stops, the page says so. Start it again and open the new address. E
 
 Nothing of your model goes to the internet. A map asks openfreemap.org for the place that it shows, unless you pick **None** under [**Base map**](ui-base-map.md#what-is-sent).
 
+With `--mcp`, what you ask an AI assistant goes to the company behind it, and so do [the answers](ai-chat.md#what-the-ai-sees).
+
 The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
 your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:
 
@@ -305,6 +307,7 @@ Then open the address it prints on your own machine.
 |---|---|
 | `--port N` | the port (default: a free one) |
 | `--no-open` | print the address, but do not open a browser |
+| `--mcp` | let AI assistants on this computer use the project while the app runs, and open the page [that connects one](ai-chat.md#connect-it) |
 | `--flow NAME` | show another flow of `run:` (default: the first) |
 
 </details>

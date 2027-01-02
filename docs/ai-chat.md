@@ -111,22 +111,46 @@ The numbers are those of [Who gains](who-gains.md) and [Effect of each change](w
 
 ## Connect it
 
-Install choicegraph with what the protocol needs, then start the command once by hand, in a terminal:
+Install choicegraph with what the protocol needs, and start the app with your project:
 
 ```console
 $ pip install "choicegraph[mcp]"
+$ choicegraph ui --mcp myregion
+```
+
+It opens on **Project › Connect to AI**, which asks which assistant you use and ticks each step once it is done:
+
+![The page Connect to AI: three numbered steps for the Claude desktop app. The first, Claude is set up for this project, is ticked](ui-connect-to-ai.png)
+
+| You use | What you do, once | It works |
+| --- | --- | --- |
+| The Claude desktop app | press **Connect**, then quit Claude and open it again | at any time, also when the app is closed |
+| Another assistant, such as Claude Code or an editor | give it the address that the page shows, as an MCP server by URL | while the app is open |
+
+Then ask it *"What can I change in myregion?"*. Your project needs its [inputs](models/inputs.md) in place, as for any run.
+
+<details>
+<summary>What Connect writes, and who can reach the address</summary>
+
+- **Connect** adds one entry to the settings file of the Claude desktop app. Your other entries stay, and a copy of the file is kept beside it. **Disconnect** takes the entry out.
+- **The address** is the same each time, for each project. Only programs on this computer can reach it, and only with the key in it, so keep it to yourself. **Make a new address** ends the old one.
+- **It stops with the app.** If another program has its port, choicegraph says so and doesn't move by itself.
+- Without `--mcp`, a switch on the page does the same.
+
+</details>
+
+<details>
+<summary>Without the app, or for an assistant that wants a command</summary>
+
+Type this in a terminal. It prints what to paste, with the paths of your computer filled in:
+
+```console
 $ choicegraph mcp myregion
 ```
 
-It prints what to paste into your AI assistant, with the paths of your computer filled in:
+The assistant then starts that command by itself, whether the app is open or not.
 
-| Your AI assistant | What to do |
-| --- | --- |
-| Claude desktop app | Settings > Developer > Edit Config, paste the block, then quit the app and open it again |
-| Claude Code | type the `claude mcp add` line that it printed |
-| Another AI assistant, such as an editor | add a local (stdio) server with the command that it printed |
-
-From then on it starts by itself. Your project needs its [inputs](models/inputs.md) in place, as for any run.
+</details>
 
 ## Several projects
 

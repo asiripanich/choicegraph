@@ -15,6 +15,7 @@ from typing import Annotated, Any, Literal, ParamSpec, TypeVar, cast
 
 from mcp.server import MCPServer
 from mcp.server.apps import Apps, ResourceCsp, client_supports_apps
+from mcp.server.context import CallNext, HandlerResult, ServerRequestContext
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
@@ -184,8 +185,9 @@ class OneMove(BaseModel):
         return before_fitting.Movable(self.model, self.rows, self.group, move, self.name)
 
 
-def build(chat: Chat, name: str = "") -> MCPServer:
-    """The server with its tools. With a name, each tool, answer and chart says whose it is."""
+def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None = None) -> MCPServer:
+    """The server with its tools. With a name, each tool, answer and chart says whose it is. heard: told of each AI assistant that
+    connects, by the name that it gives itself, and, with True, of each tool that it uses."""
     several = SEVERAL.format(name=name) if name else ""
 
     def whose(fn: Callable) -> str:
@@ -779,12 +781,20 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         annotations=reads,
         structured_output=False,
     )(lines_here)
+
+    async def notes(ctx: ServerRequestContext, call_next: CallNext) -> HandlerResult:
+        who = ctx.session.client_params
+        if heard is not None and who is not None:
+            heard(who.client_info.name, ctx.method == "tools/call")
+        return await call_next(ctx)
+
     server = MCPServer(
         called(name),
         title=called(name),
         instructions="\n".join(filter(None, (RULES, several))),
         version=version("choicegraph"),
         extensions=[apps],
+        middleware=[notes],
     )
     for fn, title, hints in (
         (about_project, "What the project is", reads),

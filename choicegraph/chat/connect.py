@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import shlex
@@ -14,6 +15,7 @@ from pathlib import Path
 from ..core.reporting.colour import mark, show
 from ..core.settings.ai_chat import SHARED
 from ..errors import SpecError
+from . import who_asked
 from .answers import Chat
 from .household_in_words import shared as household_shared
 from .shared_surveys import MOST
@@ -26,6 +28,34 @@ _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,23}")
 def called(name: str) -> str:
     """What the AI assistant calls the server of the project that the person calls by this name, "" for the only one."""
     return f"{NAME}-{name}" if name else NAME
+
+
+def name_of(project: Path) -> str:
+    """A name for a project that nobody named: that of its folder, with what a name can't have left out."""
+    plain = re.sub(r"[^A-Za-z0-9_-]+", "-", project.name).strip("-_")[:24].rstrip("-_")
+    return plain if _NAME.fullmatch(plain) else "project"
+
+
+def missing_sdk() -> str:
+    """What to type where the Python SDK of the protocol is not installed; "" where it is."""
+    return "" if importlib.util.find_spec("mcp") else 'pip install "choicegraph[mcp]"'
+
+
+def needs_sdk() -> None:
+    if how := missing_sdk():
+        raise SpecError(f"AI assistants need one more package. Install it and start choicegraph again: {how}")
+
+
+def command(root: Path, flow: str | None = None, name: str = "") -> list[str]:
+    """What an AI assistant starts."""
+    own = shutil.which("choicegraph", path=str(Path(sys.executable).parent))
+    words = [own] if own else [sys.executable, "-m", "choicegraph"]
+    return [*words, "mcp", str(root), *(["--name", name] if name else []), *(["--flow", flow] if flow else [])]
+
+
+def typed(argv: Sequence[str]) -> str:
+    """A command as one types it on this computer."""
+    return subprocess.list2cmdline(argv) if sys.platform == "win32" else shlex.join(argv)
 
 
 def serve(project: str | Path, flow: str | None = None, name: str = "", share: Sequence[str] = ()) -> int:
@@ -48,7 +78,7 @@ def serve(project: str | Path, flow: str | None = None, name: str = "", share: S
         show(setup(root, flow, name, share, shared, *household_shared(root)))
     else:
         try:
-            build(chat, name).run()
+            build(chat, name, who_asked.Notes(root, who_asked.COMMAND).heard).run()
         finally:
             chat.app.close()
     return 0
@@ -65,11 +95,7 @@ def setup(
 ) -> str:
     """How to connect an AI assistant: what a person sees who starts the command in a terminal. simulated, why_not: as
     household_in_words.shared has them."""
-    own = shutil.which("choicegraph", path=str(Path(sys.executable).parent))
-    command = [own] if own else [sys.executable, "-m", "choicegraph"]
-    argv = [*command, "mcp", str(root), *(["--name", name] if name else []), *(["--flow", flow] if flow else [])]
-    argv += [word for survey in share for word in ("--share-survey", survey)]
-    typed = subprocess.list2cmdline(argv) if sys.platform == "win32" else shlex.join(argv)
+    argv = [*command(root, flow, name), *(word for survey in share for word in ("--share-survey", survey))]
     entry = {"command": argv[0], "args": argv[1:]}
     records = []
     for survey, why in (shared or {}).items():
@@ -93,17 +119,18 @@ def setup(
         )
     return "\n".join(
         [
-            f"{mark('strong', 'choicegraph mcp')} lets an AI assistant on this computer use this project. The assistant starts it by itself:",
+            f"{mark('strong', 'choicegraph mcp')} lets an AI assistant on this computer use this project. The assistant starts it by itself.",
+            f"The app does this for you: type {mark('next', 'choicegraph ui --mcp')} in the project's folder. Or by hand:",
             "",
             mark("strong", "Claude desktop app")
             + ": Settings > Developer > Edit Config, put this in the file, and start the app again",
             json.dumps({"mcpServers": {called(name): entry}}, indent=2),
             "",
             mark("strong", "Claude Code") + ": type this in the folder that you work in",
-            f"claude mcp add {called(name)} -- {typed}",
+            f"claude mcp add {called(name)} -- {typed(argv)}",
             "",
             mark("strong", "Another AI assistant") + ": add a local (stdio) server with this command",
-            typed,
+            typed(argv),
             "",
             mark("strong", "Several projects")
             + ": give each a short name with --name, such as --name brisbane, and add what each command prints. The AI sees the names.",

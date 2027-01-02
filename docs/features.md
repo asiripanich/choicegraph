@@ -120,8 +120,8 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | --- | --- | --- | --- | --- |
 | Open the app | ○ | ✅ `ui` | ✅ this is it | ✅ `open_app` |
 | Be guided on the page that is open | ○ | ○ | ✅ Help | ✅ `current_page`, `point_at` |
-| Let the chat read the simulated household on the screen | ○ | ✅ `mcp` | ○ | ✅ `current_page` |
-| Connect an AI chat | ○ | ✅ `mcp` | ○ | ✕ it is connected |
+| Let the chat read the simulated household on the screen | ○ | ✕ set in project.yaml | ✅ Connect to AI | ✅ `current_page` |
+| Connect an AI chat | ○ | ✅ `mcp`, `ui --mcp` | ✅ Connect to AI | ✕ it is connected |
 | Have your editor check the YAML | ○ | ✅ `schema` | ✕ stays in the terminal | ✕ for editing files |
 | Give an AI agent the skills | ○ | ✅ `skills install`, `skills list` | ✕ stays in the terminal | ✕ for editing files |
 
