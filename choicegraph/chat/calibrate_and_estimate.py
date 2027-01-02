@@ -149,8 +149,10 @@ class Fits:
 
         tool = {"tool": "estimate"} if self._estimates(name) else {}  # the app follows a calibration by itself
 
+        self.tell("runs", **tool)  # here: one that is soon over may end before the thread looks
+
         def follows() -> None:
-            last = float("-inf")
+            last = time.monotonic()
             while self._goes(name):
                 if time.monotonic() - last >= TELLS:
                     last = time.monotonic()

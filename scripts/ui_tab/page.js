@@ -1,6 +1,8 @@
 // The page of the app in a tab. The app's own pages run here unchanged: this file takes their questions to /api/... to the
 // worker that holds the app, and gives a run a worker of its own (app_in_tab.py says who does what).
 
+import { greet, tellGumbel } from "./gumbel-in-tab.js";
+
 const fetched = window.fetch.bind(window);
 const at = (name) => new URL(name, document.baseURI).href;
 // where Python's files are: the first thing that a worker is told
@@ -77,15 +79,16 @@ let count = 0, broken = null;
 const failed = (why) => {
   if (broken) return;  // what fails after the first fails because of it, and says nothing of why
   broken = why;
+  tellGumbel({ wrong: true });
   says(`choicegraph stopped in this browser: ${why.trim().split("\n").pop()}`, true);
   for (const { no } of asked.values()) no(new TypeError(why));
 };
 app.onerror = (e) => failed(e.message || "the browser ended it");
 app.onmessage = ({ data }) => {
-  if (data.stage) says(`${data.stage}…`);
+  if (data.stage) { says(`${data.stage}…`); tellGumbel({ stage: data.stage }); }
   if (data.polars) polars = data.polars;
   if (data.broken) failed(data.broken);
-  if (data.ready) says(ready);
+  if (data.ready) { says(ready); tellGumbel({ ready: true }); }
   if (data.id) { asked.get(data.id).yes(data); asked.delete(data.id); }
   if (data.run && ONE_PYTHON) { wait(true); tell({ runHere: { run: data.run, argv: data.argv } }); }
   else if (data.run) start(data);
@@ -132,6 +135,7 @@ window.inTab = {
     says(`${name} has ${folder ? "the new project" : "the project as it is now"}. Unzip it on a computer with choicegraph, then: choicegraph ui ${name.replace(/\.zip$/, "")}`);
   },
 };
+greet(about.then((said) => chosen(said).id));
 const get = bar.querySelector(".get");
 get.onclick = async () => {
   get.disabled = true;

@@ -20,6 +20,18 @@ This is the no-install version. It is [the installed app](ui.md) that `choicegra
 :file: _generated/showcase/video-in-your-browser.html
 ```
 
+(meet-gumbel)=
+## Meet Gumbel
+
+**Gumbel, the choicegraph mascot, greets you while the app starts.** In [the installed app](ui.md) your AI assistant works with you through Gumbel. This page has no
+server that an assistant could reach, so here Gumbel shows you a recorded demo: press **See a recorded demo** in the corner.
+
+![The recorded demo over the app: free transit beside base in the Results tab, a ring around the row Transit, and Gumbel below it says that transit gains 9.2 points of all tours](_static/in-your-browser-gumbel.png)
+
+- **The demo is a recording.** An AI assistant's tools were called on the Bay Area example, and the pictures are of the app as it followed. It doesn't touch the model in your tab.
+- **Get it on your computer** lists the steps. [Ask from an AI chat](ai-chat.md) explains them.
+- **Hide Gumbel** sends it away, and this browser remembers. To have it back, open <a href="in-your-browser/index.html?gumbel">the page with `?gumbel`</a>.
+
 (two-examples)=
 ## Nine examples
 

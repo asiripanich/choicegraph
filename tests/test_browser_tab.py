@@ -66,6 +66,8 @@ FAILED = """() => {  // the answers that say the app itself went wrong, as one t
     return said;
   };
 }"""
+GREETED = """window.greeted = false;  // whether Gumbel was there while Python was fetched
+new MutationObserver(() => { window.greeted ||= !!document.querySelector(".tg-greets"); }).observe(document, { subtree: true, childList: true });"""
 PHONE = """const real = window.matchMedia.bind(window);
 window.matchMedia = (what) => (what === "(pointer: coarse)" ? { matches: true, addEventListener() {} } : real(what));
 window.waited = [];  // the bar while the page waited, and whether it was in sight: a small run is over before a test could look
@@ -284,6 +286,41 @@ def test_another_example_is_a_page_of_its_own_with_its_own_data(opened, tmp_path
     page.wait_for_selector(".proj:text-is('brisbane')")
 
 
+def test_gumbel_greets_shows_its_demo_and_stays_away_when_it_is_told_to(opened, tmp_path):
+    opened.page.add_init_script(GREETED)
+    page = opened(day_project.make(tmp_path / "myregion"))
+    note = page.locator(".tg-says")
+    note.wait_for()
+    assert page.evaluate("window.greeted")
+    page.wait_for_timeout(1500)  # it glides to where it covers nothing that can be pressed
+    under, over = page.get_by_role("button", name="Start the run").bounding_box(), note.bounding_box()
+    assert over["x"] + over["width"] <= under["x"] or over["y"] >= under["y"] + under["height"]
+
+    note.get_by_role("button", name="See a recorded demo").click()
+    demo = page.get_by_role("dialog", name="Recorded demo")
+    assert "Recorded demo" in demo.inner_text()
+    for no in range(1, 6):
+        demo.get_by_role("img", name=f"{no} of 5").wait_for()
+        page.wait_for_function("document.querySelector('.tg-picture img')?.naturalWidth > 2000")
+        demo.locator(".tg-answer").wait_for()
+        demo.get_by_role("button", name="Next" if no < 5 else "Get it on your computer").click()
+    steps = page.get_by_role("dialog", name="Work with Gumbel on your computer")
+    assert "choicegraph ui myregion --mcp" in steps.inner_text()
+    steps.get_by_text("not out yet").wait_for()  # as versions.json has no such release
+    page.keyboard.press("Escape")
+    assert not steps.count() and not note.count()
+
+    face = page.get_by_role("button", name="Gumbel, the mascot")
+    face.click()
+    note.get_by_role("button", name="Hide Gumbel").click()
+    assert not face.count()
+    again = page.context.new_page()  # left while it still fetches, which WebKit calls errors of the page
+    for more, comes in (("", False), ("?gumbel", True)):
+        again.goto(page.url.partition("#")[0] + more)
+        again.wait_for_selector(".in-tab button.get")
+        assert bool(again.locator(".tg-greets").count()) == comes
+
+
 def test_data_with_an_address_of_their_own_are_fetched_once_and_not_on_a_phone(opened, tmp_path):
     small, whole = (day_project.make(tmp_path / name) for name in ("brisbane", build.WHOLE))
     day_project.run(whole)
@@ -319,8 +356,9 @@ def test_a_page_that_gets_no_python_says_what_went_wrong_first(browser, site, tm
     page.goto(f"{address}/app/index.html")
     page.wait_for_selector("text=Could not read the project")
     page.wait_for_timeout(500)  # the questions that were asked before fail one after the other
-    said = page.inner_text(".in-tab")
+    said, greets = page.inner_text(".in-tab"), page.locator(".tab-gumbel").count()
     page.close()
+    assert not greets  # Gumbel's greeting would hide what went wrong
     assert "choicegraph stopped in this browser: " in said and "undefined" not in said
 
 

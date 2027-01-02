@@ -1,0 +1,63 @@
+[
+  {
+    "picture": "1.webp",
+    "asked": "What if transit were free?",
+    "says": "I write a scenario in which every fare is 0. It stands beside your model, which stays as it is. Then I run it.",
+    "does": "runs",
+    "ring": [
+      0.4736,
+      0.3212,
+      0.2125,
+      0.0449
+    ]
+  },
+  {
+    "picture": "2.webp",
+    "asked": "What changes?",
+    "says": "Transit gains 9.2 points of all tours. Most of them come from walking: cars lose only 0.4.",
+    "does": "clear",
+    "ring": [
+      0.2139,
+      0.5058,
+      0.7611,
+      0.0522
+    ]
+  },
+  {
+    "picture": "3.webp",
+    "asked": "Where do those people live?",
+    "says": "I open the map for you. The darker a zone, the more it gains. The numbers of single zones are for your eyes only: I don't get them.",
+    "does": "points",
+    "ring": [
+      0.7667,
+      0.4304,
+      0.2083,
+      0.5599
+    ],
+    "from": 0.2
+  },
+  {
+    "picture": "4.webp",
+    "asked": "Show me one of them.",
+    "says": "In base this man walks on his leisure tour. Here he takes the bus. Walking is still likelier, 51% to 41%, so chance had its say. I read a household only if your project allows it.",
+    "does": "reads",
+    "ring": [
+      0.7389,
+      0.4966,
+      0.2562,
+      0.0425
+    ]
+  },
+  {
+    "picture": "5.webp",
+    "asked": "Let the young driver term run to age 21.",
+    "says": "Here is the equation as it is, and as I would write it. Only you can save it.",
+    "does": "waits",
+    "ring": [
+      0.1736,
+      0.2376,
+      0.8167,
+      0.3877
+    ]
+  }
+]
