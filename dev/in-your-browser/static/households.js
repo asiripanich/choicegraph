@@ -15,6 +15,7 @@ import { HouseholdChoice, Legend, useChoice, Views } from "./household-choice.js
 import { Got, ToGet, useGetting } from "./fetch-files.js";
 import { Halves } from "./whole-model.js";
 import { ZoneMap } from "./zone-map.js";
+import { Visual } from "./visual.js";
 
 const SORTS = { rare: "Least likely", trips: "Most trips", id: "Number" };
 const people = (n) => n === 1 ? "1 person" : `${n} people`;
@@ -307,13 +308,14 @@ function Day({ h, n, choice, zones, roads, clock, open, again, came }) {
   // what else was available is asked for once a choice is open
   const got = useAnswer("choice", choice ? asks("choice", { run: h.run, id: h.id, choice: choice.id }) : null, again);
   const seen = useChoice({ h, choice, got, places: there, drawing }), its = { h, n, choice, clock, open, seen, roads, ways };
+  const tools = h.trips.length ? html`<${Visual} name=${choice ? `${choice.title}, ${lower(h.title)}` : `day of ${lower(h.title)}`} />` : null;
   const map = () => {
     if (there && !there.points) return html`<${NoMap} why=${there.why} again=${again} came=${came} />${none ? html`<p class="hh-why">${none}</p>` : null}`;
     if (!there && zones.error) return html`<p class="hh-why error">${ended(zones.error)}</p>`;
-    return html`<div class="hh-map">${there ? html`<${DayMap} ...${its} drawing=${drawing} zones=${seen.zones} none=${none} />` : null}</div>`;
+    return html`<div class="hh-map">${there ? html`<${DayMap} ...${its} drawing=${drawing} zones=${seen.zones} none=${none} tools=${tools} />` : null}</div>`;
   };
   return html`<div class="hh-body">
-    <div class="hh-left">${map()}${h.timed && h.trips.length ? html`<${Timeline} key=${house} ...${its} skip=${() => panel.current.focus()} />` : null}</div>
+    <div class="hh-left" data-visual="fill"><div class="visual-more"><h2>${choice ? choice.title : h.title}</h2><p class="mut sm">A simulated household of the run <span class="mono">${h.run}</span></p></div>${there && there.points ? null : tools}${map()}${h.timed && h.trips.length ? html`<${Timeline} key=${house} ...${its} skip=${() => panel.current.focus()} />` : null}</div>
     <aside class=${`hh-panel${choice ? " hh-choice" : ""}`} ref=${panel} tabindex="-1" aria-label=${choice ? "The choice" : n ? "The person" : "The household"}>
       ${choice ? html`<${HouseholdChoice} ...${its} />` : n ? html`<${OnePerson} ...${its} person=${person} />` : html`<${Everyone} ...${its} />`}
     </aside>
@@ -321,7 +323,7 @@ function Day({ h, n, choice, zones, roads, clock, open, again, came }) {
 }
 
 // what is seen of a choice (useChoice) lies over the day: its shade, its rings and its labels
-function DayMap({ h, n, choice, zones, clock, none, drawing, seen, roads }) {
+function DayMap({ h, n, choice, zones, clock, none, drawing, seen, roads, tools }) {
   const small = matchMedia("(max-width: 560px)").matches, { frame, fills, pointer } = seen;
   const along = !!roads && !!roads.trips && Object.keys(roads.trips).length > 0, drawn = roads && (!none || choice);
   const wrong = drawn && roadsSay(roads, along), over = (choice ? 36 : 0) + (choice && choice.kind === "where" ? 34 : 0) + (wrong ? 40 : 0);  // pixels: what lies over the map, one under the other
@@ -329,7 +331,7 @@ function DayMap({ h, n, choice, zones, clock, none, drawing, seen, roads }) {
   const what = choice ? `the choice "${choice.title}"` : n ? `the day of ${lower(h.people[n - 1].name)}` : "the day of the household";
   const passing = () => choice && pointer.zone >= 0 && { kind: "ring", zone: pointer.zone, colour: "#6420d8", width: 3.4, passing: true };
   const scene = () => [...drawing.items(clock), ...seen.items, passing()];
-  return html`<${ZoneMap} zones=${zones} layers=${roads ? html`<${OnRoads} roads=${roads} />` : null} frame=${frame.points} frameKey=${frame.key} pad=${pad} scene=${scene} clock=${choice ? pointer : h.timed ? clock : undefined}
+  return html`<${ZoneMap} zones=${zones} tools=${tools} layers=${roads ? html`<${OnRoads} roads=${roads} />` : null} frame=${frame.points} frameKey=${frame.key} pad=${pad} scene=${scene} clock=${choice ? pointer : h.timed ? clock : undefined}
     shade=${fills && ((i) => fills[i])} shadeKey=${fills} zoneSays=${seen.says} onZone=${seen.go}
     says=${`Map of ${what}: ${along ? "car trips along the roads, the others" : "trips"} as straight lines between zones. The timeline and the panel lead to the same.`}>
     ${choice ? html`<${Views} seen=${seen} /><${Legend} seen=${seen} />` : none ? html`<div class="hh-card">${none}</div>` : h.timed ? html`<${WholeDay} clock=${clock} />` : null}

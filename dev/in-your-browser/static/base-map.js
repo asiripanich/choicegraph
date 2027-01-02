@@ -70,9 +70,16 @@ function pictures(address, pale) {
   return (z, x, y, done) => {
     const image = new Image();
     image.referrerPolicy = "strict-origin-when-cross-origin";  // the app sends none elsewhere; this has no more than http://127.0.0.1:PORT
+    // asked so that a picture may be saved of the map (visual-picture.js); a server that does not allow it is asked again for the map alone
+    image.crossOrigin = "anonymous";
     image.onload = () => done(pale ? paler(image) : image);
-    image.onerror = () => done(null);
-    image.src = address.replaceAll("{z}", z).replaceAll("{x}", x).replaceAll("{y}", y);
+    image.onerror = () => {
+      if (!image.crossOrigin) { done(null); return; }
+      image.removeAttribute("crossorigin");
+      image.src = said;
+    };
+    const said = address.replaceAll("{z}", z).replaceAll("{x}", x).replaceAll("{y}", y);
+    image.src = said;
   };
 }
 

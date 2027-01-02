@@ -4,8 +4,9 @@
 import { html, useState } from "./vendor/preact-htm.js";
 import { first, soft } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
-import { moved, rowName, rowsOf, shown, signed, whole } from "./compare-numbers.js";
+import { filtersSaid, moved, rowName, rowsOf, shown, signed, whole } from "./compare-numbers.js";
 import { rowId } from "./compare-state.js";
+import { Visual } from "./visual.js";
 
 const ALL = "all", TOGETHER = "together", ALONE = "alone:", LAST = "last:";  // the columns of core.change_by_part
 const COUNTED = ["no", "one", "two", "three", "four", "five", "six"];
@@ -156,12 +157,13 @@ function Card({ view, parts, base, asks, go }) {
   const value = (p, id) => JSON.stringify([p.name, id]);
   const now = isOne(panel) ? value(panel, "") : value(panel, at.id), nests = isOne(panel) ? [] : rows.filter((r) => r.nest);
   const list = (its) => its.map((r) => html`<option value=${value(panel, r.id)}>${rowName(panel, r.row)}</option>`);
-  return html`<article class="ccard cparts" aria-label="Effect of each change">
+  return html`<article class="ccard cparts" data-visual aria-label="Effect of each change">
     <div class="cpanel-head"><div><h2>${headline(each, all)}</h2><p class="mut">${together({ panel, row, n })}</p></div>
-      <div class="cask-one"><select aria-label="The result to show" value=${now} onChange=${(e) => choose(e.target.value)}>
+      <div class="cask-one" data-no-picture><select aria-label="The result to show" value=${now} onChange=${(e) => choose(e.target.value)}>
         ${isOne(panel) ? null : html`${nests.length ? html`<optgroup label=${`${panel.name}: together`}>${list(nests)}</optgroup>` : null}<optgroup label=${nests.length ? `${panel.name}: one by one` : panel.name}>${list(rows.filter((r) => !r.nest))}</optgroup>`}
         ${heads.length ? html`<optgroup label="Totals">${heads.map((p) => html`<option value=${value(p, "")}>${p.said}</option>`)}</optgroup>` : null}
-        ${others.length ? html`<optgroup label="Another choice model or summary">${others.filter((p) => p !== panel).map((p) => html`<option value=${value(p, "")}>${p.name}</option>`)}</optgroup>` : null}</select></div></div>
+        ${others.length ? html`<optgroup label="Another choice model or summary">${others.filter((p) => p !== panel).map((p) => html`<option value=${value(p, "")}>${p.name}</option>`)}</optgroup>` : null}</select></div>
+      <${Visual} name=${`effect of each change on ${panel.name}`}>${filtersSaid(asks.filters) ? html`<p class="mut sm">${filtersSaid(asks.filters)}</p>` : null}<//></div>
     <${Steps} was=${row.values[""]} steps=${steps} all=${all} panel=${panel} base=${base} n=${n} />
     <p class="mut">${eachOther({ panel, row, n })}${steps.length > n ? " The step Together is what three or more of them do only when they are all there, which no change has for itself." : ""}</p>
     <${Alone} parts=${each} c=${c} panel=${panel} n=${n} />

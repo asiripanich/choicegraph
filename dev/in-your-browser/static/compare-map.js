@@ -6,9 +6,10 @@ import { first, soft } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
 import { onPage } from "./light-dark.js";
 import { rowId, rowOf } from "./compare-state.js";
-import { rowName, rowsOf, signed, whole } from "./compare-numbers.js";
+import { filtersSaid, rowName, rowsOf, signed, whole } from "./compare-numbers.js";
 import { canJoin, joined } from "./zone-areas.js";
 import { VIOLET, ZoneMap } from "./zone-map.js";
+import { Visual } from "./visual.js";
 
 export const MORE = ["#a6c5f0", "#5a90dc", "#1b54ad"], LESS = ["#f8c290", "#e2812f", "#a34505"];  // from a small change to a large one
 export const CHANCE = { more: "#e9f0fb", less: "#fcefe1" };
@@ -150,11 +151,12 @@ function Card({ view, ground, panel, base, asks, some, go, clear }) {
   const words = wordsOf({ base, run: view.run, unit, alone });
   const what = `${rows}${option ? `: ${option.says}` : view.key === null ? "" : `: ${view.key.join(", ")}`}`;
   const unclear = alone ? 0 : entries.filter((e) => e.change && !e.clear).length, moved = alone ? 0 : entries.filter((e) => e.change).length;
-  return html`<article class="ccard cmap" aria-label="Map">
+  return html`<article class="ccard cmap" data-visual aria-label="Map">
     <div class="cpanel-head"><div><h2>${what}</h2><p class="mut sm"><span class="mono">${soft(view.panel)}</span>, by zone of ${place.said.toLowerCase()}${area ? `, put together by ${/^[A-Z]+$/.test(area.said) ? area.said : area.said.toLowerCase()}` : ""}${alone ? null : html`. <span class="mono">${soft(view.run)}</span> beside <span class="mono">${soft(base)}</span>`}</p></div>
-      <p class="cmap-total"><strong>${alone ? count(total.was) : saidChange(total.x, unit)}</strong><span class="mut sm">${alone ? "in all" : total.change ? html`in all, ${total.clear ? saidRange(total, unit) : "which could be chance"}` : "no change in all"}</span></p></div>
+      <p class="cmap-total"><strong>${alone ? count(total.was) : saidChange(total.x, unit)}</strong><span class="mut sm">${alone ? "in all" : total.change ? html`in all, ${total.clear ? saidRange(total, unit) : "which could be chance"}` : "no change in all"}</span></p>
+      <${Visual} name=${`map of ${view.panel}`}>${alone ? html`<p class="mono">${base}</p>` : null}${filtersSaid(asks.filters) ? html`<p class="mut sm">${filtersSaid(asks.filters)}</p>` : null}<//></div>
     <${Places} view=${view} ground=${ground} entries=${entries} words=${words} says=${`Map of ${what}: ${alone ? "how many" : "the change"} in each ${area ? area.said.toLowerCase() : "zone"}. The list beside it says the same.`} />
-    ${unclear > moved / 2 ? html`<p class="cwarn sm">In ${whole(unclear)} of the ${whole(moved)} ${area ? "areas" : "zones"} with a change, it could be chance: too few households changed there.${larger(view) ? html` Larger areas tell more: <button class="link" onClick=${() => go({ area: larger(view).column })}>show ${larger(view).said.toLowerCase()} (${larger(view).n})</button>.` : ""}</p>` : null}
+    ${unclear > moved / 2 ? html`<p class="cwarn sm">In ${whole(unclear)} of the ${whole(moved)} ${area ? "areas" : "zones"} with a change, it could be chance: too few households changed there.${larger(view) ? html` <span data-no-picture>Larger areas tell more: <button class="link" onClick=${() => go({ area: larger(view).column })}>show ${larger(view).said.toLowerCase()} (${larger(view).n})</button>.</span>` : ""}</p>` : null}
     ${nowhere.was || nowhere.now ? html`<p class="mut sm">Not on the map: ${count(alone ? nowhere.was : nowhere.now)} ${rows.toLowerCase()} without such a zone${alone ? "" : `, ${count(nowhere.was)} in ${base}`}.</p>` : null}
     ${alone ? null : html`<p class="mut csmall">A range holds the average change of many runs 95 times in 100, ${view.ranged === "seeds" ? "as told by the seeds of the runs" : "as told by how many households changed, and by how much"}. Pale: the range has zero in it, so the change could be chance.</p>`}
   </article>`;
@@ -241,6 +243,7 @@ export function List({ entries, paint, words, pinned, pin, over, on }) {
       <p>${words.own(own)}</p></div>` : null}
     <ol onPointerLeave=${() => over(-1)}>${shown.map((e) => html`<li key=${`${e.i} ${e.name}`}><button class=${e.clear ? "" : "cchance"} aria-pressed=${e.i === pinned && e.i >= 0} disabled=${e.i < 0} title=${words.tip(e)} onPointerEnter=${() => over(e.i)} onClick=${() => pin(e.i === pinned ? -1 : e.i)}>
       <i style=${{ background: onPage(paint.of(e)) }}></i><span>${e.name}</span><b>${words.value(e)}</b>${alone ? null : html`<small>${e.clear ? words.range(e) : words.unclear || "could be chance"}</small>`}</button></li>`)}</ol>
+    ${shown.length < sorted.length ? html`<p class="picture-only mut sm">The first ${shown.length} of ${whole(sorted.length)}</p>` : null}
     ${sorted.length > LISTED ? html`<button class="link sm" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? `Show the first ${LISTED} only` : sorted.length > MOST ? `Show the first ${MOST} of ${whole(sorted.length)}` : `Show all ${sorted.length}`}</button>` : null}
   </div>`;
 }

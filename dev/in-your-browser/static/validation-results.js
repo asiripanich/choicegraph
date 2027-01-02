@@ -5,6 +5,7 @@ import { apart, value } from "./calibration.js";
 import { api, coded, first, focusNow } from "./common.js";
 import { Comparing, useValidating } from "./run-validation.js";
 import { AreaMap, CountsMap } from "./validation-maps.js";
+import { Visual } from "./visual.js";
 
 const OUTS = 5;  // the rows outside that the top names
 const LONG = 30;  // a table with more rows than this shows the furthest off
@@ -81,7 +82,7 @@ export function Validation({ found, again, maps, go }) {
     ${found.cannot.length || found.warnings.length ? html`<div class="cwarned" role="note">
       ${found.cannot.map((c) => html`<p key=${c.measure}><b>${c.said}</b> could not be compared, so it is not counted as inside: ${coded(c.why)}</p>`)}
       ${found.warnings.map((w) => html`<p key=${w}>${coded(w)}</p>`)}</div>` : null}
-    ${own.length ? html`<${Measures} title="Each measure" says=${`A bar that ends in the green is inside your limit. Click a measure to see its rows.${own.some((m) => m.apart !== null) ? " The mark | is the rest of the survey, against the same homes." : ""}`} these=${own} shown=${shown} toggle=${toggle} drawn=${drawn} />` : null}
+    ${own.length ? html`<${Measures} title="Each measure" says=${html`A bar that ends in the green is inside your limit. <span data-no-picture>Click a measure to see its rows.</span>${own.some((m) => m.apart !== null) ? " The mark | is the rest of the survey, against the same homes." : ""}`} these=${own} shown=${shown} toggle=${toggle} drawn=${drawn} />` : null}
     ${used.length ? html`<${Measures} title=${estimated ? "Used in estimation" : "Used in calibration"} says="The model was moved towards these data, so being inside says little. They are not counted above." these=${used} shown=${shown} toggle=${toggle} drawn=${drawn} />` : null}
   </div>`;
 }
@@ -111,7 +112,7 @@ function Sentence({ o: { m, r } }) {
 
 // ---------------------------------------------------------------------- one bar each
 function Measures({ title, says, these, shown, toggle, drawn }) {
-  return html`<section class="card wide" aria-label=${title}><h2>${title}</h2><p class="mut sm">${says}</p>
+  return html`<section class="card wide" data-visual aria-label=${title}><${Visual} name=${title.toLowerCase()} side /><h2>${title}</h2><p class="mut sm">${says}</p>
     <div class="va-chart">
       <div class="va-r va-head" aria-hidden="true"><span></span><span class="va-p"><span>your limit</span></span><span></span></div>
       ${these.map((m) => html`<${Measure} key=${m.name} m=${m} open=${shown.has(m.name)} toggle=${() => toggle(m.name)} drawn=${drawn} />`)}
@@ -128,7 +129,7 @@ function Measure({ m, open, toggle, drawn }) {
         ${m.apart === null ? null : html`<b style=${{ left: `${Math.min(m.apart, REACH) * LINE}%` }}></b>`}</span>
       <span class=${m.inside ? "va-word mut" : "va-word va-bad"}>${m.inside ? "inside" : "outside"}${over ? html`<small>${x === null ? "no model value" : `${x.toFixed(1)} times the limit`}</small>` : null}</span>
     </div>
-    ${open ? html`<div class="va-open"><${Opened} m=${m} drawn=${drawn} /></div>` : null}
+    ${open ? html`<div class="va-open" data-visual><${Visual} name=${m.said} side><h2>${m.said}</h2><//><${Opened} m=${m} drawn=${drawn} /></div>` : null}
   </div>`;
 }
 

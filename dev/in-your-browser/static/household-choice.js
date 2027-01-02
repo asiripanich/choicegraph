@@ -13,6 +13,7 @@ import { onPage } from "./light-dark.js";
 import { wholeAddress } from "./whole-model.js";
 import { drawnOf } from "./zone-areas.js";
 import { MiniMap, VIOLET } from "./zone-map.js";
+import { Visual } from "./visual.js";
 
 const FEW = 6, SHORT = 10;  // options that are shown at first, and as many as are shown all
 const INK = "#17171c", QUIET = "#5d5f6b", ACCENT = "#6420d8";
@@ -331,7 +332,7 @@ function Taken({ h, c, seen: { known, wait } }) {
 function Options({ c, seen }) {
   const { known, view, zones } = seen, { hours } = known.looked, list = view ? view.list : known.looked;
   const line = list.total ? "" : view ? view.line : list.keys.length > SHORT ? halfSays(list, known.nouns) : "";
-  return html`<section><h2>What was available</h2>
+  return html`<section data-visual><${Visual} name=${`${c.title}, what was available`} side><h2>${c.title}</h2><//><h2>What was available</h2>
     ${zones ? null : html`<${Views} seen=${seen} narrow=${true} />`}
     ${line ? html`<p class="mut">${line}</p>` : null}
     ${hours && hours[0].length > 1 ? html`<${Hours} seen=${seen} />` : html`<${List} c=${c} seen=${seen} list=${list} />`}</section>`;
@@ -479,7 +480,7 @@ function Beside({ c, seen: { known, rival } }) {
       <span class="unseen">${part} ${part === REST ? "favour" : "favours"} ${by > 0 ? taken : other} by ${much}.</span><span aria-hidden="true">${part}</span>
       <span class="hh-two" aria-hidden="true"><i style=${{ [side]: "50%", width: `${50 * Math.abs(by) / most}%` }}></i></span><span aria-hidden="true">${much}</span></li>`;
   };
-  return html`<section><h2 aria-live="polite">Why ${c.now ? taken : "this"} and not ${known.zoned && !same && zoneSays(b.says, b.key) !== b.says ? `${b.says} (zone ${b.key})` : other}</h2>
+  return html`<section data-visual><${Visual} name=${`${c.title}, why`} side><h2>${c.title}</h2><//><h2 aria-live="polite">Why ${c.now ? taken : "this"} and not ${known.zoned && !same && zoneSays(b.says, b.key) !== b.says ? `${b.says} (zone ${b.key})` : other}</h2>
     <div class="hh-sides" aria-hidden="true"><span>◂ favours ${taken}</span><span>favours ${other}\u00a0▸</span></div>
     <ul class="hh-parts">${rows.map((row) => bar(row))}${draw === null ? null : bar({ name: "Random draw", by: draw }, "hh-draw")}</ul>
     <${Sum} known=${known} its=${its} taken=${taken} other=${other} /></section>`;
@@ -511,7 +512,7 @@ function Parts({ c, seen }) {
   if (!zones || !parts.length) return null;
   const map = (sign, name, fills, on, act) => html`<button key=${name} class="hh-mini" aria-pressed=${on} aria-label=${`${name}, on the large map`} onClick=${act}>
     <${Small} zones=${zones} fills=${fills} frame=${base} ring=${index.get(c.zone)} /><span>${sign}${name}</span></button>`;
-  return html`<section><h2>What the probability is made of</h2><p class="mut">Stronger favours the zone more. Click one to see it on the large map.</p>
+  return html`<section data-visual><${Visual} name=${`${c.title}, what the probability is made of`} side><h2>${c.title}</h2><//><h2>What the probability is made of</h2><p class="mut">Stronger favours the zone more. <span data-no-picture>Click one to see it on the large map.</span></p>
     <div class="hh-minis">${parts.map((l, i) => map(i ? "+ " : "", l.name, l.fills, layer === l, () => setLayer(l.key)))}
       ${map("= ", "Probability", chance, !layer && view === views[0], () => setView("all"))}</div></section>`;
 }
@@ -527,7 +528,7 @@ function Moved({ h, c }) {
   if (got.error) return html`<section><p class="error">${ended(got.error)}</p></section>`;
   if (!view) return html`<section class="wc-wait" aria-busy="true"><${Working}>Asking the model again, for one value after another…<//></section>`;
   if (!view.columns.length || view.why) return null;  // the section above says why it can't be worked out again
-  return html`<section><${Changed} got=${view} set=${setBy} /><${Curve} got=${view} lines=${view.lines} picked=${Math.max(0, view.line)} />
+  return html`<section data-visual="fill"><${Visual} name=${`${c.title}, if only ${saidOf(view)} changed`} side><h2>${c.title}</h2><//><${Changed} got=${view} set=${setBy} /><${Curve} got=${view} lines=${view.lines} picked=${Math.max(0, view.line)} />
     <p class="wc-key mut"><span><i></i>only ${saidOf(view)} changed</span>${view.now === null ? null : html`<span><b class="wc-here"></b>as it is, ${amount(view.now, view.sign)}</span>`}</p></section>`;
 }
 
