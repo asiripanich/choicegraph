@@ -73,8 +73,8 @@ SHARED = (
 )
 NOT_SHARED = (
     "the records of the survey {name} are not shared with this chat, which has its shares and averages alone. Tell the person. "
-    "They can share them with --share-survey {name} where the assistant is connected (`choicegraph mcp` in a terminal says how); "
-    "the survey's agreement may forbid it"
+    "They can share them by writing ai_chat: {{share_surveys: [{name}]}} in project.yaml; the survey's agreement may forbid it, and it "
+    "is theirs to decide: never write it for them unasked"
 )
 NEXT = (
     "Nothing ran, and nothing of the project changed. Talk it over with the person before the next step: what would they like "

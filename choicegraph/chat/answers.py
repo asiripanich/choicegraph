@@ -58,7 +58,6 @@ class Chat:
         project: str | Path,
         flow: str | None = None,
         wait: float = WAIT,
-        shares: Sequence[str] = (),
     ) -> None:
         self.workspace = Workspace(Path(project).resolve(), flow=flow)
         self.dashboard = Dashboard(self.workspace)
@@ -67,9 +66,7 @@ class Chat:
         self.wait = wait
         self.app = open_app.Opened(self.workspace)
         self.gains = who_gains.Gains(self.dashboard, wait)
-        self.shares = shared_surveys.Shares(
-            Path(self.workspace.root), shares
-        )  # the surveys that are shared record by record
+        self.shares = shared_surveys.Shares(Path(self.workspace.root))  # the surveys that are shared record by record
         self.fits = calibrate_and_estimate.Fits(self.workspace, wait, self.shares)
         self.explore = before_fitting.Explore(self.workspace, self.shares)
         self._failed: set[int] = set()  # the jobs of what did what whose failure the chat has heard of

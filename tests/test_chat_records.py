@@ -31,6 +31,11 @@ def city(made, tmp_path):
     return specifications_city.copy(made, tmp_path / "all")
 
 
+def share(project: Path) -> None:
+    with (project / "project.yaml").open("a", encoding="utf-8") as its:
+        its.write("ai_chat: {share_surveys: [survey]}\n")
+
+
 def rows(text: str) -> list[list[str]]:
     """The records of an answer, with the names of their columns first."""
     table = text.split("\n\n")[0].split("\n")[1:]
@@ -41,22 +46,24 @@ def rows(text: str) -> list[list[str]]:
 @pytest.mark.xdist_group("records")
 def test_no_record_is_sent_unless_the_person_shares_the_survey(city):
     off = Chat(city)
-    with pytest.raises(SpecError, match="--share-survey survey"):
+    with pytest.raises(SpecError, match=r"share_surveys: \[survey\]"):
         off.explore.records("tours")
     assert "see its records" not in off.about_project()
-    assert "see its records" in Chat(city, shares=("survey",)).about_project()
+    share(city)
+    assert "see its records" in off.about_project(), "it counts at once"
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("records")
 def test_records_of_a_shared_survey_have_no_id_and_no_zone(city):
-    chat = Chat(city, shares=("survey",))
+    share(city)
+    chat = Chat(city)
     said, count, survey = chat.explore.records("tours")
     head, *records = rows(said)
     assert (count, survey, len(records)) == (50, "survey", 50)
     assert "said" in head and "person.household.income_k" not in head
     assert not [c for c in head if "zone" in c or c.endswith("_id") or c in ("origin", "destination")]
-    assert "--share-survey survey" in said and "company behind your AI assistant" in said
+    assert "share_surveys: [survey]" in said and "company behind your AI assistant" in said
 
     older, count, _ = chat.explore.records("tours", columns=["said", "person.age"], where="person.age > 60")
     assert count <= shared_surveys.MOST and all(int(age) > 60 for _, age in rows(older)[1:])
@@ -95,10 +102,14 @@ def test_a_survey_is_open_only_with_the_very_tables_that_were_let_out(tmp_path):
 
     table.write_text("tour_id,mode\n1,car\n")  # another table in its place
     assert shares.why(survey) == ""
-    assert "--share-survey survey" in shared_surveys.Shares(project, ["survey"]).why(survey)
+    with (survey / "project.yaml").open("a", encoding="utf-8") as its:
+        its.write("ai_chat: {share_surveys: [survey]}\n")
+    assert shares.why(survey) == "", "the project says what is shared, not the survey"
+    share(project)
+    assert "share_surveys: [survey]" in shares.why(survey)
 
 
 def test_the_person_is_told_what_they_share_when_they_connect(tmp_path):
-    said = setup(tmp_path, share=["survey"], shared={"survey": "The person shares them."})
-    assert "--share-survey survey" in said and "records of the survey survey" in said
+    said = setup(tmp_path, shared={"survey": "The person shares them."}, unknown=["surve"])
+    assert "records of the survey survey" in said and "records of surve, and no survey has that name" in said
     assert "company behind your AI assistant" in said
