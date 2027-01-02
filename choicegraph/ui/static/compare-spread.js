@@ -42,10 +42,10 @@ const UP = 6;  // from a dot to the one on top of it, in pixels
 const HIGH = 42;  // the most that dots on top of each other take
 const INPUTS = 6;  // the inputs drawn
 
-// ask: the question the screen is an answer to, {base, own, runs, filters, anyway}, and when its runs were made; view: "change", or "values"
+// ask: the question the screen is an answer to, {base, own, runs, filters, anyway, bands}, and when its runs were made; view: "change", or "values"
 export function EveryRun({ ask, panel, row, nest, columns, base, view }) {
   const [got, setGot] = useState({});  // {of, answer} or {of, error}, and the question with when its runs were made
-  const question = new URLSearchParams({ base: ask.base, bases: JSON.stringify(ask.own), runs: ask.runs.join(","), filters: JSON.stringify(ask.filters), anyway: ask.anyway.join(","), panel: panel.name, key: JSON.stringify(row.key), nest: nest ? "1" : "" }).toString();
+  const question = new URLSearchParams({ base: ask.base, bases: JSON.stringify(ask.own), runs: ask.runs.join(","), filters: JSON.stringify(ask.filters), anyway: ask.anyway.join(","), bands: JSON.stringify(ask.bands || {}), panel: panel.name, key: JSON.stringify(row.key), nest: nest ? "1" : "" }).toString();
   const of = JSON.stringify([question, ask.made]);
   useEffect(() => {
     let gone = false;

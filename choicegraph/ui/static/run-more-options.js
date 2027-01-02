@@ -22,7 +22,7 @@ export function Rare({ form, put, holds, runs = [], scenarios = [], models, choo
         <select value=${form.start} onChange=${(e) => put({ start: e.target.value })}><option value="">${holds.base}${scenarios.some((t) => t.below) ? ", or the scenario that it starts from" : ""}</option>${bases.map((r) => html`<option value=${r.name}>${r.name}</option>`)}<option value=${COLD}>nothing: from the start</option></select></label>` : null}
       ${models ? html`<label class="r-field"><span>Result<small>${choose.length ? `no probabilities here: ${choose[0]}${choose.length > 1 ? ` and ${plural(choose.length - 1, "more step")} need` : " needs"} simulated choices` : "one simulated choice each, or the probability of every alternative"}</small></span>
         <select value=${shares ? "fractional" : ""} disabled=${choose.length > 0} onChange=${(e) => put({ mode: e.target.value })}><option value="">simulated choices</option><option value="fractional">probabilities</option></select></label>
-        ${shares ? html`<p class="r-hint">In such a run nobody makes one choice, so Explain and the Options view can't open it.</p>` : null}` : null}
+        ${shares ? html`<p class="r-hint">In such a run nobody makes one choice, so Explain and Results' Alternatives tab can't open it.</p>` : null}` : null}
       ${own.length ? html`<h4>The project's options <small>Empty: as the project says</small></h4>${own.map(([name, value]) => html`<label class="r-field" key=${name}><span class="mono">${name}</span>
         <input class="mono" value=${form.options[name] || ""} placeholder=${value || "its default"} onInput=${(e) => put({ options: { ...form.options, [name]: e.target.value } })} /></label>`)}` : null}</div>` : null}`;
 }

@@ -10,6 +10,7 @@ import { Calibration } from "./calibration.js";
 import { and, api, coded, focusNow, Fold, named, sentence } from "./common.js";
 import { Working } from "./compare-asked.js";
 import { Beside, Decisions, NoBase, NoRuns, Numbers, Waiting, WholeRun, Wrong } from "./compare.js";
+import { Bands } from "./compare-bands.js";
 import { Could, useCould } from "./compare-could.js";
 import { Who } from "./compare-filters.js";
 import { Gains, useGains } from "./compare-gains.js";
@@ -91,11 +92,11 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
   const ofOne = !!TABS[look];  // a look at one choice model or summary, or at all of them
   const counts = ofOne || gains;  // it shows numbers that the filters reach
 
-  const key = JSON.stringify([state.base, here, own, made, state.filters, state.anyway]);
+  const key = JSON.stringify([state.base, here, own, made, state.filters, state.anyway, state.bands]);
   useEffect(() => {  // the last click wins: an answer to an older question is dropped here, or not worked out at all. The list needs it on every look
     if (!ready) return;
     const n = ++asked;
-    const q = new URLSearchParams({ base: state.base, runs: here.join(","), bases: JSON.stringify(own), filters: JSON.stringify(state.filters), anyway: state.anyway.join(","), page: PAGE, asked: n });
+    const q = new URLSearchParams({ base: state.base, runs: here.join(","), bases: JSON.stringify(own), filters: JSON.stringify(state.filters), anyway: state.anyway.join(","), bands: JSON.stringify(state.bands), page: PAGE, asked: n });
     api(`dashboard?${q}`).then((view) => {
       if (n !== asked || view.superseded) return;
       setAnswer({ key, view });
@@ -223,6 +224,8 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
   const split = async (all) => { await api("run", { split: { run: apartRun, base: state.base, again: all } }); readAgain(); };
   const nameParts = async (scenario, named) => { if (await edits.post({ op: "name_parts", column: `scenario/${scenario}`, parts: named })) setRenamed((n) => n + 1); };
 
+  const banded = view && state.open ? view.panels.find((p) => p.name === state.open) : null;  // the one that is open, which may be shown by distance
+  const setBands = (three) => { const { [state.open]: _, ...bands } = state.bands; go({ bands: three ? { ...bands, [state.open]: three } : bands, row: "" }); };
   const decisions = view && ready && view.panels.length && !wrong.length ? view.panels : null;
   // the one that is open; an address that names none has the first that can be shown so, which the answer says
   const current = !ofOne ? "" : could ? decision || (found.view ? found.view.panel : "") : map ? state.open || (where.view ? where.view.panel : "") : parts ? partsOpen(did.view, state) : state.open;
@@ -261,6 +264,8 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
       ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} changed=${changed} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} short=${onWhole !== "overview"} />` : null}
       ${ofOne && ready && view && !onWhole ? html`<${Tabs} tabs=${tabs} look=${look} without=${withoutTabs(current)} go=${(to) => go({ look: to === "chose" ? chose : to, open: current, row: "" })} />` : null}
+      ${look === "chose" && ready && view && (banded && banded.cut || state.bands[state.open]) ? html`<${Bands} key=${state.open} unit=${banded && banded.bins ? banded.bins.unit : ""} now=${state.bands[state.open] || null} set=${setBands} />` : null}
+      ${look === "chose" && fresh && !banded && state.bands[state.open] && view.left_out[state.open] ? html`<section class="ccard cstate"><h2 class="mono">${state.open}</h2><p>These bands can't be worked out: ${view.left_out[state.open]}.</p></section>` : null}
       ${(look === "chose" || gains && !state.on) && (fresh || wait) ? html`<${Same} state=${state} more=${gains ? ` --benefits${state.by ? ` --by ${state.by}` : ""}` : ""} view=${told} fresh=${fresh} segment=${segment} columns=${columns} here=${here} own=${own} some=${some} question=${key} wrong=${wrong.length > 0} askSave=${() => setSaving(true)} />` : null}
       ${numbers && !gains && !could && view.other_households.says ? html`<p class=${`mut chomes${fresh ? "" : " cdim"}`}>${named(sentence(view.other_households.says, columnNames), columnNames)}</p>` : null}
       ${failed && counts ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, names)}</p>
@@ -272,7 +277,7 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
         : gains ? html`<${Gains} base=${baseOf(worth)} runs=${others} run=${worth} asks=${state} found=${gained} go=${go} some=${some} clear=${clear} />`
         : parts ? html`<${WhatDidWhat} base=${state.base} runs=${scenarios} run=${apartRun} asks=${state} found=${did} going=${going} ended=${row && !going ? row : null} took=${took(apartRun)} go=${go} some=${some} clear=${clear} toRun=${toRun} askSave=${some && !view.segment ? () => setSaving(true) : null}
             start=${split} name=${nameParts} />` : html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
-        <${Numbers} view=${view} ask=${{ base: state.base, own, runs: here, filters: state.filters, anyway: state.anyway, made }} groups=${groups} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} summary=${summary} />
+        <${Numbers} view=${view} ask=${{ base: state.base, own, runs: here, filters: state.filters, anyway: state.anyway, bands: state.bands, made }} groups=${groups} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} summary=${summary} />
         ${columns.length && !state.open ? html`<${Beside} key=${state.base} baseOf=${baseOf} made=${made} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}
         ${state.open ? null : html`<${Written} names=${ticked.filter((n) => !isStudy(n))} views=${views} filtered=${some} />`}</div>`}
     </main>
@@ -320,6 +325,7 @@ function Same({ state, more, view, fresh, segment, columns, here, own, some, que
     <div>${unnamed ? html`<p class="sm cwarn">These filters have no name yet. <button class="link" onClick=${askSave}>Save these filters as a segment</button> to use them on the command line.</p>`
         : command ? html`<p class=${`mut sm ccommand${fresh ? "" : " cdim"}`} inert=${!fresh}><span>The same numbers on the command line: <span class="mono">${command.split("\n").map((line, i) => html`${i ? html`<br />` : null}${line.split(" ").map((w) => w.startsWith("--") ? html`<span class="cflag">${w}</span> ` : `${w} `)}`)}</span></span>
           <button class="link sm" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></p>` : null}
+      ${!more && Object.keys(state.bands).length && command ? html`<p class="mut csmall">The command and Save these tables keep the standard distance bands.</p>` : null}
       ${saved ? html`<p class=${`sm ${saved.bad ? "error" : "csaved"}`} role="status">${saved.text}</p>` : null}</div>
     ${more ? null : html`<button class="btn" disabled=${!fresh || !columns.length || unnamed || wrong} title=${unnamed ? "Save the filters as a segment first" : null} onClick=${save}>Save these tables</button>`}
   </div>`;

@@ -51,6 +51,7 @@ from ...errors import DataError, SpecError
 from ..packages.declarations import Declarations
 from ..result_tables import by_zone, results_only_runs
 from ..result_tables.by_zone import Areas
+from ..result_tables.distance_bands import Bands, can_be_cut
 from ..result_tables.filter_reach import Level, above, levels
 from ..result_tables.index import Index, Table
 from ..result_tables.index_files import FolderGone
@@ -87,6 +88,7 @@ HOUSEHOLDS = "its households"  # what the ranges of a run are worked out from th
 WRONG = (SpecError, DataError, OSError, pl.exceptions.PolarsError)  # what reading a run that is not whole raises
 
 T = TypeVar("T")
+Edges = tuple[float, ...]
 Counts = Mapping[str, tuple[int, int]]  # table -> how many of its rows the filters keep, and all
 
 
@@ -117,6 +119,7 @@ class _Seen:
     lots: Mapping[str, np.ndarray] = field(
         default_factory=dict
     )  # table -> how many of them each lot adds (core.result_tables.chance_margin)
+    kept_only: bool = False  # the run keeps no tables, only what it worked out as it ended
     no_skims: str = ""  # why panels that read skims are missing (Index.no_skims): asked again, they may be there
 
     @property
@@ -222,10 +225,11 @@ class Board:
         filters: Mapping[str, str] | None = None,
         anyway: Collection[str] = (),
         bases: Mapping[str, str] | None = None,
+        bands: Mapping[str, Bands] | None = None,
     ) -> dict:
         """These runs beside the base, under the filters (table -> expression). bases: run -> the run that it stands beside instead,
-        for those that have one of their own."""
-        seen = self.look(base, runs, filters, anyway, bases=bases)
+        for those that have one of their own. bands: as for `look`."""
+        seen = self.look(base, runs, filters, anyway, bases=bases, bands=bands)
         whole = {n: network.in_all(b.pairs) for n, b in seen.beside.items() if b.run.kind != STUDY}
         return {
             **seen.said,
@@ -242,10 +246,12 @@ class Board:
         sums: Mapping[str, Mapping[str, float]] | None = None,
         counts: bool = False,
         bases: Mapping[str, str] | None = None,
+        bands: Mapping[str, Bands] | None = None,
     ) -> View:
         """`view`, with the runs and the tables that it is made from. sums: columns to show in place of the runs', each the changes of
         some of them, times a number, added up (core.compare_results.effect_of_each_change); all the runs then have to be there. counts: a panel of shares
-        shows how many instead; not of a study."""
+        shows how many instead; not of a study. bands: a model that chooses a zone ->
+        the bands its distances are shown in, where a person picked some; a run that keeps no tables can't be shown so."""
         asked = segments.parse("filter", dict(filters)).filters if filters else {}
         known = {base: _as_base(self._run(base))}
         first = known[base]
@@ -281,9 +287,10 @@ class Board:
             return [r for r in run.each.values() if str(r.folder) in used]
 
         ours = shown_of(first) or list(first.each.values())
-        own = [self._see(r, asked, without) for r in ours]
+        cut = {} if _stateless(ours[0]) else {name: its.edges for name, its in (bands or {}).items()}
+        own = [self._see(r, asked, without, cut) for r in ours]
         lone = {b.base.name: b.base for b in beside.values() if b.base.name not in (base, *beside)}
-        others = {name: [self._see(r, asked, without) for r in shown_of(run)] for name, run in lone.items()}
+        others = {name: [self._see(r, asked, without, cut) for r in shown_of(run)] for name, run in lone.items()}
         warned = {n: notes for n, b in beside.items() if (notes := self._notes(b, without, len(shown_of(b.base))))}
         top = own[0]
         if _stateless(ours[0]):
@@ -295,13 +302,13 @@ class Board:
                     warned[base] = meant
         if top.note:
             warned.setdefault(base, []).append(top.note)
-        columns, sides = self._columns(beside, asked, without)
+        columns, sides = self._columns(beside, asked, without, cut)
         strangers = self._other_households([side.first for side in sides])
         if sums is not None:
             if why := {**refused, **cannot}:
                 raise SpecError("; ".join(f"{name}: {said}" for name, said in why.items()))
             columns, sides = _summed(columns, sides, sums)
-        shown, left_out, unlike = _panels(base, own, sides, others, self._about_rows)
+        shown, left_out, unlike = _panels(base, own, sides, others, self._about_rows, cut)
         for name, note in dict.fromkeys([*((s.run, s.note) for s in sides if s.note), *unlike]):
             warned.setdefault(name, []).append(note)
 
@@ -370,10 +377,11 @@ class Board:
         key: Sequence[object],
         nest: bool = False,
         bases: Mapping[str, str] | None = None,
+        bands: Mapping[str, Bands] | None = None,
     ) -> dict:
         """One row of a panel of `view` in every seed and every draw behind it (core.compare_results.range_over_runs). key: as the row has
         it; nest: it is one of the panel's `groups`."""
-        view = self.look(base, runs, filters, anyway, bases=bases)
+        view = self.look(base, runs, filters, anyway, bases=bases, bands=bands)
         shown = next((s for s in view.shown if s.panel.name == panel), None)
         if shown is None:
             raise SpecError(f"there is no panel {panel!r} of these runs")
@@ -801,8 +809,13 @@ class Board:
             self._summaries = stamp, own_summaries(folders, [f.parents[1].name for f in files])
         return self._summaries[1]
 
-    def _see(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
-        """The run's tables under the filters."""
+    def _see(
+        self, run: Results, asked: Mapping[str, str], without: frozenset[int], cut: Mapping[str, Edges] | None = None
+    ) -> _Seen:
+        """The run's tables under the filters. cut: a model that chooses a zone -> where its distances are cut into bands, for those that
+        are not shown in the usual ones."""
+        if cut and not _stateless(run):
+            return self._in_bands(run, asked, without, cut)
         key = (_key(run), tuple(sorted(asked.items())), without, repr(self._own_summaries()))
 
         self._comes_to(run.folder)
@@ -825,6 +838,29 @@ class Board:
             if found.no_skims:
                 self._seen.pop(key, None)
             return found
+
+    def _in_bands(
+        self, run: Results, asked: Mapping[str, str], without: frozenset[int], cut: Mapping[str, Edges]
+    ) -> _Seen:
+        seen = self._see(run, asked, without)
+        its = {
+            name: edges for name, edges in cut.items() if name in seen.tables and can_be_cut(seen.panels.shown[name])
+        }
+
+        def work_out(index: Index) -> dict[str, Table | str]:
+            masks = index.masks(asked, without)
+            return {name: index.in_bands(name, edges, masks) for name, edges in its.items()}
+
+        with self._lock:
+            still = saved_runs.claim(run.folder)
+            found = self._ask(run, work_out) if its else {}
+            still()
+        why = {name: t for name, t in found.items() if isinstance(t, str)}
+        shown = {name: p for name, p in seen.panels.shown.items() if name not in why}
+        for name in its.keys() - why.keys():
+            shown[name] = replace(shown[name], summary=replace(shown[name].summary, bins=its[name]))
+        tables = {name: t for name, t in {**seen.tables, **found}.items() if not isinstance(t, str)}
+        return replace(seen, panels=Panels(shown, {**seen.panels.left_out, **why}), tables=tables)
 
     def _look(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
         if self.models or asked or without:
@@ -862,7 +898,7 @@ class Board:
             masks = index.masks(asked, without)
             tables, rows = index.tables(masks), index.rows(masks)
             lots = index.in_lots(masks)
-            return _Seen(index.shown, index.decl, tables, run.folder, index.tree, rows, lots, index.no_skims)
+            return _Seen(index.shown, index.decl, tables, run.folder, index.tree, rows, lots, no_skims=index.no_skims)
 
         return self._ask(run, seen)
 
@@ -881,7 +917,7 @@ class Board:
             )
         shown, decl = _declared(run)
         reached = have.reached.get(name, results_only_runs.Reached({}, {}))
-        return _Seen(shown, decl, sets[name][1], run.folder, levels(decl), reached.rows, reached.lots)
+        return _Seen(shown, decl, sets[name][1], run.folder, levels(decl), reached.rows, reached.lots, kept_only=True)
 
     def _sides(self, study: Run, asked: Mapping[str, str]) -> list:
         """The study's columns: the project as it is, then each scenario it ran."""
@@ -906,6 +942,7 @@ class Board:
         beside: Mapping[str, Beside],
         asked: Mapping[str, str],
         without: frozenset[int],
+        cut: Mapping[str, Edges],
     ) -> tuple[list[dict], list["_Side"]]:
         """What stands beside the base: a column for each run, and several for a study, as JSON says them and with their
         tables."""
@@ -915,7 +952,7 @@ class Board:
             said = {"run": name, "beside": b.base.name, "kind": b.run.kind}
             said |= {"scenario": about["scenario"], "about": about["about"]}
             if b.run.kind != STUDY:
-                seen = [(self._see(a, asked, without), self._see(r, asked, without)) for a, r in b.pairs]
+                seen = [(self._see(a, asked, without, cut), self._see(r, asked, without, cut)) for a, r in b.pairs]
                 n = len(b.pairs)
                 known = all(s.lots for pair in seen for s in pair)
                 held = f"its {n} seeds" if n >= seeds.FEWEST else HOUSEHOLDS if known else None
@@ -997,10 +1034,11 @@ def _panels(
     sides: list[_Side],
     others: Mapping[str, Sequence[_Seen]],
     about: Callable[[Declarations], About],
+    cut: Collection[str] = (),
 ) -> tuple[list[Shown], dict[str, str], list[tuple[str, str]]]:
     """The panels of the base and of the runs beside it, the models first; model or summary -> why it has none; and (run,
     what to say of it) of its panels that count something else than the base's of the same name, or that it lacks. others: the runs
-    that some of the sides are beside, which are no side themselves."""
+    that some of the sides are beside, which are no side themselves. cut: those whose distances are in bands that a person picked."""
     top = own[0]
     left_out = dict(top.panels.left_out)
     found: dict[str, tuple[Panel, Declarations]] = {n: (p, top.decl) for n, p in top.panels.shown.items()}
@@ -1059,8 +1097,12 @@ def _panels(
         lone = {n: its for n, its in lone.items() if its and _same_columns([*tables, *its])}
         shown.append(Shown(panel, about(decl), keys_for(panel, tables, whole), base, columns, others=lone))
     notes = [(run, f"no {', '.join(names)}: {why}") for (run, why), names in lacks.items()]
-    for run, names in unlike.items():
-        if names:
+    for run, those in unlike.items():
+        if fixed := [name for name in those if name in cut]:
+            notes.append(
+                (run, f"no {', '.join(fixed)}: it keeps no tables, so it has the standard distance bands only")
+            )
+        if names := [name for name in those if name not in cut]:
             them = "it is" if len(names) == 1 else "they are"
             notes.append(
                 (run, f"it works out {', '.join(names)} in another way than {called}, so {them} not beside it")
@@ -1120,6 +1162,9 @@ def _what(shown: Shown, top: _Seen, asked: Mapping[str, str]) -> dict:
         "rows": rows,
         "few": rows is not None and rows < FEW,
         "bins": shown.about.measured(panel),
+        "cut": can_be_cut(panel)
+        and bool(shown.base)
+        and not top.kept_only,  # whether a person can pick the bands of its distances
         "divided_by": None,  # of a ratio: core.compare_results.row_kinds.ratio
         "narrowed": all(t.narrowed for t in tables),
         "not_narrowed_by": _not_by(panel, top, asked) if any(t.narrowed for t in tables) else list(asked),

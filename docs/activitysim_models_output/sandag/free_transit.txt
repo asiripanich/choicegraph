@@ -33,7 +33,7 @@ workplace_location (share): 1,894 persons by distance
   5 to 10                     1.7%          2.2%         +0.5 pts   -0.03 to +1.1 pts ?
   10 to 20                    0.0%          0.0%                0        none changed  
   20 to 50                    0.0%          0.0%                0        none changed  
-  50 and more                 0.0%          0.0%                0        none changed  
+  >50                         0.0%          0.0%                0        none changed  
 
 tour_mode_choice (share): 4,014 tours by tour_mode
   AUTO                       42.1%         41.7%         -0.4 pts   -0.8 to +0.02 pts ?
@@ -54,7 +54,7 @@ trip_destination (share): 3,169 trips by distance
   5 to 10                     0.1%         0.10%        -0.03 pts    -0.4 to +0.4 pts ?
   10 to 20                    0.3%          0.3%         0.00 pts   0.00 to +0.01 pts ?
   20 to 50                   0.06%         0.06%         0.00 pts    0.00 to 0.00 pts ?
-  50 and more                 0.8%          0.8%        +0.01 pts  -0.01 to +0.03 pts ?
+  >50                         0.8%          0.8%        +0.01 pts  -0.01 to +0.03 pts ?
 
 non_motorized_trip_distance_bins (share): 7,150 trips
   0 to 0.25                  39.6%         39.7%         +0.2 pts    -0.4 to +0.7 pts ?

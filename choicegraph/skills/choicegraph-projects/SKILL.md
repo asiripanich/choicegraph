@@ -29,7 +29,7 @@ Read a reference page when you need its rules, not all of them first. `choicegra
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
 - `reference/ui.md`: the app, `choicegraph ui`, and what it writes. Its pages: `reference/ui-start.md`, `reference/ui-project.md`,
-  `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-whole-model.md`, `reference/ui-map.md`, `reference/ui-roads.md`.
+  `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-whole-model.md`, `reference/ui-location.md`, `reference/ui-map.md`, `reference/ui-roads.md`.
 
 ## Steps
 

@@ -81,7 +81,7 @@ function Card({ view, run, filters, likely, some, clear }) {
       <tbody>${rows.map(({ row, nest, under }) => html`<tr key=${`${nest ? "nest " : ""}${row.value}`}><th scope="row" class=${nest ? "cnest" : under ? "cunder" : ""}>${why(row)}</th>
         ${shown.map((g) => html`<${Cell} key=${g.k} row=${row} at=${g.k} of=${of} who=${g.k ? g.said : ""} few=${g.rows < FEW} likely=${likely} />`)}
         <td class="cthen">${share(row.took[0])}</td></tr>`)}</tbody></table></div>
-    ${view.nests.length ? html`<button class="link sm" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? "Show the groups of alternatives only" : `Show all ${options.length - never.length} options`}</button>` : null}
+    ${view.nests.length ? html`<button class="link sm" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? "Show the groups of alternatives only" : `Show all ${options.length - never.length} alternatives`}</button>` : null}
     ${never.length ? html`<p class="mut sm">${likely ? `Never with ${least(likely)}` : "Never available"}: ${never.map((o) => o.said).join(", ")}.</p>` : null}
     ${view.notes.map((note) => html`<p class="cwarn sm" key=${note}>${note}.</p>`)}
     <p class="mut csmall">${read < homes ? `Worked out from ${whole(read)} of the ${whole(homes)} households, evenly picked. ` : ""}Worked out again with the run's own tables and coefficients, as a run keeps only what was chosen.${shown.some((g) => g.rows < FEW) ? ` A faded group has fewer than ${FEW} ${of}.` : ""}</p>

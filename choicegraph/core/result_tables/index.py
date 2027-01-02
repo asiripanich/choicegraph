@@ -12,6 +12,7 @@ those files alone, and of the run's tables only a column that no filter has name
 from __future__ import annotations
 
 import ast
+import copy
 import dataclasses
 import hashlib
 import json
@@ -62,6 +63,7 @@ T = TypeVar("T")
 
 HELD = 24  # filters whose answers are kept: as bits, a byte for eight rows
 ASKED = 48  # questions whose tables are kept
+CUT = 8  # distances cut into bands of a person's own that are kept (`in_bands`)
 LONG = 200  # the letters of a filter that a message about it repeats
 LOOKED = 20  # the values that a filter names for a column that are looked up in the run, for a note
 SAID = 3  # of those that no row has
@@ -138,6 +140,7 @@ class Index:
         self._no_sets: dict[str, str] = {}  # panel -> why there are none (`no_choice_sets`)
         self._own: tuple[Panels, _Made] | None = None  # what the run's own project asks for, once there is more
         self._later: dict[str, Panel] = {}  # the summaries that the project has got or changed since (`also`)
+        self._cut: OrderedDict[tuple, Index] = OrderedDict()  # a panel and its edges -> what counts it so (`in_bands`)
         self._grouped_by: dict[str, tuple[str, str] | None] = {}  # panel -> how to group them where nobody says
 
     @classmethod
@@ -501,6 +504,27 @@ class Index:
             while len(self._answers) > ASKED:
                 self._answers.popitem(last=False)
         return dict(found)
+
+    def in_bands(self, name: str, edges: tuple[float, ...], masks: Mapping[str, np.ndarray | None]) -> Table | str:
+        """The table of a panel of distances, cut at these edges and not at its own, of the rows the masks keep; or why there is
+        none. Nothing of it is written to the run's folder."""
+        at = name, edges
+        if at not in self._cut:
+            panel, one = self._asked_for.shown[name], copy.copy(self)
+            panel = dataclasses.replace(panel, summary=dataclasses.replace(panel.summary, bins=edges))
+            one._arrays, one._asked_for = OnTop(self._arrays), Panels({name: panel}, {})
+            one._answers, one._cut, lots = OrderedDict(), OrderedDict(), dict(self._made.lots)
+            one._made = dataclasses.replace(
+                self._made, panels={}, everyone={}, counts={}, left_out={}, apart={}, lots=lots
+            )
+            one._code(one._made, [(name, panel)])
+            if why := one._made.left_out.get(name):
+                return why  # asked again, its skims may be back
+            self._cut[at] = one
+            while len(self._cut) > CUT:
+                self._cut.popitem(last=False)
+        self._cut.move_to_end(at)
+        return self._cut[at].tables(masks)[name]
 
     def _under_none(self, panel: Panel) -> Table:
         frame, made = self._of_everyone(panel), self._made

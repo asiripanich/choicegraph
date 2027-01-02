@@ -16,6 +16,8 @@
 // the network with what a run (`of`) carries, or how that differs from the base (compare-roads.js). time=all: the whole day.
 // #results?base=base&show=roads&see=who&who=income:1&time=AM
 // the same network with where one group of people is: a split of the trips and its value.
+// #results?base=base&open=workplace_location&d.workplace_location=0,100,10
+// the distances to the chosen zone in even bands: from, maximum and step (compare-bands.js).
 // A run's place in runs is its colour, so one that is taken out leaves its place empty.
 export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 
@@ -23,17 +25,30 @@ export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 // calibration that is looked at alone, and else `chose`. TABS: how one choice model or summary (`open`) is looked at; without one, `chose` is
 // the overview of them all. WHOLE: what is of the whole run
 export const LEASTS = [1, 5, 10, 20];  // percent: the lowest probabilities that can be picked (choice_sets.LEASTS)
-export const TABS = { chose: "Choices", could: "Options", map: "Map", parts: "Effect of each change" };
+export const TABS = { chose: "Choices", could: "Alternatives", map: "Map", parts: "Effect of each change" };
 export const WHOLE = { validation: "Validation", calibration: "Calibration", roads: "Roads", transit: "Transit", gains: "Who gains", how: "Run details" };
 const LOOKS = [...Object.keys(TABS), "validation", "calibration", "roads", "gains", "how"];
+
+// The bands of distances that a person starts with, and the most of them; what is wrong with three numbers, "" for nothing: the server has
+// the same rules (core/result_tables/distance_bands.py)
+export const EVEN = [0, 50, 5];
+const MOST = 50;
+export function bandsWrong(three) {
+  const [from, to, step] = three;
+  if (three.length !== 3 || !three.every(Number.isFinite)) return "Type a number in each box.";
+  return from < 0 ? "From can't be below 0." : to <= from ? "The maximum must be above From." : step <= 0 ? "The step must be above 0."
+    : (to - from) / step > MOST + 1e-9 ? `That makes more than ${MOST} bands. Take a larger step or a lower maximum.` : "";
+}
 
 export function readHash(hash) {
   const p = new URLSearchParams(hash.replace(/^#results\??/, ""));
   const filters = {};
   for (const [k, v] of p) if (k.startsWith("f.") && v.trim()) filters[k.slice(2)] = v;
+  const bands = {};
+  for (const [k, v] of p) { const three = v.split(",").map((x) => x.trim() === "" ? NaN : Number(x)); if (k.startsWith("d.") && !bandsWrong(three)) bands[k.slice(2)] = three; }
   const names = (k) => (p.get(k) || "").split(",");
   return {
-    base: p.get("base") || "", all: p.get("all") === "1", places: names("runs"), anyway: names("anyway").filter(Boolean), filters,
+    base: p.get("base") || "", all: p.get("all") === "1", places: names("runs"), anyway: names("anyway").filter(Boolean), filters, bands,
     view: VIEWS[p.get("view")] ? p.get("view") : "change", order: p.get("order") === "moved" ? "moved" : "run", open: p.get("open") || "", row: p.get("open") && p.get("row") || "",
     look: LOOKS.includes(p.get("show")) ? p.get("show") : "", none: p.get("none") === "1", by: p.get("by") || "", likely: LEASTS.includes(Number(p.get("likely"))) ? Number(p.get("likely")) : 0, of: p.get("of") || "",
     on: p.get("on") === "map" ? "map" : "", pick: p.get("pick") || "", at: p.get("at") || "", area: p.get("area") || "", unit: p.get("unit") === "percent" ? "percent" : "",
@@ -41,7 +56,7 @@ export function readHash(hash) {
   };
 }
 
-export function writeHash({ base = "", all = false, places = [], anyway = [], filters = {}, view = "change", order = "run", open = "", row = "", look = "", none = false, by = "", likely = 0, of = "", on = "", pick = "", at = "", area = "", unit = "", what = "", see = "", who = "", time = "", live = "", maps = [] }) {
+export function writeHash({ base = "", all = false, places = [], anyway = [], filters = {}, bands = {}, view = "change", order = "run", open = "", row = "", look = "", none = false, by = "", likely = 0, of = "", on = "", pick = "", at = "", area = "", unit = "", what = "", see = "", who = "", time = "", live = "", maps = [] }) {
   const p = new URLSearchParams();
   if (base) p.set("base", base);
   const last = places.reduce((n, r, i) => r ? i + 1 : n, 0);
@@ -50,6 +65,7 @@ export function writeHash({ base = "", all = false, places = [], anyway = [], fi
   const some = anyway.filter((r) => places.includes(r));
   if (some.length) p.set("anyway", some.join(","));
   for (const [t, e] of Object.entries(filters)) p.set(`f.${t}`, e);
+  for (const [name, three] of Object.entries(bands)) p.set(`d.${name}`, three.join(","));
   if (view !== "change") p.set("view", view);
   if (order !== "run") p.set("order", order);
   if (open) p.set("open", open);

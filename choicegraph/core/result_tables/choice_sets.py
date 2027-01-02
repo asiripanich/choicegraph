@@ -102,9 +102,9 @@ def why_not(run: Project, panel: Panel, source: Source) -> str:
     if kind is not None and kind.logged is not None:
         return "it chooses several times for each of its choosers"
     if panel.summary.kind == "bins" or getattr(spec, "sample", None) is not None:
-        return "it chooses among the zones, and only models with a list of options are shown here"
+        return "it chooses among the zones, not from a fixed list"
     if isinstance(spec, EntityChoice):
-        return "it chooses among the rows of a table, and only models with a list of options are shown here"
+        return "it chooses among the rows of a table, not from a fixed list"
     if not alone(spec, kind):
         return "what it chose can't be worked out again on its own"
     if (n := _count(run, panel, spec, source)) > MOST:

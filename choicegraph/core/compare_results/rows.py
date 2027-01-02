@@ -756,11 +756,11 @@ def _parts(named: Mapping[str, Mapping], keys: list[str], bins: bool, at: tuple)
 
 
 def _between(lo: float | None, hi: float | None) -> str:
-    """2 to 5; 50 and more."""
+    """2 to 5; >50."""
     first, last = (None if x is None or not math.isfinite(x) else _text(x) for x in (lo, hi))
     if first is None:
         return "none" if last is None else f"up to {last}"
-    return f"{first} and more" if last is None else f"{first} to {last}"
+    return f">{first}" if last is None else f"{first} to {last}"
 
 
 def _text(value: object) -> str:

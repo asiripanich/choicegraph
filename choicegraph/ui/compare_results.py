@@ -81,25 +81,30 @@ class Dashboard:
         page: str = "",
         asked: int = 0,
         bases: Mapping[str, str] | None = None,
+        bands: Mapping[str, object] | None = None,
     ) -> dict:
         """These runs beside the base, or beside the run that `bases` has for them, as Board.view says it, with plain words for what
-        it names. page, asked: the page that asks, and the number of its question.
+        it names. page, asked: the page that asks, and the number of its question. bands: a model that chooses a zone -> the first distance, the
+        last one and the step that a person picked for it.
 
         Where a filter has a mistake: `wrong`, table -> what is wrong with its filter, and the base alone under the others,
         so that the page can show the filters and have this one mended."""
         self._newest[page] = max(asked, self._newest.get(page, 0))
+        from ..core.result_tables.distance_bands import parsed
+
+        cut = parsed(bands or {})
         with self._asked:
             if asked < self._newest[page]:
                 return SUPERSEDED
             try:
-                return {**self.said(self.board.view(base, runs, filters, anyway, bases)), "wrong": {}}
+                return {**self.said(self.board.view(base, runs, filters, anyway, bases, cut)), "wrong": {}}
             except (SpecError, DataError):
                 each = {table: self.rows(base, table, {table: text}) for table, text in filters.items()}
                 wrong = {table: answer["error"] for table, answer in each.items() if "error" in answer}
                 if not wrong:
                     raise
             others = {table: text for table, text in filters.items() if table not in wrong}
-            return {**self.said(self.board.view(base, [], others)), "wrong": wrong}
+            return {**self.said(self.board.view(base, [], others, bands=cut)), "wrong": wrong}
 
     def spread(
         self,
@@ -111,9 +116,12 @@ class Dashboard:
         key: Sequence[object],
         nest: bool,
         bases: Mapping[str, str] | None = None,
+        bands: Mapping[str, object] | None = None,
     ) -> dict:
         """One row of a panel in every run behind it (Board.spread)."""
-        return self.board.spread(base, runs, filters, anyway, panel, key, nest, bases)
+        from ..core.result_tables.distance_bands import parsed
+
+        return self.board.spread(base, runs, filters, anyway, panel, key, nest, bases, parsed(bands or {}))
 
     def could(
         self,
@@ -582,6 +590,7 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             query.get("page", ""),
             _count(query.get("asked") or "0"),
             _bases(query.get("bases", "")),
+            _bands(query.get("bands", "")),
         )
     if route == "spread":
         return dashboard.spread(
@@ -593,6 +602,7 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             _key(query.get("key", "")),
             query.get("nest") == "1",
             _bases(query.get("bases", "")),
+            _bands(query.get("bands", "")),
         )
     run, table = query.get("run", ""), query.get("table", "")
     if route == "could":
@@ -702,6 +712,17 @@ def _filters(given: object) -> dict[str, str]:
 def _bases(given: object) -> dict[str, str]:
     """run -> the run that it stands beside, from JSON, for those that stand beside another than the base."""
     return _texts(given, "bases are the name of a run for each run")
+
+
+def _bands(given: str) -> dict[str, object]:
+    """A model -> the first distance, the last one and the step of its bands, from JSON."""
+    try:
+        read = json.loads(given) if given else {}
+    except ValueError:
+        read = None
+    if not isinstance(read, dict):
+        raise SpecError(f"bands are three numbers for each model, not {given[:80]!r}")
+    return read
 
 
 def _texts(given: object, what: str) -> dict[str, str]:
