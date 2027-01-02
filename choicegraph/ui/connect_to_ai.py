@@ -97,7 +97,7 @@ class Assistants:
             except SpecError as exc:
                 wrong = str(exc)
         added = float(who_asked.read(who_asked.folder(root) / ADDED).get("added") or 0)
-        seen = next((a for a in who_asked.seen(root, who_asked.COMMAND) if _is_claude(a.by)), None)
+        seen = next((a for a in who_asked.seen(root, who_asked.COMMAND) if is_claude(a.by)), None)
         state = ""
         if found and found.works:
             since = seen if seen and seen.started > added else None
@@ -155,7 +155,7 @@ def _last(asked: "Asked | None") -> float:
     return asked.asked if asked else 0
 
 
-def _is_claude(by: str) -> bool:
+def is_claude(by: str) -> bool:
     """Whether a name that an assistant gives itself is that of the desktop app, which has been claude-ai; Claude Code has its own."""
     by = by.lower()
     return by.startswith("claude") and "code" not in by

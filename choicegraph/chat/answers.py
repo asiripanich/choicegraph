@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePath
 from urllib.parse import quote
 
+from .._closest_name import closest
 from ..core.change_by_part import Split
 from ..core.editing import change_log
 from ..core.saved import runs, seeds
@@ -16,6 +17,7 @@ from ..core.settings import scenarios
 from ..core.settings.ai_chat import SHARED
 from ..core.settings.project_settings import ProjectDecl
 from ..errors import ChoicegraphError, SpecError
+from ..ui import proposed_edits, scenario_sheet
 from ..ui.commands import BASE, free_name
 from ..ui.compare_results import Dashboard
 from ..ui.households import Households
@@ -36,6 +38,7 @@ from . import (
     open_page,
     privacy_limits,
     project_summary,
+    proposal_in_words,
     results,
     shared_surveys,
     who_gains,
@@ -81,6 +84,7 @@ class Chat:
         self.shares = shared_surveys.Shares(Path(self.workspace.root))  # the surveys that are shared record by record
         self.fits = calibrate_and_estimate.Fits(self.workspace, wait, self.shares)
         self.explore = before_fitting.Explore(self.workspace, self.shares)
+        self._listed: dict[str, list[str]] = {}  # the terms of a model as the chat was told of them
         self._chart: dict | None = None  # of the last answer that has one, for a note in the app
         self._failed: set[int] = set()  # the jobs of what did what whose failure the chat has heard of
 
@@ -105,7 +109,18 @@ class Chat:
         return change_log_in_words.told(self.workspace, about, days)
 
     def coefficients(self, model: str) -> str:
-        return project_summary.coefficients(self.workspace, model)
+        said = project_summary.coefficients(self.workspace, model)
+        self._listed[model] = self._terms(model)
+        return said
+
+    def _terms(self, model: str) -> list[str]:
+        its = scenario_sheet.Project(self.workspace, self.workspace._loaded())
+        found = its.models.get(model)
+        if found is None:
+            raise SpecError(
+                f"no model {model!r} with coefficients{closest(model, its.models)}: about_project lists them"
+            )
+        return [text for _, text, _, _ in proposed_edits.terms_of(self.workspace, found[1])[0]]
 
     def network(self, run: str, against: str, asked: maps.Asked) -> network.Drawn:
         """The roads or the transit lines of a run beside another, or beside the one that it is read against."""
@@ -196,6 +211,23 @@ class Chat:
         with change_log.written(self.workspace.root, change_log.CHAT):
             said = new_scenario.write(self.dashboard, name, description, changes)
         return "\n".join([f"Wrote the scenario {name}. It changes, and nothing else:", *said, "It has not run yet."])
+
+    def propose_edit(self, model: str, assistant: str = "", **edit: object) -> str:
+        """Put one change of a model's utility in front of the person, in the app. It is checked first, and nothing is written."""
+        now = self._terms(model)
+        step = scenario_sheet.Project(self.workspace, self.workspace._loaded()).models[model][1]
+        self.app.address()  # the app holds what waits, so it runs first
+        said = self.app.propose({**edit, "step": step, "listed": self._listed.get(model, now), "assistant": assistant})
+        if said.get("refused"):
+            raise SpecError(f"Nothing was proposed, and what waited before is as it was. {said['refused']}")
+        try:
+            self.open_app(page=app_pages.MODEL, named=model, part="table")
+            where = f"It is on the page of {model} in the app, under Utility"
+        except ChoicegraphError as exc:
+            where = (
+                f"It waits in the app, on the page of {model} under Utility, but that page could not be opened: {exc}"
+            )
+        return "\n".join([proposal_in_words.told(said), where + ".", proposal_in_words.NEXT])
 
     def name_group(self, name: str, description: str, persons: str = "", households: str = "") -> str:
         with change_log.written(self.workspace.root, change_log.CHAT):
@@ -625,9 +657,13 @@ class Chat:
 
     def current_page(self, choice: int = 0) -> str:
         """The page of the app that the person looks at. choice: of the household that is open and shared, one by its number."""
+        waits = proposal_in_words.told(self.app.proposal())
         page = self.app.front()
         if page is None:
-            return open_page.NOTHING
+            return "\n\n".join(filter(None, (open_page.NOTHING, waits)))
+        return "\n\n".join(filter(None, (self._page(page, choice), waits)))
+
+    def _page(self, page: dict, choice: int) -> str:
         opened = open_page.household(page)
         yes, why_not = self._household_shared() if opened else (False, "")
         opened = opened if yes else None
