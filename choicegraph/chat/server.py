@@ -27,6 +27,7 @@ from .answers import Chat
 from .connect import called
 from .map_page import page
 from .new_scenario import Asked
+from .open_projects import OpenProjects, with_project
 from .privacy_limits import FEW, Withheld
 from .results import Told
 
@@ -89,6 +90,14 @@ SEVERAL = """\
 - Use the tools of the project that the person names. If there are several and they name none, ask which: do not guess.
 - To ask the same of several projects, finish one before the next, as their runs share the memory of this computer. Say whose each
   number is, and compare shares and changes, not counts, as each project has households of its own."""
+
+# The same for a connection to every project that is open in the app (open_projects.py)
+EVERY = """\
+- This connection reaches every project that is open in the choicegraph app on this computer. The parameter project says which, and
+  each answer begins with its name. Left out, it is the one that the person looks at. Keep to the project that you began with: name it
+  in each call once you know it, and say its name when another one answers.
+- To ask the same of several projects, finish one before the next, as their runs share the memory of this computer. Compare shares and
+  changes, not counts, as each project has households of its own."""
 
 PAGES = {**app_pages.PROJECT, **app_pages.OTHER}  # of the app, which open_app goes to
 MAP = "ui://choicegraph/map.html"  # and with the answer of network_map (map.html)
@@ -187,17 +196,34 @@ class OneMove(BaseModel):
         return before_fitting.Movable(self.model, self.rows, self.group, move, self.name)
 
 
-def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None = None) -> MCPServer:
-    """The server with its tools. With a name, each tool, answer and chart says whose it is. heard: told of each AI assistant that
-    connects, by the name that it gives itself, and, with True, of each tool that it uses."""
-    several = SEVERAL.format(name=name) if name else ""
+class _OfTheCall:
+    """The chat of the project that the call being answered is about, used as that chat itself."""
+
+    def __init__(self, projects: OpenProjects) -> None:
+        self._projects = projects
+
+    def __getattr__(self, what: str) -> object:
+        return getattr(self._projects.chat, what)
+
+
+def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool], None] | None = None) -> MCPServer:
+    """The server with its tools, of one project or of every open one. With a name, or of every open one, each tool, answer and chart
+    says whose it is. heard: told of each AI assistant that connects, by the name that it gives itself, and, with True, of each tool
+    that it uses."""
+    every = chats if isinstance(chats, OpenProjects) else None
+    chat = cast(Chat, _OfTheCall(every)) if every else cast(Chat, chats)
+    several = EVERY if every else SEVERAL.format(name=name) if name else ""
+
+    def its() -> str:
+        """The name of the project that is asked about, "" for the only one."""
+        return every.name if every else name
 
     def whose(fn: Callable) -> str:
         """The description of a tool."""
         return (f"Of the project {name}. " if name else "") + (inspect.getdoc(fn) or "")
 
     def signed(text: str) -> str:
-        return f"Project {name}\n{text}" if name else text
+        return f"Project {its()}\n{text}" if its() else text
 
     apps = Apps()  # what the SDK calls the extension of the protocol that shows a chart in the chat
     apps.add_html_resource(CHART, (Path(__file__).parent / "chart.html").read_text(encoding="utf-8"), title="Results")
@@ -235,7 +261,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
                 if not client_supports_apps(ctx):
                     raise
                 chart = {"title": "Not shown", "about": "To protect privacy", "parts": [], "note": exc.card()}
-                chart["title"] = f"{name}: {chart['title']}" if name else chart["title"]
+                chart["title"] = f"{its()}: {chart['title']}" if its() else chart["title"]
                 return CallToolResult(
                     content=[TextContent(text=signed(chat.clean(str(exc))))], structured_content=chart
                 )
@@ -246,7 +272,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
     def about_project() -> str:
         """What this project is: the constants, skims and models that a scenario can change, with their ids, values and units; the
         scenarios that are there; and the saved runs. Call it first."""
-        return "\n\n".join(filter(None, (several, chat.about_project())))
+        return "\n\n".join(filter(None, (several, every.listed() if every else "", chat.about_project())))
 
     @said
     def coefficients(model: Annotated[str, Field(description="A model that about_project lists")]) -> str:
@@ -351,7 +377,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         text, sent, of = chat.explore.records(table, columns, where, survey)
         note = f"{sent} records of the survey {of} were sent to your AI assistant."
         chart = {"title": "Survey records sent", "about": of, "parts": [], "note": note}
-        chart["title"] = f"{name}: {chart['title']}" if name else chart["title"]
+        chart["title"] = f"{its()}: {chart['title']}" if its() else chart["title"]
         draws = client_supports_apps(ctx)
         return CallToolResult(
             content=[TextContent(text=signed(chat.clean(text)))], structured_content=chart if draws else None
@@ -673,7 +699,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         draws = client_supports_apps(ctx)
         ranges = any(part["kind"] == "changes" for part in told.chart["parts"])
         text = "\n\n".join(filter(None, (told.text, SHOWN if draws else DRAWING if ranges else "")))
-        chart = {**told.chart, "title": f"{name}: {told.chart['title']}"} if name else told.chart
+        chart = {**told.chart, "title": f"{its()}: {told.chart['title']}"} if its() else told.chart
         return CallToolResult(
             content=[TextContent(text=signed(chat.clean(text)))], structured_content=chart if draws else None
         )
@@ -684,7 +710,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
             return CallToolResult(content=[TextContent(text=signed(chat.clean(told)))])
         draws = client_supports_apps(ctx)
         text = "\n\n".join(filter(None, (told.text, SHOWN if draws else DRAWING)))
-        chart = {**told.chart, "title": f"{name}: {told.chart['title']}"} if name else told.chart
+        chart = {**told.chart, "title": f"{its()}: {told.chart['title']}"} if its() else told.chart
         return CallToolResult(
             content=[TextContent(text=signed(chat.clean(text)))], structured_content=chart if draws else None
         )
@@ -757,7 +783,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         text = "\n\n".join(filter(None, (told.text, MAPPED if draws else UNMAPPED)))
         return CallToolResult(
             content=[TextContent(text=signed(chat.clean(text)))],
-            structured_content={**told.map, "project": name} if draws else None,
+            structured_content={**told.map, "project": its(), "asks": every is not None} if draws else None,
         )
 
     @said
@@ -765,6 +791,10 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         """For the map alone: the transit lines on one piece of it."""
         found = chat.lines_here(run, against, time, piece)
         return CallToolResult(content=[TextContent(text="")], structured_content=found)
+
+    def asked(fn: Callable[..., R], by_name: bool = False) -> Callable[..., R]:
+        """The tool, as the AI sees it: with the parameter project where there may be several."""
+        return with_project(every, fn, by_name, ToolError) if every else fn
 
     def titled(title: str) -> str:
         return f"{name}: {title}" if name else title
@@ -775,35 +805,35 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         description=whose(results),
         annotations=reads,
         structured_output=False,
-    )(results)
+    )(asked(results))
     apps.tool(
         resource_uri=CHART,
         title=titled("Who gains from a scenario"),
         description=whose(who_gains),
         annotations=reads,
         structured_output=False,
-    )(who_gains)
+    )(asked(who_gains))
     apps.tool(
         resource_uri=CHART,
         title=titled("Effect of each change"),
         description=whose(what_did_what),
         annotations=adds,
         structured_output=False,
-    )(what_did_what)
+    )(asked(what_did_what))
     apps.tool(
         resource_uri=CHART,
         title=titled("Records of a survey"),
         description=whose(survey_records),
         annotations=reads,
         structured_output=False,
-    )(survey_records)
+    )(asked(survey_records))
     apps.tool(
         resource_uri=MAP,
         title=titled("The roads and transit lines on a map"),
         description=whose(network_map),
         annotations=reads,
         structured_output=False,
-    )(network_map)
+    )(asked(network_map))
     apps.tool(
         resource_uri=MAP,
         visibility=["app"],
@@ -811,7 +841,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         description=whose(lines_here),
         annotations=reads,
         structured_output=False,
-    )(lines_here)
+    )(asked(lines_here))
 
     async def notes(ctx: ServerRequestContext, call_next: CallNext) -> HandlerResult:
         who = ctx.session.client_params
@@ -847,5 +877,8 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         (point_at, "Point at something in the app", opens),
         (note_in_app, "Show a note in the app", opens),
     ):
-        server.add_tool(fn, title=titled(title), description=whose(fn), annotations=hints, structured_output=False)
+        by_name = hints in (adds, stops)  # what writes or runs something is for a project that the AI says
+        server.add_tool(
+            asked(fn, by_name), title=titled(title), description=whose(fn), annotations=hints, structured_output=False
+        )
     return server
