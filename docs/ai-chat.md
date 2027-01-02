@@ -223,6 +223,8 @@ The chat is quick for a question. [The app](ui.md) shows what the chat never get
 
 ### Straight to a map
 
+Ask for a road: its map opens.
+
 <details>
 <summary>What to ask, and where the app then opens</summary>
 
