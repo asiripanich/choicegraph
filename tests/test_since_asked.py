@@ -107,3 +107,15 @@ def test_the_runs_that_a_change_put_out_of_date_are_told_once_it_is_known(city, 
     why["base"] = ""
     assert "The run base, which the person started, finished" in chat.since.news("")
     assert chat.out_of_date("base") == []
+
+
+def test_two_runs_differ_by_more_than_the_scenario_only_where_the_one_beside_is_old(city, monkeypatch):
+    from choicegraph.chat import since_asked
+
+    for name in ("base", "late"):
+        made(city, name)
+    chat, why = Chat(city), {"base": "coefficients changed: " + "x" * 500, "late": ""}
+    monkeypatch.setattr(since_asked.scenario_runs, "of_run", lambda ws, name: why[name])
+    said = chat.out_of_date("late", "base")[0]
+    assert "differ by more than the scenario" in said and len(said) < 500
+    assert "differ" not in chat.out_of_date("base", "late")[0], "the scenario itself was changed"

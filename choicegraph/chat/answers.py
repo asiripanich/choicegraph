@@ -119,8 +119,10 @@ class Chat:
         self.since.heard(old)
         if not old:
             return []
-        said = "; ".join(f"{name} ({why})" for name, why in old.items())
-        apart = len(names) > 1 and "" in its.values()
+        said = "; ".join(f"{name} ({change_log_in_words._short(why)})" for name, why in old.items())
+        apart = (
+            len(names) > 1 and its.get(names[0]) == "" and bool(its.get(names[1]))
+        )  # only the one it stands beside is old
         return [
             f"OUT OF DATE, as the project changed after the run: {said}. Such a run tells of the settings before. The person makes one again on "
             "the app's page run."
