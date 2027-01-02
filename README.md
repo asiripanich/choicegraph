@@ -107,16 +107,16 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
 
 ## Faster than ActivitySim, in less memory
 
-choicegraph 0.7 runs the whole MTC region, 2.9 million households, in **4.6 minutes and 25.3 GB** on an Apple M3 Pro laptop, and San Diego, 1.3 million, in **30.0 minutes and 27.6 GB**.
+choicegraph 0.7 runs the whole MTC region, 2.9 million households, in **4.6 minutes and 25.3 GB** on an Apple M3 Pro laptop, and San Diego, 1.3 million, in **30.0 minutes and 27.6 GB**. On GitHub's free Linux runner, with 4 cores and 16 GB, they take **21.3 minutes and 5.8 GB** and **168 minutes and 8.1 GB**.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-dark.svg">
-    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-light.svg" alt="Two whole regions, choicegraph 0.7 on a laptop beside ActivitySim's fastest published runs. Bay Area: 4.6 minutes and 25.3 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 30.0 minutes and 27.6 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide." width="760">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-light.svg" alt="Two whole regions, choicegraph 0.7 on a laptop and on GitHub's free Linux runner, beside ActivitySim's fastest published runs. Bay Area: 4.6 minutes and 25.3 GB on the laptop, 21.3 minutes and 5.8 GB on GitHub (15.5 to 22.5 minutes on three runners), ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 30.0 minutes and 27.6 GB on the laptop, 168 minutes and 8.1 GB on GitHub, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide." width="760">
   </picture>
 </p>
 
-Each run was allowed up to 32 GB of memory. The memory shown leaves out the skims, which all processes share. San Diego is most likely slower because its skims, 57.9 GB, do not fit in the Mac's 36 GB of memory, so the run reads them from disk: [why](https://cg.amarin.dev/dev/performance.html#why-san-diego-takes-longer-than-the-bay-area-on-the-mac). ActivitySim's fastest published times are **110 minutes** on 24 processes (the Bay Area) and **141.1 minutes** on 40 processes (San Diego), and its memory **about 145 GB** and **about 540 GB**, from other runs on one process.
+The laptop runs were allowed up to 32 GB of memory, GitHub's up to 14 GB. GitHub hands out different CPUs, so its Bay Area time ranged from 15.5 to 22.5 minutes. The memory shown leaves out the skims, which all processes share. San Diego is most likely slower because its skims, 57.9 GB, do not fit in the Mac's 36 GB of memory, so the run reads them from disk: [why](https://cg.amarin.dev/dev/performance.html#why-san-diego-takes-longer-than-the-bay-area-on-the-mac). ActivitySim's fastest published times are **110 minutes** on 24 processes (the Bay Area) and **141.1 minutes** on 40 processes (San Diego), and its memory **about 145 GB** and **about 540 GB**, from other runs on one process.
 
 [All the numbers and how they were measured](https://cg.amarin.dev/dev/performance.html).
 
