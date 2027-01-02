@@ -31,7 +31,9 @@ def told(proposal: Mapping[str, Any]) -> str:
     if proposal.get("stale"):
         out.append(f"It can't be saved any more: {proposal['stale']}. The person can discard it.")
     if proposal.get("shared"):
-        out.append(f"The same terms are those of {', '.join(proposal['shared'])} too, so they change with it.")
+        out.append(
+            f"These models read the same terms, or the logsum of them, so they change too: {', '.join(proposal['shared'])}."
+        )
     return "\n".join(out)
 
 

@@ -7,7 +7,7 @@
 .pe-edit { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 2px 16px; padding: 12px 18px; border-top: 1px solid var(--line); }
 .pe-what b, .pe-what span { display: block; overflow-wrap: anywhere; }
 .pe-what b { font-weight: 600; }
-.pe-edit dl { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px 10px; align-items: baseline; margin: 0; }
+.pe-edit dl { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px 10px; align-items: baseline; margin: 0; }
 .pe-edit dt { color: var(--mut); }
 .pe-edit dd { margin: 0; overflow-wrap: anywhere; }
 .pe-edit > .pe-warn { grid-column: 2; }
@@ -27,7 +27,8 @@
 .pe-card form input { margin-left: 6px; }
 .pe-drop { margin-left: auto; }
 .pe-done { flex: none; display: flex; gap: 14px; align-items: center; justify-content: space-between; margin: 4px 20px 14px; padding: 9px 16px; border-radius: 10px; background: var(--good-bg); }
-.pe-done p { margin: 0; }
+.pe-done p { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; }
+.pe-card input[aria-invalid="true"] { border-color: var(--bad); }
 @media (max-width: 760px) {
   .pe-card { max-height: none; margin: 4px 12px 12px; }
   .pe-edit { grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -37,4 +38,5 @@
   .pe-card .btn, .pe-starts input, .pe-card form input { min-height: 42px; }
   .pe-card footer > .btn { flex: 1 1 100%; margin-left: 0; }
   .pe-done { margin: 4px 12px 12px; }
+  .pe-done .link { min-height: 40px; }
 }

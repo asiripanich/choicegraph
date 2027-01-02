@@ -151,7 +151,7 @@ class Proposed:
             loaded = ws._loaded()
             opened = _opened(ws, loaded, it.step)
             _edited(plain(read(opened.file)), it.edits)
-            out["shared"] = [_label(s) for s in loaded.files(ws).get(opened.file.resolve(), []) if s != it.step]
+            out["shared"] = _also_read_by(loaded, opened.file, it.step)
             out["name"] = _free_name(ws, loaded, it)
         except ChoicegraphError as exc:
             out["stale"] = str(exc)
@@ -201,7 +201,7 @@ class Proposed:
 
     def _try(self, loaded: "_Loaded", opened: "_Opened", it: Proposal, name: str) -> None:
         ws, texts = self.ws, Texts()
-        says = it.why or f"An edit of {_label(it.step)} that an AI assistant proposed"
+        says = f"{it.why.rstrip('.')}. {_in_words(it)}".removeprefix(". ")
         for rel, text in _scenario(ws, loaded, opened, it, name, says).items():
             path = ws.root / scenarios.FOLDER / rel
             if path.exists():
@@ -398,9 +398,12 @@ def _with_starts(edits: Sequence[Edit], typed: Mapping[str, Any]) -> list[Edit]:
         for k, s in enumerate(starts):
             if (value := typed.get(f"{i}/{k}")) is None:
                 continue
-            s["value"] = _number(str(value))
-            if not s["value"]:
-                raise EditError(f"{s['name']} needs a number to start at")
+            try:
+                s["value"] = _number(str(value)) or _number("none")
+            except EditError:
+                raise EditError(
+                    f"{str(value).strip() or 'A blank'!r} is not a number".replace("'A blank'", "A blank")
+                ) from None
             for r in rows:
                 if r["name"] == s["name"]:
                     r[s["alternative"] or "value"] = s["value"]
@@ -409,6 +412,31 @@ def _with_starts(edits: Sequence[Edit], typed: Mapping[str, Any]) -> list[Edit]:
 
 
 # --------------------------------------------------------------------------- the files with the changes made
+def _also_read_by(loaded: "_Loaded", spec: Path, step: str) -> list[str]:
+    """The other models that a change of this spec changes: those of the same terms, and those that read its logsums."""
+    from ..core.packages.step_dependencies import node_id
+
+    reads = loaded.graph.spec_files
+    return [
+        _label(sid)
+        for sid, (package, index) in loaded.ids.items()
+        if sid != step and any(f.resolve() == spec.resolve() for f in reads.get(node_id(package, index), ()))
+    ]
+
+
+def _in_words(it: Proposal) -> str:
+    """What the changes are, for the scenario that has them."""
+    out = []
+    for e in it.edits:
+        its = f"term {e.number}{f' ({e.called})' if e.called else ''}"
+        start = ", ".join(f"{s['alternative']} {s['value']}".strip() for s in e.starts)
+        said = {CHANGE: f"{its} is now {e.now}", ADD: f"new term {e.now}", OFF: f"{its} is off", ON: f"{its} is on"}[
+            e.do
+        ]
+        out.append(said + (f", starting at {start}" if start else ""))
+    return f"{_label(it.step)}: {'; '.join(out)}"
+
+
 def _edited(text: str, edits: Sequence[Edit]) -> str:
     """The text of a spec with them made. Refused where a term is no longer what it was."""
     for e in (e for e in edits if e.do == CHANGE):

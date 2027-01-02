@@ -6742,19 +6742,20 @@ def test_an_edit_that_a_chat_proposes_waits_on_the_page_until_the_person_saves_i
         expect(card.locator(".pe-new")).to_have_text("≤")
         assert spec.read_text(encoding="utf-8") == was
 
-        card.get_by_label("starts at").fill("low")
+        card.get_by_label("value of the new coefficient").fill("low")
         card.get_by_role("button", name="Save to the project").click()
         expect(card.get_by_role("alert")).to_contain_text("'low' is not a number")
-        card.get_by_label("starts at").fill("-0.7")
+        card.get_by_label("value of the new coefficient").fill("-0.7")
         card.get_by_role("button", name="Save to the project").click()
-        sees(page, "Undo takes back all of it", ".pe-done")
+        sees(page, "Undo all of it", ".pe-done")
         expect(card).to_have_count(0)
         page.locator(".sheet .row", has_text="<b>Older</b>").wait_for()
         assert "hh.cars <= 1" in spec.read_text(encoding="utf-8")
         assert ",-0.7," in spec.with_suffix(".csv").read_text(encoding="utf-8")
         assert "The person saved 2 changes" in while_it_goes_on(page, chat.current_page)
-        page.keyboard.press("ControlOrMeta+z")
+        page.get_by_role("button", name="Undo all of it").click()
         page.locator(".sheet .row", has_text="<b>Older</b>").wait_for(state="detached")
+        expect(page.locator(".pe-done")).to_have_count(0)
         assert spec.read_text(encoding="utf-8") == was
 
         propose(**older)
