@@ -36,7 +36,7 @@ jobs:
     outputs:
       code: ${{ steps.look.outputs.code }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2   # the merge commit and main, its first parent
           persist-credentials: false
@@ -107,14 +107,15 @@ jobs:
             {"os": "macos-latest", "python": "3.14", "part": "1/1"}
           ]') }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ matrix.python }}
           enable-cache: true
+          prune-cache: true   # keeps only wheels built from source: the repository's cache has a limit
 
       - name: Install
         run: uv sync --locked
@@ -156,7 +157,7 @@ jobs:
       - name: Restore compiled kernels
         if: matrix.part != 'lint'
         id: kernels
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .choicegraph_cache
           key: ${{ steps.name.outputs.prefix }}-${{ steps.name.outputs.part }}-${{ hashFiles('choicegraph/**/*.py', 'uv.lock') }}
@@ -172,7 +173,7 @@ jobs:
       # once, then from GitHub's cache.
       - name: Keep ActivitySim's source package
         if: matrix.part != 'lint'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .activitysim_source
           key: activitysim-1.6.0-source
@@ -195,7 +196,7 @@ jobs:
 
       - name: Save compiled kernels
         if: ${{ !cancelled() && matrix.part != 'lint' && steps.kernels.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .choicegraph_cache
           key: ${{ steps.kernels.outputs.cache-primary-key }}
@@ -227,14 +228,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.11"
           enable-cache: true
+          prune-cache: true   # keeps only wheels built from source: the repository's cache has a limit
 
       - name: Install
         run: uv sync --locked

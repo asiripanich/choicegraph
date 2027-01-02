@@ -117,6 +117,8 @@ def test_a_column_answers_with_the_step_that_writes_it_or_its_formula(ws):
 def test_a_prepared_column_of_the_same_name_reads_the_tables_own(tmp_path):
     from choicegraph.core.packages.decl import Declarations, EntityDecl
     from choicegraph.ui.parts import Names
+    from choicegraph.ui.vocabulary import Vocabulary
+    from choicegraph.ui.words import Words
 
     (tmp_path / "m.yaml").write_text(SPEC)
     view = read_model(tmp_path / "m.yaml", lambda name: None, "m.yaml")
@@ -125,9 +127,13 @@ def test_a_prepared_column_of_the_same_name_reads_the_tables_own(tmp_path):
     def ask(given):
         names = Names(view.raw, view.parts, tokens, declared, {}, {}, {}, "persons", given)
         view.explain(names)
+        Vocabulary(names, Words(codes={"period": {"AM": "Morning peak"}}), []).mark()
         return names.json()
 
     names = ask(None)
+    period = next(p for p in view.parts if p.name == "od.period")  # the spec says it itself: no column is looked for
+    said = names[period.tokens[0].ref]
+    assert (said["kind"], said["label"], said["word"], said["whose"]) == ("fixed", "AM", "Morning peak", "fixed")
     old = next(p for p in view.parts if p.name == "old")
     age = next(p for p in view.parts if p.name == "age")
     assert names["chooser.old"]["parts"] == [old.index] and names["chooser.window"]["says"] == "Made by python code."

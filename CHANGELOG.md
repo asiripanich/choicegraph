@@ -4,6 +4,12 @@ All notable changes to choicegraph are listed here. This is an early release: in
 can change between releases, and no compatibility shims are kept.
 What is on the main branch and not released yet is in [changes/](https://github.com/asiripanich/choicegraph/tree/main/changes), one file for each pull request.
 
+## Unreleased
+
+### The app
+
+- **A time of day that a model sets itself reads as a word.** Where level of service is read, MD is now **Midday** with a clock, grey as it is the same for everyone, and shows the same while you edit it. After it, the box offers the other times of day, not × + − /.
+
 ## 0.8.0 (2027-01-02)
 
 ### Results that change

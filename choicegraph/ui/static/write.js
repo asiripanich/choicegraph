@@ -215,9 +215,12 @@ const sentence = (s) => `${first(s)}${/[.!?]$/.test(s) ? "" : "."}`;
 // on a phone: what is slow to reach on its keyboard
 function Keys({ names, ed, go, more, back }) {
   const near = names.places.filter((p) => p.near && p.typed.length && p.name).slice(0, 3).map((p) => [`${p.typed[0]}.`, `${p.typed[0]}.`]);
-  const keys = [...(names.section === "terms" ? [["p.", "p."]] : []), ...near, ["×", "*"], ["=", "=="], [">", ">"], ["<", "<"], ["(", "("], [")", ")"], ["+", "+"], ["−", "-"], ["and", "and "]];
+  // a time of day or an end of the way is one value: there is no sign to type
+  const signs = names.section === "period" || names.section === "end" ? [] : [["×", "*"], ["=", "=="], [">", ">"], ["<", "<"], ["(", "("], [")", ")"], ["+", "+"], ["−", "-"], ["and", "and "]];
+  const keys = [...(names.section === "terms" ? [["p.", "p."]] : []), ...(names.section === "period" ? [] : near), ...signs];
   const press = (does) => (e) => { e.preventDefault(); does(); back(); };
   const type = (s) => go(caret.type(names, ed, ed.fresh ? s : ed.draft + s, more));
   const erase = () => go(ed.fresh ? { ...ed, draft: "", fresh: null } : ed.draft ? { ...ed, draft: ed.draft.slice(0, -1) } : caret.back(names, ed));
+  if (names.section === "period") return null;  // it is chosen from the list
   return html`<div class="wkeys">${keys.map(([l, s]) => html`<button type="button" tabindex="-1" onMouseDown=${press(() => type(s))}>${l}</button>`)}<button type="button" tabindex="-1" aria-label="Delete" onMouseDown=${press(erase)}>⌫</button></div>`;
 }
