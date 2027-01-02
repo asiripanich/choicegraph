@@ -7,6 +7,7 @@
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { CalibrationPage } from "./calibrate-setup.js";
 import { ChangeBar } from "./changes.js";
+import { useGuide } from "./chat-guide.js";
 import { api, focusOn, GONE, kept, keyOf, labelOf, OTHERS, leave, plural, Stopped } from "./common.js";
 import { readHash, writeHash } from "./compare-state.js";
 import { ADD, AddPage, isAdd } from "./add.js";
@@ -345,6 +346,9 @@ function App() {
   }, [Boolean(turning)]);
   useEffect(() => { if (project) document.title = `${project.name} · choicegraph`; }, [project && project.name]);
 
+  const helpAt = placeOf(place, { tab, look: place.screen === "results" ? readHash(place.hash).look : "", loop: isLoop(where.id), arrange: isRun(where.id), add: isAdd(where.id) });
+  useGuide(helpAt, visit);
+
   if (error) return html`<div class="app"><div class="stopped"><h1>Could not read the project</h1><p class="error">${error}</p></div></div>`;
   if (!project || !order) return html`<p class="loading">Reading the project…</p>`;
   const open = (id, file) => visit(stepAddress(id, file));
@@ -353,7 +357,6 @@ function App() {
   const status = [saving ? "Saving" : changes.total ? `${plural(changes.total, "change")}` : "", project.error ? "A file does not read" :
     project.looking || (step && step.checked === false) ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "No problems found"].filter(Boolean).join(". ");
   const skip = () => focusOn(() => { const to = document.querySelector(".page .sheet") || document.querySelector("main"); if (to) to.tabIndex = -1; return to; });
-  const helpAt = placeOf(place, { tab, look: place.screen === "results" ? readHash(place.hash).look : "", loop: isLoop(where.id), arrange: isRun(where.id), add: isAdd(where.id) });
   const frame = (body) => html`<${Stopped.Provider} value=${stopped}><div class=${helps ? "app helped" : "app"}>
     <button class="skip" onClick=${skip}>Skip to the ${place.screen === "models" && isStep(where.id) ? "table" : "page"}</button>
     <${Top} project=${project} problems=${problems} screen=${place.screen} setScreen=${setScreen} open=${open} stopped=${stopped} help=${helpButton} />

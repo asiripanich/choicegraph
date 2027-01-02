@@ -21,8 +21,9 @@ addEventListener("pointerdown", () => {
 }, true);
 for (const up of ["pointerup", "pointercancel"]) addEventListener(up, () => { if (held) setTimeout(held.end); }, true);  // after the click that it makes
 
-export async function api(path, body) {
-  const init = { headers: { "X-Token": TOKEN } };
+// more: for fetch itself, such as keepalive
+export async function api(path, body, more = {}) {
+  const init = { ...more, headers: { "X-Token": TOKEN } };
   if (PROJECT) init.headers["X-Project"] = encodeURIComponent(PROJECT);
   if (body !== undefined) {
     init.method = "POST";
@@ -39,6 +40,7 @@ export async function api(path, body) {
 
 // what is being written and not saved yet: leaving it asks first, unless it can be saved on the way
 const draft = { text: null, what: "", save: null };
+export const writes = () => draft.text !== null;
 export function leave() {
   if (draft.text !== null && !(draft.save && draft.save()) && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
   draft.text = null;

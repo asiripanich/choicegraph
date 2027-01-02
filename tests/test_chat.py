@@ -536,10 +536,10 @@ def test_an_app_that_already_runs_on_the_project_is_the_one_that_opens(chat, pag
         [file] = folder.iterdir()
         assert sys.platform == "win32" or file.stat().st_mode & 0o077 == 0  # it holds the token
         assert "until this AI assistant" not in chat.open_app()
-        assert running.address(root, flow="other") is None and running.address(root.parent) is None
+        assert running.find(root, flow="other") is None and running.find(root.parent) is None
         killed = folder / "1.json"
         killed.write_text(file.read_text(encoding="utf-8"), encoding="utf-8")
-        assert running.address(root) == there.url and not killed.exists()
+        assert running.find(root).url == there.url and not killed.exists()
         there.shutdown()
     there.server_close()
     assert pages == [there.url] and not list(folder.iterdir())

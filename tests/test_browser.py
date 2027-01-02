@@ -6510,7 +6510,7 @@ CHAT_OPENS = {  # a page that a chat can open -> what is picked on it, and a tex
     "set_up_validation": ({}, "h1", "Validation"),
     "new_summary": ({}, "h1", "New summary"),
     "results": ({"run": "both"}, "[aria-current=true]", "Overview"),
-    "options": ({"run": "both", "named": "tour_mode"}, "[aria-current=true]", "Options"),
+    "options": ({"run": "short_walks", "named": "tour_mode"}, "[aria-current=true]", "Options"),
     "who_gains": ({"run": "both"}, "[aria-current=true]", "Who gains"),
     "effect_of_each_change": ({"run": "both"}, "[aria-current=true]", "Effect of each change"),
     "run_details": ({"run": "both"}, "[aria-current=true]", "Run details"),
@@ -6519,7 +6519,7 @@ CHAT_OPENS = {  # a page that a chat can open -> what is picked on it, and a tex
 }
 
 
-def test_each_page_that_a_chat_opens_is_there(tolled, page):
+def test_each_page_that_a_chat_opens_is_there(tolled, app, page):
     """The chat can't see what it opened, so each address is tried here, one after another in one tab."""
     from playwright.sync_api import expect
 
@@ -6527,10 +6527,12 @@ def test_each_page_that_a_chat_opens_is_there(tolled, page):
     from choicegraph.ui.dashboard import Dashboard
 
     assert set(CHAT_OPENS) == set(app_pages.NAMES)
-    board = Dashboard(Workspace(folder_of(tolled)))
-    page.goto(tolled.url)
+    boards = {its.url: Dashboard(Workspace(folder_of(its))) for its in (tolled, app)}
     for name, (picks, where, text) in CHAT_OPENS.items():
-        address, _ = app_pages.find(board, name, **picks)
+        url = app.url if picks.get("run") == "short_walks" else tolled.url  # whose tables are of models
+        address, _ = app_pages.find(boards[url], name, **picks)
+        if not page.url.startswith(url):
+            page.goto(url)
         page.evaluate("place => { location.hash = place; }", address)
         expect(page.locator(where).filter(has_text=text).first, name).to_be_visible()
         expect(page.locator(".error"), name).to_have_count(0)

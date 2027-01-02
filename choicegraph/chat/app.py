@@ -10,6 +10,7 @@ from urllib.parse import quote, urlencode
 from ..errors import SpecError
 from ..machine import interrupt
 from ..ui import running
+from ..ui.open_tabs import GOES_IN
 from ..ui.server import App
 from ..ui.workspace import Workspace
 
@@ -33,8 +34,8 @@ class Opened:
         """Its address, and whether it is one that runs in here, which ends with the AI assistant."""
         with self._lock:
             if self._app is None:
-                if there := running.address(self.root, self.flow):
-                    return there, False
+                if there := running.find(self.root, self.flow):
+                    return there.url, False
                 # a project read for itself, so that stop_run knows the runs of the chat from those that a person starts in the app
                 project = Workspace(self.root, flow=self.flow)
                 try:
@@ -48,6 +49,26 @@ class Opened:
                 )
                 self._serves.start()
             return self._app.url, True
+
+    def front(self) -> dict | None:
+        """The page that the person has open (ui/open_tabs.py); None where no app of the project runs, or none of its tabs is open."""
+        there = running.find(self.root, self.flow)
+        page = there.ask("there") if there else {}
+        return page if page.get("open") else None
+
+    def move(self, place: str) -> str:
+        """Take the open tab to a place: "" once it is there, else why not, as open_tabs.OpenTabs.go says it."""
+        return self._order({"place": place})
+
+    def point(self, at: str, note: str) -> str:
+        """Put a ring around something on the open page, and a note beside it: the same answer."""
+        return self._order({"point": at, "note": note})
+
+    def _order(self, order: dict[str, object]) -> str:
+        there = running.find(self.root, self.flow)
+        if there is None:
+            return "none"
+        return str(there.ask("go", order, within=GOES_IN + running.ANSWERS_IN).get("why") or "")
 
     @staticmethod
     def _serve(app: App) -> None:

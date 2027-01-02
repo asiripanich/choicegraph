@@ -12,13 +12,29 @@ from ..core.saved.seeds import FEWEST
 from ..core.settings import scenarios
 from ..core.settings.project_decl import ProjectDecl
 from ..core.split import Split
-from ..errors import SpecError
+from ..errors import ChoicegraphError, SpecError
 from ..ui.commands import BASE, free_name
 from ..ui.dashboard import Dashboard
 from ..ui.households import Households
 from ..ui.network import Roads
 from ..ui.workspace import Workspace, shorter
-from . import about, app, app_pages, change, explore, fits, gains, limits, maps, network, results, shares, sharing
+from . import (
+    about,
+    app,
+    app_pages,
+    change,
+    explore,
+    fits,
+    gains,
+    household_in_words,
+    limits,
+    maps,
+    network,
+    open_page,
+    results,
+    shares,
+    sharing,
+)
 from .results import Told
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
@@ -38,11 +54,18 @@ class Chat:
     """A project, as an AI chat asks about it. Several threads may ask at once."""
 
     def __init__(
-        self, project: str | Path, flow: str | None = None, wait: float = WAIT, shares: Sequence[str] = ()
+        self,
+        project: str | Path,
+        flow: str | None = None,
+        wait: float = WAIT,
+        shares: Sequence[str] = (),
+        simulated: bool = False,
     ) -> None:
         self.workspace = Workspace(Path(project).resolve(), flow=flow)
         self.dashboard = Dashboard(self.workspace)
-        self.roads = Roads(self.dashboard, Households(self.dashboard))
+        self.households = Households(self.dashboard)
+        self.roads = Roads(self.dashboard, self.households)
+        self.simulated = simulated  # the household that is open in Explain is shared, as the person said
         self.wait = wait
         self.app = app.Opened(self.workspace)
         self.gains = gains.Gains(self.dashboard, wait)
@@ -58,7 +81,12 @@ class Chat:
 
     # ---------------------------------------------------------------- reading
     def about_project(self) -> str:
-        return "\n".join([about.project(self.workspace), "", *self.fits.listed()])
+        shared = (
+            "The person shares the simulated household that they have open in Explain: current_page tells of it"
+            if self.simulated
+            else "No single household, simulated or not, is told of"
+        )
+        return "\n".join([about.project(self.workspace), "", *self.fits.listed(), "", shared])
 
     def coefficients(self, model: str) -> str:
         return about.coefficients(self.workspace, model)
@@ -328,11 +356,62 @@ class Chat:
                 raise SpecError(f"{run} has no results yet, so it has no map: ask run_status")
             else:
                 where, place = f", on the Run screen of {run}, which has no results", app.run_page(run)
+        there = self.app.front()
+        if there and there["shown"]:
+            why = self.app.move(place) if place else ""
+            if why == "writes":
+                raise SpecError(
+                    "the page that is open has something that is not saved yet, so it stays as it is. Ask the person to save or "
+                    "close it, then ask again"
+                )
+            if not why:
+                went = f"Took the app's open tab there{where}" if place else "The app is open already, in front of them"
+                return f"{went}. Back in the browser returns to where they were. current_page says what they see."
         address, own = self.app.address()
         if not app.in_browser(address + place):
             raise SpecError(f"no browser could be opened from here. {app.BY_HAND}")
         ends = " It runs until this AI assistant is closed." if own else ""
-        return f"Opened the choicegraph app in the person's browser{where}.{ends} You can't see what they do there."
+        return f"Opened the choicegraph app in the person's browser{where}.{ends} current_page says which page they are on."
+
+    def point_at(self, what: str, note: str = "") -> str:
+        """Put a ring around a button, a cell or a row of the page that is open, with a note of the AI beside it."""
+        if not what.strip():
+            raise SpecError("say what to point at, by the name that the page has for it")
+        if len(note) > open_page.NOTE:
+            raise SpecError(f"the note is longer than {open_page.NOTE} characters: say the rest here in the chat")
+        page = self.app.front()
+        if page is None:
+            raise SpecError(f"{open_page.NOTHING} Nothing was pointed at.")
+        why = self.app.point(what, note)
+        if why == "none":
+            raise SpecError("the app is behind another window: ask the person to bring it to the front, then ask again")
+        if why in ("", "missing") and open_page.of_few(page, self.simulated):
+            return f"The app puts a ring around {what!r} if the page has it. Whether it does is not told, to protect privacy."
+        if why:
+            raise SpecError(
+                f"the page that is open has nothing called {what!r} that can be seen. Names are as the page writes them: current_page "
+                "says which page it is, and its Help lines name its buttons"
+            )
+        return f"The app shows {what!r} with a ring around it. It goes away when the person clicks or presses Esc."
+
+    def current_page(self, choice: int = 0) -> str:
+        """The page of the app that the person looks at. choice: of the household that is open and shared, one by its number."""
+        page = self.app.front()
+        if page is None:
+            return open_page.NOTHING
+        told = open_page.told(self.households, page, self.simulated)
+        opened = open_page.household(page) if self.simulated else None
+        if opened is None:
+            if choice:
+                raise SpecError("choice is of a household that is open in Explain and that the person shares: none is")
+            return told
+        run, key, picked = opened
+        run = run or self.households.newest
+        try:
+            home = household_in_words.told(self.households, run, key, picked, choice)
+        except ChoicegraphError as exc:  # the page shows the same in place of the household
+            home = f"The household can't be told of: {exc}"
+        return f"{told}\n\n{home}"
 
     # ---------------------------------------------------------------- how a run goes
     def _row(self, run: str) -> dict | None:

@@ -34,6 +34,9 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET files           every file of the project, and in how many lines each differs (files_page.py)
     GET file?name=      one of them, line by line
     GET signature       changes when a file of the project changes; the page asks every two seconds
+    POST here           a tab of the app says which page it shows; the answer may send it to another (open_tabs.py)
+    GET there           the page that the person looks at, for an AI chat on this computer (chat/guide.py)
+    POST go             take the tab in front to {place}, or put a ring around what {point} names, for the same chat
     GET changes         what the project changes in its models and steps, one change at a time (history.py)
     GET runs            the saved runs, what the Run form can tick, and what the app was asked to run (runner.py)
     GET carry?run=      what carrying on from a saved run would run again after an edit, and what it takes from it (carry.py)
@@ -135,6 +138,7 @@ from . import (
     vocabulary,
 )
 from .child import refuse_beside
+from .open_tabs import OpenTabs
 from .workspace import Workspace
 
 
@@ -159,6 +163,7 @@ def said(answer: Callable[[str, Any], object], route: str, given: Any) -> tuple[
 class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
+        self.tabs = OpenTabs()
         self._read_anew()
 
     def _read_anew(self) -> None:
@@ -256,6 +261,8 @@ class Answers:
                 return against.model(ws, name)
             case "signature":
                 return {"signature": ws.signature()}
+            case "there":
+                return self.tabs.front()
             case "changes":
                 return {"changes": ws.changes()}
             case "runs":
@@ -295,6 +302,10 @@ class Answers:
             case "edit":
                 args = {k: v for k, v in body.items() if k not in ("step", "file", "op")}
                 return ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
+            case "here":
+                return self.tabs.here(body)
+            case "go":
+                return self.tabs.go(*(str(body.get(key) or "") for key in ("place", "point", "note")))
             case "calibration":
                 return calibration_edit.edit(ws, body)
             case "estimation":
