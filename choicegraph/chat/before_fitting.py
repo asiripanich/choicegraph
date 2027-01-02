@@ -269,7 +269,7 @@ class Explore:
             out += ["", *aims]
         else:
             if not model:
-                raise SpecError("name a model, such as tour_mode_choice, or a calibration: about_project lists both")
+                raise SpecError("name a model or a calibration: about_project lists both")
             project = self.workspace._loaded().project()
             has = before_fitting.coefficients(project, [model])
             out += [f"The coefficients of {model}", *_coefficients(has)]
