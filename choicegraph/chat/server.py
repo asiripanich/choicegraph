@@ -80,9 +80,10 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
 - To change a term of a utility, call propose_edit when the person asks for it. It saves nothing: the person decides in the app. Never
   say that it is saved before current_page says so.
 - While a page of the app is open, the person looks at it and hears you, as on a call: they don't look at this chat. So answer here in one or
-  two sentences that can be said aloud, and put what they need to see in the app: its page (open_app, zoom_map, switch_view), or note_in_app
-  for what no page shows, such as a table, a chart or the parts behind a number. The note adds to what you say and never repeats it. Move the
-  app first, then speak.
+  two sentences that can be said aloud. Say at most once that you are checking, then call the tools with no words in between. Put what
+  they need to see in the app: its page (open_app, zoom_map, switch_view), rings around the rows that you speak of (point_at), or
+  note_in_app for what no page shows, such as a table, a chart or the parts behind a number. The note adds to what you say and never
+  repeats it. Move the app first, then speak.
 - With no page of the app open, the whole answer goes here. When the person says where, do that.
 - Where the person shares a simulated household, current_page tells of the one on their screen. Its people are made up. Speak of it, not
   of what households do in general: one is no result.
@@ -627,6 +628,16 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         change: Annotated[
             bool, Field(description="Of roads and transit: how the run differs from the one that it is read against")
         ] = False,
+        segment: Annotated[
+            str,
+            Field(
+                description="Of a page of results: the segment that it counts, as about_project lists it, or everyone. Give the one that you "
+                "speak of. Empty: as the page is"
+            ),
+        ] = "",
+        against: Annotated[
+            str, Field(description="The run to show it beside; empty: the run that the scenario starts from")
+        ] = "",
     ) -> str:
         """Open the choicegraph app in the browser of the person's computer, on any of its pages. Call it when the person asks to open or
         see something in the app, where to change or find something, or what the chat may not show: a model and its coefficients, the
@@ -634,7 +645,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         on its first page. A page of the app that they have in front of them goes there, and Back returns. Roads and lines without the app:
         network_map. Another place on the map that is open: zoom_map. Another household, or why one did something: household_in_app. Another
         tab or view of the page that is open: switch_view. What changes the project the person presses: point_at it."""
-        return chat.open_app(run, show, named, time, change, page, part)
+        return chat.open_app(run, show, named, time, change, page, part, segment, against)
 
     @said
     def current_page(
@@ -710,7 +721,8 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
             str,
             Field(
                 description="Its name as the page writes it: a button or a tab (New scenario, Nests), a constant, a coefficient, "
-                "a row, or a cell by its row and column (Taxi, Walk). Any words of the name, in any order"
+                "a row, or a cell by its row and column (Taxi, Walk). Any words of the name, in any order. Up to "
+                f"{open_page.RINGS} at once, with a semicolon between them: Walk; Drive alone"
             ),
         ],
         note: Annotated[
@@ -720,8 +732,9 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
             ),
         ] = "",
     ) -> str:
-        """Put a ring around one thing on the page that is open in the app, with a short note beside it, and bring it into view. Use it when the
-        person asks where something is or what to press; open_app goes to the right page first. It presses and changes nothing."""
+        """Put a ring around one thing or several on the page that is open in the app, with a short note, and bring them into view. Use it
+        when the person asks where something is or what to press, and for the rows that you speak of; open_app goes to the right page
+        first. It presses and changes nothing."""
         return chat.point_at(what, note)
 
     @said
@@ -773,19 +786,27 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         draws = client_supports_apps(ctx)
         ranges = any(part["kind"] == "changes" for part in told.chart["parts"])
         text = "\n\n".join(
-            filter(None, (told.text, SHOWN if draws else DRAWING if ranges else "", chat.best_shown(draws)))
+            filter(
+                None,
+                (
+                    told.text,
+                    SHOWN if draws else DRAWING if ranges else "",
+                    chat.best_shown(draws, "results", run, table, segment, against),
+                ),
+            )
         )
         chart = {**told.chart, "title": f"{name}: {told.chart['title']}"} if name else told.chart
         return CallToolResult(
             content=[TextContent(text=signed(chat.clean(text)))], structured_content=chart if draws else None
         )
 
-    def answered(ctx: Context, told: Told | str) -> CallToolResult:
-        """What who_gains and what_did_what say, with the chart where the app shows one; a text alone while they are at work."""
+    def answered(ctx: Context, told: Told | str, *of: str) -> CallToolResult:
+        """What who_gains and what_did_what say, with the chart where the app shows one; a text alone while they are at work. of: the
+        page of the app that shows it, the run, the table and the segment."""
         if isinstance(told, str):
             return CallToolResult(content=[TextContent(text=signed(chat.clean(told)))])
         draws = client_supports_apps(ctx)
-        text = "\n\n".join(filter(None, (told.text, SHOWN if draws else DRAWING, chat.best_shown(draws))))
+        text = "\n\n".join(filter(None, (told.text, SHOWN if draws else DRAWING, chat.best_shown(draws, *of))))
         chart = {**told.chart, "title": f"{name}: {told.chart['title']}"} if name else told.chart
         return CallToolResult(
             content=[TextContent(text=signed(chat.clean(text)))], structured_content=chart if draws else None
@@ -812,7 +833,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         and for each group, with the range that chance leaves. Call it when the person asks what a change is worth, who is better or
         worse off, or whether it is fair. It needs a run of the scenario and of what it is read against, and a model that says what a
         dollar is worth; where it can't tell, it says why. It can take a minute: then call it again."""
-        return answered(ctx, chat.who_gains(run, against, by, segment))
+        return answered(ctx, chat.who_gains(run, against, by, segment), "who_gains", run, "", segment, against)
 
     @said
     @drawn
@@ -828,7 +849,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         Call it when the person asks which of the changes mattered, or how much one of them did. The run is the scenario's. It takes
         more runs of the model, which the first call makes, as many as 2 to the number of parts (at most 14): tell the person, and
         call it again while it says that they are going."""
-        return answered(ctx, chat.what_did_what(run, table, segment))
+        return answered(ctx, chat.what_did_what(run, table, segment), "effect_of_each_change", run, table, segment)
 
     @said
     def network_map(

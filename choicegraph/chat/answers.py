@@ -42,6 +42,7 @@ from . import (
     results,
     shared_surveys,
     who_gains,
+    who_is_shown,
 )
 from .results import Told
 
@@ -59,6 +60,7 @@ def _without(folder: PurePath, called: str, message: str) -> str:
 
 
 UNSAVED = "the page that is open has something that is not saved yet, so it stays as it is. Ask the person to save or close it, then ask again"
+ON_THE_PAGE = "The person looks at the app, not at this chat: say the answer in one or two sentences, and let the page show the numbers."
 # what a map can do that is no place -> what it shows then
 WHOLE_MAP = {"all": "all of it", "in": "a part of it from nearer", "out": "more of it"}
 
@@ -375,9 +377,11 @@ class Chat:
         change: bool = False,
         page: str = "",
         part: str = "",
+        segment: str = "",
+        against: str = "",
     ) -> str:
         """Open the app on this computer: on a page (app_pages), or with a run alone on its results, or on its progress while it has
-        none. show, time and change: on one of the maps of its results (maps.Asked)."""
+        none. show, time and change: on one of the maps of its results (maps.Asked). segment: whom its results count (who_is_shown); against: the run that they stand beside."""
         place = where = ""
         if (time or change or named and not (page or part)) and not show:
             raise SpecError(
@@ -395,14 +399,14 @@ class Chat:
         if page and not (
             page == app_pages.RESULTS and run and not named and not part
         ):  # which is also the page of a run that has none yet
-            place, where = app_pages.find(self.dashboard, page, named, run, part)
+            place, where = app_pages.find(self.dashboard, page, named, run, part, against)
         elif run:
             meta = project_summary.run_of(self.workspace, run)
             if meta is None:
                 have = ", ".join(r["name"] for r in runs.list_runs(self.workspace.root))
                 raise SpecError(f"no run {run!r}: {have or 'there is none yet'}")
             if project_summary.has_results(meta) and not self._goes(run):
-                base = results.base_of(self.dashboard, run)
+                base = results.base_of(self.dashboard, run, against)
                 where = f", on the results of {run}" + (f" beside {base}" if base != run else "")
                 place = open_app.results_page(run, base)
                 if show:
@@ -414,13 +418,17 @@ class Chat:
                 raise SpecError(f"{run} has no results yet, so it has no map: ask run_status")
             else:
                 where, place = f", on the Run screen of {run}, which has no results", open_app.run_page(run)
+        if segment and not place:
+            raise SpecError("segment is for a page of results: say in page which one")
+        place, whom = who_is_shown.narrowed(self.workspace, place, segment, there["place"] if there else "")
+        where += whom
         if there and there["shown"]:
             why = self.app.move(place) if place else ""
             if why == "writes":
                 raise SpecError(UNSAVED)
-            if not why:
+            if why in ("", "loading"):
                 went = f"Took the app's open tab there{where}" if place else "The app is open already, in front of them"
-                return f"{went}."
+                return f"{went}." + (" It is still loading: wait a moment before you speak of it." if why else "")
         address, own = self.app.address()
         if not open_app.in_browser(address + place):
             raise SpecError(f"no browser could be opened from here. {open_app.BY_HAND}")
@@ -490,10 +498,28 @@ class Chat:
             )
         return f"Done: pressed {name or button!r}."
 
-    def best_shown(self, drawn: bool) -> str:
-        """Where the person sees numbers best: for the AI, with each answer that could be drawn. drawn: the chat draws it itself."""
+    def best_shown(
+        self, drawn: bool, page_of: str = "", run: str = "", table: str = "", segment: str = "", against: str = ""
+    ) -> str:
+        """Where the person sees numbers best: for the AI, with each answer that could be drawn. drawn: the chat draws it itself. page_of:
+        the page that shows these, by its name in open_app; run, table, segment, against: what the answer is of."""
         page = self.app.front()
         if page and page["shown"]:
+            if page_of:
+                asks = {
+                    "page": page_of,
+                    "run": run,
+                    "against": against,
+                    "named": table,
+                    "segment": segment or who_is_shown.EVERYONE,
+                }
+                call = f"open_app with {', '.join(f'{k} {v}' for k, v in asks.items() if v)}, then point_at the rows that you speak of"
+                if not page["place"].startswith("results"):
+                    return f"WHERE TO SHOW: {ON_THE_PAGE} First {call}."
+                base = results.base_of(self.dashboard, run, against)
+                if other := who_is_shown.other(self.workspace, page["place"], page_of, run, base, table, segment):
+                    return f"THE OPEN PAGE SHOWS SOMETHING ELSE than this answer: {other}. To speak of it, first {call}. {ON_THE_PAGE}"
+                return f"WHERE TO SHOW: {ON_THE_PAGE} It is open on them: point_at the rows that you speak of."
             return (
                 "WHERE TO SHOW: the person looks at the app, not at this chat. Say the answer in one or two sentences. More than a few "
                 "numbers, a chart or a map: open_app at that page first."
@@ -557,34 +583,50 @@ class Chat:
         why = self.app.move(place) if there and there["shown"] else "none"
         if why == "writes":
             raise SpecError(UNSAVED)
-        if why:
+        if why not in ("", "loading"):
             address, _ = self.app.address()
             if not open_app.in_browser(address + place):
                 raise SpecError(f"no browser could be opened from here. {open_app.BY_HAND}")
 
     def point_at(self, what: str, note: str = "") -> str:
-        """Put a ring around a button, a cell or a row of the page that is open, with a note of the AI beside it."""
-        if not what.strip():
+        """Put rings around buttons, cells or rows of the page that is open, with a note of the AI beside them."""
+        asked = [name.strip() for name in what.split(";") if name.strip()]
+        if not asked:
             raise SpecError("say what to point at, by the name that the page has for it")
+        if len(asked) > open_page.RINGS:
+            raise SpecError(f"at most {open_page.RINGS} things at once: point at those that you speak of now")
         if len(note) > open_page.NOTE:
             raise SpecError(f"the note is longer than {open_page.NOTE} characters: say the rest here in the chat")
         page = self.app.front()
         if page is None:
             raise SpecError(f"{open_page.NOTHING} Nothing was pointed at.")
-        why, name = self.app.point(what, note)
+        why, found = self.app.point("; ".join(asked), note)
         if why == "none":
             raise SpecError("the app is behind another window: ask the person to bring it to the front, then ask again")
         if why in ("", "missing") and open_page.of_few(page, self._household_shared()[0]):
             return f"The app puts a ring around {what!r} if the page has it. Whether it does is not told, to protect privacy."
+        if why not in ("", "missing"):
+            raise SpecError("the app did not say that it points there: ask the person what they see")
+        pairs = list(zip(asked, found, strict=False))
+        gone = [
+            f"{name!r}" + (f" (names like it there: {'; '.join(its['near'])})" if its.get("near") else "")
+            for name, its in pairs
+            if not its["name"]
+        ]
         if why:
             raise SpecError(
-                f"the page that is open has nothing called {what!r} that can be seen. Names are as the page writes them: the Help lines of "
-                "current_page name its buttons, about_project the constants and scenarios, coefficients those of a model"
+                f"the page that is open has nothing called {' or '.join(gone) or repr(what)} that can be seen. Names are as the page writes "
+                "them: the Help lines of current_page name its buttons, about_project the constants and scenarios, coefficients those of a model"
             )
-        return (
-            f"The app shows a ring around {name!r}. If that is not what you meant, ask again with more of its name. The ring goes away "
-            "when the person clicks or presses Esc."
+        ringed = " and ".join(repr(its["name"]) for _, its in pairs if its["name"])
+        out = [repr(its["name"]) for _, its in pairs if its.get("out")]
+        said = (
+            f"The app shows a ring around {ringed}.",
+            f"{' and '.join(out)} can't be seen without scrolling: point at fewer at a time." if out else "",
+            f"The page has nothing called {' or '.join(gone)}." if gone else "",
+            "If that is not what you meant, ask again with more of its name. It goes away when the person clicks or presses Esc.",
         )
+        return " ".join(filter(None, said))
 
     def note_in_app(
         self, text: str, question: str = "", bars: Mapping[str, float] | None = None, chart: bool = False

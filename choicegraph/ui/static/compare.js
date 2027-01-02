@@ -89,6 +89,7 @@ export function Numbers({ view, ask, groups, columns, rank, base, state, go, ope
       <div class="cviews" role="group" aria-label="What the charts show">${Object.entries(VIEWS).filter(([k]) => !alone || k !== "change").map(([k, name]) => html`<button aria-pressed=${shows === k} onClick=${() => go({ view: k })}>${name}</button>`)}</div>
       ${one || alone ? null : html`<label class="mut sm">Order <select value=${state.order} onChange=${(e) => go({ order: e.target.value })}>
         <option value="run">Run order</option><option value="moved">${rank.title}</option></select></label>`}
+      ${filtersSaid(state.filters) ? html`<span class="cfor" title=${filtersSaid(state.filters)}>Only ${view.segment ? html`<b class="mono">${view.segment}</b>` : "those in the filters"}</span>` : null}
       ${legend()}
     </div>
     <section class=${one ? "cpanels one" : "cpanels"} aria-label="Choice models">${panels.map(panel)}</section>

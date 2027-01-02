@@ -2,6 +2,7 @@
 // next household, a chart opened large. What writes, starts or deletes something is not among them, and the person presses it.
 import { findNamed, seen, WAITS } from "./chat-pointer.js";
 import { leave, writes } from "./common.js";
+import { drawn } from "./page-drawn.js";
 
 const VIEWS = ["nav button", ".cviews button", ".cnet-times button", ".pswitch button", ".hh-views button", ".views button", ".zm-zoom button", ".hh-step button", ".hh-chip", ".hh-lab", ".hh-mini", ".hh-reach",
   "button[aria-label='Random household']", ".visual-tools button:first-of-type", "button[aria-expanded]", "summary"].join(", ");
@@ -27,10 +28,11 @@ function sizer(what) {
 // {why: "" once it is pressed, name: what it is called, "" where that is of a household}; why: missing, writes (something is not saved yet),
 // or edits: there is such a button, and it does more than show something
 export async function press(what) {
-  const until = Date.now() + WAITS, root = () => document.querySelector("[data-large]") || document;
+  const root = () => document.querySelector("[data-large]") || document;
   const find = () => sizer(what) || findNamed(what, root(), allowed, true);
-  let e = find();
-  while (!e && Date.now() < until) {
+  let e = find(), over = false;
+  if (!e) drawn(WAITS).then(() => { over = true; });
+  while (!e && !over) {
     await new Promise((go) => setTimeout(go, 150));
     e = find();
   }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import threading
@@ -58,12 +59,15 @@ class Opened:
         return page if page.get("open") else None
 
     def move(self, place: str) -> str:
-        """Take the open tab to a place: "" once it is there, else why not, as open_tabs.OpenTabs.go says it."""
+        """Take the open tab to a place: "" once it is there, loading while it is not drawn yet, else why not, as
+        open_tabs.OpenTabs.go says it."""
         return self._order({"place": place})[0]
 
-    def point(self, at: str, note: str) -> tuple[str, str]:
-        """Put a ring around something on the open page, and a note beside it: the same answer, and the name of what has the ring."""
-        return self._order({"point": at, "note": note})
+    def point(self, at: str, note: str) -> tuple[str, list[dict]]:
+        """Put rings around things on the open page, with a semicolon between their names, and a note beside them: why not, and for each {name,
+        out, near}, as ui/static/chat-pointer.js says them."""
+        why, said = self._order({"point": at, "note": note})
+        return why, json.loads(said) if said else []
 
     def zoom(self, place: str) -> tuple[str, str]:
         """Take the map on the open page to a place, or to all, in or out (ui/static/map-places.js): why not, and the names."""

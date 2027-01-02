@@ -923,6 +923,7 @@ details.summary summary { cursor: pointer; }
 .cviews button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
 .cbarrow .btn { background: var(--page); }
 .cbarrow select { color: var(--ink); margin-left: 3px; }
+.cfor { padding: 2px 10px; border-radius: 99px; background: var(--acc-bg); color: var(--acc); font-size: var(--t-small); }  /* whom the numbers are of, as the title is out of sight here */
 .clegend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: var(--t-small); }
 .clegend > span { display: inline-flex; align-items: center; gap: 6px; }
 .clegend > .cnote { display: inline; }

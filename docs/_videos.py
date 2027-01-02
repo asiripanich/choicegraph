@@ -1192,6 +1192,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "page-shows",
+        "The page shows what your AI says",
+        "0:47",
+        "ai-chat-guide",
+        "Ask about one group of people: the results open for them, and rings go around the rows that the AI speaks of.",
+        "Recorded with the development version, January 2027",
+        commit="14ab2bdc223a1c33cb0e9b64798209e414717b70",
+        group="videos-app",
+        section="#the-page-shows-what-it-says",
+    ),
+    Video(
         "chat-moves-app",
         "Let your AI move the app for you",
         "0:56",
