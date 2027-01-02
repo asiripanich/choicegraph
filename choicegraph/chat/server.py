@@ -618,7 +618,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         place: Annotated[
             str,
             Field(
-                description="A suburb, a town, a zone or a road, as the person says it, such as Brisbane CBD; in, out, or all for the whole map"
+                description="A suburb, a town, a zone or a road, as the person says it, such as: the CBD; in, out, or all for the whole map"
             ),
         ],
     ) -> str:
@@ -644,7 +644,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         choice: Annotated[
             str,
             Field(
-                description="The choice that they ask about, in their words with the place or the mode, such as: work at Main Beach. Empty: none"
+                description="The choice that they ask about, in their words with the place or the mode, such as: work in the city centre. Empty: none"
             ),
         ] = "",
     ) -> str:
