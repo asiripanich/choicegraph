@@ -93,7 +93,9 @@ class Serving:
             streamable_http_path=f"/mcp/{key}", host=HOST
         )
         # it logs nothing, as the address holds the key
-        self._server = uvicorn.Server(uvicorn.Config(app, log_config=None, access_log=False, timeout_graceful_shutdown=1))
+        self._server = uvicorn.Server(
+            uvicorn.Config(app, log_config=None, access_log=False, timeout_graceful_shutdown=1)
+        )
         self._thread = threading.Thread(
             target=self._server.run, kwargs={"sockets": [listens]}, name="choicegraph-mcp", daemon=True
         )

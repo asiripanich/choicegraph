@@ -6498,6 +6498,41 @@ def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
     once(page, lambda: inside.locator("html").evaluate(look), lambda now: now[0] == "rgb(38, 38, 36)")
 
 
+def test_an_assistant_is_connected_step_by_step(city, serve, page, tmp_path, monkeypatch):
+    """The page Connect to AI: the steps are ticked as the assistant comes, and the other way in has an address."""
+    pytest.importorskip("mcp")
+    from playwright.sync_api import expect
+
+    from choicegraph.chat import claude_desktop, who_asked
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "config"))
+    monkeypatch.setattr(claude_desktop, "folder", lambda: tmp_path)
+    its = serve(city)
+    page.goto(f"{its.url}#project/ai")
+    ticked = page.locator(".ai-do > li.done")
+    page.get_by_role("button", name="Connect", exact=True).click()
+    expect(ticked).to_have_count(1)
+    page.get_by_role("button", name="Claude’s settings file").click()
+    expect(page.locator(".ai-peek")).to_contain_text("choicegraph-city")
+    who_asked.Notes(folder_of(its), who_asked.COMMAND).heard("claude-ai", "results")
+    expect(ticked).to_have_count(3)
+    expect(page.locator(".ai")).to_contain_text("Connected. Last question just now")
+    page.get_by_role("button", name="Another assistant").click()
+    page.get_by_role("switch", name="Let assistants on this computer").click()
+    expect(page.get_by_label("the address", exact=True)).to_contain_text("http://127.0.0.1:")
+    page.get_by_role("switch", name="Let assistants on this computer").click()
+    expect(ticked).to_have_count(0)
+    page.get_by_role("button", name="Claude desktop app").click()
+    page.get_by_role("button", name="Disconnect").click()
+    expect(page.locator(".ai")).to_contain_text("Quit Claude and open it again: until then")
+    share = page.get_by_role("switch", name="Share simulated households")
+    share.click()
+    expect(page.get_by_text("on the Project tab")).to_be_visible()
+    share.click()
+    expect(page.get_by_text("No changes.")).to_be_visible()
+
+
 CHAT_OPENS = {  # a page that a chat can open -> what is picked on it, and a text that the app then shows in such a place
     "model": ({"named": "tour mode", "part": "nests"}, "nav [aria-current=true]", "Nests"),
     "input_tables": ({}, "h1", "Input tables"),

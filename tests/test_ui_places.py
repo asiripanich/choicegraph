@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from choicegraph import schema
-from choicegraph.ui import settings, settings_pages
+from choicegraph.ui import change_history, settings, settings_changed, settings_pages
 from choicegraph.ui.project_view import Workspace
 from citydata import copy_city
 
@@ -214,6 +214,10 @@ def test_the_pages_of_the_project_tab_have_a_row_for_each_key_that_is_said_to_be
 def test_the_app_lists_a_page_for_all_that_the_server_has_pages_of():
     listed = re.findall(r'^  \["(\w+)", "', (STATIC / "project-screen.js").read_text(encoding="utf-8"), re.MULTILINE)
     assert sorted(listed) == sorted(["tables", *settings_pages.PAGES, "files", "disk"])
+
+
+def test_the_list_of_changes_has_a_name_for_every_page():
+    assert {f"page:{name}" for name in settings_changed.PAGES.values()} <= set(change_history.GROUPS)
 
 
 def test_every_key_has_a_title_which_the_rows_and_the_list_of_changes_show():

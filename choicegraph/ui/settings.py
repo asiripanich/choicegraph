@@ -32,6 +32,7 @@ from .. import schema
 from .._yaml import compose, load_yaml
 from ..core.packages.declarations import DEFAULT_CHUNK_MB
 from ..core.reporting.progress import HEARTBEAT
+from ..core.settings import ai_chat
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines, locate
 from .files import SKIP, as_was, header_at, plain, read, write as write_file
@@ -64,6 +65,7 @@ STANDARD: dict[str, dict] = {
         "sample": "all",
         "skip_failed_households": "none",
         "save": {"reasons": "none", "state": True, "margin": False, "checkpoints": "auto", "passes": "none"},
+        ai_chat.KEY: {ai_chat.SIMULATED: False},
     },
     "local": {"chunk_mb": int(DEFAULT_CHUNK_MB), "heartbeat": int(HEARTBEAT)},
 }

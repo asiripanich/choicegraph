@@ -10,11 +10,13 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from pathlib import Path
 
+from .._yaml import read_yaml
 from ..core.reporting.colour import mark, show
 from ..core.settings.ai_chat import SHARED
-from ..errors import SpecError
+from ..errors import ChoicegraphError, SpecError
 from . import who_asked
 from .answers import Chat
 from .household_in_words import shared as household_shared
@@ -31,8 +33,12 @@ def called(name: str) -> str:
 
 
 def name_of(project: Path) -> str:
-    """A name for a project that nobody named: that of its folder, with what a name can't have left out."""
-    plain = re.sub(r"[^A-Za-z0-9_-]+", "-", project.name).strip("-_")[:24].rstrip("-_")
+    """A name for a project that nobody named: what the app calls it, with what a name can't have left out."""
+    called_so = None
+    with suppress(OSError, ChoicegraphError):  # a file that does not read still has a folder
+        said = read_yaml(project / "project.yaml")
+        called_so = said.get("name") if isinstance(said, dict) else None
+    plain = re.sub(r"[^A-Za-z0-9_-]+", "-", str(called_so or project.name)).strip("-_")[:24].rstrip("-_")
     return plain if _NAME.fullmatch(plain) else "project"
 
 

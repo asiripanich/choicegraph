@@ -524,7 +524,7 @@ def _ai(ws: "Workspace", loaded: "_Loaded") -> dict:
         ai_chat.KEY,
         ai_chat.SIMULATED,
         control={"kind": "switch", "on": "Shared", "off": "Not shared"},
-        says="The household that you have open in Explain: its people, trips, places and choices. Holds at once, for every assistant.",
+        says="The household that you have open in Explain, once there is a run: its people, trips, places and choices. Holds at once, for every assistant.",
         warn=shared(ws.root)[1],
     )
     return {

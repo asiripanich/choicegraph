@@ -124,7 +124,9 @@ class Assistants:
             case "connect":
                 connect.needs_sdk()
                 if not claude_desktop.folder().is_dir():
-                    raise SpecError("The Claude desktop app is not on this computer, or was never opened. Open it once first.")
+                    raise SpecError(
+                        "The Claude desktop app is not on this computer, or was never opened. Open it once first."
+                    )
                 name = connect.name_of(root)
                 with suppress(OSError):  # the page then waits for no later start of the app
                     who_asked.write(who_asked.folder(root) / ADDED, {"added": time.time()})

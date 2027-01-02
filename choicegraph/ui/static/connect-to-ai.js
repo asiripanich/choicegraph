@@ -36,7 +36,7 @@ function Foot({ last, children }) {
   return html`<div class="ai-foot" role="status"><p>${last ? html`<span class="ai-on">✓ Connected.</span> Last question ${when(last)}. ` : "You do this once. "}<span class="mut">${children}</span></p></div>`;
 }
 
-function Claude({ page, send, busy }) {
+function Claude({ page, send, busy, last }) {
   const { claude, name } = page, { state, file } = claude, [open, setOpen] = useState(false), [opened, setOpened] = useState(false);
   const wrote = Boolean(state), ran = state === "started" || state === "asked";
   if (!claude.there) return html`<div class="ai-foot"><p><b>The Claude desktop app is not on this computer, or was never opened.</b></p>
@@ -45,6 +45,7 @@ function Claude({ page, send, busy }) {
       <${Step} done=${wrote}><div class="ai-line"><b>${wrote ? "Claude is set up for this project" : "Connect Claude to this project"}</b>
           ${wrote ? html`<button class="link" disabled=${busy} onClick=${() => send("disconnect")}>Disconnect</button>` : html`<button class="btn strong" disabled=${busy || Boolean(page.missing)} onClick=${() => send("connect")}>Connect</button>`}</div>
         <p class="mut sm">${wrote ? "Added" : "Adds"} one entry, <span class="mono">${Object.keys(claude.entry)[0]}</span>, to <button class="link" aria-expanded=${open ? "true" : "false"} onClick=${() => setOpen(!open)}>Claude’s settings file</button>. Your other entries stay.</p>
+        ${last === "disconnect" && !wrote ? html`<p role="status">The entry is taken out. Quit Claude and open it again: until then it can still use the project.</p>` : null}
         ${claude.gone ? html`<p class="warn">The entry that is there starts a choicegraph that is gone. Press Connect to renew it.</p>` : null}
         ${claude.wrong ? html`<p class="warn" role="alert">${claude.wrong}</p>` : null}
         ${open || claude.wrong ? html`<div class="ai-peek"><div class="ai-line"><span class="mono">${file.shown}</span>
@@ -56,24 +57,25 @@ function Claude({ page, send, busy }) {
     <${Foot} last=${claude.last}>${claude.last ? "" : "After that, "}Claude can use this project at any time, even when this app is closed.<//>`;
 }
 
-function Other({ page, send, busy }) {
+function Other({ page, send, busy, last }) {
   const { other, name } = page, on = Boolean(other.url);
   return html`<ol class="ai-do">
-      <${Step} done=${on}><div class="ai-line"><b id="ai-serve">Let assistants connect to this app</b><button class="switch" role="switch" aria-checked=${on ? "true" : "false"} aria-labelledby="ai-serve" disabled=${busy || Boolean(page.missing)} onClick=${() => send(on ? "stop" : "serve")}><i></i></button><span>${on ? "On" : "Off"}</span></div>
-        <p class="mut sm">To start the app with it on: <span class="mono">choicegraph ui --mcp</span></p><//>
+      <${Step} done=${on}><div class="ai-line"><b id="ai-serve">Let assistants on this computer connect</b><button class="switch" role="switch" aria-checked=${on ? "true" : "false"} aria-labelledby="ai-serve" disabled=${busy || Boolean(page.missing)} onClick=${() => send(on ? "stop" : "serve")}><i></i></button><span>${on ? "On" : "Off"}</span></div>
+        <p class="mut sm">The same from a terminal: <span class="mono">choicegraph ui --mcp</span></p><//>
       <${Step} done=${on && Boolean(other.last)} later=${!on}><div class="ai-line"><b>Give your assistant this address</b></div>
         ${on ? html`<p>In its settings, add an MCP server by URL (also called HTTP).</p><${Command} text=${other.url} what="the address" strong=${!other.last} />
-          <p class="mut sm">Keep it to yourself: it opens this project. <button class="link" disabled=${busy} title="The old address stops working" onClick=${() => send("new_address")}>Make a new address</button></p>` : null}<//>
+          <p class="mut sm">It works only for an assistant on this computer, and while this app is open. Keep it to yourself.</p>
+          <p class="mut sm" role="status">${last === "new_address" ? "This is a new address. The old one no longer works. " : "Should this one no longer work? "}<button class="link" disabled=${busy} onClick=${() => send("new_address")}>Make a new address</button></p>` : null}<//>
       <${Ask} name=${name} done=${on && Boolean(other.last)} later=${!on} /></ol>
-    <${Foot} last=${on && other.last}>The address stays the same, and works while this app is open.<//>
+    <${Foot} last=${on && other.last}>The address is the same each time you turn this on.<//>
     <details class="ai-more"><summary>Use it when this app is closed, too</summary>
-      <p>Add a local MCP server (also called stdio) with this command in place of the address. The assistant then starts it by itself:</p><${Command} text=${other.command} what="the command" />
+      <p>Add a local MCP server (also called stdio) with this command in place of the address. The assistant then starts it by itself, until you take it out of its settings:</p><${Command} text=${other.command} what="the command" />
       <p>Or, if your assistant wants JSON:</p><${Command} text=${JSON.stringify(other.json, null, 2)} what="the JSON" /></details>`;
 }
 
 export function ConnectToAI() {
-  const [page, setPage] = useState(null), [error, setError] = useState(null), [who, setWho] = useState(null), [busy, setBusy] = useState(false);
-  const sent = useRef(0);  // an answer from before an order is old
+  const [page, setPage] = useState(null), [error, setError] = useState(null), [who, setWho] = useState(null), [busy, setBusy] = useState(false), [last, setLast] = useState("");
+  const box = useRef(null), sent = useRef(0);  // an answer from before an order is old
   useEffect(() => {
     let stop = false, later = 0;
     const look = async () => {
@@ -84,19 +86,21 @@ export function ConnectToAI() {
     look();
     return () => { stop = true; clearTimeout(later); };
   }, []);
+  // a button that was pressed has gone, or could not be pressed for a moment: the keys go on at the step they were at
+  const refocus = () => { if (document.activeElement === document.body && box.current) { const next = box.current.querySelector(".ai-do button"); if (next) next.focus({ preventScroll: true }); } };
   const send = async (what) => {
     sent.current++;
     setBusy(true);
-    try { setPage(await api("assistants", { do: what })); setError(null); return true; } catch (e) { if (!e.stopped) setError(e.message); return false; } finally { sent.current++; setBusy(false); }
+    try { setPage(await api("assistants", { do: what })); setError(null); setLast(what); return true; } catch (e) { if (!e.stopped) setError(e.message); return false; } finally { sent.current++; setBusy(false); setTimeout(refocus); }
   };
   if (!page) return error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : html`<p class="loading">Looking for your assistants…</p>`;
   const shown = who || (page.claude.there && !(page.other.last > page.claude.last) ? "claude" : "other");
   const pick = (id, name) => html`<button class=${`seg${shown === id ? " on" : ""}`} aria-pressed=${shown === id ? "true" : "false"} onClick=${() => { setWho(id); setError(null); }}>${name}</button>`;
-  return html`<section class="ai"><div class="shead"><h2>Set up your AI assistant</h2></div>
+  return html`<section class="ai" ref=${box}><div class="shead"><h2>Set up your AI assistant</h2></div>
     ${page.missing ? html`<div class="ai-foot" role="alert"><p><b>First, install one more package</b>, then start choicegraph again:</p><${Command} text=${page.missing} what="the command" strong /></div>` : null}
     <div class="ai-who"><span id="ai-who">Which one do you use?</span><div class="segs framed" role="group" aria-labelledby="ai-who">${pick("claude", "Claude desktop app")}${pick("other", "Another assistant")}</div></div>
     ${error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : null}
-    ${shown === "claude" ? html`<${Claude} page=${page} send=${send} busy=${busy} />` : html`<${Other} page=${page} send=${send} busy=${busy} />`}</section>`;
+    ${shown === "claude" ? html`<${Claude} page=${page} send=${send} busy=${busy} last=${last} />` : html`<${Other} page=${page} send=${send} busy=${busy} last=${last} />`}</section>`;
 }
 
 // what goes to the AI with every answer, above the switch for more

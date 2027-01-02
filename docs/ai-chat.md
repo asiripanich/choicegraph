@@ -111,23 +111,23 @@ The numbers are those of [Who gains](who-gains.md) and [Effect of each change](w
 
 ## Connect it
 
-Install choicegraph with what the protocol needs, and start the app with your project:
+Install one more package, and start the app with your project:
 
 ```console
 $ pip install "choicegraph[mcp]"
 $ choicegraph ui --mcp myregion
 ```
 
-It opens on **Project › Connect to AI**, which asks which assistant you use and ticks each step once it is done:
+It opens on **Project › Connect to AI**, which ticks each step once it is done:
 
 ![The page Connect to AI: three numbered steps for the Claude desktop app. The first, Claude is set up for this project, is ticked](ui-connect-to-ai.png)
 
 | You use | What you do, once | It works |
 | --- | --- | --- |
-| The Claude desktop app | press **Connect**, then quit Claude and open it again | at any time, also when the app is closed |
-| Another assistant, such as Claude Code or an editor | give it the address that the page shows, as an MCP server by URL | while the app is open |
+| The Claude desktop app | press **Connect**, then quit Claude and open it again | always |
+| Another assistant, such as Claude Code or an editor | add the address on the page as an MCP server by URL | while the app is open |
 
-Then ask it *"What can I change in myregion?"*. Your project needs its [inputs](models/inputs.md) in place, as for any run.
+Your project needs its [inputs](models/inputs.md) in place, as for any run.
 
 <details>
 <summary>What Connect writes, and who can reach the address</summary>
@@ -154,12 +154,7 @@ The assistant then starts that command by itself, whether the app is open or not
 
 ## Several projects
 
-Give each project a short name when you connect it, and one chat can use them all:
-
-```console
-$ choicegraph mcp models/brisbane --name brisbane
-$ choicegraph mcp models/bay-area --name bay-area
-```
+Connect each, and one chat can use them all:
 
 ![You ask what happens in brisbane if transit costs half as much. The chat goes to choicegraph-brisbane alone, which runs the project in models/brisbane. choicegraph-bay-area, beside it, is not asked. Every answer starts with the name of its project](_static/chat-projects.svg)
 
@@ -172,7 +167,7 @@ $ choicegraph mcp models/bay-area --name bay-area
 <details>
 <summary>Names, the settings file and memory</summary>
 
-- **The name is on everything**: the connection, each answer and each chart. Scenarios and runs stay in their own project.
+- **The name** is the one that the app shows, or what you say with `choicegraph mcp PROJECT --name NAME`. It is on everything: the connection, each answer and each chart. Scenarios and runs stay in their own project.
 - In the settings file of the Claude desktop app, the projects stand side by side inside one `mcpServers`:
 
   ```json

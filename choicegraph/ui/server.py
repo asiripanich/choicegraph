@@ -260,7 +260,11 @@ def serve(
     show(f"open {mark('next', app.url)}")
     if mcp:
         show(f"AI assistants: {mark('next', at)}")
-        show(mark("quiet", "Give it to your assistant once, or press Connect on the page that opens. Keep it to yourself."))
+        show(
+            mark(
+                "quiet", "Give it to your assistant once, or press Connect on the page that opens. Keep it to yourself."
+            )
+        )
     show(mark("quiet", "Ctrl-C stops it. The files stay the truth: edit them by hand and the page follows."))
     if workspace is not None:  # read while the browser opens
         threading.Thread(target=workspace.state, name="choicegraph-ui-warm", daemon=True).start()
