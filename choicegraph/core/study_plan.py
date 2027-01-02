@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from ..errors import SpecError
+from ..skimstore import is_store
 from .check.graph import describe
 from .launch import NotRun, refuse_unready, starts_warm
 from .panels.kept import checked
@@ -233,6 +234,6 @@ def _skims(decl: ProjectDecl, given: dict, make: bool) -> tuple[set[str] | None,
     if make:
         catalog.build_stores()
     folders = store_folders(decl.skims, decl.root, given)
-    if not folders or not all((f / "manifest.json").is_file() for f in folders):
+    if not folders or not all(map(is_store, folders)):
         return None, None
     return held_skims(folders), catalog.digest()

@@ -27,12 +27,13 @@ import polars as pl
 from ..core.world.catalog import inputs_folder, parse_catalog, skims_folder
 from ..core.world.inputs import InputDecl, table_file
 from ..errors import ChoicegraphError, SpecError
+from ..skimstore import MANIFEST, is_store
 
 if TYPE_CHECKING:
     from ..core.settings.project_decl import ProjectDecl
     from ..core.world.catalog import Entry
 
-TABLES, OMX, MANIFEST = (".parquet", ".csv"), ".omx", "manifest.json"  # what makes a folder a skim store
+TABLES, OMX = (".parquet", ".csv"), ".omx"
 LARGE = 500_000_000  # bytes of a CSV whose rows are not counted, as it would take a second
 DEEP = 2  # folders below the inputs folder that a year may be in
 MOST = 40  # folders that the form offers
@@ -154,7 +155,7 @@ def _below(folder: Path, deep: int) -> Iterator[Path]:
     except OSError:
         return
     for one in its:
-        if not (one / MANIFEST).is_file():
+        if not is_store(one):
             yield one
             if deep > 1:
                 yield from _below(one, deep - 1)

@@ -53,6 +53,12 @@ def node_id(package: str, i: int) -> str:
     return f"s:{package}:{i}"
 
 
+def node_place(node: str) -> tuple[str, int]:
+    """The package of a step's node and its place there: what `node_id` was made from."""
+    _, package, i = node.split(":")
+    return package, int(i)
+
+
 def table_id(name: str) -> str:
     """The id of a table in the graph."""
     return f"e:{name}"

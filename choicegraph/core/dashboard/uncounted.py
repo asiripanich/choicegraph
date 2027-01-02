@@ -17,7 +17,7 @@ from pathlib import Path
 import polars as pl
 
 from ..packages.decl import Declarations
-from ..packages.depends import ALL, Names, Touched, node_id, stored
+from ..packages.depends import ALL, Names, Touched, node_id, node_place, stored
 from ..packages.runplan import step_id
 from ..project import Project
 from ..saved import resume
@@ -84,7 +84,7 @@ def _changed(
             {one for one, pairs in reads.items() if any(table == SKIMS and fits(name) for table, name in pairs)},
         )
 
-    ids = {step_id(decl.packages[t.package].steps[int(t.step.rpartition(":")[2])]): t.step for t in steps}
+    ids = {step_id(decl.packages[t.package].steps[node_place(t.step)[1]]): t.step for t in steps}
     before, after = (resume.noted((p._read_back or {}).get("state") or {}) for p in (base, run))
     files: dict[str, set[str]] = {}
     for key in ids.keys() & before.keys() & after.keys():

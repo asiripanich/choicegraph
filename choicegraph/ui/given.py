@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import polars as pl
 
 from .._yaml import load_yaml
+from ..core.packages.runplan import label_in
 from ..core.settings import coefficient_rows
 from ..core.settings.coefficient_rows import FILE, KEY, Named
 from ..core.settings.fitted import unused
@@ -362,7 +363,7 @@ def homes(
     csv, there = pkg.find(of[1]), {s.label for s in pkg.models}
     steps = loaded.files(ws).get(csv.resolve(), []) if csv is not None else []
     named = [model for model in reversed(list(said)) if csv_of(ws, said[model]) is not None]
-    for model in dict.fromkeys([*named, *(s.partition(".")[2] for s in steps if s.startswith(f"{of[0]}.")), *more]):
+    for model in dict.fromkeys([*named, *(label_in(s) for s in steps if s.startswith(f"{of[0]}.")), *more]):
         # null: it drops what a project below changes, which a CSV would bring back
         if model in there and said.get(model, "") is not None:
             with suppress(SpecError):  # its spec does not read
