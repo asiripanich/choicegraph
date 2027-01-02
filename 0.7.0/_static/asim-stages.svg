@@ -1,0 +1,67 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 384" role="img" aria-label="The stages of the MTC starter in run order. Long-term choices for households and persons first, then each person's kind of day, then tours, then trips, then the tables written for other tools.">
+  <defs><marker id="cg-ashead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <text class="cg-sub" x="10" y="16">households and persons</text>
+  <rect class="cg-box" x="10" y="24" width="160" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="22" y="44">accessibility</text>
+  <text class="cg-sub" x="22" y="64">logsums by zone that</text>
+  <text class="cg-sub" x="22" y="80">later models read</text>
+  <rect class="cg-box" x="188" y="24" width="160" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="200" y="44">long_term</text>
+  <text class="cg-sub" x="200" y="64">school, work location,</text>
+  <text class="cg-sub" x="200" y="80">cars, free parking</text>
+  <rect class="cg-box" x="366" y="24" width="160" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="378" y="44">vehicles</text>
+  <text class="cg-sub" x="378" y="64">each car's type</text>
+  <rect class="cg-box" x="544" y="24" width="160" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="556" y="44">daily_pattern</text>
+  <text class="cg-sub" x="556" y="64">cdap: a day of work or</text>
+  <text class="cg-sub" x="556" y="80">school, other, or home</text>
+  <path class="cg-arrow" d="M170,63 L186,63" marker-end="url(#cg-ashead)"/>
+  <path class="cg-arrow" d="M348,63 L364,63" marker-end="url(#cg-ashead)"/>
+  <path class="cg-arrow" d="M526,63 L542,63" marker-end="url(#cg-ashead)"/>
+  <path class="cg-arrow" d="M624,102 C624,124 90,116 90,140" marker-end="url(#cg-ashead)"/>
+
+  <text class="cg-sub" x="10" y="134">tours</text>
+  <rect class="cg-box" x="10" y="142" width="160" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="22" y="162">mandatory_tours</text>
+  <text class="cg-sub" x="22" y="182">work and school tours:</text>
+  <text class="cg-sub" x="22" y="198">how many, when</text>
+  <rect class="cg-box" x="188" y="142" width="160" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="200" y="162">school_escorting</text>
+  <text class="cg-sub" x="200" y="182">who takes the children</text>
+  <text class="cg-sub" x="200" y="198">to school and back</text>
+  <rect class="cg-box" x="366" y="142" width="160" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="378" y="162">joint_tours</text>
+  <text class="cg-sub" x="378" y="182">household tours: how</text>
+  <text class="cg-sub" x="378" y="198">many, who, where, when</text>
+  <rect class="cg-box" x="544" y="142" width="160" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="556" y="162">non_mandatory_tours</text>
+  <text class="cg-sub" x="556" y="182">each person's other</text>
+  <text class="cg-sub" x="556" y="198">tours, where, when</text>
+  <rect class="cg-box" x="722" y="142" width="150" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="734" y="162">tour_mode</text>
+  <text class="cg-sub" x="734" y="182">which car, then mode</text>
+  <path class="cg-arrow" d="M170,181 L186,181" marker-end="url(#cg-ashead)"/>
+  <path class="cg-arrow" d="M348,181 L364,181" marker-end="url(#cg-ashead)"/>
+  <path class="cg-arrow" d="M526,181 L542,181" marker-end="url(#cg-ashead)"/>
+  <path class="cg-arrow" d="M704,181 L720,181" marker-end="url(#cg-ashead)"/>
+  <path class="cg-arrow" d="M797,220 C797,250 90,240 90,274" marker-end="url(#cg-ashead)"/>
+
+  <text class="cg-sub" x="188" y="270">trips</text>
+  <rect class="cg-box" x="10" y="276" width="160" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="22" y="296">atwork_subtours</text>
+  <text class="cg-sub" x="22" y="316">tours from work: how</text>
+  <text class="cg-sub" x="22" y="332">many, where, when, mode</text>
+  <rect class="cg-box" x="188" y="276" width="160" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="200" y="296">trips</text>
+  <text class="cg-sub" x="200" y="316">stops, purpose, zone,</text>
+  <text class="cg-sub" x="200" y="332">departure, mode</text>
+  <rect class="cg-cmd" x="366" y="276" width="160" height="78" rx="10"/>
+  <text class="cg-code cg-strong" x="378" y="296">outputs</text>
+  <text class="cg-sub" x="378" y="316">trip matrices, summaries</text>
+  <text class="cg-sub" x="378" y="332">and the final tables</text>
+  <path class="cg-arrow" d="M170,315 L186,315" marker-end="url(#cg-ashead)"/>
+  <path class="cg-arrow" d="M348,315 L364,315" marker-end="url(#cg-ashead)"/>
+  <text class="cg-sub" x="10" y="378">Each box is a stage of the starter's package.yaml; run: can name one, as activitysim.trips.</text>
+</svg>

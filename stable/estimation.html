@@ -9,13 +9,13 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Estimation - choicegraph 0.7.0</title>
+        <title>Estimation - choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
@@ -457,10 +462,6 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="estimation">
 <h1>Estimation<a class="headerlink" href="#estimation" title="Link to this heading">¶</a></h1>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p><strong>Experimental.</strong> The settings and the files may change.</p>
-</div>
 <p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> finds the coefficients that make what a survey's people chose most likely.</strong> This page takes you
 from a survey to fitted values that your project uses, with tour and trip modes as the example. Nothing of the project
 changes until you accept the values.</p>
@@ -518,6 +519,7 @@ changes until you accept the values.</p>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--accept</span>          <span class="c"># make them the project's own</span>
 </pre></div>
 </div>
+<p>In a notebook, <a class="reference internal" href="api/fit.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">cg.Estimation</span></code></span></a> does the same and returns every step as a table. So does <a class="reference internal" href="ai-chat-fit.html"><span class="std std-doc">an AI chat</span></a>.</p>
 <div class="table-wrapper colwidths-auto docutils container" id="the-size-of-a-zone">
 <span id="a-sample-of-zones"></span><span id="destinations"></span><span id="choices-made-together"></span><span id="vehicles"></span><span id="tours-in-rounds"></span><span id="a-sample-of-zones"></span><span id="destinations"></span><span id="choices-made-together"></span><span id="vehicles"></span><span id="tours-in-rounds"></span><table class="docutils align-default" id="the-size-of-a-zone">
 <thead>
@@ -959,6 +961,7 @@ constant is fixed, held or shared.</p>
 </div>
 <p>Before the fit the project has too many people walking and too few sharing a car. After it, each share is within half a
 percentage point of the survey's, and every purpose's 95% range has the 1.4 in it.</p>
+<p><strong>Warnings.</strong> choicegraph also says which fitted numbers may <a class="reference internal" href="ai-chat-fit.html#warnings"><span class="std std-ref">make no sense</span></a>.</p>
 </section>
 <section id="try-the-new-values-then-keep-them">
 <span id="6-try-the-new-values-then-keep-them"></span><h3>6. Try the new values, then keep them<a class="headerlink" href="#try-the-new-values-then-keep-them" title="Link to this heading">¶</a></h3>
@@ -1003,6 +1006,12 @@ was. When you changed a value in the scenario's CSV by hand, that one is written
 </section>
 <section id="try-another-way-to-write-the-model">
 <span id="7-try-another-way-to-write-the-model"></span><h3>7. Try another way to write the model<a class="headerlink" href="#try-another-way-to-write-the-model" title="Link to this heading">¶</a></h3>
+<p>First see where the saved base run and the survey differ. These run nothing:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--look</span>               <span class="c"># by which columns they are furthest apart</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--look</span> distance      <span class="c"># what each group chose</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--coefficients</span>       <span class="c"># what each one is of, and worth in minutes of riding</span>
+</pre></div>
+</div>
 <p><a class="reference internal" href="compare-specifications.html"><span class="std std-doc">Compare specifications</span></a>: copies of the model with other terms or nests, fitted to the same survey, and the best one written to your project.</p>
 </section>
 </section>
@@ -1194,23 +1203,27 @@ Have the survey check for it, and the estimation stops with the tours' ids:</p>
 <td><p>number</p></td>
 <td><p>the value before and after, its standard error, or why it is held. For one number of several cells, <code class="docutils literal notranslate"><span class="pre">before</span></code> is their mean; <code class="docutils literal notranslate"><span class="pre">before_lowest</span></code> and <code class="docutils literal notranslate"><span class="pre">before_highest</span></code> say how far they differ</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cells.csv</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">warnings.csv</span></code></p></td>
+<td><p>warning</p></td>
+<td><p>what may make no sense, and the coefficients that it is of</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cells.csv</span></code></p></td>
 <td><p>cell of a coefficients file</p></td>
 <td><p>the value before and after</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shares.csv</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">shares.csv</span></code></p></td>
 <td><p>alternative of a model</p></td>
 <td><p>how many chose it, and its share as observed, by the present values and by the fitted ones</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">covariance.csv</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">covariance.csv</span></code></p></td>
 <td><p>number with a standard error</p></td>
 <td><p>how it goes with the others of its fit, for a <a class="reference internal" href="studies.html#coefficients-that-you-estimated"><span class="std std-ref">study</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fit.json</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fit.json</span></code></p></td>
 <td><p></p></td>
 <td><p>log-likelihoods, steps, whether each fit settled, and what the models were, for <code class="docutils literal notranslate"><span class="pre">--accept</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;model&gt;/</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;model&gt;/</span></code></p></td>
 <td><p></p></td>
 <td><p>the bundle it was fitted to, and <code class="docutils literal notranslate"><span class="pre">likelihood.parquet</span></code>: how likely each choice is by the fit</p></td>
 </tr>
@@ -1589,7 +1602,7 @@ that has such a function. The hours that later models choose are empty in both.<
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="_static/documentation_options.js?v=486e5634"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

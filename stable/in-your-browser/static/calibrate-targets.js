@@ -6,8 +6,8 @@ import { Box, first, Pick, plural, soft, Tick } from "./common.js";
 const neat = (x, digits = 12) => String(Number(Number(x).toPrecision(digits)));
 export const numberIn = (text) => { const t = String(text ?? "").replace(/[%,\s]/g, ""); return t === "" || Number.isNaN(Number(t)) ? null : Number(t); };
 // a value of the file as the box shows it, and what was typed as the file has it: shares are typed in percent
-const boxed = (text, share) => { const v = numberIn(text); return v === null ? String(text || "") : share ? neat((100 * v).toFixed(2)) : neat(v, 6); };
-const filed = (text, share) => { const v = numberIn(text); return v === null ? text.trim() : share ? neat(v / 100) : neat(v); };
+export const boxed = (text, share) => { const v = numberIn(text); return v === null ? String(text || "") : share ? neat((100 * v).toFixed(2)) : neat(v, 6); };
+export const filed = (text, share) => { const v = numberIn(text); return v === null ? text.trim() : share ? neat(v / 100) : neat(v); };
 // how far off is allowed: a number in the value's unit, or a share of the target ("5%")
 const tolBoxed = (text, share) => String(text || "").includes("%") ? String(text) : boxed(text, share);
 const tolFiled = (text, share) => !text.trim() ? "" : text.includes("%") ? `${neat(numberIn(text) ?? 0)}%` : filed(text, share);
@@ -15,7 +15,7 @@ export const shownValue = (v, share) => v === null || v === undefined ? "" : sha
 
 // ---------------------------------------------------------------------- one more
 // offers: the decisions and summaries of a run; read(offer, more): one of them with its rows; add(target)
-export function PickTarget({ offers, taken, read, add, close }) {
+export function PickTarget({ offers, taken, read, add, close, title = "What should the model match?", named = "Add a target" }) {
   const [find, setFind] = useState("");
   const [offer, setOffer] = useState(null);
   const [where, setWhere] = useState("");
@@ -43,8 +43,8 @@ export function PickTarget({ offers, taken, read, add, close }) {
     <em>${o.given ? "has its target already" : o.moved_by.length ? plural(o.rows, "row") : "no model moves it"}</em></button></li>`;
   const group = (name, those) => those.length ? html`<h4>${name}</h4><ul>${those.map(row)}</ul>` : null;
   const shown = offers.filter(match);
-  return html`<div class="cs-pick" role="group" aria-label="Add a target">
-    <div class="cs-pick-head"><b>What should the model match?</b>${offers.length > 8 ? html`<input type="search" placeholder="Find" aria-label="Find a target" value=${find} onInput=${(e) => setFind(e.target.value)} />` : null}${close ? html`<button class="link right" onClick=${close}>Close</button>` : null}</div>
+  return html`<div class="cs-pick" role="group" aria-label=${named}>
+    <div class="cs-pick-head"><b>${title}</b>${offers.length > 8 ? html`<input type="search" placeholder="Find" aria-label="Find" value=${find} onInput=${(e) => setFind(e.target.value)} />` : null}${close ? html`<button class="link right" onClick=${close}>Close</button>` : null}</div>
     <div class="cs-list">${group("Choice models", shown.filter((o) => o.step))}${group("Summaries of the project", shown.filter((o) => !o.step))}${shown.length ? null : html`<p class="mut">Nothing of that name.</p>`}</div>
     ${offer ? html`<div class="cs-rows">
       ${offer.given ? html`<p class="mut">Its target is in <span class="mono">models/summaries.yaml</span>, for every calibration.</p>` : html`

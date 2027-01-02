@@ -24,12 +24,12 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | See what the project holds | ✅ `Project`, `Project.plan`, `Project.models` | ✅ `config` | ✅ Project, Models | ✅ `about_project` |
-| Open the project's folder | ○ | ○ | ✅ beside the project's name, Project › Settings files | ○ |
+| Open the project's folder | ✕ you gave its path | ✕ you are in it | ✅ beside the project's name, Project › Settings files | ○ |
 | Read a model's terms and coefficients | ✅ `load_spec`, `load_coefficients` | ✅ `spec show`, `coefficients` | ✅ Models | ✅ `coefficients` |
 | See the tables and their columns | ✅ `Project.view` | ✅ `tables` | ✅ Project › Tables and columns | ○ |
 | See what feeds what | ✅ `Project.graph` | ✅ `graph`, `trace` | ✅ Run, Models | ○ |
 | Check for mistakes before a run | ○ | ✅ `check` | ✅ Models, Run | ○ |
-| Check the input tables and skims before a run | ○ | ✅ `check --data` | ○ | ○ |
+| Check the input tables and skims before a run | ○ | ✅ `check --data` | ✅ Project › Input tables and Skims | ○ |
 
 ## Change the model
 
@@ -51,7 +51,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Run the model | ✅ `cg.run`, `RunResult`, `Project.simulate`, `Project.run_package` | ✅ `run` | ✅ Run | ✅ `run_scenario` |
 | Choose the households | ✅ `cg.run` | ✅ `run --sample` | ✅ Run | ✅ `run_scenario` |
 | Choose the seed, cores and memory | ✅ `cg.run`, cores in local.yaml | ✅ `run` | ✅ Run | ○ |
-| Follow a run, and stop it | ○ | ✅ `run`, and Ctrl-C | ✅ Run | ✅ `run_status`, `stop_run` |
+| Follow a run, and stop it | ✅ `cg.run` prints each step, and Ctrl-C | ✅ `run`, and Ctrl-C | ✅ Run | ✅ `run_status`, `stop_run` |
 | Carry on from the middle of a run | ✅ `run_until`, `finish`, `cg.resume`, `checkpoint_to` | ✅ `run --from` | ✅ Run › Only what changed | ○ |
 | Run only the steps that a scenario changes | ✅ `cg.run` | ✅ `run --scenario` | ✅ Run | ✅ `run_scenario` |
 | Free the disk that runs take | ○ | ✅ `prune` | ✅ Project › Disk space | ✕ deletes are for you |
@@ -66,26 +66,28 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | List, save and reopen runs | ✅ `cg.load`, `Project.save` | ✅ `list` | ✅ Results | ✅ `about_project` |
-| Hear when a [finished run looks wrong](run-output.md#a-run-that-looks-wrong) | ○ | ✅ `run`, `compare` | ✅ Results | ✅ `results` |
+| Hear when a [finished run looks wrong](run-output.md#a-run-that-looks-wrong) | ✅ `cg.run`, `cg.compare` | ✅ `run`, `compare` | ✅ Results | ✅ `results` |
 | Read totals and shares | ✅ `Project.summaries` | ✅ `compare` | ✅ Results | ✅ `results` |
-| Compare one run with another | ○ | ✅ `compare` | ✅ Results | ✅ `results` |
-| Look at one group of people | ✅ `ChoiceLog` | ✅ `compare --segment` | ✅ Results | ✅ `results` |
+| Compare one run with another | ✅ `cg.compare`, `RunComparison` | ✅ `compare` | ✅ Results | ✅ `results` |
+| Look at one group of people | ✅ `cg.compare`, `ChoiceLog` | ✅ `compare --segment` | ✅ Results | ✅ `results` |
 | Name a group to use again | ✕ edit the files | ✕ edit the files | ✅ Results | ✅ `name_group` |
 | Add a summary table of your own | ✕ edit the files | ✕ edit the files | ✅ Results › New summary | ✕ it never changes the project |
 | See who gains, and by how much | ○ | ✅ `compare --benefits` | ✅ Results | ✅ `who_gains` |
 | See the effect of each change | ○ | ✅ `compare --parts` | ✅ Results | ✅ `what_did_what` |
-| See what roads and lines carry | ○ | ✅ `compare` | ✅ Results › Roads | ✅ `network_map` |
+| See what roads and lines carry | ✅ `cg.compare` | ✅ `compare` | ✅ Results › Roads | ✅ `network_map` |
 | See who uses a road | ○ | ○ | ✅ Results › Roads | ○ |
 | See a change on a map of zones | ○ | ✕ needs a screen | ✅ Results › Map | ○ |
 | Read every choice of a run | ✅ `ChoiceLog`, `LogQuery`, `Project.sample_rate` | ○ | ✅ Explain | ✕ never a household |
 | Follow a household through its day | ○ | ✕ needs a screen | ✅ Explain | ✕ never a household |
+| See the roads that a household's car trips take | ○ | ✕ needs a screen | ✅ Explain | ✕ never a household |
 | Ask why somebody chose something | ✅ `Project.explain`, `Explanation` | ✅ `explain` | ✅ Explain | ✕ never a household |
 | Explain a whole model | ✅ `Project.explain` | ✅ `explain` | ✅ Explain | ○ |
-| Ask what if a part of the utility counted more | ✅ `Project.explain` | ✅ `explain --what-if` | ○ | ○ |
+| Ask what if a part of the utility counted more | ✅ `Project.explain` | ✅ `explain --what-if` | ✕ too rarely needed for a screen | ○ |
+| See why one group chose differently from everyone | ○ | ○ | ✅ Explain | ○ |
 | See the shares if only income changed | ○ | ✕ needs a screen | ✅ Explain | ○ |
 | See what people could choose | ✅ `ModelCall` | ○ | ✅ Results | ○ |
 | Compute one model without a run | ✅ `Project.model`, `ModelCall` | ○ | ○ | ○ |
-| See the time and memory of a run | ○ | ✅ `compare`, `list` | ✅ Results › Run details | ○ |
+| See the time and memory of a run | ✅ `cg.compare`, `RunResult` | ✅ `compare`, `list` | ✅ Results › Run details | ○ |
 
 ## Scenarios and forecasts
 
@@ -93,17 +95,24 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | --- | --- | --- | --- | --- |
 | Make a scenario | ✕ edit the files | ✕ edit the files | ✅ Scenarios | ✅ `write_scenario` |
 | Run scenarios | ✅ `cg.run` | ✅ `run --scenario` | ✅ Run | ✅ `run_scenario` |
+| Choose how a scenario finds shadow prices | ✕ edit the files | ✕ edit the files | ✅ Scenarios | ✕ the person's choice |
 | Turn a scenario into a project | ○ | ✅ `promote`, `new` | ✅ Scenarios | ✕ it never changes the project |
-| See how sure a forecast is | ○ | ✅ `study`, `run --seeds` | ✅ Scenarios | ○ |
+| See how sure a forecast is | ✅ `cg.study`, `cg.load_study`, `StudyResult` | ✅ `study`, `run --seeds` | ✅ Scenarios | ✅ `run_scenario`, with several seeds |
 | Find the value that meets a goal | ○ | ✅ `find` | ✅ Scenarios › Find | ○ |
 
-## Calibrate and estimate
+## Calibrate, estimate and validate
 
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
-| Calibrate to targets | ○ | ✅ `calibrate` | ✅ Run › Calibrate | ○ |
-| Estimate from a survey | ○ | ✅ `estimate` | ✅ Run › Estimate | ○ |
-| Compare specifications | ○ | ✅ `estimate --compare` | ✅ Estimate | ○ |
+| Look at a survey beside the model | ✅ `Calibration.look`, `Estimation.look` | ✅ `calibrate --look`, `estimate --look` | ○ | ✅ `look` |
+| Let the chat see records of a survey | ✕ read its files | ✅ `mcp` | ○ | ✅ `survey_records` |
+| See what may change, and its worth in minutes | ✅ `Calibration.moves`, `Estimation.coefficients` | ✅ `calibrate --moves`, `estimate --coefficients` | ○ | ✅ `what_may_move` |
+| Set up a calibration or an estimation | ✅ `Calibration`, `Estimation` | ✕ edit the files | ✅ Run › Calibrate, Estimate | ✅ `write_calibration`, `write_estimation` |
+| Calibrate to targets | ✅ `Calibration.calibrate`, `CalibrationResult` | ✅ `calibrate` | ✅ Run › Calibrate | ✅ `calibrate` |
+| Compare several tries of a calibration | ✅ `Calibration.compare` | ✅ `calibrate --compare` | ○ | ✅ `compare_tries` |
+| Estimate from a survey | ✅ `Estimation.estimate`, `EstimationResult` | ✅ `estimate` | ✅ Run › Estimate | ✅ `estimate` |
+| Compare specifications | ✅ `Estimation.compare` | ✅ `estimate --compare` | ✅ Estimate | ✅ `compare_tries` |
+| Validate the base run against data that the calibration did not use | ○ | ✅ `validate` | ✅ Run › Validate, Results | ○ |
 
 ## Tools around it
 

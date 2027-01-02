@@ -1,1 +1,935 @@
-<!doctype html><meta charset="utf-8"><title>choicegraph documentation</title><script>location.replace("../stable/ai-chat.html" + location.search + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url=../stable/ai-chat.html"></noscript><a href="../stable/ai-chat.html">Open choicegraph documentation</a>
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Examples" href="examples.html"><link rel="prev" title="Agent skills" href="agent-skills.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/ai-chat.html">
+        <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Ask from an AI chat - choicegraph 0.7.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.7.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul class="current">
+<li class="toctree-l1 has-children"><a class="reference internal" href="quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="install.html">Install</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">Try it in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Ask from an AI chat</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="mtc-loop.html">Run it with the roads</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-policies.html">Policies</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="brisbane.html">Brisbane, from open data</a><input aria-label="Toggle navigation of Brisbane, from open data" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-cars.html">Cars</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-lifts.html">School</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-roads.html">Traffic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-tasha.html">The TASHA way</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="activitysim-models.html">ActivitySim's models</a><input aria-label="Toggle navigation of ActivitySim's models" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc.html">MTC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc-extended.html">MTC extended</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/arc.html">ARC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mwcog.html">MWCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/psrc.html">PSRC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/semcog.html">SEMCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/sandag.html">SANDAG</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="compare-specifications.html">Compare specifications</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The app</a><input aria-label="Toggle navigation of The app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="ui-help.html">Help inside the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-look.html">Light or dark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-start.html">Open or make a project in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-project.html">Project settings in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-scenarios.html">Scenarios side by side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-studies.html">Studies in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-estimate.html">Estimate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-whole-model.html">Explain a whole model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-base-map.html">A map under the results</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-counts.html">Calibrate to traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="scenario-reuse.html">What it takes from its base</a></li>
+<li class="toctree-l2"><a class="reference internal" href="one-group.html">One group of people</a></li>
+<li class="toctree-l2"><a class="reference internal" href="other-terms.html">Other model terms</a></li>
+<li class="toctree-l2"><a class="reference internal" href="find-a-value.html">A value that meets a goal</a></li>
+<li class="toctree-l2"><a class="reference internal" href="new-base.html">Make it the project</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="who-gains.html">Who gains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">Effect of each change</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="studies.html">Studies</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="features.html">What you can do, and where</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/household-cars.html">Cars of a household</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="parity.html">Match with ActivitySim</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/skims.html">How skims are stored and read</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="develop/rules/index.html">Rules for agents and contributors</a><input aria-label="Toggle navigation of Rules for agents and contributors" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/commands-and-map.html">Commands and folders</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/checks.html">Checks, CI and setup</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/tests.html">Writing tests</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/features.html">What a new feature updates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/projects.html">Projects, packages and steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/fitting.html">Calibration, estimation and constants</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/code.html">Where code goes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/blocks.html">Runs in blocks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/activitysim.html">ActivitySim</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/measuring.html">Measuring speed and memory</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/ai-chat.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/ai-chat.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="ask-from-an-ai-chat">
+<h1>Ask from an AI chat<a class="headerlink" href="#ask-from-an-ai-chat" title="Link to this heading">¶</a></h1>
+<p><strong>Ask your AI program what a change would do, and it runs your model and shows you the result.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> connects a project on
+your computer to the Claude desktop app, Claude Code, an editor or any other program that speaks the
+<a class="reference external" href="https://modelcontextprotocol.io">Model Context Protocol</a>. There is no key to get and no website to sign in to.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/ask-from-an-ai-chat.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/187e30dfe8039c96ad1ef6ad720ecb2e43b1dd01/videos/ask-from-an-ai-chat.mp4" aria-label="Video: Ask your model from an AI chat, 1:51"></video>
+<figcaption><strong>Video, 1:51.</strong> What if transit cost half as much? An AI chat writes the scenario, runs the model on your computer and shows the chart. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<div class="cg-figure">
+<svg role="img" aria-label="You ask in a chat what happens if transit costs half as much. The command choicegraph mcp checks each change, runs the model and answers with totals and a chart. In your project it adds files to scenarios/ and runs/. All of it is on your computer, and only the text of the answers goes to the AI" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+  <text class="cg-title" x="0" y="16">You ask in a chat</text>
+  <text class="cg-title" x="262" y="16">choicegraph answers it</text>
+  <text class="cg-title" x="560" y="16">Your project</text>
+  <rect x="0.5" y="32" width="200" height="112" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="16" y="64">“What if transit cost</text>
+  <text x="16" y="82">half as much?”</text>
+  <text x="16" y="112">The Claude desktop app,</text>
+  <text x="16" y="130">an editor, a terminal</text>
+  <path d="M212 76H243" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M250 76l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <path d="M250 104H219" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M212 104l8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="262" y="32" width="236" height="112" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="278" y="60">choicegraph mcp</text>
+  <text x="278" y="84">checks each change, runs the</text>
+  <text x="278" y="102">model, and answers with totals</text>
+  <text x="278" y="120">and a chart</text>
+  <path d="M510 76H541" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M548 76l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <path d="M548 104H517" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M510 104l8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="560" y="32" width="199.5" height="112" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="576" y="60">It adds files to</text>
+  <text class="cg-name" x="576" y="80">scenarios/</text>
+  <text x="655" y="80">and</text>
+  <text class="cg-name" x="683" y="80">runs/</text>
+  <text x="576" y="104">The model and its</text>
+  <text x="576" y="122">settings stay as they are</text>
+  <path d="M262 164H759.5" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="4 4"/>
+  <text x="262" y="184">All of this is on your computer. Only the text of the answers goes to the AI.</text>
+</svg>
+</div>
+<section id="what-you-get">
+<h2>What you get<a class="headerlink" href="#what-you-get" title="Link to this heading">¶</a></h2>
+<blockquote>
+<div><p><strong>You:</strong> What if transit cost half as much?</p>
+<p><strong>The chat:</strong> I wrote the scenario <code class="docutils literal notranslate"><span class="pre">half_fares</span></code> (all 15 fare skims times 0.5) and ran it beside your project. Transit goes from 27.0% to
+<strong>30.1%</strong> of trips. Most of that comes from walking, which loses 2.6 points. Vehicle miles fall by <strong>5.9%</strong> (between 2.1% and 9.6%).</p>
+</div></blockquote>
+<p>And under it, the chart:</p>
+<p><img alt="The chart of the scenario half_fares beside base, for 5,000 households. Totals: vehicle miles fall by 5.9%, and tours and trips could be unchanged. What changed most: walk to bus gains 3.2 points of the tours and 3.1 of the trips, walking loses 2.9 and 2.6" src="_images/chat-chart.png" /></p>
+<p>A dot is the change, and its line is <a class="reference internal" href="how-sure.html#how-to-read-it"><span class="std std-ref">its range</span></a>, which holds the average change of many runs 95 times in 100. A hollow dot could be chance. The numbers are those
+of <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a>, from a real run of the MTC starter. The words are the AI's own, so they differ each time.
+It says first <a class="reference internal" href="run-output.html#id1"><span class="std std-ref">what looks wrong in a run</span></a>.</p>
+</section>
+<section id="roads-and-lines-on-a-map">
+<h2>Roads and lines on a map<a class="headerlink" href="#roads-and-lines-on-a-map" title="Link to this heading">¶</a></h2>
+<p>Ask about traffic or riders, and the map comes into the chat: <em>Which roads are full in the morning? Which lines gain riders?</em></p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/chat-map.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/c6c05422da530fff4652574e547adf043ae73631/videos/chat-map.mp4" aria-label="Video: Roads and transit lines on a map, in your AI chat, 1:01"></video>
+<figcaption><strong>Video, 1:01.</strong> Ask which lines gain riders if fares are halved, and the map comes into the chat: zoom it, click a line, or go on in the app. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, which is more riders, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day" src="_images/chat-map.png" /></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Do this</p></th>
+<th class="head"><p>To</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Zoom with the wheel or two fingers, and drag</p></td>
+<td><p>look closer</p></td>
+</tr>
+<tr class="row-odd"><td><p>Click a road</p></td>
+<td><p>read what it carries, and its volume / capacity</p></td>
+</tr>
+<tr class="row-even"><td><p>Click a transit line</p></td>
+<td><p>see which lines run there, then pick one to follow it</p></td>
+</tr>
+<tr class="row-odd"><td><p>Press <strong>Roads</strong>, <strong>Change</strong> or a time of day</p></td>
+<td><p>see another map, without a new question</p></td>
+</tr>
+<tr class="row-even"><td><p>Press <strong>Base map</strong></p></td>
+<td><p>lay the map of OpenStreetMap under it in place of the <a class="reference internal" href="ui-base-map.html"><span class="std std-doc">quiet map</span></a>, which is there at first, or none</p></td>
+</tr>
+<tr class="row-odd"><td><p>Press <strong>Larger</strong></p></td>
+<td><p>fill the window</p></td>
+</tr>
+<tr class="row-even"><td><p>Press <strong>Open in the app</strong></p></td>
+<td><p>go to the same place in <a class="reference internal" href="ui-roads.html"><span class="std std-doc">the app</span></a>, with who uses it and where they live</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>The colours are those of <a class="reference internal" href="ui-roads.html"><span class="std std-doc">the app</span></a></strong>: a wider line carries more, and a darker one is fuller. For a change, blue is more and orange is less.</p></li>
+<li><p><strong>It shows up to 6,000 roads or pieces of lines, those that carry or change the most</strong>, as a chat has little room. The app has them all.</p></li>
+<li><p><strong>Your runs must put their trips on roads or lines</strong>, and the project must say where the nodes are. <a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a> says how.</p></li>
+</ul>
+</section>
+<section id="who-gains-and-which-change-did-what">
+<span id="who-gains-and-the-effect-of-each-change"></span><h2>Who gains, and the effect of each change<a class="headerlink" href="#who-gains-and-which-change-did-what" title="Link to this heading">¶</a></h2>
+<p>Two more questions that have an answer of their own. Here transit costs half as much and driving a tenth more a mile, for 50,000 households of
+the whole Bay Area:</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/chat-who-gains.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/cc0a3bfecc2a9f6e217db9781cb9638d1aa36837/videos/chat-who-gains.mp4" aria-label="Video: Ask your AI chat who gains, 0:57"></video>
+<figcaption><strong>Video, 0:57.</strong> Half fares and dearer driving: the chat says what each income group gains a day, and how much of the change each of the two did. Recorded with the development version, December 2026, with ActivitySim&#x27;s Bay Area example; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="You ask who gains, and the chat calls who_gains: it asks the model about each person's trips again. You ask which change did it, and the chat calls what_did_what: it runs each change by itself too, then splits the total between them" src="_images/chat-two-questions.svg" /></p>
+<p><strong>&quot;Who gains from that?&quot;</strong> On average a household ends about where it was: it loses a cent a day, which may be chance, and gains 1.2 minutes.
+The average hides people. Those with the lowest incomes gain 26 cents a day, and those with the highest lose 19:</p>
+<p><img alt="The chart of who gains: on average a household loses 20,000 a year it gains 20,000 it gains 40,000 it loses: 0.17 and, from 0.19" src="_images/chat-gains.png" /></p>
+<p><strong>&quot;Which of the two changes did it?&quot;</strong> The dearer driving and the cheaper transit each take about half of the fall in vehicle miles. The new tours that drive to commuter rail are mostly the fares' doing:</p>
+<p><img alt="The chart of the effect of each change. Vehicle miles fall by 97,505 in all, 49,299 of them by the dearer driving and 48,206 by the half fares. Tours that drive to commuter rail rise by 192, of which the fares did 176" src="_images/chat-parts.png" /></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>Who gains</p></th>
+<th class="head"><p>Effect of each change</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>It takes</p></td>
+<td><p>a run of the scenario and of what it is beside</p></td>
+<td><p>a scenario that changes <a class="reference internal" href="what-did-what.html"><span class="std std-doc">two things or more</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>What it costs</p></td>
+<td><p>under a minute for 50,000 households, and no new run</p></td>
+<td><p>more runs: 4 runs in all for two changes, 8 for three. The chat starts them</p></td>
+</tr>
+<tr class="row-even"><td><p>It needs</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code> and a <a class="reference internal" href="who-gains.html#what-a-run-needs"><span class="std std-ref">model that says what a dollar is worth</span></a></p></td>
+<td><p>nothing more</p></td>
+</tr>
+<tr class="row-odd"><td><p>Ask for more</p></td>
+<td><p>by age, cars or another column, or a segment</p></td>
+<td><p>one table in full, or a segment</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The numbers are those of <a class="reference internal" href="who-gains.html"><span class="std std-doc">Who gains</span></a> and <a class="reference internal" href="what-did-what.html"><span class="std std-doc">Effect of each change</span></a>, which say how they are worked out and what they leave out. A group under 20 is not shown, and the chat gets no map of who gains.</p>
+</section>
+<section id="connect-it">
+<h2>Connect it<a class="headerlink" href="#connect-it" title="Link to this heading">¶</a></h2>
+<p>Install choicegraph with what the protocol needs, then start the command once by hand, in a terminal:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">pip</span> <span class="k">install</span> <span class="s">"choicegraph[mcp]"</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">mcp</span> myregion
+</pre></div>
+</div>
+<p>It prints what to paste into your program, with the paths of your computer filled in:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Your program</p></th>
+<th class="head"><p>What to do</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Claude desktop app</p></td>
+<td><p>Settings &gt; Developer &gt; Edit Config, paste the block, then quit the app and open it again</p></td>
+</tr>
+<tr class="row-odd"><td><p>Claude Code</p></td>
+<td><p>type the <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">mcp</span> <span class="pre">add</span></code> line that it printed</p></td>
+</tr>
+<tr class="row-even"><td><p>Another one, such as an editor</p></td>
+<td><p>add a local (stdio) server with the command that it printed</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>From then on the program starts the command by itself. Your project needs its <a class="reference internal" href="models/inputs.html"><span class="std std-doc">inputs</span></a> in place, as for any run.</p>
+</section>
+<section id="several-projects">
+<h2>Several projects<a class="headerlink" href="#several-projects" title="Link to this heading">¶</a></h2>
+<p>Give each project a short name when you connect it, and one chat can use them all:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">mcp</span> models/brisbane <span class="na">--name</span> brisbane
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">mcp</span> models/bay-area <span class="na">--name</span> bay-area
+</pre></div>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="You ask what happens in brisbane if transit costs half as much. The chat goes to choicegraph-brisbane alone, which runs the project in models/brisbane. choicegraph-bay-area, beside it, is not asked. Every answer starts with the name of its project" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 174" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+  <text class="cg-title" x="0" y="16">One chat</text><text class="cg-title" x="262" y="16">A connection for each project</text><text class="cg-title" x="560" y="16">Your projects</text>
+  <rect x="0.5" y="32" width="200" height="140" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="16" y="62">“In <tspan font-weight="600">brisbane</tspan>, what if</text><text x="16" y="80">transit cost half as</text><text x="16" y="98">much?”</text><text x="16" y="132">Name none, and the chat</text><text x="16" y="150">asks which one</text>
+  <rect x="262" y="32" width="236" height="64" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="278" y="59">choicegraph-brisbane</text><text x="278" y="80">“Project brisbane: ...”</text>
+  <rect x="262" y="108" width="236" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="278" y="135">choicegraph-bay-area</text><text x="278" y="156">is not asked</text>
+  <path d="M212 56H243" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M250 56l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <path d="M250 74H219" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M212 74l8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <path d="M510 56H541" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M548 56l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <path d="M548 74H517" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M510 74l8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="560" y="32" width="199.5" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="576" y="59">models/brisbane</text><text x="576" y="80">its own scenarios and runs</text>
+  <rect x="560" y="108" width="199.5" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="576" y="135">models/bay-area</text><text x="576" y="156">stays as it is</text>
+</svg>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You ask</p></th>
+<th class="head"><p>The AI</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>In brisbane, what if transit cost half as much?</p></td>
+<td><p>runs that project only</p></td>
+</tr>
+<tr class="row-odd"><td><p>Try the same in both</p></td>
+<td><p>runs one after the other, and compares the changes</p></td>
+</tr>
+<tr class="row-even"><td><p>What if transit cost half as much?</p></td>
+<td><p>asks which project you mean</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><p><strong>The name is on everything</strong>: the connection, each answer and each chart. Scenarios and runs stay in their own project.</p></li>
+<li><p>In the settings file of the Claude desktop app, the projects stand side by side inside one <code class="docutils literal notranslate"><span class="pre">mcpServers</span></code>:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"choicegraph-brisbane"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"..."</span><span class="p">]},</span>
+<span class="w">    </span><span class="nt">"choicegraph-bay-area"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"..."</span><span class="p">]}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</li>
+<li><p><strong>Runs share the memory of your computer</strong>, so the AI is told to run one project at a time.</p></li>
+</ul>
+</section>
+<section id="what-to-ask">
+<h2>What to ask<a class="headerlink" href="#what-to-ask" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Ask</p></th>
+<th class="head"><p>What it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>What can I change in this model?</p></td>
+<td><p>lists the constants, the skims and the models with their coefficients</p></td>
+</tr>
+<tr class="row-odd"><td><p>What if driving cost 50% more a mile?</p></td>
+<td><p>writes a scenario with one <a class="reference internal" href="models/inputs.html#constants"><span class="std std-ref">constant</span></a> changed, runs it and compares</p></td>
+</tr>
+<tr class="row-even"><td><p>What if buses were 10% faster?</p></td>
+<td><p>the same with the <a class="reference internal" href="scenarios.html"><span class="std std-doc">skims</span></a> of bus times, for every pair of zones at once</p></td>
+</tr>
+<tr class="row-odd"><td><p>What if transit were free from age 65?</p></td>
+<td><p>names <a class="reference internal" href="one-group.html"><span class="std std-doc">the group</span></a>, and writes a scenario with a number for these people alone</p></td>
+</tr>
+<tr class="row-even"><td><p>What if time and cost weighed 20% more when people choose how to travel?</p></td>
+<td><p>the same with a coefficient, <strong>in the scenario only</strong></p></td>
+</tr>
+<tr class="row-odd"><td><p>How does that differ by income?</p></td>
+<td><p>reads another table of the same run</p></td>
+</tr>
+<tr class="row-even"><td><p>Who gains from that, and who loses?</p></td>
+<td><p>says <a class="reference internal" href="#who-gains-and-which-change-did-what">what a day is worth</a> to each group, in dollars and minutes</p></td>
+</tr>
+<tr class="row-odd"><td><p>Which of the changes mattered?</p></td>
+<td><p>splits the change <a class="reference internal" href="#who-gains-and-which-change-did-what">between them</a>, making the runs that it needs</p></td>
+</tr>
+<tr class="row-even"><td><p>How far is it? Stop it.</p></td>
+<td><p>follows a long run, or stops one that the chat started</p></td>
+</tr>
+<tr class="row-odd"><td><p>Open it in the app</p></td>
+<td><p>starts <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a> on your computer and opens your browser on the results of that run</p></td>
+</tr>
+<tr class="row-even"><td><p>Which roads are full? Which lines gain riders?</p></td>
+<td><p>shows <a class="reference internal" href="#roads-and-lines-on-a-map">a map in the chat</a></p></td>
+</tr>
+<tr class="row-odd"><td><p>Show me I-80 in the app</p></td>
+<td><p>opens the app on its <a class="reference internal" href="ui-roads.html"><span class="std std-doc">map of the roads</span></a>, at that road (<a class="reference internal" href="#straight-to-a-map">more</a>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Say which numbers you mean</strong> when you know them. The chat has to tell you each number before and after, so read that line first: it shows
+whether it understood you.</p>
+</section>
+<section id="open-it-in-the-app">
+<h2>Open it in the app<a class="headerlink" href="#open-it-in-the-app" title="Link to this heading">¶</a></h2>
+<p>The chat is quick for a question. <a class="reference internal" href="ui.html"><span class="std std-doc">The app</span></a> shows what the chat never gets: maps, single households, every table. Say <strong>&quot;open it in the app&quot;</strong>:</p>
+<p><img alt="The app on the results of half_fares beside base: vehicle miles fall by 5.9%, and the runs and the choice models are listed on the left" src="_images/chat-open-app.png" /></p>
+<ul class="simple">
+<li><p><strong>It opens on the run that you talk about</strong>, beside the one it is read against. A run that has no results opens on its progress.</p></li>
+<li><p><strong>One app per project.</strong> If <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI program.</p></li>
+<li><p><strong>The AI can't see the app or press anything in it.</strong> It is yours, and it can change the project itself.</p></li>
+</ul>
+<section id="straight-to-a-map">
+<h3>Straight to a map<a class="headerlink" href="#straight-to-a-map" title="Link to this heading">¶</a></h3>
+<p>Ask for a road, a transit line or a place in the app, and it opens on the map of just that:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You ask</p></th>
+<th class="head"><p>The app opens on</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Open the roads of the morning peak</p></td>
+<td><p>the <a class="reference internal" href="ui-roads.html"><span class="std std-doc">map of the roads</span></a> at that time</p></td>
+</tr>
+<tr class="row-odd"><td><p>Show me I-80 east in the app</p></td>
+<td><p>the same map, close to that road, with what it carries</p></td>
+</tr>
+<tr class="row-even"><td><p>Show me in the app where more people take transit</p></td>
+<td><p>the <a class="reference internal" href="ui-map.html"><span class="std std-doc">map of the areas</span></a> where they live</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>Say a road or a line as you know it</strong>, or by its number. When the words fit several, the map goes to the one that carries most, and the chat names the others.</p></li>
+<li><p><strong>The chat says so when there is no map</strong>, such as for a run that put no trips on roads. <a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a> says what a project needs for one.</p></li>
+<li><p><strong>The AI only learns which map it opened</strong>, and none of its numbers.</p></li>
+</ul>
+</section>
+</section>
+<section id="where-the-chart-shows">
+<h2>Where the chart shows<a class="headerlink" href="#where-the-chart-shows" title="Link to this heading">¶</a></h2>
+<p>The chart needs a program that supports <a class="reference external" href="https://github.com/modelcontextprotocol/ext-apps">MCP Apps</a>, a newer part of the protocol.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>What you see</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>A program with MCP Apps, such as VS Code with GitHub Copilot, Cursor or Goose</p></td>
+<td><p>choicegraph's own chart and map, in the chat</p></td>
+</tr>
+<tr class="row-odd"><td><p>The Claude desktop app</p></td>
+<td><p>the same chart. If it is missing, update the app: some older versions <a class="reference external" href="https://github.com/anthropics/claude-ai-mcp/issues/1243">left it out</a> of an ordinary chat</p></td>
+</tr>
+<tr class="row-even"><td><p>A terminal, such as Claude Code, and every other program</p></td>
+<td><p>the same numbers as text</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Which programs support it changes often, and choicegraph's chart has not been tried in each of them. Where there is no chart, ask the AI to draw one: choicegraph's answer tells
+it how, with a dot and a range for each change, so it means the same everywhere. In place of a map, it can open the app.</p>
+</section>
+<section id="what-it-can-t-do">
+<span id="what-it-cant-do"></span><h2>What it can't do<a class="headerlink" href="#what-it-can-t-do" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><strong>It never changes your project.</strong> Every change, a coefficient's too, goes into a new file of <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>. To make one the project's own,
+use <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a> or edit the file. It can add a group of people to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, which changes no result by itself.</p></li>
+<li><p><strong>It never overwrites or deletes</strong> a scenario or a finished run, and it stops only the runs that it started.</p></li>
+<li><p><strong>It can't open the app on another computer.</strong> The app opens where the project is.</p></li>
+<li><p><strong>It can't change what belongs to one zone, road or person</strong>, such as a parking price, or a model's formulas.</p></li>
+</ul>
+</section>
+<section id="what-the-ai-sees">
+<h2>What the AI sees<a class="headerlink" href="#what-the-ai-sees" title="Link to this heading">¶</a></h2>
+<p>The answers go to the company behind your AI program, like all that you type there. They hold totals, shares, and the names and
+values of the settings. A <a class="reference internal" href="#roads-and-lines-on-a-map">map</a> holds roads and lines with their names, places and what they carry in all. They never hold:</p>
+<ul class="simple">
+<li><p>a household, a person or a zone, or a table by zone</p></li>
+<li><p>a map of who gains</p></li>
+<li><p>a count under 20, or a road that fewer than 20 vehicles use</p></li>
+<li><p>the name of the project's folder or a path on your computer. The AI knows a project only by the <code class="docutils literal notranslate"><span class="pre">--name</span></code> that you gave it. When a run fails, the chat only learns at which step, as the message could quote your data</p></li>
+</ul>
+<p>It does send the descriptions that you wrote for constants, scenarios and segments. Ask your organisation first if those are confidential.</p>
+</section>
+<section id="check-what-it-says">
+<h2>Check what it says<a class="headerlink" href="#check-what-it-says" title="Link to this heading">¶</a></h2>
+<p>An AI can be wrong. The numbers in choicegraph's answers are from your runs, but the AI picks which change stands for your question and writes the
+sentences. Open the file in <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>, and the run in <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a>, before you use a result.</p>
+<p><a class="reference internal" href="agent-skills.html"><span class="std std-doc">Agent skills</span></a> are the other way to work with an AI. They teach an agent such as Claude Code to <strong>build and edit</strong> a project's files.
+This page is for asking questions of a project that already runs. You can have both.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="examples.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Examples</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="agent-skills.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Agent skills</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Ask from an AI chat</a><ul>
+<li><a class="reference internal" href="#what-you-get">What you get</a></li>
+<li><a class="reference internal" href="#roads-and-lines-on-a-map">Roads and lines on a map</a></li>
+<li><a class="reference internal" href="#who-gains-and-which-change-did-what">Who gains, and the effect of each change</a></li>
+<li><a class="reference internal" href="#connect-it">Connect it</a></li>
+<li><a class="reference internal" href="#several-projects">Several projects</a></li>
+<li><a class="reference internal" href="#what-to-ask">What to ask</a></li>
+<li><a class="reference internal" href="#open-it-in-the-app">Open it in the app</a><ul>
+<li><a class="reference internal" href="#straight-to-a-map">Straight to a map</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#where-the-chart-shows">Where the chart shows</a></li>
+<li><a class="reference internal" href="#what-it-can-t-do">What it can't do</a></li>
+<li><a class="reference internal" href="#what-the-ai-sees">What the AI sees</a></li>
+<li><a class="reference internal" href="#check-what-it-says">Check what it says</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/clips.js?v=9508b7da"></script>
+    <script src="_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

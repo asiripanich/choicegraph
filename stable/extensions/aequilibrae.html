@@ -9,13 +9,13 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Road and transit assignment with AequilibraE - choicegraph 0.7.0</title>
+        <title>Road and transit assignment with AequilibraE - choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.5.html">0.5</a></li>
@@ -556,18 +561,23 @@ so a package with both steps writes the settings once and has the other step sta
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">classes</span></code></p></td>
 <td><p>the matrices' classes that drive. A class may also have <code class="docutils literal notranslate"><span class="pre">closed</span></code> (a column, true on links it can't use) and <code class="docutils literal notranslate"><span class="pre">pce</span></code> (how many cars its vehicles count as). Other classes are ignored</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">skims</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">turns</span></code></p></td>
+<td><p>optional: <a class="reference internal" href="#turns">waits at turns, and banned turns</a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">skims</span></code></p></td>
 <td><p>for each class, the skims it writes: <code class="docutils literal notranslate"><span class="pre">time</span></code>, or a column of links added up along the path</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">trips</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">trips</span></code></p></td>
 <td><p>for a class, matrices of vehicles to add to its own: <a class="reference internal" href="#traffic-the-models-don-t-make">traffic the models don't make</a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">scale</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">scale</span></code></p></td>
 <td><p>multiplies the trips the run made, when its households stand for more than themselves. A random sample of households is scaled up before this, by <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">{period}</span></code> in a column's name under <code class="docutils literal notranslate"><span class="pre">links:</span></code> (but not <code class="docutils literal notranslate"><span class="pre">distance</span></code>), <code class="docutils literal notranslate"><span class="pre">bpr:</span></code>, <code class="docutils literal notranslate"><span class="pre">turns:</span></code>, <code class="docutils literal notranslate"><span class="pre">cost</span></code> or <code class="docutils literal notranslate"><span class="pre">closed</span></code> is the time of day: with <code class="docutils literal notranslate"><span class="pre">time:</span> <span class="pre">&quot;time_{period}&quot;</span></code>, an
+empty road can be slower in the morning than at night, as where lights give it less green.</p>
 <p>There are no defaults for the delay curve, gap, iterations or cores: each changes the
 result or the run time, so the project states them.</p>
 <p>Each period is assigned on its own, with its classes together on the same roads. Times
@@ -575,6 +585,73 @@ follow AequilibraE's BPR curve, <code class="docutils literal notranslate"><span
 with alpha 0 never slows. A time within a zone is half the time to the nearest other
 zone. A pair of zones with no open path stops the run, and an assignment that ends above
 its gap gives a warning.</p>
+<section id="turns">
+<h3>Turns<a class="headerlink" href="#turns" title="Link to this heading">¶</a></h3>
+<p>Waiting to turn across the traffic, and turns that nobody may make, go in a table of their own, <code class="docutils literal notranslate"><span class="pre">turns</span></code>:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 300" role="img" aria-label="A junction, node 5, with links to the nodes 1, 2, 3 and 4. From node 1, the way on to node 3 has no row in the table turns and takes no time. The turn to node 4 has a row with 0.5 minutes. The turn to node 2 has a row that says it is banned.">
+  <defs><marker id="cg-rtHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-sub" x="190" y="24" text-anchor="middle">node 3</text>
+  <text class="cg-sub" x="242" y="124" text-anchor="start">node 5</text>
+  <text class="cg-sub" x="56" y="130" text-anchor="middle">node 2</text>
+  <text class="cg-sub" x="344" y="130" text-anchor="middle">node 4</text>
+  <text class="cg-sub" x="190" y="288" text-anchor="middle">from node 1</text>
+  <rect class="cg-box" x="146" y="106" width="88" height="88" rx="10"/>
+    <path class="cg-arrow" d="M190,268 L190,36" marker-end="url(#cg-rtHead)"/>
+  <path class="cg-arrow" d="M204,268 L204,170 Q204,150 224,150 L340,150" marker-end="url(#cg-rtHead)"/>
+  <path class="cg-arrow" d="M176,268 L176,170 Q176,150 156,150 L100,150" stroke-dasharray="5 5"/>
+  <path class="cg-arrow" d="M76,138 L100,162 M100,138 L76,162"/>
+  <text class="cg-sub" x="200" y="62" text-anchor="start">straight on: no time</text>
+  <text class="cg-sub" x="250" y="172" text-anchor="start">0.5 minutes</text>
+  <text class="cg-sub" x="88" y="184" text-anchor="middle">banned</text>
+  <rect class="cg-cmd" x="420" y="66" width="384" height="150" rx="10"/>
+  <text class="cg-name" x="436" y="92" text-anchor="start">turns</text>
+  <text class="cg-mono" x="436" y="122" text-anchor="start">from_node</text>
+  <text class="cg-mono" x="526" y="122" text-anchor="start">via_node</text>
+  <text class="cg-mono" x="608" y="122" text-anchor="start">to_node</text>
+  <text class="cg-mono" x="682" y="122" text-anchor="start">wait</text>
+  <text class="cg-mono" x="734" y="122" text-anchor="start">no_turn</text>
+  <text class="cg-mono" x="436" y="154" text-anchor="start">1</text>
+  <text class="cg-mono" x="526" y="154" text-anchor="start">5</text>
+  <text class="cg-mono" x="608" y="154" text-anchor="start">4</text>
+  <text class="cg-mono" x="682" y="154" text-anchor="start">0.5</text>
+  <text class="cg-mono" x="734" y="154" text-anchor="start">false</text>
+  <text class="cg-mono" x="436" y="186" text-anchor="start">1</text>
+  <text class="cg-mono" x="526" y="186" text-anchor="start">5</text>
+  <text class="cg-mono" x="608" y="186" text-anchor="start">2</text>
+  <text class="cg-mono" x="682" y="186" text-anchor="start">0</text>
+  <text class="cg-mono" x="734" y="186" text-anchor="start">true</text>
+  <text class="cg-sub" x="612" y="246" text-anchor="middle">A turn with no row takes no time.</text>
+</svg>
+</div>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/turns-that-take-time.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/2bbb9c0b353dc4186dfe4df94791ce00995ea34b/videos/turns-that-take-time.mp4" aria-label="Video: Turns that take time, 0:51"></video>
+<figcaption><strong>Video, 0:51.</strong> Give a turn at traffic lights the minutes that drivers wait for it, or ban it, and they choose their way by that. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
+</figure>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/roads/entities.yaml</span>
+<span class="nt">entities</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">turns</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">turn_id</span><span class="w">                       </span><span class="c1"># from_node, via_node and to_node are there already</span>
+<span class="w">    </span><span class="nt">attrs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">wait_AM</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">wait_PM</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">no_turn</span><span class="p p-Indicator">]</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/assign.yaml</span>
+<span class="nt">with</span><span class="p">:</span>
+<span class="w">  </span><span class="c1"># ... the other settings</span>
+<span class="w">  </span><span class="nt">turns</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">minutes</span><span class="p">:</span><span class="w"> </span><span class="s">"wait_{period}"</span><span class="p p-Indicator">,</span><span class="nt"> banned</span><span class="p">:</span><span class="w"> </span><span class="nv">no_turn</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># columns of turns: one of the two is enough</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>The minutes count when drivers choose a path, and in the skims named <code class="docutils literal notranslate"><span class="pre">time</span></code>. They are no part of a link's own time, so neither
+<code class="docutils literal notranslate"><span class="pre">links.parquet</span></code> nor a bus on a street has them. <code class="docutils literal notranslate"><span class="pre">vehicle_hours</span></code> in <code class="docutils literal notranslate"><span class="pre">log.loops</span></code> does.</p></li>
+<li><p>They don't grow with the traffic. What does belongs in the links' delay curve.</p></li>
+<li><p>A turn is for every class that may use both links.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">turns:</span></code>, nobody turns back where they came from, unless a row says so (its <code class="docutils literal notranslate"><span class="pre">to_node</span></code> is its <code class="docutils literal notranslate"><span class="pre">from_node</span></code>).</p></li>
+<li><p>It takes longer: with 14,500 turns on Greater Brisbane's 96,000 links, an assignment took about twice as long, in the same memory.</p></li>
+</ul>
+</section>
 <section id="in-a-loop">
 <h3>In a loop<a class="headerlink" href="#in-a-loop" title="Link to this heading">¶</a></h3>
 <p>A pass does not start afresh:</p>
@@ -763,6 +840,8 @@ MTC's best path by mode is (a mode is there for riders who choose it, even if th
 doubles the class's skim time; left out, <code class="docutils literal notranslate"><span class="pre">key_within</span></code> is 0. <code class="docutils literal notranslate"><span class="pre">access_by_type</span></code> lets riders walk farther to the stops
 of some line types (MTC's scripts allow 1.1 miles to rail and ferry stops, 0.75 to buses).
 The waits are split between the first and the later ones by the lines a rider could board at each stop.</p>
+<details>
+<summary>How the minutes feel to riders: perceived</summary>
 <p><code class="docutils literal notranslate"><span class="pre">perceived</span></code> sets how the minutes feel when riders pick their strategy: <code class="docutils literal notranslate"><span class="pre">walk</span></code> and <code class="docutils literal notranslate"><span class="pre">wait</span></code> multiply walking and waiting
 minutes, <code class="docutils literal notranslate"><span class="pre">ride</span></code> multiplies the minutes on each line type, and <code class="docutils literal notranslate"><span class="pre">transfer</span></code> adds minutes to every boarding after the first.
 A class's own <code class="docutils literal notranslate"><span class="pre">perceived</span></code> is laid over the step's (its <code class="docutils literal notranslate"><span class="pre">ride</span></code> factors merged by line type). Riders pick by the felt
@@ -770,6 +849,7 @@ minutes, but the skims are the real minutes of the strategy they picked. Left ou
 penalty. <code class="docutils literal notranslate"><span class="pre">aequilibrae.transit_assign</span></code> takes the same <code class="docutils literal notranslate"><span class="pre">perceived</span></code>, <code class="docutils literal notranslate"><span class="pre">ride_share</span></code>, <code class="docutils literal notranslate"><span class="pre">key_within</span></code> and <code class="docutils literal notranslate"><span class="pre">access_by_type</span></code>,
 so riders are assigned to the lines they would pick: a class's trips between zones where its skims are the key lines'
 ride those lines alone.</p>
+</details>
 <p>A piece of a line whose <code class="docutils literal notranslate"><span class="pre">road_link</span></code> names a link of the road network takes that link's time in the period plus its
 <code class="docutils literal notranslate"><span class="pre">delay</span></code> (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
 their <code class="docutils literal notranslate"><span class="pre">minutes</span></code>. Each class in each period is a run of optimal strategies to every zone, so the skims cost about
@@ -777,6 +857,8 @@ their <code class="docutils literal notranslate"><span class="pre">minutes</span
 in five periods take about 7 minutes on the region, before the loop. A pass then works out only the periods whose buses changed
 (<code class="docutils literal notranslate"><span class="pre">skim_again</span></code>, below). Each class and period is written as soon as it is
 found, so the skims never sit in memory together (the region run peaks at 3.6 GB with 50,000 households).</p>
+<details>
+<summary>Skim a period's lines again only when its buses have changed</summary>
 <p>Only the buses that share roads with cars change from pass to pass, and in quiet periods and later passes they hardly do.
 With <code class="docutils literal notranslate"><span class="pre">skim_again:</span> <span class="pre">1</span></code>, a period keeps the skims it has until some line takes over a minute more or less than when they were
 made, all its pieces' changes added up. Left out it is 0, and every change counts. A period that is never skimmed again
@@ -851,6 +933,7 @@ line by less than this, set it to 0 in both.</p>
 <p>The picture is of the Bay Area with 50,000 households: the four passes skim 9 periods between them.</p>
 <p>With both, the start of the roads and the skims kept, the whole loop on that run takes 6 minutes with roads only, and 39 minutes with
 transit.</p>
+</details>
 </section>
 <section id="transit-assignment">
 <h2>Transit assignment<a class="headerlink" href="#transit-assignment" title="Link to this heading">¶</a></h2>
@@ -905,7 +988,7 @@ tables that the extension declares and the project's <code class="docutils liter
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">transit_segments</span></code></p></td>
 <td><p>a piece of a line between two nodes, in the line's order</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">segment_id</span></code>, <code class="docutils literal notranslate"><span class="pre">line</span></code>, <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">seq</span></code> (from 0), <code class="docutils literal notranslate"><span class="pre">from_node</span></code>, <code class="docutils literal notranslate"><span class="pre">to_node</span></code>, <code class="docutils literal notranslate"><span class="pre">board</span></code> and <code class="docutils literal notranslate"><span class="pre">alight</span></code> (whether riders get on at <code class="docutils literal notranslate"><span class="pre">from_node</span></code> and off at <code class="docutils literal notranslate"><span class="pre">to_node</span></code>), <code class="docutils literal notranslate"><span class="pre">minutes</span></code>, and a <code class="docutils literal notranslate"><span class="pre">headway_&lt;period&gt;</span></code> (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares; optionally <code class="docutils literal notranslate"><span class="pre">road_link</span></code> and <code class="docutils literal notranslate"><span class="pre">delay</span></code> (a bus on a street)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">segment_id</span></code>, <code class="docutils literal notranslate"><span class="pre">line</span></code>, <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">seq</span></code> (from 0), <code class="docutils literal notranslate"><span class="pre">from_node</span></code>, <code class="docutils literal notranslate"><span class="pre">to_node</span></code>, <code class="docutils literal notranslate"><span class="pre">board</span></code> and <code class="docutils literal notranslate"><span class="pre">alight</span></code> (whether riders get on at <code class="docutils literal notranslate"><span class="pre">from_node</span></code> and off at <code class="docutils literal notranslate"><span class="pre">to_node</span></code>), <code class="docutils literal notranslate"><span class="pre">minutes</span></code>, and a <code class="docutils literal notranslate"><span class="pre">headway_&lt;period&gt;</span></code> (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares; optionally <code class="docutils literal notranslate"><span class="pre">minutes_&lt;period&gt;</span></code>, where a ride takes longer at some times of day, and <code class="docutils literal notranslate"><span class="pre">road_link</span></code> and <code class="docutils literal notranslate"><span class="pre">delay</span></code> (a bus on a street)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">walk_links</span></code></p></td>
 <td><p>a direction of a street or path people walk on</p></td>
@@ -972,7 +1055,7 @@ in, its minutes (and <code class="docutils literal notranslate"><span class="pre
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> sums boardings, passenger hours and passenger distance from it.</p></li>
 <li><p>With <code class="docutils literal notranslate"><span class="pre">by:</span></code>, <code class="docutils literal notranslate"><span class="pre">road_users.parquet</span></code> and <code class="docutils literal notranslate"><span class="pre">transit_users.parquet</span></code> hold who uses them: for each link or piece of a line, period, split (<code class="docutils literal notranslate"><span class="pre">by</span></code>) and group (<code class="docutils literal notranslate"><span class="pre">value</span></code>), the
 <code class="docutils literal notranslate"><span class="pre">vehicles</span></code>, or the <code class="docutils literal notranslate"><span class="pre">boardings</span></code> and <code class="docutils literal notranslate"><span class="pre">load</span></code>, and <code class="docutils literal notranslate"><span class="pre">sampled</span></code>, about how many trips of the run these are.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">paths.npz</span></code> holds the times that the paths of the last assignment were found at, which <code class="docutils literal notranslate"><span class="pre">road_users</span></code> reads.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">paths.npz</span></code> holds the times that the paths of the last assignment were found at. <code class="docutils literal notranslate"><span class="pre">road_users</span></code> reads them, and so does the app to draw <a class="reference internal" href="../ui-roads.html#one-household-s-car-trips"><span class="std std-ref">a household's car trips on the roads</span></a>.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">benchmarks/aequilibrae</span></code> runs ActivitySim's MTC example this way on MTC's 2015 roads, and
 <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code> adds MTC's 2015 transit lines.</p>
@@ -1037,6 +1120,7 @@ in, its minutes (and <code class="docutils literal notranslate"><span class="pre
 <li><a class="reference internal" href="#">Road and transit assignment with AequilibraE</a><ul>
 <li><a class="reference internal" href="#the-network">The network</a></li>
 <li><a class="reference internal" href="#the-assignment-step">The assignment step</a><ul>
+<li><a class="reference internal" href="#turns">Turns</a></li>
 <li><a class="reference internal" href="#in-a-loop">In a loop</a></li>
 </ul>
 </li>
@@ -1056,7 +1140,7 @@ in, its minutes (and <code class="docutils literal notranslate"><span class="pre
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="../_static/documentation_options.js?v=486e5634"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

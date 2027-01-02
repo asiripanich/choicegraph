@@ -237,11 +237,15 @@ keep them in a pipe. The words and the signs say the same without them.
 adds a note when some differ, or when a choice can't be made again:
 
 - **A later step changed a column the model reads.** The note counts the choices this touches. For
-  the others the answer is exact. `--detail` names the columns and the steps that wrote them.
-- **Tour start and end times are exact**, though later steps change what these models read: the run
-  [keeps it](concepts/choice-log.md#on-disk).
+  the others the answer is exact. `--detail` names the columns and the steps that wrote them. One such
+  choice, in the app or by itself on the command line, is shown with the probability that the run used
+  and nothing else: the other options and the reasons would not be the run's.
+- **Tour hours that later models give don't count as a change:** they are
+  [left out again](concepts/choice-log.md#on-disk). Hours that a later Python step moves do, as Brisbane's
+  `school_run_cars` does for children who share a car.
 - **Shadow prices of the `simulation` method**, which closes zones as they fill up. A run keeps only the prices it ended
-  with, so such a model is explained without them.
+  with, so such a model is explained without them. A choice that this gives another probability is shown with the
+  run's alone, as above.
 
 ## What explain cannot say
 

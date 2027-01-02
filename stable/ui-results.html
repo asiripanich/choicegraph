@@ -9,13 +9,13 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Results and Explain - choicegraph 0.7.0</title>
+        <title>Results and Explain - choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
@@ -691,7 +696,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </figure>
 <ul class="simple">
 <li><p><strong>The bar</strong> counts adults and, by the child with a balloon, children. Point at it for words.</p></li>
-<li><p><strong>The map</strong> has a line for each trip in the colour of the person who makes it, and <a class="reference internal" href="models/inputs.html#streets-under-the-map"><span class="std std-ref">streets</span></a> below.</p></li>
+<li><p><strong>The map</strong> has a line for each trip, in its person's colour, and can put <a class="reference internal" href="ui-roads.html#one-household-s-car-trips"><span class="std std-ref">car trips on roads</span></a>.</p></li>
 <li><p><strong>The timeline</strong> has a row for each person: a dark block is a trip, a pale one a stay, and an upright line joins those who go out together. <strong>Play the day</strong> moves everybody.</p></li>
 <li><p><strong>The panel</strong> says what each person does at that time, and which choices were the least likely.</p></li>
 <li><p><strong>Click a person</strong> for their day alone, and a place or a trip to see why it was chosen.</p></li>
@@ -699,7 +704,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">Try it in your browser</span></a>, with 5,000 households to click through. The family in these pictures is household 1747146 in a run of the <a class="reference internal" href="quickstart.html"><span class="std std-doc">MTC starter</span></a> with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>.</p>
 <details>
 <summary>What is only drawn, and why more cars can be out than a household owns</summary>
-<p><strong>What is only drawn.</strong> A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.
+<p><strong>What is only drawn.</strong> A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's. Under the map lie <a class="reference internal" href="models/inputs.html#streets-under-the-map"><span class="std std-ref">streets</span></a>.
 A parent and the children in the car leave and arrive at the same minute.</p>
 <p><strong>2 cars out, owns 1</strong> is no mistake of the page: each person chooses how to travel without asking who else has the car, unless the model
 lets a household <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">share its cars</span></a>. The row counts
@@ -990,7 +995,7 @@ project, so run it again after you change one.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="_static/documentation_options.js?v=486e5634"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

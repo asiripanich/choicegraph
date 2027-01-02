@@ -1,0 +1,36 @@
+<svg font-family="Inter, system-ui, sans-serif" font-size="13" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 196" role="img" aria-label="The zones that one worker draws in three rounds of shadow pricing. In round 1 the logsum of all five zones, 12, 40, 87, 203 and 311, is worked out. In round 2 zone 95 takes the place of 87, and only its logsum is worked out. In round 3 zone 340 takes the place of 311, and only its logsum is worked out. The others are read from the round before.">
+  <text class="cg-name" fill="var(--cg-ink, #17141f)" x="10" y="36">round 1</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="110" y="12" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="181" y="36" text-anchor="middle">zone 12: worked out</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="260" y="12" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="331" y="36" text-anchor="middle">zone 40: worked out</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="410" y="12" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="481" y="36" text-anchor="middle">zone 87: worked out</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="560" y="12" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="631" y="36" text-anchor="middle">zone 203: worked out</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="710" y="12" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="781" y="36" text-anchor="middle">zone 311: worked out</text>
+  <text class="cg-name" fill="var(--cg-ink, #17141f)" x="10" y="84">round 2</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="110" y="60" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="181" y="84" text-anchor="middle">zone 12: read</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="260" y="60" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="331" y="84" text-anchor="middle">zone 40: read</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="410" y="60" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="481" y="84" text-anchor="middle">zone 95: worked out</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="560" y="60" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="631" y="84" text-anchor="middle">zone 203: read</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="710" y="60" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="781" y="84" text-anchor="middle">zone 311: read</text>
+  <text class="cg-name" fill="var(--cg-ink, #17141f)" x="10" y="132">round 3</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="110" y="108" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="181" y="132" text-anchor="middle">zone 12: read</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="260" y="108" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="331" y="132" text-anchor="middle">zone 40: read</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="410" y="108" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="481" y="132" text-anchor="middle">zone 95: read</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="560" y="108" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="631" y="132" text-anchor="middle">zone 203: read</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="710" y="108" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="781" y="132" text-anchor="middle">zone 340: worked out</text>
+  <text fill="var(--cg-mid, #5e596b)" x="435" y="182" text-anchor="middle">The mode choice logsum of each zone that one worker draws, with 5 draws in place of the usual 30.</text>
+</svg>

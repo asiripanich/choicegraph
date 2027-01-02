@@ -9,13 +9,13 @@
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Commands and folders - choicegraph 0.7.0</title>
+        <title>Commands and folders - choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="../../index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../../validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1"><a class="reference internal" href="../../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../whats-new/0.5.html">0.5</a></li>
@@ -475,9 +480,9 @@
 <span class="n">uv</span> <span class="n">run</span> <span class="n">pytest</span> <span class="o">-</span><span class="n">q</span> <span class="o">--</span><span class="n">runslow</span> <span class="o">--</span><span class="n">cov</span>                                   <span class="c1"># tests with coverage; a manual CI job fails below the floor in pyproject.toml</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">graph</span> <span class="n">PROJECT</span>                                   <span class="c1"># draw the model system: entities, links, models, inputs and run order</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">ui</span> <span class="n">PROJECT</span>                                      <span class="c1"># open the project in the app, in your browser: the run order, each model's utilities and coefficients</span>
-<span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">mcp</span> <span class="n">PROJECT</span>                                     <span class="c1"># let an AI program on this computer, such as the Claude desktop app, read a project's totals, write scenarios and run them (Model Context Protocol; needs choicegraph[mcp])</span>
+<span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">mcp</span> <span class="n">PROJECT</span>                                     <span class="c1"># let an AI assistant on this computer, such as the Claude desktop app, read a project's totals, write scenarios and run them (Model Context Protocol; needs choicegraph[mcp])</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">check</span> <span class="n">PROJECT</span>                                   <span class="c1"># check declarations, models, links and measures; --data checks the input tables and skims too</span>
-<span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">estimate</span> <span class="n">NAME</span> <span class="n">PROJECT</span>                           <span class="c1"># experimental: fit a model's coefficients to what a survey's people chose</span>
+<span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">estimate</span> <span class="n">NAME</span> <span class="n">PROJECT</span>                           <span class="c1"># fit a model's coefficients to what a survey's people chose</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">config</span> <span class="n">PROJECT</span>                                  <span class="c1"># print what project.yaml resolves to, each value with the file it came from (no run)</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="nb">list</span> <span class="n">PROJECT</span>                                    <span class="c1"># list the project's saved runs: name, status, time, memory, households, disk</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">prune</span> <span class="n">PROJECT</span>                                   <span class="c1"># free the disk that the runs take: lists what can go, and deletes only what you ask for</span>
@@ -491,6 +496,7 @@
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">trace</span> <span class="n">COLUMN</span> <span class="n">PROJECT</span>                            <span class="c1"># where a column comes from and which steps use it: trace tours.cars</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">fetch</span> <span class="n">PROJECT</span>                                   <span class="c1"># download the data files that the project lacks, from the addresses in its project.yaml</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">status</span> <span class="n">RUN</span> <span class="n">PROJECT</span>                              <span class="c1"># which steps of a saved run an edit made stale; no data is loaded</span>
+<span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">validate</span> <span class="n">PROJECT</span>                                <span class="c1"># compare the saved base run with data that no calibration or estimation used, and write a report</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="nb">compile</span> <span class="n">PROJECT</span>                                 <span class="c1"># build the kernels the project's models need, so that runs start warm; no data is loaded</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">run</span> <span class="n">PROJECT</span>                                     <span class="c1"># run the project in its run order</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">tune</span> <span class="n">PROJECT</span>                                    <span class="c1"># find how many blocks of households are best run at once on this machine, and save it as max_workers: in local.yaml</span>
@@ -523,6 +529,7 @@
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">dashboard</span><span class="o">/</span>                          <span class="c1"># The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">diary</span><span class="o">/</span>                              <span class="c1"># One household of a saved run: its people, their day, and every choice behind it.</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">estimation</span><span class="o">/</span>                         <span class="c1"># Fitting the coefficients of a project's models to what the people of a survey chose.</span>
+<span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">exploring</span><span class="o">/</span>                          <span class="c1"># What a developer looks at and tries on the way to a calibration or an estimation: the survey beside the model, what may move,</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">packages</span><span class="o">/</span>                           <span class="c1"># What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">panels</span><span class="o">/</span>                             <span class="c1"># What each model and each summary of a run shows as a table, for everyone or under any filter.</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">parallel</span><span class="o">/</span>                           <span class="c1"># One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.</span>
@@ -531,6 +538,7 @@
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">settings</span><span class="o">/</span>                           <span class="c1"># What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios, studies, calibrations and the</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">steps</span><span class="o">/</span>                              <span class="c1"># The types of step, a package's files read into them, what a step sees (`StepContext`), and a model called alone.</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">tables</span><span class="o">/</span>                             <span class="c1"># What is worked out from tables alone, with no knowledge of a project: formulas, named numbers, summaries and</span>
+<span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">validation</span><span class="o">/</span>                         <span class="c1"># `choicegraph validate`: a saved base run beside data that no calibration or estimation used, in one report.</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">world</span><span class="o">/</span>                              <span class="c1"># What a run holds: its tables, its skims and its choice log, how the inputs fill them, and where each lies on disk.</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">extensions</span><span class="o">/</span>                              <span class="c1"># extensions that ship with choicegraph, one folder each</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">extensions</span><span class="o">/</span><span class="n">activitysim</span><span class="o">/</span>                  <span class="c1"># the activitysim extension: models.yaml (every ActivitySim model) and its kinds</span>
@@ -641,7 +649,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="../../_static/documentation_options.js?v=486e5634"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -1,0 +1,22 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 94" role="img" aria-label="Models are fitted in order: tour mode choice first, its new values give a new logsum, and the destination model is fitted with that logsum.">
+  <defs><marker id="cg-ordhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="10" y="10" width="180" height="74" rx="10"/>
+  <text class="cg-name" x="100" y="34" text-anchor="middle">Fit 1</text>
+  <text class="cg-code" x="100" y="52" text-anchor="middle">tours.tour_mode</text>
+  <text class="cg-sub" x="100" y="69" text-anchor="middle">the choice of mode</text>
+  <rect class="cg-on" x="240" y="10" width="150" height="74" rx="10"/>
+  <text class="cg-name" x="315" y="34" text-anchor="middle">New values</text>
+  <text class="cg-sub" x="315" y="52" text-anchor="middle">of time, cost and</text>
+  <text class="cg-sub" x="315" y="69" text-anchor="middle">each mode</text>
+  <rect class="cg-on" x="440" y="10" width="160" height="74" rx="10"/>
+  <text class="cg-name" x="520" y="34" text-anchor="middle">New logsum</text>
+  <text class="cg-sub" x="520" y="52" text-anchor="middle">how easy each zone is</text>
+  <text class="cg-sub" x="520" y="69" text-anchor="middle">to reach, all modes</text>
+  <rect class="cg-box" x="650" y="10" width="200" height="74" rx="10"/>
+  <text class="cg-name" x="750" y="34" text-anchor="middle">Fit 2</text>
+  <text class="cg-code" x="750" y="52" text-anchor="middle">tours.destination</text>
+  <text class="cg-sub" x="750" y="69" text-anchor="middle">the choice of destination</text>
+  <path class="cg-arrow" d="M190,47 L238,47" marker-end="url(#cg-ordhead)"/>
+  <path class="cg-arrow" d="M390,47 L438,47" marker-end="url(#cg-ordhead)"/>
+  <path class="cg-arrow" d="M600,47 L648,47" marker-end="url(#cg-ordhead)"/>
+</svg>

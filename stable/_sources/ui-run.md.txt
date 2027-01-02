@@ -9,7 +9,7 @@ This page shows how to start runs, read the graph of the model, set the limits o
 :file: _generated/showcase/video-run-tab.html
 ```
 
-To fit a model to a survey, see [Estimate in the app](ui-estimate.md).
+Also see [Estimate](ui-estimate.md) and [Validate](validation.md#in-the-app).
 
 ## Start a run
 

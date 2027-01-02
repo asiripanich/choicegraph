@@ -1,11 +1,14 @@
 // The form of the Run screen, in the panel of the graph: what to start. The project as it is, its scenarios and its studies are
 // ticked together, and a ticked study shows what it draws (study-run.js). The server says which commands that makes, how many runs, and which saved runs make way (ui/commands.py):
-// it shows before anything starts. A calibration is started by itself (calibrate.js), and so is an estimation (estimate.js).
+// it shows before anything starts. A calibration is started by itself (calibrate.js), and so are an estimation (estimate.js)
+// and the validation of the base run (validate.js).
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { first, plural } from "./common.js";
 import { CalibrateForm } from "./calibrate.js";
 import { EstimateForm } from "./estimate.js";
+import { ValidatePanel } from "./validate.js";
 import { Got, ToGet, useGetting } from "./getting.js";
+import { CheckFirst } from "./data-check.js";
 import { Problems } from "./problems.js";
 import { CHECKPOINTS, COLD, given, Rare } from "./run-rare.js";
 import { OnlyChanged, StartAt, withPlaces } from "./run-from.js";
@@ -22,9 +25,10 @@ export const blocked = (plan) => !plan || Boolean(plan.error) || plan.problems.l
 // data: the saved runs, and the things that can be ticked; flows, chosen: those of run:, and the one to run; reads: changes with the
 // files of the project; what: what carrying on from form.from would do; here: the steps that can be opened; send(body, form): start it, and what the form holds then;
 // calibrates: null, or {list, name, what} of the calibrations; calibrate(name): show one (null: a run); setUp(name): the page to change one, or to make one with no name; estimates: whether the
-// estimations show; estimate(name): the page of one, to make one with no name, and here with none said; toStudy: to the studies; close: back to the run
+// estimations show; estimate(name): the page of one, to make one with no name, and here with none said; validates: whether the
+// validation shows; validate: {show(), setUp(), results(run)}; toStudy: to the studies; close: back to the run
 // that is shown, when there is one; show: open this panel
-export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads, open, here, send, calibrates, calibrate, setUp, estimates, estimate, toStudy, close, show }) {
+export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads, open, here, send, calibrates, calibrate, setUp, estimates, estimate, validates, validate, toStudy, close, show }) {
   const problems = plan && !plan.error ? plan.problems : [], lacks = plan && !plan.error ? plan.to_get : [];
   const getting = useGetting(reads), stopped = blocked(plan) || getting.goes, brings = getting.goes && getting.it.all;
   useEffect(() => { if (brings) show(); }, [brings]);  // a new project gets its data: on a phone the panel that says so is closed until asked for
@@ -38,9 +42,10 @@ export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads,
   const saved = `${reads} ${data.runs.map((r) => `${r.name} ${r.status} ${r.started}`)}`;
   const tab = (on, go, label) => html`<button class="sht" aria-current=${on ? "true" : "false"} onClick=${() => { if (!on) go(); }}>${label}</button>`;
   return html`${close ? html`<button class="g-close" aria-label="Close" onClick=${close}>×</button>` : null}
-    <nav class="vtabs" aria-label="What to start">${tab(!calibrates && !estimates, () => calibrate(null), "Run the model")}${tab(Boolean(calibrates), () => calibrate(""), "Calibrate it")}${tab(Boolean(estimates), () => estimate(), "Estimate it")}</nav>
-    ${estimates ? html`<${EstimateForm} signature=${reads} show=${estimate} />` : before}
-    ${estimates ? null : !calibrates ? html`
+    <nav class="vtabs" aria-label="What to start">${tab(!calibrates && !estimates && !validates, () => calibrate(null), "Run the model")}${tab(Boolean(estimates), () => estimate(), "Estimate it")}${tab(Boolean(calibrates), () => calibrate(""), "Calibrate it")}${tab(Boolean(validates), validate.show, "Validate it")}</nav>
+    ${validates ? html`<${ValidatePanel} reads=${reads} setUp=${validate.setUp} runBase=${() => calibrate(null)} results=${validate.results} />` :
+      estimates ? html`<${EstimateForm} signature=${reads} show=${estimate} />` : before}
+    ${estimates || validates ? null : !calibrates ? html`
       ${data.several && data.runs.some((r) => r.times) ? html`<${StartAt} runs=${places} from=${from} pick=${(name) => setForm({ ...form, from: name, name: "" })} keep=${() => setForm({ ...form, checkpoint: "all", more: true })} kept=${form.checkpoint === "all" || data.holds.checkpoint === "set"} />` : null}
       ${from ? html`<${OnlyChanged} ...${{ runs: places, what, form, setForm, holds: data.holds, reads: saved, send, stopped }} />` :
         html`<${Runs} ...${{ data, form, setForm, flows, chosen, choose: plan && plan.choose || [], reads: saved, send, toStudy, stopped }} />`}` :
@@ -124,6 +129,7 @@ function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy
     ${asks ? html`<div class="fit bad" role="alert">The results saved in ${listed} are deleted once the new ${way.length > 1 ? "runs finish" : "run finishes"}.
       ${alone ? html` To keep them, give the new run another name, such as <span class="mono">${would.free}</span>.` : " To keep one of them, run that one by itself, under another name."}${" "}
       <button class="slink" onClick=${() => setAsking(null)}>Keep ${way.length > 1 ? "them all" : "them"}</button></div>` : null}
+    <${CheckFirst} things=${form.things} />
     <div class="run-tools"><button class="btn strong" disabled=${off} onClick=${press}>${
       !ask ? "Tick what to run" : asks ? way.length > 1 ? `Replace these ${way.length} runs` : `Replace ${run(way[0])}` : !would || would.runs === 1 ? "Start the run" : would.runs ? `Start ${would.runs.toLocaleString("en")} runs` : "All its runs are there"}</button></div>
     ${would && would.expected && ask && !wrong ? html`<${Expected} ...${would.expected} runs=${would.runs} />` : null}

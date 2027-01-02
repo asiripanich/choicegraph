@@ -9,13 +9,13 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Scenarios side by side - choicegraph 0.7.0</title>
+        <title>Scenarios side by side - choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
@@ -520,6 +525,50 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 </section>
+<section id="many-scenarios">
+<h2>Many scenarios<a class="headerlink" href="#many-scenarios" title="Link to this heading">¶</a></h2>
+<p>With seven scenarios or more, a list stands at the left of the sheet. It has the whole tree, and <strong>only the scenarios that you tick have a column</strong>. So you put the three or four that you compare side by side, and the rest stay out of the way.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/pick-scenarios-from-a-list.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/cd845f22ef7c22433a92f23777e45785f12ecf75/videos/pick-scenarios-from-a-list.mp4" aria-label="Video: Compare a few of many scenarios, 0:49"></video>
+<figcaption><strong>Video, 0:49.</strong> Tick the scenarios you want side by side, fold the rest, find them by name, and see who follows a change. Recorded with the development version, January 2027. The scenarios in it are made up; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You want to</p></th>
+<th class="head"><p>Do this</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>give a scenario a column, or take it away</p></td>
+<td><p>tick it, or untick it</p></td>
+</tr>
+<tr class="row-odd"><td><p>fold a branch</p></td>
+<td><p>click ▾ before its name. <strong>9 in it, 1 shown</strong> says what is in there</p></td>
+</tr>
+<tr class="row-even"><td><p>find some of many</p></td>
+<td><p>type a part of the name, or of what it is, in <strong>Find a scenario</strong>. <strong>Add these 7</strong> ticks them all</p></td>
+</tr>
+<tr class="row-odd"><td><p>start over</p></td>
+<td><p><strong>Show none</strong>, then tick</p></td>
+</tr>
+<tr class="row-even"><td><p>have the whole width</p></td>
+<td><p><strong>Close</strong> the list. The button <strong>3 of 24 shown</strong> opens it again</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>On a phone that button is under the title, and the list takes the whole screen.</p>
+<ul class="simple">
+<li><p><strong>Nothing is lost out of sight.</strong> After an edit, the bar at the bottom says how many of the scenarios that follow are not shown.</p></li>
+<li><p><strong>Where a scenario starts from one without a column</strong>, its line is dashed and <em>starts from 2050</em> stands under its name.</p></li>
+<li><p><strong>Rows that only other scenarios change</strong> are one line at the end of the sheet. <strong>Show them</strong> opens them and says which scenarios change each.</p></li>
+<li><p><strong>Your ticks are kept</strong> for the next time you open the project in this browser. The first time, the sheet has up to six scenarios that start from the project.</p></li>
+</ul>
+<p>With six or fewer, each has a column. <strong>Choose scenarios</strong> opens the list all the same.</p>
+</section>
 <section id="change-a-scenario">
 <h2>Change a scenario<a class="headerlink" href="#change-a-scenario" title="Link to this heading">¶</a></h2>
 <ul class="simple">
@@ -563,8 +612,9 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 skim files or an option. Pick one, and type its new value in the new row.</p>
 <p><img alt="The list under the sheet: the coefficients of tour_mode_choice with auto_ in their name, and how many numbers each has" src="_images/ui-scenarios-add.png" /></p>
 <p>For skims you can type a pattern, as <code class="docutils literal notranslate"><span class="pre">*_FAR</span></code> for every fare.</p>
-<p>A scenario's file can also find <a class="reference internal" href="models/shadow-pricing.html#try-another-method"><span class="std std-ref">shadow prices by another method</span></a>. The sheet shows that in rows
-of its own, under <strong>Shadow prices</strong>, and only the file changes it.</p>
+<p>A scenario can also find <a class="reference internal" href="models/shadow-pricing.html#try-another-method"><span class="std std-ref">shadow prices by another method</span></a>. Press <strong>Change something else</strong>, then
+<strong>Shadow pricing</strong>, which is there only if a model of the project has shadow prices. Pick the method in the scenario's column. The other settings of a
+method, such as its iterations, are shown under it and set in the scenario's file.</p>
 </section>
 <section id="change-it-for-one-group-of-people">
 <h2>Change it for one group of people<a class="headerlink" href="#change-it-for-one-group-of-people" title="Link to this heading">¶</a></h2>
@@ -724,6 +774,7 @@ scenario here. The button shows once the project has a finished run to start fro
             <ul>
 <li><a class="reference internal" href="#">Scenarios side by side</a><ul>
 <li><a class="reference internal" href="#read-it">Read it</a></li>
+<li><a class="reference internal" href="#many-scenarios">Many scenarios</a></li>
 <li><a class="reference internal" href="#change-a-scenario">Change a scenario</a></li>
 <li><a class="reference internal" href="#the-numbers-of-one-coefficient">The numbers of one coefficient</a></li>
 <li><a class="reference internal" href="#change-something-else">Change something else</a></li>
@@ -743,7 +794,7 @@ scenario here. The button shows once the project has a finished run to start fro
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="_static/documentation_options.js?v=486e5634"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

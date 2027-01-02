@@ -9,13 +9,13 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Roadmap - choicegraph 0.7.0</title>
+        <title>Roadmap - choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
@@ -458,36 +463,36 @@
           <section class="tex2jax_ignore mathjax_ignore" id="roadmap">
 <h1>Roadmap<a class="headerlink" href="#roadmap" title="Link to this heading">¶</a></h1>
 <p><strong>First results you can trust, then a model that can forecast.</strong> No release has a date: each one waits for a test.
-0.5, 0.6 and 0.7 are out.</p>
+0.5, 0.6, 0.7 and 0.8 are out.</p>
 <div class="cg-figure">
-<svg role="img" aria-label="Four releases in order. 0.6, out: finer scenarios and more maps: change one group of people, one number or one model at a time; every test passes, and nothing in the docs shows an older version.0.7, try more, rerun less: a scenario reruns only what it changes, and road traffic and all of Brisbane run in the no-install version; every test passes on Windows, macOS and Linux.0.8, ready to forecast: Brisbane with census jobs, calibrated to counts; it meets counts it was not calibrated to.1.0, safe to build on: file formats and names stop changing; a model is built from these docs alone" class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 316">
+<svg role="img" aria-label="Four releases in order. 0.7, out: try more, rerun less: a scenario reruns only what it changes, and road traffic and all of Brisbane run in the no-install version; every test passes on Windows, macOS and Linux.0.8, out: check and explore: validate a model, and calibrate and estimate from Python and an AI chat; every test passes on Windows, macOS and Linux.0.9, ready to forecast: Brisbane with census jobs, calibrated to counts; it meets counts it was not calibrated to.1.0, safe to build on: file formats and names stop changing; a model is built from these docs alone" class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 316">
   <defs><marker id="roadmap-cg-rmhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="6" y="10" width="196" height="176" rx="10"/>
-  <text class="cg-title" x="104" y="42" text-anchor="middle">0.6</text>
-  <text class="cg-name" x="104" y="68" text-anchor="middle">Finer scenarios, more maps</text>
-  <text class="cg-sub" x="104" y="94" text-anchor="middle">One group of people, one</text>
-  <text class="cg-sub" x="104" y="112" text-anchor="middle">number, one model at a time</text>
+  <text class="cg-title" x="104" y="42" text-anchor="middle">0.7</text>
+  <text class="cg-name" x="104" y="68" text-anchor="middle">Try more, rerun less</text>
+  <text class="cg-sub" x="104" y="94" text-anchor="middle">A scenario reruns only</text>
+  <text class="cg-sub" x="104" y="112" text-anchor="middle">what it changes</text>
   <path class="cg-arrow" d="M22,130 L186,130"/>
-  <text class="cg-label" x="104" y="160" text-anchor="middle">✓ Out, 30 December</text>
+  <text class="cg-label" x="104" y="160" text-anchor="middle">✓ Out, 1 January</text>
   <path class="cg-arrow" d="M204,72 L220.3,72" marker-end="url(#roadmap-cg-rmhead)"/>
   <path class="cg-arrow" d="M104,188 L104,210"/>
   <path d="M104,210 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-rest, #9a95a8)"/>
-  <text class="cg-label" x="104" y="252" text-anchor="middle">Every test passes, and the</text>
-  <text class="cg-label" x="104" y="270" text-anchor="middle">docs show no older version</text>
+  <text class="cg-label" x="104" y="252" text-anchor="middle">Every test passes</text>
+  <text class="cg-label" x="104" y="270" text-anchor="middle">on every system</text>
   <rect class="cg-box" x="223.3" y="10" width="196" height="176" rx="10"/>
-  <text class="cg-title" x="321.3" y="42" text-anchor="middle">0.7</text>
-  <text class="cg-name" x="321.3" y="68" text-anchor="middle">Try more, rerun less</text>
-  <text class="cg-sub" x="321.3" y="94" text-anchor="middle">A scenario reruns only</text>
-  <text class="cg-sub" x="321.3" y="112" text-anchor="middle">what it changes</text>
+  <text class="cg-title" x="321.3" y="42" text-anchor="middle">0.8</text>
+  <text class="cg-name" x="321.3" y="68" text-anchor="middle">Check and explore</text>
+  <text class="cg-sub" x="321.3" y="94" text-anchor="middle">Validate a model, calibrate</text>
+  <text class="cg-sub" x="321.3" y="112" text-anchor="middle">from Python and a chat</text>
   <path class="cg-arrow" d="M239.3,130 L403.3,130"/>
-  <text class="cg-label" x="321.3" y="160" text-anchor="middle">✓ Out, 1 January</text>
+  <text class="cg-label" x="321.3" y="160" text-anchor="middle">✓ Out, 2 January</text>
   <path class="cg-arrow" d="M421.3,72 L437.6,72" marker-end="url(#roadmap-cg-rmhead)"/>
   <path class="cg-arrow" d="M321.3,188 L321.3,210"/>
   <path d="M321.3,210 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-rest, #9a95a8)"/>
   <text class="cg-label" x="321.3" y="252" text-anchor="middle">Every test passes</text>
   <text class="cg-label" x="321.3" y="270" text-anchor="middle">on every system</text>
   <rect class="cg-box" x="440.7" y="10" width="196" height="176" rx="10"/>
-  <text class="cg-title" x="538.7" y="42" text-anchor="middle">0.8</text>
+  <text class="cg-title" x="538.7" y="42" text-anchor="middle">0.9</text>
   <text class="cg-name" x="538.7" y="68" text-anchor="middle">Ready to forecast</text>
   <text class="cg-sub" x="538.7" y="94" text-anchor="middle">Brisbane: census jobs,</text>
   <text class="cg-sub" x="538.7" y="112" text-anchor="middle">calibrated to counts</text>
@@ -529,12 +534,16 @@
 <td><p>A <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a> reruns only the steps from its change on. A run in <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">blocks</span></a> carries on from its checkpoints and can keep every pass of its loop. Commands say <a class="reference internal" href="performance.html"><span class="std std-doc">how long a run takes</span></a>, find how many blocks to run at once and free the disk that runs take, and regions whose travel times do not fit in memory run faster. <a class="reference internal" href="in-your-browser.html"><span class="std std-doc">The no-install version</span></a> runs a Bay Area example with <a class="reference internal" href="in-your-browser.html#id1"><span class="std std-ref">road traffic</span></a> and <a class="reference internal" href="in-your-browser.html#brisbane-all-zones"><span class="std std-ref">Brisbane with all its zones</span></a>. An <a class="reference internal" href="ai-chat.html#who-gains-and-which-change-did-what"><span class="std std-ref">AI chat</span></a> says who gains and which change did what, and ActivitySim's Michigan and Washington examples have maps of their zones</p></td>
 <td><p>You wait less for a scenario, you can look into a loop pass by pass, and more can be tried with nothing to install</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/asiripanich/choicegraph/milestone/9">0.8</a></p></td>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/asiripanich/choicegraph/milestone/9">0.8</a>, out</p></td>
+<td><p><a class="reference internal" href="validation.html"><span class="std std-doc">Validate</span></a> the base run against data that nothing was fitted to, by command or in <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a>. Explore a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> or an <a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> from Python and an <a class="reference internal" href="ai-chat.html"><span class="std std-doc">AI chat</span></a>, compare runs and studies <a class="reference internal" href="api/compare.html"><span class="std std-doc">from Python</span></a>, and <a class="reference internal" href="ui-project.html#check-the-data"><span class="std std-ref">check the input data</span></a> in the app. Explain draws <a class="reference internal" href="ui-roads.html#one-household-s-car-trips"><span class="std std-ref">car trips on the roads</span></a>, and Brisbane's roads have traffic lights</p></td>
+<td><p>You can check how far to trust a model, and reach more of it from Python and a chat</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/asiripanich/choicegraph/milestone/10">0.9</a></p></td>
 <td><p>Brisbane gets its jobs from the census, as its people are already, is tested on traffic counts it has not seen, and is then calibrated to others. A child's school follows where a parent works, and teachers work at schools</p></td>
 <td><p>An example of a model that you can forecast with</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference external" href="https://github.com/asiripanich/choicegraph/milestone/5">1.0</a></p></td>
-<td><p>File formats and names stop changing, and <a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> and <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a> are no longer experimental</p></td>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/asiripanich/choicegraph/milestone/5">1.0</a></p></td>
+<td><p>File formats and names stop changing</p></td>
 <td><p>A project you write keeps working in every later 1.x version</p></td>
 </tr>
 </tbody>
@@ -613,7 +622,7 @@ brought, with videos.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="_static/documentation_options.js?v=486e5634"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

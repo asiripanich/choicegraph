@@ -1,35 +1,40 @@
 # Match with ActivitySim
 
-**choicegraph makes the same choices as ActivitySim 1.6.0 from the same specs, but for faults of ActivitySim's own that we know of.** Three
-checks of the [MTC starter project](extensions/activitysim/index.md) show it, from the closest to the widest. To check a project of your
+**With the Bay Area's model, the [MTC starter project](extensions/activitysim/index.md), choicegraph 0.7.0 makes the same choices as ActivitySim 1.6.0, but for faults of ActivitySim's own that we know of.** Three
+checks show it, from the closest to the widest. [San Diego's model](#san-diegos-model) had two of them. To check a project of your
 own, see [Check that it chooses the same](import-check.md#check-that-it-chooses-the-same).
 
-| Check | Result |
-| --- | --- |
-| **Same random draws**, 10,000 households, every step | 20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55), all because of ActivitySim. |
-| **Whole region**, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run | About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance. Two more runs on 28 December show nothing new |
-| **40 seeds a side**, 5,000 households | 342 of 377 summaries within two standard errors, 5 over three: 3 from a fault of ActivitySim's, 2 by chance |
-
-## Same random draws, every step
-
-Chance hides small differences, so this check removes it. ActivitySim ran 10,000 households of
-the MTC region with seed 0 and saved its tables after every step. For each step choicegraph
-loaded ActivitySim's tables from just before it, used ActivitySim's own random draw for every
-chooser, and compared each choice. If the specs and the code agree, every choice is the same.
-They are the same in 20 of the 24 steps, including all the location,
-scheduling, tour mode and trip mode choices (logsums within 1e-6).
-[`choicegraph compare activitysim`](import-check.md#check-that-it-chooses-the-same) makes the same check on your own
-project. With it the MTC starter and six imported examples were checked again on 28 December, and everything that differs but one
-logsum is again a fault of ActivitySim's ([the results](import-check.md#what-is-left-in-activitysims-examples)).
-
-Four steps differ, because of ActivitySim:
-
-| Step | Choices that differ | Why |
+| Check | What it can find | Result for 0.7.0 |
 | --- | --- | --- |
-| Trip mode, trips in school escort bundles | 14 of 12,024 | ActivitySim gives the driver the last child's mode (the second cause below), and labels 14 university trips "school" |
-| School escorting | 9 of 30,673 | ActivitySim tests that a work zone is above 0 after zone numbers start at 0, so a worker in the first zone looks like they have no work location |
-| Non-mandatory tour frequency | 7 persons of 58,628 | ActivitySim keeps a person's old time windows when escorting moved their tour |
-| Stop frequency | 55 of 95,634 trips (origin only) | ActivitySim starts an escorted child's first trip home at home, until its trip destination step puts it right |
+| **Same random draws**, 10,000 households | Any difference, in any single choice | 594,746 of 596,631 choices are the same. The other 1,885 (0.3%) come from two faults of ActivitySim's |
+| **40 seeds a side**, 5,000 households | A model that is off on average | 342 of 377 summaries within two standard errors, 5 over three: 3 from a fault of ActivitySim's, 2 by chance |
+| **Whole region**, 2.9 million households | Small gaps that only many people show | About 3,780 figures compared. Four faults of ActivitySim's explain every gap; without them, the gaps are no bigger than chance |
+
+## Same random draws, every model
+
+Chance hides small differences, so this check removes it. ActivitySim ran 10,000 households of the MTC region and saved its tables after
+every step. For each model, choicegraph loads ActivitySim's tables from just before it, uses ActivitySim's own random draw for every
+chooser, and compares each choice. If the specs and the code agree, every choice is the same.
+
+```{image} _static/performance/parity-same-draws.svg
+:alt: The 28 models of the MTC starter. In 25 every choice is ActivitySim's. Three differ, by faults of ActivitySim's - joint tour frequency in 2 of 6,505 choices, other tour frequency in 7 of 23,361 and trip mode choice in 1,876 of 95,636.
+:width: 100%
+```
+
+24 of the 28 models match in every choice and logsum (logsums to 7e-5 or closer). The other four:
+
+| Model | What differs | Why |
+| --- | --- | --- |
+| Trip mode choice | 1,876 of 95,636 choices | ActivitySim never gives an escorted child the driver's mode (the second cause below) |
+| Other (non-mandatory) tour frequency | 7 of 23,361 choices | ActivitySim takes the hours that a tour had before school escorting moved it for busy still |
+| Joint tour frequency | 2 of 6,505 choices | the same |
+| Other (non-mandatory) tour destination | 1 logsum of 15,174, by 0.007; no choice | A random number of its sample lies on the edge between two zones: rounding, on neither side a fault |
+
+Of the 192 columns that both sides have, 187 hold the same values. The other five are about school escort tours and trips, and
+[faults of ActivitySim's](import-check.md#faults-of-activitysims-own) explain each.
+
+Run the same check on your own project with [`choicegraph compare activitysim`](import-check.md#check-that-it-chooses-the-same). Six imported
+examples were checked with it too ([the results](import-check.md#what-is-left-in-activitysims-examples)).
 
 ## The whole region
 
@@ -58,10 +63,8 @@ Four causes explain every gap that is bigger than chance:
 Where chance alone would give 56 figures over 3 standard errors, the run has 99 and, with the four
 causes removed, 57. Over 5 it is 36 against 3 expected, then 3. Over 8 it is 21, then none.
 
-**Checked again on 28 December 2026.** Two more runs of the whole region, at commit `fd82262`, give the same picture: 98 figures over 3
-standard errors, 55 over 4, 37 over 5 and 22 over 8. The ten runs are of the earlier
-commit `6069dc1`, which skipped a leg of escort tours to two schools and gave at-work subtours another logsum. A third run, with those two
-differences put back, differs from the ten by chance alone: 50 figures over 3, 8 over 4, 2 over 5 and none over 8.
+The ten runs are of an earlier version. Release 0.7.0 ran the whole region once more and gives the same picture: 104 figures
+over 3 standard errors, 50 over 4, 30 over 5 and 19 over 8, before the four causes are removed.
 
 <details>
 <summary>One figure per model, ActivitySim against choicegraph</summary>
@@ -84,6 +87,62 @@ The widest gaps in trip mode (the whole day, all trips) are the escort ones: wal
 11.05%, single ride-hail 3.70% against 4.07%, two-person car 18.51% against 18.86%.
 
 </details>
+
+## San Diego's model
+
+The [SANDAG starter project](https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/sandag)
+(ABM3, 41 models with a choice to compare) had two of the checks, against ActivitySim 1.6.0 on the small sample of SANDAG's example:
+55,269 households in 874 zones, repeated up to 100,000. They ran on 1 January 2027, with the development version after 0.7.0.
+Workplace shadow pricing was off in choicegraph, as it [moves nobody](https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/sandag#workplace-shadow-pricing) in ActivitySim's run of the example.
+
+### Same random draws, 1,500 households
+
+```{image} _static/performance/parity-same-draws-sandag.svg
+:alt: The 41 models of the SANDAG starter. In 37 every choice is ActivitySim's. Four differ - school escorting in 3 of 1,178 choices, and workplace location, joint tour frequency and at-work subtour destination in 1 choice each.
+:width: 100%
+```
+
+81,470 of 81,476 choices are the same. The other six:
+
+| Model | What differs | Why |
+| --- | --- | --- |
+| School escorting | 3 of 1,178 tours | ActivitySim ends a pick-up of several children at the last school, choicegraph at the first |
+| At-work subtour destination | 1 of 251 choices | ABM3 reads the terminal time and the densities at the start of a subtour from the home, not the workplace |
+| Joint tour frequency | 1 of 127 choices | ActivitySim rounds some utilities to half precision |
+| Workplace location | 1 of 1,367 choices | A worker with no income: choicegraph leaves out ABM3's terms for incomes of $2 or less |
+
+For this check, trip destination reads what ActivitySim reads: the walk to transit, the parking and the density of a stop come from
+where the trip starts and where the half tour ends, not from the stop. In a run of its own, choicegraph reads them at the stop, and 28% of
+the stops then go elsewhere. That shows in the next check.
+
+### 100,000 households, two seeds a side
+
+| | ActivitySim | choicegraph |
+| --- | --- | --- |
+| Tours per household | 2.27 | 2.26 |
+| Trips per household | 6.16 | 6.14 |
+| Miles to work | 1.72 | 1.75 |
+| People with a work or school tour | 34.2% | 34.2% |
+| Trips on foot | 59.1% | 59.3% |
+| Trips by driving alone | 28.6% | 28.5% |
+| Trips by transit | 0.70% | 0.73% |
+
+Of about 950 figures compared, 11 are over 3 standard errors apart. Four come from ActivitySim or ABM3:
+
+| What differs | ActivitySim | choicegraph | Why |
+| --- | --- | --- | --- |
+| Miles on foot per household | 1.90 | 1.96 | The stops above. On tours without a stop the two are within 1% |
+| Trips by two in a car | 5.0% | 4.8% | ActivitySim gives a parent who drives a child the mode of the child |
+| Tours marked as leaving the region | 2,761 | 3,093 | ActivitySim loses the mark of the joint ones in a later step |
+| Miles by train, walking to it | 14,000 | 16,700 | ABM3 leaves out the correction for how often a station at the region's edge was drawn, so small stations get 3% of the tours that leave the region, not 10% |
+
+The other seven are luck, or close to it:
+
+- **Miles and time to school (3).** The shadow pricing of ABM3 closes full zones one after another, and the last one left takes
+  hundreds of preschool children. Which zone that is changes with the seed, on both sides: the fullest zone had 185 to 683 of them in four runs of
+  ActivitySim, and 186 to 954 in eight of choicegraph.
+- **Tours that start at two of the half hours, and a rare pair of trips out from work (3).** With four more seeds of choicegraph each gap shrinks to under 3 standard errors.
+- **One accessibility (1).** It is 0.02% apart. All households share its random draws, which the standard error does not know.
 
 ## A bug in ActivitySim's stop frequency
 
@@ -125,7 +184,7 @@ Two output steps were checked a different way, by applying ActivitySim's own
 expressions to the trips of one choicegraph run: the 24 `summarize` outputs agree to
 within 6e-7, and all 115 trip matrices agree exactly.
 
-The 40 seeds were last run at commit `fd82262`, on 28 December 2026. The numbers are in
+The 40 seeds were run with release 0.7.0, on 1 January 2027. The numbers are in
 [`mtc_full_parity.json`](https://github.com/asiripanich/choicegraph/blob/main/benchmarks/activitysim/results/mtc_full_parity.json),
 and the
 [starter project's README](https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/mtc)

@@ -1,0 +1,242 @@
+# What's new in 0.6
+
+**Change one group of people, one number or one model at a time, and see where it matters on better maps.** Compare several ways to write a model, and calibrate to the traffic that was counted. In
+the Brisbane example a parent who takes a child to school really drives there, and the day counts in half hours, so a policy for schools changes the parents' day and the traffic too. Version 0.6 came out on 30 December 2026.
+[Every change](changelog.md) says which results can differ.
+
+## Help on every screen
+
+Not sure what to press? Click **? Help** at the top right of the browser app, or press `?`. It says what you can do on the screen that is open, in a few short lines, with a video and a link to the docs.
+
+```{clips} help-on-every-screen
+```
+
+![The Help panel beside an estimation: three short lines on how to fit a model to a survey, a video, and a link to the docs](../ui-help.png)
+
+**Try it:** open any screen, press `?`, and type a word such as *undo* ([more](../ui-help.md)).
+
+## The next step, in one box
+
+To fit a model to a survey takes five steps, and to calibrate one does too. A box at the top says which one you are at, and has the one button to press next.
+
+```{clips} what-to-press-next
+```
+
+![An estimation that is set up. The violet box at the top has the steps Choose, Set up, Fit, Read and Accept, and the button Start the fit](../ui-estimate.png)
+
+**Try it:** on the Run tab, open **Estimate it** and follow the box ([more](../ui-estimate.md)).
+
+## Each option's whole formula
+
+Under each option, the browser app writes its utility in one line: the terms added up, with their numbers, and nothing of a term that is 0 for it. Brisbane's *Reach by car* reads *places × exp(−minutes by car / 10)*.
+
+![The Alternatives tab of auto_ownership: under each number of cars, its utility on one line, with the numbers in place of the names of the coefficients](../ui-option-formula.png)
+
+**Try it:** open a model in `choicegraph ui` and click **Alternatives** ([more](../ui-model.md#the-whole-utility-of-an-alternative)).
+
+## For one group of people
+
+Transit is free from age 65, or driving costs less for poorer households. Name the group and what changes for it in the scenario's file, and everybody else goes on as before.
+
+```yaml
+# scenarios/free_over_65.yaml
+groups:
+  over_65:                            # a segment of segments.yaml: persons: age >= 65
+    skims: {times: {"*_FAR": 0}}      # these people pay no fare
+```
+
+```{clips} scenario-groups pick-a-group who-gains-by-group
+```
+
+![A fare of $2.50 in the skims. Ana, aged 70, reads it times 0 and pays nothing. Ben, aged 40, reads it as it is. Below, the share of trips by transit: people aged 65 or over go from 6.5% to 10.2%, and everybody else stays at 8.4%](../_static/one-group.svg)
+
+In the browser app, click **For everybody** under a fare or a constant, pick the group, and type its number:
+
+![The Scenarios tab. Under the row of the fares for everybody, 1.2 in fair_fares, are a row for over_65 with 0 and one for low_income with 0.5](../ui-scenarios-group.png)
+
+**Who gains** then has a line for each group and one for everybody else, **What did what** says how much each group's number did, and an [AI chat](../ai-chat.md) can write such a scenario for you:
+
+![Who gains from dearer transit that is free from age 65 and half price for low incomes: people aged 65 or over gain $0.53 a day, those with low incomes $0.33, and everybody else loses $0.11](../ui-gains-group.png)
+
+**Try it:** put a group in a scenario of yours, and `choicegraph compare NAME --segment over_65` shows what it does to them ([more](../one-group.md)).
+
+## Each number of a coefficient, in a scenario
+
+What if a minute of travel weighed less on the way to work, and as much as today on every other trip? In the Scenarios tab, open the row of the coefficient and type in the numbers that differ.
+
+```{clips} numbers-of-a-coefficient
+```
+
+![The row of coef_ivt is open. Under it is a row for each purpose, with the project's number and a cell for each scenario. work_on_the_train changes two of them](../ui-scenarios-numbers.png)
+
+A constant for each purpose and mode opens as a table, where one value, or **×0.9**, goes to a whole column at once.
+
+**Try it:** click **Show the 10 numbers** under a coefficient, or **Change something else** to add one ([more](../ui-scenarios.md#the-numbers-of-one-coefficient)).
+
+## A scenario with terms of its own
+
+Copy a model's file into a folder beside the scenario, and change its terms, nests or attributes there. The run reads the copy in place of the project's, and everything else stays the project's.
+
+```yaml
+# scenarios/car_nest.yaml
+description: The ways by car are in a nest
+specs: car_nest      # car_nest/activitysim/models/tour_mode_choice.yaml and its CSV
+```
+
+```{clips} other-terms
+```
+
+![The project has a spec for each model. The folder scenarios/car_nest has its own tour_mode_choice. A run of the scenario reads that one, and the project's others](../_static/other-terms.svg)
+
+**Try it:** start a policy from such a scenario with `extends: car_nest`, and `choicegraph compare` puts it beside the same model ([more](../other-terms.md)).
+
+## Compare specifications
+
+Is there a term missing in your mode choice, or do the ways by car belong in a nest? Copy the model, change the copy, and fit it to the same survey. The app shows which one explains best what people chose. You pick how the best one gets into
+the project: in place of its model, or as a scenario beside it.
+
+The [Brisbane example](../brisbane-estimates.md#the-ways-by-car-are-in-a-nest) got its mode choice this way: of five ways to write it, the one with the ways by car in a nest explains the survey best, and all its models are fitted and calibrated to it.
+
+```{clips} compare-specifications
+```
+
+![the list of the specifications of tour mode with how well each fits, and one of them beside the project's model](../ui-specifications.png)
+
+**Try it:** open an estimation from **Estimate it** on the Run tab, and press **Specifications** ([more](../compare-specifications.md)).
+
+## Choose the numbers that a survey fits
+
+Each model of an estimation has a table of its numbers: a row for each in words, and a column for each group or option, such as the kind of school. A tick means that the
+survey fits it. Take the tick away, or press one number, and it keeps the value that it has.
+
+```{clips} choose-the-numbers
+```
+
+**Try it:** open an estimation from **Estimate it** on the Run tab, and look under **Which numbers are fitted** ([more](../ui-estimate.md#say-which-numbers-are-fitted)).
+
+## Calibrate to traffic counts
+
+Give the vehicles counted at some links, and say which constants may move. `choicegraph calibrate` runs the choices and the roads, compares, moves
+the constants, and runs them again, until the model has as many cars there as were counted.
+
+```{clips} calibrate-to-counts
+```
+
+```yaml
+targets:
+  lines:
+    counts: lines.csv          # link, period, vehicles, and the line that the road crosses
+    by: [line, period]
+    tolerance: 5%
+  kept_back:                   # counts that nothing is moved for: is the model nearer to them too?
+    counts: kept_back.csv
+    tolerance: 10%
+    objective: false
+```
+
+It moves the choice models, not the trip table, so the model still answers what people do when something changes. It has been tried on made-up counts only so far:
+in a trial whose answer is known, 8 of 9 sums came inside their tolerance, and so did all 6 that were kept back.
+
+**Try it:** [Calibrate to traffic counts](../calibration-counts.md) has the files, a trial whose answer is known, and how not to bend a model.
+
+## Who takes the children to school?
+
+Each child goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home. The parent's work then fits the hour of the
+school, and the car is out with them.
+
+```{clips} brisbane-lifts
+```
+
+![The day of a home of Brisbane with one car, two parents who work and two children: who is out at each hour, who drives the children, and where the car is](../_static/brisbane/school-run.svg)
+
+**Try it:** [Who takes the children to school?](../brisbane-lifts.md) says how a home decides, and how close it comes to the survey.
+
+## Policies for schools
+
+What if the pupils who live near their school walked or cycled? What if high schools started half an hour later, or only those of one suburb? Each is a scenario of one or two lines, and
+the same homes choose again: when the parents leave, who has the car, and how many cars are on the road at eight.
+
+![Cars that set out in each half hour of a school day, today and with each of two policies: pupils near their school walk or cycle, and high schools that start 30 minutes later](../_static/brisbane/school-policies.svg)
+
+**Try it:** `choicegraph run examples/brisbane/calibrated --scenario high_schools_later` ([more](../brisbane-lifts.md#what-a-planner-can-try)).
+
+## A day in half hours
+
+The Brisbane example counts its day in half hours, so a school that starts 30 minutes later moves the whole morning by one of them. All 1.47 million homes choose their day in 4 and a half minutes on 4 cores, and in under 4 with whole hours.
+
+```{clips} half-hours
+```
+
+![Share of workers who leave home, and of pupils who leave school, in each half hour: the survey and the model](../_static/brisbane/half-hours.svg)
+
+**Try it:** open a schedule of `examples/brisbane/calibrated` in the app: it says 8, 8:30 and 9 over its columns ([more](../brisbane-estimates.md#the-day-counts-in-half-hours)).
+
+## Brisbane in your browser
+
+The page that runs a model in your browser has Brisbane too. Pick it from the list on the black bar: follow a home through its day, see what a later start of high schools does to the
+parents' mornings, and estimate two sets of models on 5,000 homes of a real travel survey.
+
+```{clips} brisbane-tab
+```
+
+![Brisbane inside the browser tab: a map of the suburbs with the day of two adults of Annerley, who both drive to work, in the city and just north of it](../_static/in-your-browser-brisbane.png)
+
+It is a small Brisbane, for learning and not for a forecast: whole suburbs as zones, no traffic on the roads, and too few people who walk.
+
+**Try it:** [Run a model in your browser](../in-your-browser.md#two-examples).
+
+## Data with one command
+
+A project names the address of its data files and their checksum, and `choicegraph fetch` brings them. Another file than the one named is refused.
+
+```{clips} project-data
+```
+
+**Try it:** `uv run choicegraph fetch examples/brisbane/survey` brings the data of the Brisbane example, ready-made ([more](../models/inputs.md#say-where-the-files-come-from)).
+
+## ActivitySim's models in your browser
+
+The same list has five of ActivitySim's own examples: San Francisco with a type for every car, Atlanta, Washington, Seattle and Southeast Michigan. Open the one that is most like your region's model, read every
+term of it, change a number and run it, with nothing to install.
+
+```{clips} agencies-tab
+```
+
+San Francisco, Atlanta and Seattle have a map with the real shapes of their zones, from the agencies that drew them, and Washington has a dot for each zone. So you can see a household's day and where a scenario changes something.
+
+Each is a small part of its region, to learn the model from, so the results say nothing about the region.
+
+**Try it:** [ActivitySim's examples in your browser](../in-your-browser.md#activitysims-examples).
+
+## The browser app in the dark
+
+`choicegraph ui`, and the app inside a browser tab, are dark when your computer is: the tables, the charts, the graph and the maps.
+
+![A model in the dark app, with the menu open under the half circle at the top right: As this device, Light, Dark](../ui-dark.png)
+
+**Try it:** click the half circle beside **? Help** and pick **Dark** ([more](../ui-look.md)).
+
+## A quiet map under the results
+
+A map of the place helps to read a result, but its own colours change how yours look. The quiet map has water, parks, roads and names in a few pale colours, light or dark, and lies under every map of the app.
+
+```{clips} base-map
+```
+
+![The Results tab on its map of Brisbane at night: suburbs with a larger change shine in a lighter blue on a dark city, and so does the key](../ui-base-map-dark.png)
+
+It is there without a click, anywhere in the world, and the small streets and the names of the suburbs come as you zoom in. It works in a browser tab, on a phone and in an AI chat too, and needs the internet
+while you look. OpenStreetMap's own map is still there, and so are a box for the address of a map that your office has, and **None**.
+
+**Try it:** open a map in the app, zoom in, and press **Base map** for the others ([more](../ui-base-map.md)).
+
+## Results on a map, in an AI chat
+
+Ask which roads are full, or which lines gain riders, and the map comes into the chat. Zoom it, click a road, pick another time of day.
+
+```{clips} chat-map
+```
+
+![The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, which is more riders, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day](../_static/chat-map.png)
+
+**Try it:** connect your project with `choicegraph mcp`, and ask *"Which lines gain riders?"* of a scenario ([more](../ai-chat.md#roads-and-lines-on-a-map)).

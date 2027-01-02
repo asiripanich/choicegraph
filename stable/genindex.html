@@ -7,13 +7,13 @@
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
-    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 --><title>Index - choicegraph 0.7.0</title>
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 --><title>Index - choicegraph 0.8.0</title>
 <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=3c588e31" />
     
     
 
@@ -165,7 +165,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -191,7 +191,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -209,6 +209,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -310,6 +311,7 @@
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -353,6 +355,8 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -401,6 +405,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
@@ -452,6 +457,12 @@
   <h2>A</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult.accept">accept() (choicegraph.CalibrationResult method)</a>
+
+        <ul>
+          <li><a href="api/fit.html#choicegraph.EstimationResult.accept">(choicegraph.EstimationResult method)</a>
+</li>
+        </ul></li>
         <li><a href="api/step.html#choicegraph.core.world.store.World.add">add() (choicegraph.core.world.store.World method)</a>
 </li>
         <li><a href="api/skims.html#choicegraph.twozone.SmallZonesWriter.add_pairs">add_pairs() (choicegraph.twozone.SmallZonesWriter method)</a>
@@ -460,10 +471,10 @@
 </li>
         <li><a href="api/extend.html#choicegraph.extend.ChoiceResult.after">after() (choicegraph.extend.ChoiceResult method)</a>
 </li>
-        <li><a href="api/engine.html#choicegraph.shadow.ShadowPrices.aligned">aligned() (choicegraph.shadow.ShadowPrices method)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/engine.html#choicegraph.shadow.ShadowPrices.aligned">aligned() (choicegraph.shadow.ShadowPrices method)</a>
+</li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.all_at_once">all_at_once() (choicegraph.core.steps.step_context.StepContext method)</a>
 </li>
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.alternatives">alternatives (choicegraph.core.steps.call.ModelCall property)</a>
@@ -512,6 +523,12 @@
   <h2>C</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/fit.html#choicegraph.Calibration.calibrate">calibrate() (choicegraph.Calibration method)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.Calibration">Calibration (class in choicegraph)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult">CalibrationResult (class in choicegraph)</a>
+</li>
         <li><a href="api/extend.html#choicegraph.extend.Kind.called">called (choicegraph.extend.Kind property)</a>
 </li>
         <li><a href="api/engine.html#choicegraph.engine.CompiledModel.cell">cell() (choicegraph.engine.CompiledModel method)</a>
@@ -547,22 +564,42 @@
 </li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.chunks">chunks() (choicegraph.core.steps.step_context.StepContext method)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/skims.html#choicegraph.skimstore.SkimStore.coding">coding (choicegraph.skimstore.SkimStore property)</a>
 </li>
         <li><a href="api/engine.html#choicegraph.evaluator.Evaluator.coef">coef() (choicegraph.evaluator.Evaluator method)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/engine.html#choicegraph.engine.CompiledModel.coef_names">coef_names (choicegraph.engine.CompiledModel property)</a>
 </li>
         <li><a href="api/engine.html#choicegraph.engine.CompiledModel.coefficient_table">coefficient_table() (choicegraph.engine.CompiledModel method)</a>
 </li>
-        <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.coefficients">coefficients() (choicegraph.core.steps.call.ModelCall method)</a>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult.coefficients">coefficients (choicegraph.CalibrationResult property)</a>
+
+        <ul>
+          <li><a href="api/fit.html#choicegraph.EstimationResult.coefficients">(choicegraph.EstimationResult property)</a>
 </li>
+        </ul></li>
+        <li><a href="api/fit.html#choicegraph.Calibration.coefficients">coefficients() (choicegraph.Calibration method)</a>
+
+        <ul>
+          <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.coefficients">(choicegraph.core.steps.call.ModelCall method)</a>
+</li>
+          <li><a href="api/fit.html#choicegraph.Estimation.coefficients">(choicegraph.Estimation method)</a>
+</li>
+        </ul></li>
         <li><a href="api/step.html#choicegraph.core.world.snapshot.Snapshot.columns">columns() (choicegraph.core.world.snapshot.Snapshot method)</a>
 </li>
         <li><a href="api/engine.html#choicegraph.evaluator.Evaluator.columns_read">columns_read() (choicegraph.evaluator.Evaluator method)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.Calibration.compare">compare() (choicegraph.Calibration method)</a>
+
+        <ul>
+          <li><a href="api/fit.html#choicegraph.Estimation.compare">(choicegraph.Estimation method)</a>
+</li>
+          <li><a href="api/compare.html#choicegraph.compare">(in module choicegraph)</a>
+</li>
+        </ul></li>
         <li><a href="api/engine.html#choicegraph.engine.compile_model">compile_model() (in module choicegraph.engine)</a>
 </li>
         <li><a href="api/engine.html#choicegraph.engine.CompiledModel">CompiledModel (class in choicegraph.engine)</a>
@@ -621,14 +658,24 @@
     <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.each">each() (choicegraph.core.steps.call.ModelCall method)</a>
 </li>
+        <li><a href="api/compare.html#choicegraph.StudyResult.effects">effects (choicegraph.StudyResult property)</a>
+</li>
         <li><a href="api/extend.html#choicegraph.extend.ChoiceResult.empty">empty() (choicegraph.extend.ChoiceResult class method)</a>
 </li>
         <li><a href="api/skims.html#choicegraph.skimstore.SkimStoreWriter.encode">encode() (choicegraph.skimstore.SkimStoreWriter method)</a>
 </li>
         <li><a href="api/engine.html#choicegraph.engine.BoundModel.errors">errors() (choicegraph.engine.BoundModel method)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.Estimation.estimate">estimate() (choicegraph.Estimation method)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.Estimation">Estimation (class in choicegraph)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.EstimationResult">EstimationResult (class in choicegraph)</a>
+</li>
         <li><a href="api/engine.html#choicegraph.evaluator.Evaluator.eval">eval() (choicegraph.evaluator.Evaluator method)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/engine.html#choicegraph.evaluator.Evaluator">Evaluator (class in choicegraph.evaluator)</a>
 </li>
         <li><a href="api/skims.html#choicegraph.skimstore.SkimStore.expect">expect() (choicegraph.skimstore.SkimStore method)</a>
@@ -637,8 +684,6 @@
           <li><a href="api/skims.html#choicegraph.twozone.TwoZoneSkims.expect">(choicegraph.twozone.TwoZoneSkims method)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/run.html#choicegraph.core.project.Project.explain">explain() (choicegraph.core.project.Project method)</a>
 
         <ul>
@@ -663,6 +708,12 @@
     <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/engine.html#choicegraph.evaluator.Evaluator.factor">factor() (choicegraph.evaluator.Evaluator method)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.Calibration.file">file (choicegraph.Calibration attribute)</a>
+
+        <ul>
+          <li><a href="api/fit.html#choicegraph.Estimation.file">(choicegraph.Estimation attribute)</a>
+</li>
+        </ul></li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.file">file() (choicegraph.core.steps.step_context.StepContext method)</a>
 </li>
         <li><a href="api/skims.html#choicegraph.skimstore.SkimStoreWriter.filling">filling() (choicegraph.skimstore.SkimStoreWriter method)</a>
@@ -670,6 +721,10 @@
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/run.html#choicegraph.core.project.Project.finish">finish() (choicegraph.core.project.Project method)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.EstimationResult.fits">fits (choicegraph.EstimationResult property)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.Estimation.fitted">fitted() (choicegraph.Estimation method)</a>
 </li>
         <li><a href="api/engine.html#choicegraph.rng.RandomStreams.for_trips">for_trips() (choicegraph.rng.RandomStreams method)</a>
 </li>
@@ -727,6 +782,8 @@
 </li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/compare.html#choicegraph.StudyResult.inputs">inputs (choicegraph.StudyResult property)</a>
+</li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.iteration_before">iteration_before() (choicegraph.core.steps.step_context.StepContext method)</a>
 </li>
     </ul></td>
@@ -787,9 +844,11 @@
 </li>
         <li><a href="api/step.html#choicegraph.core.world.snapshot.Snapshot.links">links() (choicegraph.core.world.snapshot.Snapshot method)</a>
 </li>
-        <li><a href="api/run.html#choicegraph.core.project.Project.load">load() (choicegraph.core.project.Project class method)</a>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult.load">load() (choicegraph.CalibrationResult method)</a>
 
         <ul>
+          <li><a href="api/run.html#choicegraph.core.project.Project.load">(choicegraph.core.project.Project class method)</a>
+</li>
           <li><a href="api/run.html#choicegraph.core.world.log.ChoiceLog.load">(choicegraph.core.world.log.ChoiceLog class method)</a>
 </li>
           <li><a href="api/step.html#choicegraph.core.world.store.World.load">(choicegraph.core.world.store.World class method)</a>
@@ -805,12 +864,20 @@
 </li>
         <li><a href="api/engine.html#choicegraph.spec_files.load_spec">load_spec() (in module choicegraph.spec_files)</a>
 </li>
+        <li><a href="api/compare.html#choicegraph.load_study">load_study() (in module choicegraph)</a>
+</li>
         <li><a href="api/run.html#choicegraph.core.world.log.LogQuery">LogQuery (class in choicegraph.core.world.log)</a>
 </li>
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.logsums">logsums() (choicegraph.core.steps.call.ModelCall method)</a>
 
         <ul>
           <li><a href="api/engine.html#choicegraph.engine.BoundModel.logsums">(choicegraph.engine.BoundModel method)</a>
+</li>
+        </ul></li>
+        <li><a href="api/fit.html#choicegraph.Calibration.look">look() (choicegraph.Calibration method)</a>
+
+        <ul>
+          <li><a href="api/fit.html#choicegraph.Estimation.look">(choicegraph.Estimation method)</a>
 </li>
         </ul></li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.loop">loop (choicegraph.core.steps.step_context.StepContext property)</a>
@@ -837,6 +904,14 @@
 </li>
         <li><a href="api/step.html#choicegraph.core.world.store.World.memory">memory() (choicegraph.core.world.store.World method)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult.met">met (choicegraph.CalibrationResult property)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.Calibration.misses">misses() (choicegraph.Calibration method)</a>
+
+        <ul>
+          <li><a href="api/fit.html#choicegraph.Estimation.misses">(choicegraph.Estimation method)</a>
+</li>
+        </ul></li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/run.html#choicegraph.core.project.Project.model">model() (choicegraph.core.project.Project method)</a>
@@ -854,6 +929,8 @@
           <li><a href="api/extend.html#module-choicegraph.extend">choicegraph.extend</a>
 </li>
         </ul></li>
+        <li><a href="api/fit.html#choicegraph.Calibration.moves">moves() (choicegraph.Calibration method)</a>
+</li>
     </ul></td>
   </tr></table>
 </section>
@@ -862,6 +939,12 @@
   <h2>N</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult.name">name (choicegraph.CalibrationResult property)</a>
+
+        <ul>
+          <li><a href="api/fit.html#choicegraph.EstimationResult.name">(choicegraph.EstimationResult property)</a>
+</li>
+        </ul></li>
         <li><a href="api/extend.html#choicegraph.extend.never">never() (in module choicegraph.extend)</a>
 </li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.new_keys">new_keys() (choicegraph.core.steps.step_context.StepContext method)</a>
@@ -870,10 +953,10 @@
           <li><a href="api/step.html#choicegraph.core.world.store.World.new_keys">(choicegraph.core.world.store.World method)</a>
 </li>
         </ul></li>
-        <li><a href="api/step.html#choicegraph.core.world.store.World.normal">normal() (choicegraph.core.world.store.World method)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/step.html#choicegraph.core.world.store.World.normal">normal() (choicegraph.core.world.store.World method)</a>
+</li>
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.note">note() (choicegraph.core.steps.call.ModelCall method)</a>
 </li>
         <li><a href="api/run.html#choicegraph.NotRun">NotRun (class in choicegraph)</a>
@@ -932,6 +1015,8 @@
 </li>
         <li><a href="api/skims.html#choicegraph.twozone.TwoZoneSkims.parts">parts() (choicegraph.twozone.TwoZoneSkims method)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult.passes">passes (choicegraph.CalibrationResult property)</a>
+</li>
         <li><a href="api/step.html#choicegraph.core.world.snapshot.Snapshot.path_values">path_values() (choicegraph.core.world.snapshot.Snapshot method)</a>
 </li>
         <li><a href="api/engine.html#choicegraph.engine.BoundModel.pick_with_errors">pick_with_errors() (choicegraph.engine.BoundModel method)</a>
@@ -966,7 +1051,11 @@
     <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/engine.html#choicegraph.rng.RandomStreams">RandomStreams (class in choicegraph.rng)</a>
 </li>
+        <li><a href="api/compare.html#choicegraph.StudyResult.ranges">ranges (choicegraph.StudyResult property)</a>
+</li>
         <li><a href="api/step.html#choicegraph.core.world.snapshot.Snapshot.raw">raw() (choicegraph.core.world.snapshot.Snapshot method)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult.reason">reason (choicegraph.CalibrationResult property)</a>
 </li>
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.reasons">reasons() (choicegraph.core.steps.call.ModelCall method)</a>
 </li>
@@ -990,6 +1079,8 @@
 </li>
         <li><a href="api/engine.html#choicegraph.engine.CompiledModel.repeated_logsums">repeated_logsums() (choicegraph.engine.CompiledModel method)</a>
 </li>
+        <li><a href="api/compare.html#choicegraph.StudyResult.report">report (choicegraph.StudyResult property)</a>
+</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.report">report() (choicegraph.core.steps.step_context.StepContext method)</a>
@@ -998,6 +1089,12 @@
 </li>
         <li><a href="api/engine.html#choicegraph.evaluator.Evaluator.resolve">resolve() (choicegraph.evaluator.Evaluator method)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.Calibration.result">result() (choicegraph.Calibration method)</a>
+
+        <ul>
+          <li><a href="api/fit.html#choicegraph.Estimation.result">(choicegraph.Estimation method)</a>
+</li>
+        </ul></li>
         <li><a href="api/run.html#choicegraph.core.project.Project.resume">resume() (choicegraph.core.project.Project class method)</a>
 
         <ul>
@@ -1020,7 +1117,11 @@
 </li>
         <li><a href="api/run.html#choicegraph.core.project.Project.run_until">run_until() (choicegraph.core.project.Project method)</a>
 </li>
+        <li><a href="api/compare.html#choicegraph.RunComparison">RunComparison (class in choicegraph)</a>
+</li>
         <li><a href="api/run.html#choicegraph.RunResult">RunResult (class in choicegraph)</a>
+</li>
+        <li><a href="api/compare.html#choicegraph.StudyResult.runs">runs (choicegraph.StudyResult property)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -1048,6 +1149,12 @@
         </ul></li>
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.save_coefficients">save_coefficients() (choicegraph.core.steps.call.ModelCall method)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult.scenario">scenario (choicegraph.CalibrationResult property)</a>
+
+        <ul>
+          <li><a href="api/fit.html#choicegraph.EstimationResult.scenario">(choicegraph.EstimationResult property)</a>
+</li>
+        </ul></li>
         <li><a href="api/engine.html#choicegraph.shadow.ShadowPrices.segment_codes">segment_codes() (choicegraph.shadow.ShadowPrices method)</a>
 </li>
         <li><a href="api/skims.html#choicegraph.skimstore.SkimStore.serves">serves() (choicegraph.skimstore.SkimStore method)</a>
@@ -1055,6 +1162,8 @@
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.sets">sets() (choicegraph.core.steps.call.ModelCall method)</a>
 </li>
         <li><a href="api/extend.html#choicegraph.extend.Kind.settings">settings() (choicegraph.extend.Kind method)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.EstimationResult.settled">settled (choicegraph.EstimationResult property)</a>
 </li>
         <li><a href="api/run.html#choicegraph.core.world.log.ChoiceLog.shadow_rounds">shadow_rounds (choicegraph.core.world.log.ChoiceLog property)</a>
 </li>
@@ -1064,7 +1173,11 @@
 </li>
         <li><a href="api/engine.html#choicegraph.shadow.ShadowPrices">ShadowPrices (class in choicegraph.shadow)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.EstimationResult.shares">shares (choicegraph.EstimationResult property)</a>
+</li>
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.shares">shares() (choicegraph.core.steps.call.ModelCall method)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult.shifts">shifts (choicegraph.CalibrationResult property)</a>
 </li>
         <li><a href="api/run.html#choicegraph.core.project.Project.simulate">simulate() (choicegraph.core.project.Project method)</a>
 
@@ -1072,14 +1185,14 @@
           <li><a href="api/engine.html#choicegraph.engine.CompiledModel.simulate">(choicegraph.engine.CompiledModel method)</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.skims">skims (choicegraph.core.steps.step_context.StepContext property)</a>
 
         <ul>
           <li><a href="api/run.html#choicegraph.core.world.log.ChoiceLog.skims">(choicegraph.core.world.log.ChoiceLog property)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api/run.html#choicegraph.core.world.log.ChoiceLog.skims_read">skims_read() (choicegraph.core.world.log.ChoiceLog method)</a>
 </li>
         <li><a href="api/skims.html#choicegraph.skimstore.SkimStore">SkimStore (class in choicegraph.skimstore)</a>
@@ -1094,6 +1207,10 @@
 </li>
         <li><a href="api/run.html#choicegraph.SpecError">SpecError (class in choicegraph)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.EstimationResult.specification">specification (choicegraph.EstimationResult property)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.Estimation.specifications">specifications (choicegraph.Estimation property)</a>
+</li>
         <li><a href="api/skims.html#choicegraph.skimstore.SkimStore.stay">stay() (choicegraph.skimstore.SkimStore method)</a>
 </li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext">StepContext (class in choicegraph.core.steps.step_context)</a>
@@ -1107,6 +1224,10 @@
         <li><a href="api/engine.html#choicegraph.engine.BoundModel.stranded_error">stranded_error (choicegraph.engine.BoundModel property)</a>
 </li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.streams">streams (choicegraph.core.steps.step_context.StepContext property)</a>
+</li>
+        <li><a href="api/compare.html#choicegraph.study">study() (in module choicegraph)</a>
+</li>
+        <li><a href="api/compare.html#choicegraph.StudyResult">StudyResult (class in choicegraph)</a>
 </li>
         <li><a href="api/engine.html#choicegraph.evaluator.Evaluator.submodel_logsum">submodel_logsum() (choicegraph.evaluator.Evaluator method)</a>
 </li>
@@ -1134,6 +1255,10 @@
         </ul></li>
         <li><a href="api/engine.html#choicegraph.evaluator.Evaluator.take">take() (choicegraph.evaluator.Evaluator method)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult.targets">targets (choicegraph.CalibrationResult property)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.Calibration.targets">targets() (choicegraph.Calibration method)</a>
+</li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.team">team (choicegraph.core.steps.step_context.StepContext property)</a>
 </li>
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.terms">terms() (choicegraph.core.steps.call.ModelCall method)</a>
@@ -1144,9 +1269,13 @@
 </li>
         <li><a href="api/run.html#choicegraph.core.world.log.LogQuery.told">told() (choicegraph.core.world.log.LogQuery method)</a>
 </li>
+        <li><a href="api/compare.html#choicegraph.StudyResult.totals">totals (choicegraph.StudyResult property)</a>
+</li>
         <li><a href="api/extend.html#choicegraph.extend.Kind.touches">touches() (choicegraph.extend.Kind method)</a>
 </li>
         <li><a href="api/skims.html#choicegraph.skimstore.SkimStore.transposed">transposed() (choicegraph.skimstore.SkimStore method)</a>
+</li>
+        <li><a href="api/fit.html#choicegraph.Calibration.tries">tries (choicegraph.Calibration property)</a>
 </li>
         <li><a href="api/skims.html#choicegraph.twozone.TwoZoneSkims">TwoZoneSkims (class in choicegraph.twozone)</a>
 </li>
@@ -1188,10 +1317,14 @@
 </li>
         <li><a href="api/engine.html#choicegraph.evaluator.Evaluator.value_rows">value_rows() (choicegraph.evaluator.Evaluator method)</a>
 </li>
+        <li><a href="api/engine.html#choicegraph.engine.CompiledModel.values">values (choicegraph.engine.CompiledModel property)</a>
+
+        <ul>
+          <li><a href="api/compare.html#choicegraph.StudyResult.values">(choicegraph.StudyResult property)</a>
+</li>
+        </ul></li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="api/engine.html#choicegraph.engine.CompiledModel.values">values (choicegraph.engine.CompiledModel property)</a>
-</li>
         <li><a href="api/run.html#choicegraph.core.project.Project.view">view() (choicegraph.core.project.Project method)</a>
 
         <ul>
@@ -1212,6 +1345,12 @@
 </li>
         <li><a href="api/engine.html#choicegraph.evaluator.Evaluator.warm_skims">warm_skims() (choicegraph.evaluator.Evaluator method)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.CalibrationResult.warnings">warnings (choicegraph.CalibrationResult property)</a>
+
+        <ul>
+          <li><a href="api/fit.html#choicegraph.EstimationResult.warnings">(choicegraph.EstimationResult property)</a>
+</li>
+        </ul></li>
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.weigh">weigh() (choicegraph.core.steps.call.ModelCall method)</a>
 </li>
         <li><a href="api/run.html#choicegraph.core.world.log.ChoiceLog.where">where() (choicegraph.core.world.log.ChoiceLog method)</a>
@@ -1246,6 +1385,12 @@
 </li>
         <li><a href="api/engine.html#choicegraph.engine.CompiledModel.worth_a_kernel">worth_a_kernel() (choicegraph.engine.CompiledModel method)</a>
 </li>
+        <li><a href="api/fit.html#choicegraph.Calibration.write">write() (choicegraph.Calibration method)</a>
+
+        <ul>
+          <li><a href="api/fit.html#choicegraph.Estimation.write">(choicegraph.Estimation method)</a>
+</li>
+        </ul></li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.write_skims">write_skims() (choicegraph.core.steps.step_context.StepContext method)</a>
 </li>
     </ul></td>
@@ -1294,7 +1439,7 @@
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="_static/documentation_options.js?v=486e5634"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

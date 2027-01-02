@@ -1,0 +1,172 @@
+# What's new in 0.8
+
+Check how far to trust your model, and reach more of it from Python, the app and an AI chat.
+[Every change](changelog.md) says which results can differ.
+
+## Results that change in San Diego
+
+The SANDAG starter chose every trip's destination with evening travel times, whatever its time of day, and counted people who work
+outside the region as working downtown. Both are repaired. With 100,000 households, 3% of the stops move and vehicle miles fall by 0.2%.
+A full copy of the starter keeps the first fault until its `trip_mode_choice.yaml` is changed, as [every change](changelog.md) says.
+The Bay Area starter was right.
+
+## Pick a scenario's shadow pricing in the app
+
+To compare two [shadow pricing](../models/shadow-pricing.md) methods, you no longer write a file. On **Scenarios**, press **Change something else**, then **Shadow pricing**, and pick the method in the scenario's column.
+
+```{clips} pick-a-shadow-method
+```
+
+**Try it:** [Try another method](../models/shadow-pricing.md#try-another-method).
+
+## Many scenarios, a few at a time
+
+Dozens of scenarios fit on the **Scenarios** page. A list at its left holds the whole tree and folds, and only the scenarios that you tick have a column.
+
+```{clips} pick-scenarios-from-a-list
+```
+
+**Try it:** [Many scenarios](../ui-scenarios.md#many-scenarios).
+
+## Car trips on the roads
+
+Explain draws somebody's day with straight lines from zone to zone. Press the layers button on the map and tick **Car trips on roads**, and the car trips follow the most used roads between those zones.
+
+```{clips} car-trips-on-roads
+```
+
+Click a trip to see the other ways between its two zones, and how many of the drivers took each.
+
+**Try it:** open Explain on a run that assigns its trips to roads ([One household's car trips](../ui-roads.md#one-households-car-trips)).
+
+## Check your data in the app
+
+A wrong value in a table or a skim shows before a long run, not in the middle of it: press **Check the data** on Project › Input tables. It runs no model.
+
+```{clips} check-data-app
+```
+
+**Try it:** [Check the data](../ui-project.md#check-the-data).
+
+## Turns that take time
+
+Turning across the traffic can take a minute at the lights, and going straight on far less. Give each slow turn its minutes, or ban it, and drivers choose their way by that.
+
+```{clips} turns-that-take-time
+```
+
+A table of your project has a row for each such turn, and the wait may differ by time of day. The travel times that people choose by have it too.
+
+**Try it:** [Turns](../extensions/aequilibrae.md#turns).
+
+## Explore a calibration or an estimation, in Python and with an AI chat
+
+See where your model differs from a survey, agree on what may change, try it several ways and compare them, in your notebook or with an AI.
+
+```{clips} calibrate-from-a-chat
+```
+
+```python
+import choicegraph as cg
+
+work = cg.Calibration("myregion", "work_modes")
+work.misses()  # where the model is furthest from the survey
+work.calibrate()
+work.calibrate("by_cars", parameters=[{"rows": {"tour_mode_choice": "ASC_*[work/WALK|BIKE]"}, "group": "name"}])
+work.compare()  # both tries in one table
+```
+
+- **Warnings.** choicegraph says when a coefficient makes no sense, such as a cost that people seem to like.
+- **With an AI chat**, say *"help me calibrate how people go to work"*. It looks at the data with you, searches the web for what other models have, with a link for each value, and runs nothing before you agree on the targets and the ranges.
+- **You keep the last word.** New values wait in a scenario until you accept them, and a chat can't accept them for you.
+
+**Try it:** [From Python](../api/fit.md), or [from an AI chat](../ai-chat-fit.md).
+
+## Results as tables in your notebook
+
+Compare runs, or run a study, from Python. What comes back are tables, ready to filter and draw: every run in one, each change with its range.
+
+```{clips} tables-in-python
+```
+
+```python
+import choicegraph as cg
+
+found = cg.compare("my_city", ["dearer_driving", "free_transit"])
+found.summaries["trips_by_mode_count"]
+
+cg.study("my_city", "fuel_and_time").totals
+```
+
+**Try it:** [Compare runs and run a study](../api/compare.md).
+
+## Validate your base model
+
+Calibration moves a model until it matches some numbers, so matching them again proves little. `choicegraph validate` compares the saved base run with shares from a census or a survey and with traffic counts
+that were not used, each with a limit that you set, and writes a report. It runs no model.
+
+```{clips} validate
+```
+
+The app does it too: set up the data under **Validate it** on the Run tab, and read the result in Results.
+
+```{clips} validate-in-the-app
+```
+
+![The result of a validation in the app: how many measures are inside their limits, and one bar for each](../ui-validate.png)
+
+**Map** shows where the model is off: shares by area of a zone, and traffic counts on the roads.
+
+```{clips} validation-maps
+```
+
+![Traffic counts on a map of the roads: blue where the model is too high, orange where it is too low, and a list of the roads furthest outside](../ui-validate-counts-map.png)
+
+**Try it:** open **Validate it** on the Run tab, or write [`validation/validation.yaml`](../validation.md#write-the-file) and run `choicegraph validate`.
+
+## Ask how sure a forecast is
+
+Ask your AI chat "How sure is that?" and it runs the model several times on each side with other random numbers, then gives each change a range from how much those runs
+differ. The range is of chance alone, not of errors in the coefficients or inputs.
+
+**Try it:** [How sure is it?](../ai-chat.md#how-sure-is-it) in the AI chat.
+
+## The AI chat keeps to totals, and says why
+
+An answer of the chat goes to the company behind your AI assistant. Ask for one household, one zone or a group of fewer than 20, and the
+chat says that it is not shown, why, and where you can see it: in the app on your own computer.
+
+**Try it:** [When the chat says no](../ai-chat.md#when-the-chat-says-no).
+
+## The chat can see your survey's records, if you choose
+
+To find miscoded trips before an estimation, share a survey with the chat: at most 50 records to a question, without ids or zones. It is
+off unless you say so, and on for the open survey of the Brisbane example.
+
+```{clips} chat-survey-records
+```
+
+**Try it:** [Records of a survey](../ai-chat-fit.md#records-of-a-survey).
+
+## Traffic lights for Brisbane
+
+In the example of Brisbane, cars wait at the traffic lights of 2,561 junctions, and a right turn waits for its arrow. After the last pass, riders go on the lines of the timetable.
+
+```{clips} brisbane-lights
+```
+
+Car trips take as long as people say for most of the day. The morning is still too slow, and trams and ferries get too few riders.
+
+**Try it:** [Its own traffic](../brisbane-roads.md#who-waits-at-the-lights).
+
+## Less on the maps
+
+One layers button, at the top right of each map, holds the base maps and **Car trips on roads**, and the credits take one line.
+
+**Try it:** [Base maps](../ui-base-map.md).
+
+## Six skills for your AI agent
+
+The [agent skills](../agent-skills.md) are six, one for each kind of job, such as scenarios or calibration, and each says how to treat records of people.
+
+**Try it:** `choicegraph skills install`.

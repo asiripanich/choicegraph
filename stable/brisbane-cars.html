@@ -9,13 +9,13 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Whose car is it? - choicegraph 0.7.0</title>
+        <title>Whose car is it? - choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul class="current">
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
@@ -589,13 +594,13 @@ from there.</p></li>
 <text x="54.2" y="206.0" text-anchor="middle" font-size="11">Bring someone</text>
 <path d="M99.7,190.0V97.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="114.7" y="90.7" text-anchor="middle" font-size="10.5">85%</text>
-<path d="M131.7,190.0V99.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="146.7" y="92.9" text-anchor="middle" font-size="10.5">83%</text>
+<path d="M131.7,190.0V100.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="146.7" y="93.1" text-anchor="middle" font-size="10.5">83%</text>
 <text x="130.7" y="206.0" text-anchor="middle" font-size="11">Together</text>
 <path d="M176.1,190.0V103.3q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="191.1" y="96.3" text-anchor="middle" font-size="10.5">80%</text>
-<path d="M208.1,190.0V101.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="223.1" y="94.1" text-anchor="middle" font-size="10.5">82%</text>
+<path d="M208.1,190.0V101.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="223.1" y="94.2" text-anchor="middle" font-size="10.5">82%</text>
 <text x="207.1" y="206.0" text-anchor="middle" font-size="11">Shopping</text>
 <path d="M252.6,190.0V106.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="267.6" y="99.4" text-anchor="middle" font-size="10.5">77%</text>
@@ -604,28 +609,28 @@ from there.</p></li>
 <text x="283.6" y="206.0" text-anchor="middle" font-size="11">Errands</text>
 <path d="M329.0,190.0V107.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="344.0" y="100.6" text-anchor="middle" font-size="10.5">76%</text>
-<path d="M361.0,190.0V109.3q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="376.0" y="102.3" text-anchor="middle" font-size="10.5">75%</text>
+<path d="M361.0,190.0V109.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="376.0" y="102.7" text-anchor="middle" font-size="10.5">74%</text>
 <text x="360.0" y="206.0" text-anchor="middle" font-size="11">Visits</text>
 <path d="M405.4,190.0V109.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="420.4" y="102.4" text-anchor="middle" font-size="10.5">75%</text>
-<path d="M437.4,190.0V111.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="452.4" y="104.6" text-anchor="middle" font-size="10.5">73%</text>
+<path d="M437.4,190.0V112.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="452.4" y="105.0" text-anchor="middle" font-size="10.5">72%</text>
 <text x="436.4" y="206.0" text-anchor="middle" font-size="11">Work</text>
 <path d="M481.9,190.0V119.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="496.9" y="112.6" text-anchor="middle" font-size="10.5">66%</text>
-<path d="M513.9,190.0V118.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="528.9" y="111.7" text-anchor="middle" font-size="10.5">66%</text>
+<path d="M513.9,190.0V118.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="528.9" y="111.6" text-anchor="middle" font-size="10.5">66%</text>
 <text x="512.9" y="206.0" text-anchor="middle" font-size="11">Eat out</text>
 <path d="M558.3,190.0V136.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="573.3" y="129.8" text-anchor="middle" font-size="10.5">50%</text>
-<path d="M590.3,190.0V130.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="605.3" y="123.8" text-anchor="middle" font-size="10.5">55%</text>
+<path d="M590.3,190.0V131.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="605.3" y="124.2" text-anchor="middle" font-size="10.5">55%</text>
 <text x="589.3" y="206.0" text-anchor="middle" font-size="11">Leisure</text>
 <path d="M634.8,190.0V164.5q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="649.8" y="157.5" text-anchor="middle" font-size="10.5">25%</text>
-<path d="M666.8,190.0V164.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="681.8" y="157.0" text-anchor="middle" font-size="10.5">26%</text>
+<path d="M666.8,190.0V163.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="681.8" y="156.9" text-anchor="middle" font-size="10.5">26%</text>
 <text x="665.8" y="206.0" text-anchor="middle" font-size="11">School</text>
 </svg>
 </div>
@@ -749,7 +754,7 @@ the run's. (Who has no car at home drives now and then, as in the survey.)</p></
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="_static/documentation_options.js?v=486e5634"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

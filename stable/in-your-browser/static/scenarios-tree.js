@@ -9,7 +9,9 @@ const nameOf = (id) => id.slice(id.indexOf("/") + 1);
 // Whose value a scenario has in a row: its own name, that of one that it starts from, or "" for the project
 export const ownerOf = (r, id) => !r ? "" : r.cells[id] ? nameOf(id) : ((r.below || {})[id] || {}).from || "";
 // The value that it has there
-export const valueOf = (r, id) => (r.cells[id] || (r.below || {})[id] || { text: r.base }).text;
+export const valueOf = (r, id) => wordOf(r, (r.cells[id] || (r.below || {})[id] || { text: r.base }).text);
+// A value as the page says it: a shadow pricing method has a name beside what the file holds
+export const wordOf = (r, value) => (new Map((r.control || {}).choices && r.control.kind === "method" ? r.control.choices : []).get(value)) || value;
 // The scenarios that take a row's value from this one
 export const takersOf = (sheet, id, name) => {
   const r = sheet.rows.find((x) => x.id === id);
@@ -40,15 +42,15 @@ export function bandOf(r, columns, k) {
   return `${own ? "own" : "theirs"} ${next ? "join" : "end"}${!own && at(k - 1) !== from ? " after" : ""}`;
 }
 
-// The lines over a head. depths: how deep each scenario stands, in the order of the sheet
-export function Lines({ depths, k }) {
+// The lines over a head. apart: the one that it starts from, when that has no column; depths: how deep each scenario stands, in the order of the sheet
+export function Lines({ depths, k, apart }) {
   const d = depths[k];
   const more = (level) => {  // whether another scenario further on hangs on the line of this level
     const next = depths.slice(k + 1).find((x) => x <= level + 1);
     return next === level + 1;
   };
   return html`${Array.from({ length: d }, (_, level) => more(level) ? html`<i class="scn-line" style=${`--l:${level}`}></i>` :
-    level === d - 1 ? html`<i class="scn-line last" style=${`--l:${level}`}></i>` : null)}<i class="scn-drop"></i>`;
+    level === d - 1 ? html`<i class="scn-line last" style=${`--l:${level}`}></i>` : null)}<i class=${`scn-drop${apart ? " apart" : ""}`} title=${apart ? `By way of ${apart}, which is not shown` : null}></i>`;
 }
 
 // What the colours of the cells say, beside the title
@@ -85,13 +87,14 @@ export function Under({ children }) {
 export function Tip({ r, c, columns, heal }) {
   const from = ownerOf(r, c.id), parent = columns.find((x) => x.kind === "scenario" && x.name === c.extends);
   const its = (names) => names.map((n) => html`<b>${soft(n)}</b>`);
+  const pick = r.control.kind === "method" ? "Pick one" : "Type";
   let words;
   if (from === c.name) {
     const takers = takersOf({ rows: [r] }, r.id, c.name), before = parent ? valueOf(r, parent.id) : r.base;
     words = html`<b>${soft(c.name)}</b> says this itself. ${r.group && !(parent && ownerOf(r, parent.id)) ? html`<button class="link" tabindex="-1" onClick=${heal}>Let them be as everybody again</button>` : html`<button class="link" tabindex="-1" onClick=${heal}>Take ${before ? `${r.unit === "times" ? "times " : ""}${before}` : "it"} from ${parent ? parent.name : "the project"} again</button>`}
       ${takers.length ? html`<span>${and(its(takers))} ${takers.length > 1 ? "take" : "takes"} it from here.</span>` : null}`;
-  } else if (from) words = html`From <b>${soft(from)}</b>. Type to give ${soft(c.name)} its own; then it no longer follows.`;
+  } else if (from) words = html`From <b>${soft(from)}</b>. ${pick} to give ${soft(c.name)} its own; then it no longer follows.`;
   else if (r.group) words = html`As everybody in <b>${soft(c.name)}</b>. Type to change it for <b>${soft(r.group)}</b> alone.`;
-  else if ((c.children || []).length) words = html`As the project has it. Type to change it in ${soft(c.name)} and in what starts from it.`;
+  else if ((c.children || []).length) words = html`As the project has it. ${pick} to change it in ${soft(c.name)} and in what starts from it.`;
   return words ? html`<${Under}>${words}<//>` : null;
 }

@@ -1,1 +1,990 @@
-<!doctype html><meta charset="utf-8"><title>choicegraph documentation</title><script>location.replace("../stable/calibration.html" + location.search + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url=../stable/calibration.html"></noscript><a href="../stable/calibration.html">Open choicegraph documentation</a>
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Targets, and how far to trust them" href="calibration-targets.html"><link rel="prev" title="Explain a choice" href="explain.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/calibration.html">
+        <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Calibration - choicegraph 0.7.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.7.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="install.html">Install</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">Try it in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="mtc-loop.html">Run it with the roads</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-policies.html">Policies</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="brisbane.html">Brisbane, from open data</a><input aria-label="Toggle navigation of Brisbane, from open data" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-cars.html">Cars</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-lifts.html">School</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-roads.html">Traffic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-tasha.html">The TASHA way</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="activitysim-models.html">ActivitySim's models</a><input aria-label="Toggle navigation of ActivitySim's models" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc.html">MTC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc-extended.html">MTC extended</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/arc.html">ARC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mwcog.html">MWCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/psrc.html">PSRC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/semcog.html">SEMCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/sandag.html">SANDAG</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="compare-specifications.html">Compare specifications</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The app</a><input aria-label="Toggle navigation of The app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="ui-help.html">Help inside the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-look.html">Light or dark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-start.html">Open or make a project in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-project.html">Project settings in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-scenarios.html">Scenarios side by side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-studies.html">Studies in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-estimate.html">Estimate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-whole-model.html">Explain a whole model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-base-map.html">A map under the results</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" checked="" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-counts.html">Calibrate to traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="scenario-reuse.html">What it takes from its base</a></li>
+<li class="toctree-l2"><a class="reference internal" href="one-group.html">One group of people</a></li>
+<li class="toctree-l2"><a class="reference internal" href="other-terms.html">Other model terms</a></li>
+<li class="toctree-l2"><a class="reference internal" href="find-a-value.html">A value that meets a goal</a></li>
+<li class="toctree-l2"><a class="reference internal" href="new-base.html">Make it the project</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="who-gains.html">Who gains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">Effect of each change</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="studies.html">Studies</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="features.html">What you can do, and where</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/household-cars.html">Cars of a household</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="parity.html">Match with ActivitySim</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/skims.html">How skims are stored and read</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="develop/rules/index.html">Rules for agents and contributors</a><input aria-label="Toggle navigation of Rules for agents and contributors" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/commands-and-map.html">Commands and folders</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/checks.html">Checks, CI and setup</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/tests.html">Writing tests</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/features.html">What a new feature updates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/projects.html">Projects, packages and steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/fitting.html">Calibration, estimation and constants</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/code.html">Where code goes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/blocks.html">Runs in blocks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/activitysim.html">ActivitySim</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/measuring.html">Measuring speed and memory</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/calibration.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/calibration.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="calibration">
+<h1>Calibration<a class="headerlink" href="#calibration" title="Link to this heading">¶</a></h1>
+<p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code> moves the coefficients you name until the <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a> you name meet their
+targets, all of them together and across models.</strong> This page takes you from the first file to a result you keep. Nothing of the
+project changes until you accept it.</p>
+<div class="cg-figure">
+<svg role="img" aria-label="How a calibration runs: one checkpoint, passes that stop after the last model a target needs, and a solve between passes that reruns nothing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 330" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <defs>
+    <marker id="calibration-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--cg-rest, #9a96a6)"/></marker>
+    <marker id="calibration-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--cg-rest, #9a96a6)"/></marker>
+  </defs>
+  <text class="cg-title" x="10" y="20">Once</text>
+  <rect x="10" y="30" width="330" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="175" y="49" text-anchor="middle">run up to the first step that reads</text>
+  <text x="175" y="66" text-anchor="middle">a coefficients file the shifts change</text>
+  <rect x="380" y="30" width="150" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="455" y="57" text-anchor="middle">checkpoint</text>
+  <path d="M340 52h38" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#calibration-a)"/>
+
+  <text class="cg-title" x="10" y="112">Each pass</text>
+  <rect x="10" y="122" width="200" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="110" y="141" text-anchor="middle">run on to the last model</text>
+  <text x="110" y="158" text-anchor="middle">a target needs, with the shifts</text>
+  <rect x="250" y="122" width="200" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="350" y="141" text-anchor="middle">keep each of those models'</text>
+  <text x="350" y="158" text-anchor="middle">choosers and term values</text>
+  <rect x="490" y="122" width="220" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="600" y="141" text-anchor="middle">every target row inside</text>
+  <text x="600" y="158" text-anchor="middle">its tolerance? then stop</text>
+  <path d="M210 144h38" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#calibration-a)"/>
+  <path d="M450 144h38" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#calibration-a)"/>
+  <path d="M455 74v20H170v26" stroke="var(--cg-rest, #9a96a6)" fill="none" marker-end="url(#calibration-a)"/>
+
+  <text class="cg-title" x="250" y="206">The solve: no rerun, tens of model calls</text>
+  <rect x="250" y="216" width="460" height="62" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="480" y="236" text-anchor="middle">summaries from the models' probabilities, at any shift values</text>
+  <text x="480" y="253" text-anchor="middle">all shifts moved together until all target rows are as near</text>
+  <text x="480" y="270" text-anchor="middle">as they get (damped Gauss-Newton least squares)</text>
+  <path d="M600 166v48" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#calibration-b)"/>
+  <text x="608" y="194" fill="var(--cg-mid, #5e596b)">not yet</text>
+  <path d="M250 247H110V168" stroke="var(--cg-rest, #9a96a6)" fill="none" marker-end="url(#calibration-b)"/>
+  <text x="118" y="240" fill="var(--cg-mid, #5e596b)">new shifts</text>
+
+  <rect x="10" y="296" width="700" height="28" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="360" y="315" font-size="12" text-anchor="middle">the result: scenarios/NAME.yaml, the best pass in runs/NAME, and a report; --accept makes it the project's own</text>
+</svg>
+</div>
+<p><strong>Coming from ActivitySim:</strong> you do not adjust constants by hand after each run. One command runs the models, works out what each
+coefficient does to every target, and moves them all at once. The adjustment by <code class="docutils literal notranslate"><span class="pre">ln(target</span> <span class="pre">/</span> <span class="pre">model)</span></code> is there too, as
+<a class="reference internal" href="calibration-file.html#the-log-ratio-adjustment"><span class="std std-ref">a method</span></a>.</p>
+<p>Set it up <a class="reference internal" href="ui-run.html#set-one-up"><span class="std std-ref">in the app</span></a> with no file to write, or write one file, <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code>, with the target CSVs beside it, or the name of
+<a class="reference internal" href="calibration-targets.html#targets-from-a-survey"><span class="std std-ref">your survey</span></a>. Then four commands:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--calibration</span> work_modes    <span class="c"># what will move, and for which targets</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes               <span class="c"># find the shifts, run them, report</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> work_modes                 <span class="c"># what else moved, beside the base run</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--accept</span>      <span class="c"># make the result the project's own</span>
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>On other pages</p></th>
+<th class="head"><p></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference internal" href="calibration-targets.html"><span class="std std-doc">Targets, and how far to trust them</span></a></p></td>
+<td><p>several targets at once, targets from a survey or from any number a run gives, and how sure a result is</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="calibration-counts.html"><span class="std std-doc">Calibrate to traffic counts</span></a></p></td>
+<td><p>the vehicles counted on the roads as targets, with a trial</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="calibration-file.html"><span class="std std-doc">The calibration file</span></a></p></td>
+<td><p>every key, row patterns, methods, how it works, all limitations, time and memory</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">The app</span></a></p></td>
+<td><p>the same with buttons: set it up, follow each pass, read the report and accept its numbers</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref"><img alt="A calibration running in the app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running" src="_images/ui-calibrate.png" /></span></a></p>
+<section id="how-to">
+<h2>How to<a class="headerlink" href="#how-to" title="Link to this heading">¶</a></h2>
+<p>The example is a project made with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span></code>, with 5,000 households of the MTC region. Its work tours share
+rides and take transit less than the targets say. The targets are invented.</p>
+<section id="write-the-calibration">
+<span id="1-write-the-calibration"></span><h3>1. Write the calibration<a class="headerlink" href="#write-the-calibration" title="Link to this heading">¶</a></h3>
+<p><a class="reference internal" href="ui-run.html#set-one-up"><span class="std std-ref">The app writes these files for you</span></a>. By hand, they are:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>calibrations/work_modes/
+  calibration.yaml
+  work_tour_modes.csv
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># calibrations/work_modes/calibration.yaml</span>
+<span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">work tour mode shares to the survey</span>
+<span class="nt">targets</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">work_tour_modes</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="nv">tours</span><span class="p p-Indicator">,</span><span class="nt"> where</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_type == 'work'</span><span class="p p-Indicator">,</span><span class="nt"> share_of</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_mode</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">work_tour_modes.csv</span>
+<span class="w">    </span><span class="nt">tolerance</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01</span>
+<span class="w">    </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2023 household travel survey</span>
+<span class="nt">parameters</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="s">"ASC_*[work/SHARED*]"</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared ride</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="s">"ASC_*[work/WALK|BIKE]"</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">alt</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">active</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="s">"ASC_*[work/WALK_*]"</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">walk to transit</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="s">"ASC_*[work/DRIVE_*]"</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">drive to transit</span>
+</pre></div>
+</div>
+<div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># calibrations/work_modes/work_tour_modes.csv</span>
+<span class="nt">tour_mode,target</span>
+DRIVEALONEFREE,<span class="m">0.384</span>
+SHARED2FREE,<span class="m">0.209</span>
+SHARED3FREE,<span class="m">0.144</span>
+WALK,<span class="m">0.038</span>
+WALK_LOC,<span class="m">0.066</span>
+...
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>A <strong>target</strong> is a summary, the CSV of what it should be, and a tolerance: how far the model may be and still count
+as inside. 0.01 of a share is one percentage point.</p></li>
+<li><p>A <strong>parameters</strong> entry picks cells of a model's coefficients CSV with a <a class="reference internal" href="calibration-file.html#row-patterns"><span class="std std-ref">row pattern</span></a> and
+moves them by one number, a <strong>shift</strong>. <code class="docutils literal notranslate"><span class="pre">group:</span> <span class="pre">alt</span></code> gives each alternative a shift of its own.</p></li>
+</ul>
+<p>Here 41 cells move as 5 shifts.</p>
+</section>
+<section id="check-it">
+<span id="2-check-it"></span><h3>2. Check it<a class="headerlink" href="#check-it" title="Link to this heading">¶</a></h3>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--calibration</span> work_modes
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> loads no data. It says how many cells will move, which steps a pass runs, and which models each target is worked
+out from. It writes <code class="docutils literal notranslate"><span class="pre">calibrations/work_modes/parameters.csv</span></code>: every cell that may move, with its value, its limits and
+its targets. Read that file before a long calibration.</p>
+<details>
+<summary>What `check` prints, and what to read in it</summary>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--calibration</span> work_modes
+<span class="go">calibrations/work_modes/calibration.yaml: 5 shifts on 41 cells of tour_mode_choice.csv</span>
+<span class="go">calibrations/work_modes/calibration.yaml: a pass reruns from school_location and stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved; 9 steps read a changed file: activitysim.school_location, activitysim.workplace_location, activitysim.mandatory_tour_scheduling_work, activitysim.mandatory_tour_scheduling_school and 5 more</span>
+<span class="go">calibrations/work_modes/calibration.yaml: target work_tour_modes: 20 rows, worked out from the probabilities of tour_mode_choice, atwork_subtour_mode_choice</span>
+<span class="go">calibrations/work_modes/calibration.yaml: note: work_tour_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift</span>
+<span class="go">calibrations/work_modes/calibration.yaml: note: work_tour_modes: atwork_subtour_frequency makes more tours rows after tour_mode_choice; a pass runs past it, and those rows count as the run drew them</span>
+<span class="go">  shared ride: 10 cells of tour_mode_choice, now -1.46997 to -0.338031; may move -5 to +5; targets: work_tour_modes</span>
+<span class="go">  active {WALK}: 3 cells of tour_mode_choice, now 0.0532653 to 5.76722; may move -5 to +5; targets: work_tour_modes</span>
+<span class="go">  active {BIKE}: 3 cells of tour_mode_choice, now -1.58002 to 3.19401; may move -5 to +5; targets: work_tour_modes</span>
+<span class="go">  walk to transit: 15 cells of tour_mode_choice, now -0.891651 to 5.03542; may move -5 to +5; targets: work_tour_modes</span>
+<span class="go">  drive to transit: 10 cells of tour_mode_choice, now -1.00455 to 0.100816; may move -5 to +5; targets: work_tour_modes</span>
+<span class="go">calibrations/work_modes/calibration.yaml: the 41 cells that may move are listed in calibrations/work_modes/parameters.csv</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>Where a pass starts.</strong> The mode choice logsums of the location models also read <code class="docutils literal notranslate"><span class="pre">tour_mode_choice.csv</span></code>, so a pass
+starts at school location. The cells change once, for all nine steps that read the file.</p></li>
+<li><p><strong>Where a pass stops.</strong> After at-work subtour mode choice, the last model the target is worked out from. The trip
+models after it run once, at the end.</p></li>
+<li><p><strong>The notes</strong> are about <a class="reference internal" href="calibration-file.html#when-a-later-step-changes-the-choice"><span class="std std-ref">later steps that change the choice</span></a>, here school escorting,
+and that make more tours, here the ones from work.</p></li>
+</ul>
+</details>
+</section>
+<section id="run-it">
+<span id="3-run-it"></span><h3>3. Run it<a class="headerlink" href="#run-it" title="Link to this heading">¶</a></h3>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes
+<span class="go">...</span>
+<span class="go">pass 1: 13 of 20 target rows inside, the furthest gap at 9.22 tolerances (8.5 s)</span>
+<span class="go">  solved in 1.9 s (14 model calls): expects the furthest gap at 0.19 tolerances</span>
+<span class="go">pass 2: 20 of 20 target rows inside, the furthest gap at 0.21 tolerances (8.0 s)</span>
+<span class="go">...</span>
+<span class="go">pass 2 is kept and run to the end, the run that is saved (9.9 s)</span>
+<span class=" -Cg -Cg-Good">done in 32.9 s</span><span class="go"> after 2 passes: 20 of 20 target rows inside (every calibrated target row is inside its tolerance)</span>
+<span class="go">  shared ride: +0.4011</span>
+<span class="go">  active {WALK}: +0.6785</span>
+<span class="go">  active {BIKE}: -0.2649</span>
+<span class="go">  walk to transit: +0.7345</span>
+<span class="go">  drive to transit: -0.2222</span>
+</pre></div>
+</div>
+<p>A gap is counted in tolerances: 1.00 is the edge of the tolerance, and under 1 is inside. To try a calibration quickly,
+run it on a sample with <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">10%</span></code>. Run the final one on the households the model is used with.</p>
+<p>A calibration stops when every calibrated target row is inside its tolerance, when the solve expects no real gain from another pass, when
+two passes in a row got no nearer, or after <code class="docutils literal notranslate"><span class="pre">passes:</span></code> (6 unless given). It keeps the best pass, and the output says why it stopped.</p>
+</section>
+<section id="look-at-what-it-did">
+<span id="4-look-at-what-it-did"></span><h3>4. Look at what it did<a class="headerlink" href="#look-at-what-it-did" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> shows the report on its <a class="reference internal" href="ui-results.html#the-report-of-a-calibration"><span class="std std-ref">Results tab</span></a>: click a target row to see what moved it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">runs/work_modes/</span></code> is a full saved run with the shifts in. Its report is also a file, <code class="docutils literal notranslate"><span class="pre">runs/work_modes/calibration/report.html</span></code>:
+the picture below, then the shifts, the cells and the passes. This one is of a
+<a class="reference internal" href="calibration-targets.html#several-targets-several-models"><span class="std std-ref">calibration of modes and distance together</span></a>:</p>
+<p><img alt="The report of a calibration of work tour modes and distance to work: a dot for each target row shows its gap to the target before (hollow) and after (filled), in tolerances; after, all 26 are inside the band" src="_images/report.png" /></p>
+<details>
+<summary>Every file of the report</summary>
+<p>In <code class="docutils literal notranslate"><span class="pre">runs/work_modes/calibration/</span></code>, which stays when the scenario is run again, until the next calibration of the same name:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>file</p></th>
+<th class="head"><p>what it holds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">report.html</span></code></p></td>
+<td><p>the picture above, the shifts, the cells, the passes and the watched summaries</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shifts.csv</span></code></p></td>
+<td><p>each shift: its value, its limits, whether it ended at a limit, how many cells it moves, and <a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far off it could be</span></a> (<code class="docutils literal notranslate"><span class="pre">newton</span></code> only)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cells.csv</span></code></p></td>
+<td><p>each cell: model, the CSV that gives its value, name, index, alternative, value before and after</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">parameters.csv</span></code></p></td>
+<td><p>the table <code class="docutils literal notranslate"><span class="pre">check</span></code> writes: each cell with its bounds, group, linked targets and <code class="docutils literal notranslate"><span class="pre">link:</span></code> rows</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">targets.csv</span></code></p></td>
+<td><p>each target row: the target, the tolerance used (<code class="docutils literal notranslate"><span class="pre">tolerance</span></code>) and the one you wrote (<code class="docutils literal notranslate"><span class="pre">asked</span></code>), its <a class="reference internal" href="calibration-targets.html#how-sure-is-a-target"><span class="std std-ref">observations and error</span></a> (<code class="docutils literal notranslate"><span class="pre">count</span></code>, <code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">error</span></code>, <code class="docutils literal notranslate"><span class="pre">use</span></code>), value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">passes.csv</span></code></p></td>
+<td><p>each pass: rows inside, the furthest gap, seconds, and the model calls of its solve</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sensitivity.csv</span></code></p></td>
+<td><p>what one unit of each shift does to each target row, at the shifts kept (<code class="docutils literal notranslate"><span class="pre">newton</span></code> only)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">watch/&lt;summary&gt;.csv</span></code></p></td>
+<td><p>each watched summary before and after, as the full runs drew it</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">progress/</span></code></p></td>
+<td><p>what <a class="reference internal" href="#carry-on-a-calibration-that-stopped"><code class="docutils literal notranslate"><span class="pre">--resume</span></code></a> goes on from</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">about.json</span></code></p></td>
+<td><p>how it ended and what each target counts, for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+</section>
+<section id="keep-it">
+<span id="5-keep-it"></span><h3>5. Keep it<a class="headerlink" href="#keep-it" title="Link to this heading">¶</a></h3>
+<p>The shifts are a <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a>, <code class="docutils literal notranslate"><span class="pre">scenarios/work_modes.yaml</span></code>, with the moved rows in a CSV beside it. Compare it
+as any scenario, then make it the project's own:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span>                                     <span class="c"># the base, if it has not been run</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> work_modes                      <span class="c"># what else moved</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--accept</span>
+<span class="go">packages/activitysim/models/tour_mode_choice.csv: 41 cells written</span>
+<span class="go">scenarios/work_modes.yaml taken away: the project itself is calibrated now</span>
+</pre></div>
+</div>
+<p>A scenario that <a class="reference internal" href="future-years.html"><span class="std std-doc">started from</span></a> it starts from the project from then on, which has the same numbers.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--accept</span></code> runs nothing. It writes the moved numbers where they stand and leaves every other character as it was:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>the number stands in</p></th>
+<th class="head"><p>what <code class="docutils literal notranslate"><span class="pre">--accept</span></code> does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>the model's own CSV</p></td>
+<td><p>writes it there</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="concepts/changing-a-project.html#changing-a-few-coefficients"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></span></a> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, as <code class="docutils literal notranslate"><span class="pre">coef_ivt[work]:</span> <span class="pre">-0.02</span></code>, or a CSV of changed rows that it names</p></td>
+<td><p>writes it there</p></td>
+</tr>
+<tr class="row-even"><td><p>a CSV of the project that yours <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a>, or of an extension</p></td>
+<td><p>writes only the moved rows to <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, and names that file under <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>. The parent's file does not change</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>To drop a result</strong>, delete <code class="docutils literal notranslate"><span class="pre">scenarios/work_modes.yaml</span></code> and its CSVs, or calibrate again: it starts over from the project's own
+coefficients.</p>
+<details>
+<summary>When <code>--accept</code> refuses</summary>
+<p>It writes nothing when any cell is refused:</p>
+<ul class="simple">
+<li><p>A cell no longer holds the value the calibration started from. Calibrate again.</p></li>
+<li><p>The scenario's CSVs have a row the calibration did not move. (A value you changed in the scenario by hand, or a row you
+took out, is accepted as the scenario has it, and <code class="docutils literal notranslate"><span class="pre">--accept</span></code> says so.)</p></li>
+<li><p>The scenario itself gives values. <code class="docutils literal notranslate"><span class="pre">--accept</span></code> reads only the CSVs that the calibration wrote beside it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--name</span></code> gives another run than the one the scenario came from.</p></li>
+<li><p>The rows go to a new CSV, and <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> says the model takes no changed rows (<code class="docutils literal notranslate"><span class="pre">tour_mode_choice:</span> <span class="pre">null</span></code> under
+<code class="docutils literal notranslate"><span class="pre">coefficients:</span></code>). Name the changed rows yourself.</p></li>
+<li><p>One line of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> gives several of the numbers, as <code class="docutils literal notranslate"><span class="pre">asc[*/walk]:</span> <span class="pre">0.5</span></code>, and they are no longer the same.
+Write a line for each.</p></li>
+</ul>
+<p>If the project does not read as it should with the new files, or one can't be written, <code class="docutils literal notranslate"><span class="pre">--accept</span></code> puts every file back and
+keeps the scenario.</p>
+</details>
+</section>
+</section>
+<section id="carry-on-a-calibration-that-stopped">
+<h2>Carry on a calibration that stopped<a class="headerlink" href="#carry-on-a-calibration-that-stopped" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/carry-on-a-calibration.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/03a666e9108db8ef00ce0385acf2a55f48ea1934/videos/carry-on-a-calibration.mp4" aria-label="Video: Carry on a calibration that stopped, 1:05"></video>
+<figcaption><strong>Video, 1:05.</strong> A calibration stopped by Ctrl-C, a full disk or a shutdown goes on from its last pass, and ends in the same constants. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>A calibration keeps what each pass gave. One that was stopped, that failed, or that used up its <code class="docutils literal notranslate"><span class="pre">passes:</span></code> goes on from its
+last pass:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes
+<span class="go">...</span>
+<span class="go">pass 2: 13 of 14 target rows inside, the furthest gap at 1.04 tolerances (3.0 s)</span>
+<span class="go">^C</span>
+<span class="go">its 2 passes are kept: choicegraph calibrate work_modes --resume carries on from there</span>
+
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--resume</span>
+<span class="go">...</span>
+<span class="go">  carries on after pass 2, which is run once more</span>
+<span class="go">pass 2: 13 of 14 target rows inside, the furthest gap at 1.04 tolerances (3.0 s)</span>
+<span class="go">  solved in 2.0 s (12 model calls): expects the furthest gap at 0.96 tolerances</span>
+<span class="go">pass 3: 14 of 14 target rows inside, the furthest gap at 0.94 tolerances (2.9 s)</span>
+<span class="go">...</span>
+<span class=" -Cg -Cg-Good">done in 12.0 s</span><span class="go"> after 3 passes: 14 of 14 target rows inside (every calibrated target row is inside its tolerance)</span>
+</pre></div>
+</div>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 236" role="img" aria-label="A calibration that never stopped takes 3 passes. The same one stopped in pass 3 and carried on runs pass 2 once more, then passes 3 and 4, and gives the same numbers">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">Stopped after two passes, and carried on: the same end</text>
+<text class="cg-tick" x="206.0" y="48.0" text-anchor="middle">pass 1</text>
+<text class="cg-tick" x="328.0" y="48.0" text-anchor="middle">pass 2</text>
+<text class="cg-tick" x="450.0" y="48.0" text-anchor="middle">pass 3</text>
+<text class="cg-label" x="0.0" y="86.0" text-anchor="start">never stopped</text>
+<rect class="cg-within" x="150" y="62" width="112" height="40" rx="6"/>
+<text class="cg-label" x="206.0" y="86.0" text-anchor="middle">7 of 14 inside</text>
+<rect class="cg-within" x="272" y="62" width="112" height="40" rx="6"/>
+<text class="cg-label" x="328.0" y="86.0" text-anchor="middle">13 of 14 inside</text>
+<rect class="cg-within" x="394" y="62" width="112" height="40" rx="6"/>
+<text class="cg-label" x="450.0" y="86.0" text-anchor="middle">14 of 14 inside</text>
+<text class="cg-value" x="520.0" y="86.0" text-anchor="start">done</text>
+<text class="cg-label" x="0.0" y="144.0" text-anchor="start">stopped in pass 3</text>
+<rect class="cg-within" x="150" y="120" width="112" height="40" rx="6"/>
+<text class="cg-label" x="206.0" y="144.0" text-anchor="middle">7 of 14 inside</text>
+<rect class="cg-within" x="272" y="120" width="112" height="40" rx="6"/>
+<text class="cg-label" x="328.0" y="144.0" text-anchor="middle">13 of 14 inside</text>
+<rect class="cg-cut" x="394" y="120" width="56.0" height="40" rx="6"/>
+<text class="cg-label" x="460.0" y="144.0" text-anchor="start">Ctrl-C</text>
+<text class="cg-label" x="0.0" y="202.0" text-anchor="start">then --resume</text>
+<rect class="cg-again" x="272" y="178" width="112" height="40" rx="6"/>
+<text class="cg-label" x="328.0" y="202.0" text-anchor="middle">once more</text>
+<rect class="cg-f-soft" x="394" y="178" width="112" height="40" rx="6"/>
+<text class="cg-label" x="450.0" y="202.0" text-anchor="middle">14 of 14 inside</text>
+<text class="cg-value" x="520.0" y="202.0" text-anchor="start">done</text>
+</svg>
+</div>
+<p>It ends in the same coefficients as a calibration that never stopped. Going on costs one pass, and the steps before the first
+model the shifts change.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>To</p></th>
+<th class="head"><p>Write</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>go on after Ctrl-C, a full disk or a killed process</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--resume</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>allow more passes than the first time</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--resume</span> <span class="pre">--passes</span> <span class="pre">10</span></code>: ten in all, the ones done included</p></td>
+</tr>
+<tr class="row-even"><td><p>go on after a target, a tolerance or a limit was changed</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--resume</span></code>: it starts over, and tries the best shifts so far in its second pass</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--sample</span></code> and the other options of the run are the ones it had. In <a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">the app</span></a> the same is a
+button: <strong>Carry on from pass 2</strong>.</p>
+<p>A stopped or failed calibration puts the last result, its scenario and its saved run, back as it was, and you can still accept that
+result. A calibration of a name that is still running is refused.</p>
+<details>
+<summary>What it checks before it goes on, and where the files are</summary>
+<ul class="simple">
+<li><p><strong>The coefficients.</strong> A shift goes on only if its cells hold the values it started from. If you accepted the result or edited
+the CSV since, that shift would count twice, so it starts from 0. When that is so for every shift, <code class="docutils literal notranslate"><span class="pre">--resume</span></code> is refused.</p></li>
+<li><p><strong>The calibration.</strong> If its targets, its method, its limits, a summary under <code class="docutils literal notranslate"><span class="pre">watch:</span></code> or the run's options are not as
+they were, the output names what
+changed. Only the shifts are taken over.</p></li>
+<li><p><strong>Everything else.</strong> The pass that is run once more must give the values it gave before. If it does not, the project or its
+data has changed, and only the shifts are taken over.</p></li>
+<li><p><strong>A calibration that is done</strong> is not carried on: every row is inside, or no move brings the values nearer.</p></li>
+</ul>
+<p>The passes are small files in <code class="docutils literal notranslate"><span class="pre">runs/NAME/calibration/progress/</span></code>. While a calibration runs, the last saved run waits in
+<code class="docutils literal notranslate"><span class="pre">runs/NAME.before</span></code> with its scenario. A process that is killed outright leaves them there, and the next calibration of the
+name puts the scenario back before it starts.</p>
+</details>
+</section>
+<section id="what-else-it-can-do">
+<h2>What else it can do<a class="headerlink" href="#what-else-it-can-do" title="Link to this heading">¶</a></h2>
+<p id="more-examples"><span id="is-a-gap-real-or-chance"></span><span id="coefficients-other-than-constants"></span><span id="any-number-a-run-gives"></span><span id="targets-from-a-survey"></span><span id="does-anything-hold-this-shift"></span><span id="how-sure-is-a-target"></span><span id="several-targets-several-models"></span><a class="reference internal" href="calibration-targets.html"><span class="std std-doc">Targets, and how far to trust them</span></a> has:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="calibration-targets.html#several-targets-several-models"><span class="std std-ref">Several targets, several models</span></a>: solved together, and who gives way when not all can be met</p></li>
+<li><p><a class="reference internal" href="calibration-targets.html#how-sure-is-a-target"><span class="std std-ref">How sure is a target?</span></a> A share from a few people should pull less</p></li>
+<li><p><a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">Does anything hold this shift?</span></a> Targets can be met and a number still be wrong</p></li>
+<li><p><a class="reference internal" href="calibration-targets.html#targets-from-a-survey"><span class="std std-ref">Targets from a survey</span></a>: name the survey and write no target CSV</p></li>
+<li><p><a class="reference internal" href="calibration-targets.html#any-number-a-run-gives"><span class="std std-ref">Any number a run gives</span></a>, such as a median or a Python summary</p></li>
+<li><p><a class="reference internal" href="calibration-targets.html#coefficients-other-than-constants"><span class="std std-ref">Coefficients other than constants</span></a>: distance, nests, sizes, logsums, time and cost</p></li>
+<li><p><a class="reference internal" href="calibration-targets.html#is-a-gap-real-or-chance"><span class="std std-ref">Is a gap real, or chance?</span></a></p></li>
+<li><p><a class="reference internal" href="calibration-targets.html#more-examples"><span class="std std-ref">More examples</span></a>: a shift for each group, a target only reported, a project with a loop</p></li>
+</ul>
+<p id="how-it-works"><span id="methods"></span><span id="where-a-pass-stops"></span><span id="row-patterns"></span><span id="parameters"></span><span id="targets"></span><span id="the-calibration-file"></span><a class="reference internal" href="calibration-file.html"><span class="std std-doc">The calibration file</span></a> has every key of <code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code> (<a class="reference internal" href="calibration-file.html#targets"><span class="std std-ref">targets</span></a>,
+<a class="reference internal" href="calibration-file.html#parameters"><span class="std std-ref">parameters</span></a>, <a class="reference internal" href="calibration-file.html#row-patterns"><span class="std std-ref">row patterns</span></a>),
+<a class="reference internal" href="calibration-file.html#where-a-pass-stops"><span class="std std-ref">where a pass stops</span></a>, the <a class="reference internal" href="calibration-file.html#methods"><span class="std std-ref">methods</span></a> and
+<a class="reference internal" href="calibration-file.html#how-it-works"><span class="std std-ref">how it works</span></a>.</p>
+</section>
+<section id="what-it-can-t-do-and-what-to-do-instead">
+<span id="what-it-cant-do-and-what-to-do-instead"></span><h2>What it can't do, and what to do instead<a class="headerlink" href="#what-it-can-t-do-and-what-to-do-instead" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><strong>It can't aim at road times, distances driven or trip matrices.</strong> Aim at <a class="reference internal" href="calibration-counts.html"><span class="std std-doc">traffic counts</span></a>, or at how far from
+home people work (a <a class="reference internal" href="calibration-targets.html#several-targets-several-models"><span class="std std-ref">summary</span></a> of persons by distance).</p></li>
+<li><p><strong>It doesn't say why people choose.</strong> It moves numbers until the totals fit, and many wrong numbers can give the right total. With 20 numbers to
+move and 5 targets, it only copies noise. Move fewer numbers than you have target rows, limit how far each may go, and read
+<a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far each could be off</span></a>. To learn from what each person chose, use
+<a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a>.</p></li>
+<li><p><strong>It can't look inside a demand and supply loop</strong>, where travel times change with every pass. Calibrate
+<a class="reference internal" href="calibration-targets.html#a-project-with-a-demand-and-supply-loop"><span class="std std-ref">the demand alone</span></a>, on the times that the loop settled on.</p></li>
+<li><p><strong>It moves coefficients, not <a class="reference internal" href="models/inputs.html"><span class="std std-doc">constants</span></a></strong> (<code class="docutils literal notranslate"><span class="pre">c.name</span></code>), such as the price of fuel. To calibrate such a number, write it as a coefficient.</p></li>
+<li><p><strong>It needs more memory than a run</strong>, as it can't work in <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">blocks</span></a> or on several workers. Each pass holds all households and
+<a class="reference internal" href="calibration-file.html#time-and-memory"><span class="std std-ref">their choice log</span></a> at once. If they don't fit, calibrate on a sample of the households.</p></li>
+</ul>
+<p><a class="reference internal" href="calibration-file.html#all-limitations"><span class="std std-ref">All limitations</span></a> says which summaries of which models can be calibrated.</p>
+</section>
+<section id="the-command">
+<h2>The command<a class="headerlink" href="#the-command" title="Link to this heading">¶</a></h2>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] [--passes N] [--name RUN] [--cores N]
+<span class="go">              [--sample 10%] [--inputs-dir FOLDER] [--skims-dir PATH] [--option key=value]</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] <span class="na">--resume</span> [--passes N] [--name RUN]
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] <span class="na">--accept</span> [--name RUN]
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> [PROJECT] <span class="na">--calibration</span> NAME
+</pre></div>
+</div>
+<p><a class="reference internal" href="cli.html#calibrate"><span class="std std-ref">The command line</span></a> explains each option. The settings of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> and <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code> hold for a calibration
+too, <code class="docutils literal notranslate"><span class="pre">cores:</span></code> and <a class="reference internal" href="run-output.html#what-a-run-keeps"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">save:</span></code></span></a> among them. <code class="docutils literal notranslate"><span class="pre">memory:</span></code> does not: a calibration runs in one piece.</p>
+<div class="toctree-wrapper compound">
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="calibration-targets.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Targets, and how far to trust them</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="explain.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Explain a choice</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Calibration</a><ul>
+<li><a class="reference internal" href="#how-to">How to</a><ul>
+<li><a class="reference internal" href="#write-the-calibration">1. Write the calibration</a></li>
+<li><a class="reference internal" href="#check-it">2. Check it</a></li>
+<li><a class="reference internal" href="#run-it">3. Run it</a></li>
+<li><a class="reference internal" href="#look-at-what-it-did">4. Look at what it did</a></li>
+<li><a class="reference internal" href="#keep-it">5. Keep it</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#carry-on-a-calibration-that-stopped">Carry on a calibration that stopped</a></li>
+<li><a class="reference internal" href="#what-else-it-can-do">What else it can do</a></li>
+<li><a class="reference internal" href="#what-it-can-t-do-and-what-to-do-instead">What it can't do, and what to do instead</a></li>
+<li><a class="reference internal" href="#the-command">The command</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/clips.js?v=9508b7da"></script>
+    <script src="_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

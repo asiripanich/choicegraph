@@ -1,0 +1,200 @@
+# Quickstart
+
+**Two commands install choicegraph and open its app. In the app you make a project from an example, run it and see what a change does.** It takes
+about five minutes, and a minute or two of that is the first run, which gets the models ready.
+
+```{raw} html
+:file: _generated/showcase/quickstart-steps.html
+```
+
+```{raw} html
+:file: _generated/showcase/video-getting-started.html
+```
+
+## 1. Install and open the app
+
+You need Python 3.11 or newer (see [Install](install.md)). In a terminal, in the folder where your projects should go:
+
+```console
+$ pip install choicegraph
+$ choicegraph ui
+```
+
+The app opens in your browser, and runs on your own computer. To look before you install, **[try it in your browser](in-your-browser.md)**.
+
+## 2. Make a project
+
+Under **From a starter or an example**, keep **Bay Area (MTC)**, type a name such as `my_city`, and press **Create and download 8 MB**
+([the other examples](ui-start.md#a-new-project)).
+
+The project opens on its **Run** tab, and its data arrives by itself. It is ActivitySim's prototype_mtc example with its 33 models: 25 zones of San Francisco
+and 5,000 households. The files are ActivitySim's, under ActivitySim's licence, and the shapes of the zones are from the Metropolitan Transportation Commission.
+
+## 3. Run it
+
+Press **Start the run**. The graph shows the time of each step.
+
+The first run takes a minute or two, most of it compiling the models. They are kept, so later runs take seconds ([more](performance.md#compiled-kernels)).
+
+## 4. Look at the results
+
+- **Results** shows what people chose: how many tours and trips they made, how, when and where to ([Results](ui-results.md)).
+- **Explain** follows one household through its day, with the reason for each choice:
+
+![Three adults of zone 11 in San Francisco, in the app: a map of the zones with a line for each of their 12 trips, to work, for leisure and on
+errands; the timeline of their day below it; and beside it who they are and their least likely choices](ui-household-starter.png)
+
+## 5. Ask what if
+
+What if driving cost twice as much? Keep the change in a [scenario](ui-scenarios.md), and the project stays as it is:
+
+1. Under **Scenarios**, press **New scenario** and call it `dear_driving`.
+2. Press **Change something**, pick `costPerMile`, and type `36.58` in its cell, twice the 18.29 of the project.
+3. Press **Run it** under the scenario's name, then **Start the run**.
+4. Press **See the results** and tick `base`. The two runs stand side by side.
+
+People drive about 4% fewer miles. A full dot is a clear change, and a hollow one could be chance ([How sure is a forecast?](how-sure.md)).
+
+(make-it-yours)=
+
+## 6. Make it yours
+
+Change a model on the [Models tab](ui.md#editing-a-model) and the settings on the [Project tab](ui-project.md). To use your own region, [bring your input files](ui-project.md),
+or [import your ActivitySim configs](import-activitysim.md).
+
+Everything that the app changes is a plain file in the project's folder, so you can edit it by hand too, and keep it in Git.
+
+(in-a-terminal)=
+
+## The same in a terminal
+
+The app starts the commands that you could type yourself, and shows them. For a script or a server without a browser:
+
+### Make a project
+
+```console
+$ choicegraph new myregion --from mtc
+$ cd myregion
+```
+
+`myregion` is a copy of the MTC starter with its 33 models, and every file in it is yours to change:
+
+```text
+myregion/
+  README.md                 where to find what
+  project.yaml              the input files, and the settings of a run
+  constants.yaml            fixed numbers, such as a cost per mile
+  packages/activitysim/
+    package.yaml            which steps run, in order
+    entities.yaml           the columns of the tables
+    words.yaml              the plain names that the app shows
+    models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
+  inputs/                   your data goes here
+  runs/                     each run is saved here
+```
+
+(see-it-on-a-map)=
+
+### Bring the data
+
+Each project knows where its data comes from. This brings all of it into `inputs/`, with the shapes of the zones for the map of **Explain**:
+
+```console
+$ choicegraph fetch --all --run
+```
+
+Without `--run` it shows the commands and starts none ([fetch](cli.md#fetch)).
+
+`choicegraph check .` checks the project without loading data, and says which files and columns are missing. For a file it shows the command that brings it.
+
+### Run it
+
+```console
+$ choicegraph run . --sample 1000
+```
+
+The terminal shows which step the run is in, and its memory ([more](run-output.md#the-time-and-memory-of-each-step)). The time and
+memory of every step are in `run.log`. The first run takes longer: it makes a
+float32 skim store from `skims.omx` and compiles the models' kernels, which are cached for
+later runs ([more](performance.md#compiled-kernels)). Leave `--sample 1000` out
+to run all 5,000.
+
+### Read the results
+
+The run is saved in `runs/base/`. What you open is in `runs/base/outputs/`, one folder for each package that
+writes some: ActivitySim's final tables (`final_trips` and the rest, as Parquet) and the trip matrices in
+`outputs/activitysim/`, its summaries as CSV files in `outputs/activitysim/summaries/`. Beside `outputs/`,
+`steps.csv` has the time and memory of each step. Look inside the folder for the file names.
+
+```console
+$ choicegraph list
+$ choicegraph explain runs/base tour_mode_choice --shares
+$ choicegraph explain runs/base tour_mode_choice --where option=WALK
+```
+
+```python
+import polars as pl
+
+trips = pl.read_parquet("runs/base/outputs/activitysim/final_trips.parquet")
+print(trips.group_by("trip_mode").len().sort("len", descending=True))
+```
+
+A rerun replaces `runs/base` once it finishes; `--name other` keeps both.
+
+`choicegraph ui .` opens the same project in the app, with its runs on charts and maps.
+
+### Edit the files
+
+After an edit by hand, `choicegraph check` checks them all in a few seconds, and names the file and the
+line of a mistake. Put the project in Git first, and `git diff` shows what you changed.
+
+| to change | edit |
+| --- | --- |
+| a coefficient | the CSV beside the model, such as `packages/activitysim/models/tour_mode_choice.csv` |
+| a term of a model | [the model](models/index.md), `tour_mode_choice.yaml` |
+| a fixed number, such as a cost per mile | [`constants.yaml`](models/inputs.md#constants) |
+| which models run | the names in `packages/activitysim/package.yaml` ([a model that your region does not have](concepts/packages.md#a-model-that-your-region-does-not-have)) |
+| the input files, and how a run goes | [`project.yaml`](concepts/packages.md#projects) |
+
+To try something and leave the models as they are, write it in `project.yaml`:
+[`steps:`](concepts/changing-a-project.md#changing-one-step) changes one step, and
+[`coefficients:`](concepts/changing-a-project.md#changing-a-few-coefficients) a few values. The comments at the end of the file show both.
+Take the `# ` off a line to use it, and `choicegraph check` says what it goes over.
+
+`choicegraph new myregion --extends mtc` makes the other kind of project: it holds only what you change and reads the rest from
+the starter each time, with its later fixes ([which one to use](cli.md#hold-only-what-you-change)).
+
+### Run a scenario
+
+To see what a change does, keep it in a [scenario](scenarios.md): a small file with only what differs from the base. This one, `scenarios/slower_walking.yaml`,
+makes people walk more slowly:
+
+```yaml
+description: people walk at 2.5 miles an hour, not 3
+constants:
+  walkSpeed: 2.5
+```
+
+Run it, and compare it with the base run:
+
+```console
+$ choicegraph run . --sample 1000 --scenario slower_walking
+$ choicegraph compare slower_walking
+```
+
+## Bigger runs
+
+A larger run uses every core by itself: it divides the households into blocks that fit the free memory.
+`--memory 16` holds it to 16 GB, and `--workers 2` to two blocks at once. See [Workers, memory and chunks](workers-memory-chunks.md).
+
+## Next
+
+- [Agent skills](agent-skills.md): ask an AI agent for the change you want, and it knows how choicegraph works.
+- [Run the MTC loop example](mtc-loop.md): demand and a road assignment repeating until trips settle.
+- [Writing a model](models/index.md) and the [concepts](concepts/index.md) behind them.
+
+```{toctree}
+:hidden:
+
+install
+```

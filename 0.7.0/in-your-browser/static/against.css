@@ -1,0 +1,54 @@
+/* The project against an ActivitySim run (against.js), and the way to it from Results. */
+.ag-way { display: grid; gap: 2px; justify-items: start; margin-top: 18px; }
+.ag h1 { font-size: var(--t-title); overflow-wrap: anywhere; }
+.ag h1:focus { outline: 0; }
+.ag-back { margin-bottom: 6px; }
+.ag-h { font-size: var(--t-head); margin: 20px 0 8px; }
+.ag-ask { display: grid; gap: 12px; margin: 14px 0; }
+.ag-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.ag-line label { display: grid; grid-template-columns: 112px 70px; align-items: center; gap: 8px; }
+.ag-line .txt { min-width: 0; }
+.ag-done { height: 8px; margin-top: 10px; border-radius: 4px; background: var(--hover); overflow: hidden; }
+.ag-done i { display: block; height: 100%; border-radius: 4px; background: var(--acc); transition: width .3s; }
+.ag-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; margin: 14px 0; }
+.ag-top p { margin-top: 4px; }
+.ag-good { border-color: var(--good); }
+.ag-care { border-color: var(--bad); }
+.ag-count { display: grid; justify-items: center; min-width: 74px; padding: 10px 12px; border-radius: 10px; background: var(--good-bg); color: var(--good); font-variant-numeric: tabular-nums; }
+.ag-care .ag-count { background: var(--bad-bg); color: var(--bad); }
+.ag-count b { font-size: var(--t-title); }
+.ag-wide { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; }
+.ag-wide table { width: 100%; border-collapse: collapse; }
+.ag-wide th, .ag-wide td { padding: 6px 14px; text-align: left; border-top: 1px solid var(--thin); vertical-align: top; }
+.ag-wide thead th { border-top: 0; font-size: var(--t-small); font-weight: 400; color: var(--mut); vertical-align: bottom; }
+.ag-wide tbody th { font-weight: 400; }
+.ag-wide .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ag-wide thead .n { white-space: normal; }
+.ag-models tr.on { background: var(--soft); }
+.ag-bar { display: inline-block; width: 70px; height: 7px; margin-left: 10px; border-radius: 4px; background: var(--hover); text-align: left; }
+.ag-bar i { display: block; height: 100%; border-radius: 4px; background: light-dark(#9a9aa6, #757885); }
+.ag-says { display: inline-block; font-size: var(--t-small); }
+.ag-says.same { color: var(--good); }
+.ag-says.known, .ag-says.look { border-radius: 8px; padding: 1px 8px; background: var(--hover); }
+.ag-says.look { background: var(--bad-bg); color: var(--bad); }
+.ag-notes { margin: 8px 0; padding-left: 18px; }
+.ag-why { margin: 14px 0; flex-wrap: wrap; }
+.ag-reason { margin: 14px 0; }
+.ag-reason summary { cursor: pointer; font-size: var(--t-head); font-weight: 600; }
+.ag-reason summary + p { margin-top: 6px; }
+.ag-terms small, .ag-left small, .ag-columns small { display: block; font-size: var(--t-small); color: var(--mut); overflow-wrap: anywhere; }
+.ag-terms tbody th { overflow-wrap: anywhere; min-width: 160px; }
+.ag-terms tr.sum { background: var(--soft); }
+.ag-left summary { cursor: pointer; font-size: var(--t-head); font-weight: 600; margin: 16px 0 8px; }
+.ag-left ul, .ag-columns { list-style: none; margin: 0; padding: 0; }
+.ag-left li, .ag-columns li { padding: 6px 0; border-bottom: 1px solid var(--thin); overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .ag-bar { display: none; }
+  .ag-wide th, .ag-wide td { padding: 6px 8px; }
+  .ag-models .link { overflow-wrap: anywhere; text-align: left; }
+  .ag-terms tr { display: grid; grid-template-columns: 1fr 1fr; }
+  .ag-terms tr > th:first-child { grid-column: 1 / -1; }
+  .ag-terms tr > td { border-top: 0; }
+  .ag-top { gap: 14px; }
+  .ag-line label { grid-template-columns: auto 90px; }
+}

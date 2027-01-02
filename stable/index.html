@@ -9,13 +9,13 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>choicegraph 0.7.0</title>
+        <title>choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="#"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="#"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
@@ -475,6 +480,89 @@ compatibility. Much of the code and these docs were written with Claude, an AI m
 been reviewed by a person. Check results against a model you trust before relying on them
 (<a class="reference internal" href="status.html#about-this-project"><span class="std std-ref">more</span></a>). <a class="reference internal" href="status.html"><span class="std std-doc">Status</span></a> says what works today.</p>
 </div>
+<section id="what-it-does">
+<h2>What it does<a class="headerlink" href="#what-it-does" title="Link to this heading">¶</a></h2>
+<div class="cg-grid">
+<a href="explain.html" style="--wide: 62%; --phone: 100%"><picture class="only-light"><source
+  media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="_static/readme-grid/why-phone-light-still.svg"><source
+  media="(prefers-reduced-motion: reduce)" srcset="_static/readme-grid/why-light-still.svg"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/why-phone-light.svg"><img
+  src="_static/readme-grid/why-light.svg" alt="Why? Follow anyone's day on the map, and see what tipped each choice." loading="lazy"></picture><picture class="only-dark"><source
+  media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="_static/readme-grid/why-phone-dark-still.svg"><source
+  media="(prefers-reduced-motion: reduce)" srcset="_static/readme-grid/why-dark-still.svg"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/why-phone-dark.svg"><img
+  src="_static/readme-grid/why-dark.svg" alt="Why? Follow anyone's day on the map, and see what tipped each choice." loading="lazy"></picture></a>
+<a href="ai-chat.html" style="--wide: 38%; --phone: 100%"><picture class="only-light"><source
+  media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="_static/readme-grid/ai-chat-phone-light-still.svg"><source
+  media="(prefers-reduced-motion: reduce)" srcset="_static/readme-grid/ai-chat-light-still.svg"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/ai-chat-phone-light.svg"><img
+  src="_static/readme-grid/ai-chat-light.svg" alt="Ask an AI chat: it runs the model and answers. What if transit cost half as much? Vehicle miles fall by 5.9%. How sure is that? Between 2.1% and 9.6%." loading="lazy"></picture><picture class="only-dark"><source
+  media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="_static/readme-grid/ai-chat-phone-dark-still.svg"><source
+  media="(prefers-reduced-motion: reduce)" srcset="_static/readme-grid/ai-chat-dark-still.svg"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/ai-chat-phone-dark.svg"><img
+  src="_static/readme-grid/ai-chat-dark.svg" alt="Ask an AI chat: it runs the model and answers. What if transit cost half as much? Vehicle miles fall by 5.9%. How sure is that? Between 2.1% and 9.6%." loading="lazy"></picture></a>
+<a href="performance.html" style="--wide: 62%; --phone: 100%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/fast-phone-light.svg"><img
+  src="_static/readme-grid/fast-light.svg" alt="Fast, and light on memory: the whole Bay Area, 2.9 million households, in 4.6 minutes and 25.3 GB on a laptop (choicegraph 0.7 on an Apple M3 Pro laptop, memory without the skims)." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/fast-phone-dark.svg"><img
+  src="_static/readme-grid/fast-dark.svg" alt="Fast, and light on memory: the whole Bay Area, 2.9 million households, in 4.6 minutes and 25.3 GB on a laptop (choicegraph 0.7 on an Apple M3 Pro laptop, memory without the skims)." loading="lazy"></picture></a>
+<a href="scenarios.html" style="--wide: 38%; --phone: 100%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/scenarios-phone-light.svg"><img
+  src="_static/readme-grid/scenarios-light.svg" alt="Many scenarios: each holds only what it changes. From today to 2050, and from 2050 to each of its policies." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/scenarios-phone-dark.svg"><img
+  src="_static/readme-grid/scenarios-dark.svg" alt="Many scenarios: each holds only what it changes. From today to 2050, and from 2050 to each of its policies." loading="lazy"></picture></a>
+<a href="who-gains.html" style="--wide: 31%; --phone: 50%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/who-gains-phone-light.svg"><img
+  src="_static/readme-grid/who-gains-light.svg" alt="Who gains, by income or by place." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/who-gains-phone-dark.svg"><img
+  src="_static/readme-grid/who-gains-dark.svg" alt="Who gains, by income or by place." loading="lazy"></picture></a>
+<a href="how-sure.html" style="--wide: 31%; --phone: 50%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/how-sure-phone-light.svg"><img
+  src="_static/readme-grid/how-sure-light.svg" alt="How sure: a range on every change." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/how-sure-phone-dark.svg"><img
+  src="_static/readme-grid/how-sure-dark.svg" alt="How sure: a range on every change." loading="lazy"></picture></a>
+<a href="ui-run.html#the-graph" style="--wide: 38%; --phone: 100%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/graph-phone-light.svg"><img
+  src="_static/readme-grid/graph-light.svg" alt="See the whole model: every step in one graph, and what feeds each." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/graph-phone-dark.svg"><img
+  src="_static/readme-grid/graph-dark.svg" alt="See the whole model: every step in one graph, and what feeds each." loading="lazy"></picture></a>
+<a href="validation.html" style="--wide: 31%; --phone: 50%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/validate-phone-light.svg"><img
+  src="_static/readme-grid/validate-light.svg" alt="Validate the model on data it has not seen." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/validate-phone-dark.svg"><img
+  src="_static/readme-grid/validate-dark.svg" alt="Validate the model on data it has not seen." loading="lazy"></picture></a>
+<a href="https://cg.amarin.dev/app/" style="--wide: 31%; --phone: 50%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/no-install-phone-light.svg"><img
+  src="_static/readme-grid/no-install-light.svg" alt="Nothing to install: try it in your browser, at cg.amarin.dev/app." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/no-install-phone-dark.svg"><img
+  src="_static/readme-grid/no-install-dark.svg" alt="Nothing to install: try it in your browser, at cg.amarin.dev/app." loading="lazy"></picture></a>
+<a href="import-activitysim.html" style="--wide: 38%; --phone: 100%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/import-phone-light.svg"><img
+  src="_static/readme-grid/import-light.svg" alt="Import from ActivitySim: your configs, in one command, choicegraph import activitysim." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/import-phone-dark.svg"><img
+  src="_static/readme-grid/import-dark.svg" alt="Import from ActivitySim: your configs, in one command, choicegraph import activitysim." loading="lazy"></picture></a>
+<a href="calibration.html" style="--wide: 25%; --phone: 50%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/calibrate-phone-light.svg"><img
+  src="_static/readme-grid/calibrate-light.svg" alt="Calibrate to what was observed." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/calibrate-phone-dark.svg"><img
+  src="_static/readme-grid/calibrate-dark.svg" alt="Calibrate to what was observed." loading="lazy"></picture></a>
+<a href="estimation.html" style="--wide: 25%; --phone: 50%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/estimate-phone-light.svg"><img
+  src="_static/readme-grid/estimate-light.svg" alt="Estimate coefficients from a survey." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/estimate-phone-dark.svg"><img
+  src="_static/readme-grid/estimate-dark.svg" alt="Estimate coefficients from a survey." loading="lazy"></picture></a>
+<a href="find-a-value.html" style="--wide: 25%; --phone: 50%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/goal-seek-phone-light.svg"><img
+  src="_static/readme-grid/goal-seek-light.svg" alt="Goal seek." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/goal-seek-phone-dark.svg"><img
+  src="_static/readme-grid/goal-seek-dark.svg" alt="Goal seek." loading="lazy"></picture></a>
+<a href="extensions/aequilibrae.html" style="--wide: 25%; --phone: 50%"><picture class="only-light"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/aequilibrae-phone-light.svg"><img
+  src="_static/readme-grid/aequilibrae-light.svg" alt="AequilibraE loop: it assigns the trips to roads and transit, and its travel times come back." loading="lazy"></picture><picture class="only-dark"><source
+  media="(max-width: 600px)" srcset="_static/readme-grid/aequilibrae-phone-dark.svg"><img
+  src="_static/readme-grid/aequilibrae-dark.svg" alt="AequilibraE loop: it assigns the trips to roads and transit, and its travel times come back." loading="lazy"></picture></a>
+</div>
+</section>
 <section id="where-to-go">
 <h2>Where to go<a class="headerlink" href="#where-to-go" title="Link to this heading">¶</a></h2>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -730,6 +818,7 @@ which, and the columns between them). <code class="docutils literal notranslate"
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">choicegraph</a><ul>
+<li><a class="reference internal" href="#what-it-does">What it does</a></li>
 <li><a class="reference internal" href="#where-to-go">Where to go</a></li>
 <li><a class="reference internal" href="#how-a-run-flows">How a run flows</a></li>
 <li><a class="reference internal" href="#faster-than-activitysim-in-less-memory">Faster than ActivitySim, in less memory</a><ul>
@@ -746,7 +835,7 @@ which, and the columns between them). <code class="docutils literal notranslate"
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="_static/documentation_options.js?v=486e5634"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

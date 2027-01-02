@@ -9,13 +9,13 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Changelog - choicegraph 0.7.0</title>
+        <title>Changelog - choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">What's new</a><input aria-label="Toggle navigation of What's new" checked="" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.5.html">0.5</a></li>
@@ -460,9 +465,93 @@
 <p>All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.</p>
 <section id="id1">
-<span id="070-2027-01-01"></span><h2>0.7.0 (2027-01-01)<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
+<span id="080-2027-01-02"></span><h2>0.8.0 (2027-01-02)<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
 <section id="results-that-change">
 <h3>Results that change<a class="headerlink" href="#results-that-change" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>The SANDAG starter's trip destination reads the times of day of its trips.</strong> Its two mode choice logsums read the evening skims for every trip, because they took the period from a departure time that a trip does not have yet. <strong>Results change</strong> in SANDAG projects: with the 100,000 households of our test, 3% of the
+stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the same change in its own <code class="docutils literal notranslate"><span class="pre">trip_mode_choice.yaml</span></code>: <code class="docutils literal notranslate"><span class="pre">chooser.trip_period</span></code> in <code class="docutils literal notranslate"><span class="pre">od:</span></code>, and that column under <code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">derived:</span></code>. The MTC starter was right.</p></li>
+<li><p><strong>People who work outside the SANDAG region no longer count as working downtown.</strong> Their workplace is a station at the edge of the region, whose area type of 0 passed for downtown's. <strong>Results change</strong> in SANDAG projects, very little: of 54,000 work tours in the same test, 33 to 41 get another set of trips out from work.</p></li>
+</ul>
+</section>
+<section id="calibrate-and-estimate">
+<h3>Calibrate and estimate<a class="headerlink" href="#calibrate-and-estimate" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Calibrate and estimate from Python.</strong> <code class="docutils literal notranslate"><span class="pre">cg.Calibration(&quot;myregion&quot;,</span> <span class="pre">&quot;work_modes&quot;)</span></code> and <code class="docutils literal notranslate"><span class="pre">cg.Estimation(&quot;myregion&quot;,</span> <span class="pre">&quot;modes&quot;)</span></code> open one of the project or write a new one, and go through five steps, each with a table: <code class="docutils literal notranslate"><span class="pre">look</span></code> and <code class="docutils literal notranslate"><span class="pre">misses</span></code> set the survey beside the saved base run,
+<code class="docutils literal notranslate"><span class="pre">moves</span></code> and <code class="docutils literal notranslate"><span class="pre">coefficients</span></code> say what may change, how far, and what it is worth in minutes of travel, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> and <code class="docutils literal notranslate"><span class="pre">estimate</span></code> run it, <code class="docutils literal notranslate"><span class="pre">compare</span></code> sets several tries beside each other, and <code class="docutils literal notranslate"><span class="pre">accept()</span></code> of a result keeps it (<a class="reference internal" href="../api/fit.html"><span class="std std-doc">Calibrate and estimate</span></a>).</p></li>
+<li><p><strong>Calibrate and estimate with an AI chat.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> has seven more tools for the same steps: <code class="docutils literal notranslate"><span class="pre">look</span></code>, <code class="docutils literal notranslate"><span class="pre">what_may_move</span></code>, <code class="docutils literal notranslate"><span class="pre">write_calibration</span></code>, <code class="docutils literal notranslate"><span class="pre">write_estimation</span></code>, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code>, <code class="docutils literal notranslate"><span class="pre">estimate</span></code> and <code class="docutils literal notranslate"><span class="pre">compare_tries</span></code>. The AI is asked to look up published values by itself, each with its link, and to agree on targets, tolerances and ranges with the person before anything runs. Only the person can accept a result.
+The chat gets no row of a survey, nothing by zone, road or id, and nothing that fewer than 20 people stand behind, and it is told why (<a class="reference internal" href="../ai-chat-fit.html"><span class="std std-doc">Calibrate and estimate with an AI chat</span></a>).</p></li>
+<li><p><strong>A calibration can have tries</strong>: <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/tries/TRY.yaml</span></code> holds only what differs from <code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME.TRY</span></code> runs one, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--compare</span></code> lists them all (<a class="reference internal" href="../calibration.html#id1"><span class="std std-ref">Try it in several ways</span></a>).</p></li>
+<li><p><strong>Look before you run.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--look</span></code> and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span> <span class="pre">NAME</span> <span class="pre">--look</span></code> say by which columns the saved base run is furthest from the survey, and <code class="docutils literal notranslate"><span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--moves</span></code> and <code class="docutils literal notranslate"><span class="pre">estimate</span> <span class="pre">NAME</span> <span class="pre">--coefficients</span></code> what may change and what it is worth in minutes of travel.</p></li>
+<li><p><strong>Warnings for numbers that make no sense.</strong> A calibration and an estimation now say when a coefficient has an odd sign, a nest has a scale above 1, or a constant moved by more than an hour of travel, and write <code class="docutils literal notranslate"><span class="pre">warnings.csv</span></code>. A warning stops nothing (<a class="reference internal" href="../ai-chat-fit.html#warnings"><span class="std std-ref">When a number makes no sense</span></a>).</p></li>
+<li><p><strong>A specification can say what is fitted.</strong> <code class="docutils literal notranslate"><span class="pre">specification.yaml</span></code> takes <code class="docutils literal notranslate"><span class="pre">parameters:</span></code> and <code class="docutils literal notranslate"><span class="pre">fixed:</span></code>, in place of those of <code class="docutils literal notranslate"><span class="pre">estimation.yaml</span></code> (<a class="reference internal" href="../compare-specifications.html#in-the-terminal"><span class="std std-ref">Compare specifications</span></a>).</p></li>
+</ul>
+</section>
+<section id="python">
+<h3>Python<a class="headerlink" href="#python" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Compare runs and run a study from Python, with tables as the result.</strong> <code class="docutils literal notranslate"><span class="pre">cg.compare(&quot;my_city&quot;,</span> <span class="pre">[&quot;dearer_driving&quot;,</span> <span class="pre">&quot;free_transit&quot;])</span></code> puts saved runs beside their base and gives every table of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> as a Polars data frame, all runs in one.
+<code class="docutils literal notranslate"><span class="pre">cg.study(&quot;my_city&quot;,</span> <span class="pre">&quot;fuel_and_time&quot;)</span></code> makes the runs of a study, or those that are missing, and gives its ranges, effects and values; <code class="docutils literal notranslate"><span class="pre">cg.load_study</span></code> opens one that ran (<a class="reference internal" href="../api/compare.html"><span class="std std-doc">Compare runs and run a study</span></a>).</p></li>
+</ul>
+</section>
+<section id="commands">
+<h3>Commands<a class="headerlink" href="#commands" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">validate</span></code> compares the base run with data that nothing was fitted to.</strong> You write, in <code class="docutils literal notranslate"><span class="pre">validation/validation.yaml</span></code>, shares from a census or a survey and traffic counts, each with your own limit: a tolerance, a share of rows inside it,
+the RMSE of the counts or a GEH. It runs no model and writes a report that says how many independent measures are inside their limits. Data that a calibration or an estimation used is shown apart and not counted, and a
+scenario's run is refused. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">--validation</span></code> finds mistakes in the file, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">promote</span></code> keeps the file reading the base year (<a class="reference internal" href="../validation.html"><span class="std std-doc">Validation</span></a>).</p></li>
+<li><p><strong>The app sets up and shows a validation.</strong> <strong>Validate it</strong> on the Run tab: add shares, totals, traffic counts or a survey project, by area too, set each limit, compare, and read <strong>Validation</strong> in Results. The page that sets it up shows no number of the model.
+A measure with shares by area or traffic counts has a <strong>Map</strong>: blue where the model is too high, orange where it is too low, strong only outside the limit, with a list of the furthest outside.
+The tabs of the Run form are in the order of the work: Run the model, Estimate it, Calibrate it, Validate it.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">benchmark</span></code> samples a run's memory while it counts the skims.</strong> With skims larger than memory the count takes seconds,
+and a short peak of the run's own memory could be missed meanwhile.</p></li>
+</ul>
+</section>
+<section id="the-app-and-the-ai-chat">
+<h3>The app and the AI chat<a class="headerlink" href="#the-app-and-the-ai-chat" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Explain shows one probability for a choice.</strong> Where a later step of a run had changed what a model read, Explain gave the probability that the run used and, beside it, others worked out from the run's end. For such a choice it now shows the run's alone and says why, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> of one choice does the same. In Brisbane these are rides to and from school; with shadow prices of the <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method, some choices of work and school places. Brisbane's ride models also find a parent's work after the tours are numbered again, which had shown the parent as not working that day. <strong>Choices do not change</strong>.</p></li>
+<li><p><strong>The &quot;If only&quot; chart of one choice changes only what is theirs.</strong> Explain gave the new value to everyone of the home, so &quot;if only age changed&quot; also set the parent's age to the child's, and the dot marked &quot;as it is&quot; could differ from the probability beside it by tens of points. A number of a zone now changes only at their zone. The dot also has a point of its own, where it sat on the nearest one. <strong>Choices do not change</strong>.</p></li>
+<li><p><strong>Check the input data before a run.</strong> <strong>Check the data</strong> on Project › Input tables and Skims does what <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">--data</span></code> does, and lists the problems, warnings and notes. A scenario with other data can be picked, and the Run tab leads there (<a class="reference internal" href="../ui-project.html#check-the-data"><span class="std std-ref">Check the data</span></a>).</p></li>
+<li><p><strong>The maps have less on them.</strong> One layers button, at the top right, holds the base maps and <strong>Car trips on roads</strong>. The button that shows all of the map comes once you have moved it, and the credits take one line, with the rest behind <strong>ⓘ</strong>. Explain's map has no clock or hint any more, as the timeline under it says the time. On a phone, pinch or tap twice to come nearer.</p></li>
+<li><p><strong>An AI chat runs several seeds.</strong> Ask how sure a forecast is, and <code class="docutils literal notranslate"><span class="pre">run_scenario</span></code> runs the model several times on each side with other random numbers, in <code class="docutils literal notranslate"><span class="pre">runs/base_seeds</span></code> and <code class="docutils literal notranslate"><span class="pre">runs/NAME_seeds</span></code>, and gives each change the range of those runs (<a class="reference internal" href="../ai-chat.html#id1"><span class="std std-ref">How sure is it?</span></a>).</p></li>
+<li><p><strong>An AI chat keeps the runs of several seeds that you made.</strong> When <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> held several seeds, asking the chat for a scenario replaced it with one run. Now the scenario is run with the same seeds, and <code class="docutils literal notranslate"><span class="pre">about_project</span></code> says how many households such a run holds.</p></li>
+<li><p><strong>You can let an AI chat see records of a survey.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span> <span class="pre">PROJECT</span> <span class="pre">--share-survey</span> <span class="pre">NAME</span></code> gives it at most 50 records of that survey to a question, without ids or zones, and its shares of any group; it is off unless you say so, and on for the open survey of the Brisbane example (<a class="reference internal" href="../ai-chat-fit.html#records-of-a-survey"><span class="std std-ref">Records of a survey</span></a>).</p></li>
+<li><p><strong>An AI chat is not told of single households, persons or places, and says why.</strong> A group that goes by an id or a zone, a group of fewer than 20, a row, road or line with fewer than 20 behind it, a smallest or largest value and the folders of your computer stay on your computer. The answer says what was left out and why, the chart in the chat says it too, and the app shows all of it. Before, some of these reached the chat (<a class="reference internal" href="../ai-chat.html#id2"><span class="std std-ref">What the AI sees</span></a>).</p></li>
+<li><p><strong>The agent skills are six, and say how to treat people's records.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph-projects</span></code> is now three: <code class="docutils literal notranslate"><span class="pre">choicegraph-projects</span></code> to set up and run, <code class="docutils literal notranslate"><span class="pre">choicegraph-scenarios</span></code> for what-if questions and studies, and <code class="docutils literal notranslate"><span class="pre">choicegraph-calibrate</span></code> to calibrate, estimate and validate. A small job loads far less, and &quot;When a run fails&quot; comes early. An agent is asked to read only the columns it needs of a survey, to show no rows, and to agree on targets and ranges with you before it calibrates or estimates. Run <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">skills</span> <span class="pre">install</span></code> again to get them (<a class="reference internal" href="../agent-skills.html"><span class="std std-doc">Agent skills</span></a>).</p></li>
+</ul>
+</section>
+<section id="scenarios">
+<h3>Scenarios<a class="headerlink" href="#scenarios" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Another shadow pricing method on a model's page starts from its own defaults.</strong> It kept the settings before that both methods take, so MTC's 10 iterations of Simulation held Expected demand to 10 instead of 200. Values that you set yourself stay.</p></li>
+<li><p><strong>The app picks a scenario's shadow pricing method.</strong> On Scenarios, press Change something else, then Shadow pricing, and pick the method in the scenario's column, with no file to edit (<a class="reference internal" href="../models/shadow-pricing.html#try-another-method"><span class="std std-ref">Try another method</span></a>).</p></li>
+<li><p><strong>Many scenarios fit on the Scenarios page.</strong> From seven on, a list beside the sheet has the tree of all of them. It folds and can be searched, and only the scenarios that are ticked have a column. Rows that none of them changes are one line. With fewer, <strong>Choose scenarios</strong> opens the list (<a class="reference internal" href="../ui-scenarios.html#many-scenarios"><span class="std std-ref">Many scenarios</span></a>).</p></li>
+<li><p><strong>On a phone, the first tap on Make it counts.</strong> The button beside the name of a new scenario or study moved from under the tap.</p></li>
+<li><p><strong>The app offers every shadow pricing method of the extension in a project that extends no starter.</strong> Its step settings had Expected demand alone there.</p></li>
+</ul>
+</section>
+<section id="roads-and-transit">
+<h3>Roads and transit<a class="headerlink" href="#roads-and-transit" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Explain can draw car trips on the roads.</strong> In a run that assigns its trips, <strong>Car trips on roads</strong>, in the layers button of the map, puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers. It works in the no-install version and without AequilibraE too (<a class="reference internal" href="../ui-roads.html#one-household-s-car-trips"><span class="std std-ref">One household's car trips</span></a>).</p></li>
+<li><p><strong>Turns can take time or be banned.</strong> <code class="docutils literal notranslate"><span class="pre">turns:</span> <span class="pre">{minutes:</span> <span class="pre">...,</span> <span class="pre">banned:</span> <span class="pre">...}</span></code> in <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> and <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code> names columns of a new table, <code class="docutils literal notranslate"><span class="pre">turns</span></code>, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it (<a class="reference internal" href="../extensions/aequilibrae.html#turns"><span class="std std-ref">Turns</span></a>).</p></li>
+<li><p><strong>A line can take other minutes in each period.</strong> With a column <code class="docutils literal notranslate"><span class="pre">minutes_&lt;period&gt;</span></code> in <code class="docutils literal notranslate"><span class="pre">transit_segments</span></code>, the transit skims and the transit assignment use it in place of <code class="docutils literal notranslate"><span class="pre">minutes</span></code>.</p></li>
+<li><p><strong>Brisbane's roads have traffic lights.</strong> Cars wait at 2,561 junctions that OpenStreetMap says have lights, longer by day than in the evening, and 2,908 right turns wait for an arrow of their own. The waits come from a handbook. Buses take the minutes of their time of day, and a run now says who rides each line. <strong>Results change</strong> in this example (<a class="reference internal" href="../brisbane-roads.html#who-waits-at-the-lights"><span class="std std-ref">Who waits at the lights</span></a>).</p></li>
+<li><p><strong>An empty road can take another time in each period.</strong> <code class="docutils literal notranslate"><span class="pre">{period}</span></code> works in the column names of <code class="docutils literal notranslate"><span class="pre">links:</span></code> and <code class="docutils literal notranslate"><span class="pre">bpr:</span></code> too, such as <code class="docutils literal notranslate"><span class="pre">time:</span> <span class="pre">&quot;time_{period}&quot;</span></code>.</p></li>
+</ul>
+</section>
+<section id="running">
+<h3>Running<a class="headerlink" href="#running" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>The memory estimate counts the skim values that a run keeps.</strong> When the skims do not fit in memory, each process keeps the values of its trips, which the estimate left out: for the whole of San Diego it said 21.8 GB and the run used 28.2 GB. Such a run now says how much each process keeps, and may pick more blocks or fewer at once. <strong>Choices do not change</strong>.</p></li>
+</ul>
+</section>
+</section>
+<section id="id2">
+<span id="070-2027-01-01"></span><h2>0.7.0 (2027-01-01)<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h2>
+<section id="id3">
+<span id="results-that-change-1"></span><h3>Results that change<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
 <p>No starter chooses otherwise than with 0.6.0. A <code class="docutils literal notranslate"><span class="pre">method:</span></code> of shadow prices that a project names now starts from its own defaults, not from the settings of the spec's method, so such a project can choose otherwise.</p>
 </section>
 <section id="scenarios-and-large-runs">
@@ -488,8 +577,8 @@ threads, and a small run takes fewer. Up to 17 logical processors nothing change
 <li><p><strong>A model step works in chunks of 512 MB, not 256 MB, unless <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> says another.</strong> Runs are a little faster and hold a little more memory at their peak. The choices are the same.</p></li>
 </ul>
 </section>
-<section id="commands">
-<h3>Commands<a class="headerlink" href="#commands" title="Link to this heading">¶</a></h3>
+<section id="id4">
+<span id="commands-1"></span><h3>Commands<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A run that looks wrong says so.</strong> choicegraph finds people crowded into a few zones by shadow prices on a small sample, a loop that stopped before it settled and households left out, and says what to do. <code class="docutils literal notranslate"><span class="pre">run</span></code> and <code class="docutils literal notranslate"><span class="pre">compare</span></code> print it as a warning, Results shows a line under the title,
 and an AI chat is told it before the numbers. A run that finds nothing says nothing. <code class="docutils literal notranslate"><span class="pre">state/shadow_prices/</span></code> has a column <code class="docutils literal notranslate"><span class="pre">balance</span></code>, and <code class="docutils literal notranslate"><span class="pre">outputs/loop.parquet</span></code> a column <code class="docutils literal notranslate"><span class="pre">until</span></code> (<a class="reference internal" href="../run-output.html#id1"><span class="std std-ref">A run that looks wrong</span></a>).</p></li>
@@ -507,9 +596,10 @@ leaves out (<a class="reference internal" href="../cli.html#fetch"><span class="
 that read it. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code> keeps the names of the lists that its specs and formulas ask about, such as <code class="docutils literal notranslate"><span class="pre">TRANSIT_MODES</span></code> and <code class="docutils literal notranslate"><span class="pre">HHT_FAMILY</span></code>, where it wrote their members out (<a class="reference internal" href="../models/inputs.html#id2"><span class="std std-ref">Lists</span></a>).</p></li>
 </ul>
 </section>
-<section id="the-app-and-the-ai-chat">
-<h3>The app and the AI chat<a class="headerlink" href="#the-app-and-the-ai-chat" title="Link to this heading">¶</a></h3>
+<section id="id5">
+<span id="the-app-and-the-ai-chat-1"></span><h3>The app and the AI chat<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
 <ul class="simple">
+<li><p><strong>The maps have less on them.</strong> One layers button, at the top right, holds the base maps and <strong>Car trips on roads</strong>. The button that shows all of the map comes once you have moved it, and the credits take one line, with the rest behind <strong>ⓘ</strong>. Explain's map has no clock or hint any more, as the timeline under it says the time. On a phone, pinch or tap twice to come nearer.</p></li>
 <li><p><strong>Explain shows why a group chose an alternative more than others, for every model.</strong> <strong>A whole model</strong> lists the share of each alternative and the groups that chose it most, by what the model goes by, such as income, cars or the hour. Click a group, and bars go from the share of everyone to its own, part by part of the utility, each with its coefficients.
 It works for every kind of run, not only with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>. The slider that made one part count for more or less is gone from the app; <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span> <span class="pre">--what-if</span></code> still answers it (<a class="reference internal" href="../ui-whole-model.html"><span class="std std-doc">Explain a whole model</span></a>).</p></li>
 <li><p><strong>Explain draws the shares if only one thing changed.</strong> The curve beside <strong>Income</strong>, or another number that the model goes by, gives everyone the same value, keeps all else as it was, and asks the model again. Rings show what each group chose in the run. One choice of one person has the same curve
@@ -585,18 +675,18 @@ changed no such file.</p></li>
 </ul>
 </section>
 </section>
-<section id="id2">
-<span id="060-2026-12-30"></span><h2>0.6.0 (2026-12-30)<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h2>
-<section id="id3">
-<span id="results-that-change-1"></span><h3>Results that change<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
+<section id="id6">
+<span id="060-2026-12-30"></span><h2>0.6.0 (2026-12-30)<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h2>
+<section id="id7">
+<span id="results-that-change-2"></span><h3>Results that change<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h3>
 <p>No starter chooses otherwise than with 0.5.0. This does:</p>
 <ul class="simple">
 <li><p><strong>The Brisbane example.</strong> A parent really drives the child to school, the day counts in half hours, the four ways by car are in one nest, and the mode of a trip knows what its tour is for. All its models are
 estimated and calibrated again. So is <a class="reference internal" href="../brisbane-tasha.html"><span class="std std-doc">the one that follows TASHA</span></a>.</p></li>
 </ul>
 </section>
-<section id="scenarios">
-<h3>Scenarios<a class="headerlink" href="#scenarios" title="Link to this heading">¶</a></h3>
+<section id="id8">
+<span id="scenarios-1"></span><h3>Scenarios<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A scenario can change something for one group of people.</strong> <code class="docutils literal notranslate"><span class="pre">groups:</span></code> in its file names a <a class="reference internal" href="../segments.html"><span class="std std-doc">segment</span></a> of the project, and the skims times a number and the constants that these
 people read in place of everybody's: free transit from age 65, or cheaper driving for poorer households. It works for every model that reads them for a person, a tour or a trip, with no change
@@ -728,8 +818,8 @@ and an attribute that switched it on. The coefficients <code class="docutils lit
 at its highest with Polars 2.2.0, and 7.2 GB with 1.36.1.</p></li>
 </ul>
 </section>
-<section id="id4">
-<span id="repairs-1"></span><h3>Repairs<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
+<section id="id9">
+<span id="repairs-1"></span><h3>Repairs<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A choice among tens of thousands of zones no longer takes more memory with each chunk of choosers.</strong> Each chunk kept a list of every zone until the step ended. The parking location of the
 whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.</p></li>
@@ -785,10 +875,10 @@ the box that a formula is written in offers the columns of the zones and the ski
 </ul>
 </section>
 </section>
-<section id="id5">
-<span id="050-2026-12-29"></span><h2>0.5.0 (2026-12-29)<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h2>
-<section id="id6">
-<span id="results-that-change-2"></span><h3>Results that change<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h3>
+<section id="id10">
+<span id="050-2026-12-29"></span><h2>0.5.0 (2026-12-29)<a class="headerlink" href="#id10" title="Link to this heading">¶</a></h2>
+<section id="id11">
+<span id="results-that-change-3"></span><h3>Results that change<a class="headerlink" href="#id11" title="Link to this heading">¶</a></h3>
 <p>No starter chooses otherwise than with 0.4.0. These do:</p>
 <ul class="simple">
 <li><p><strong>A scenario with a <code class="docutils literal notranslate"><span class="pre">skims:</span> <span class="pre">times:</span></code> of its own</strong>, in a project that has one too: the project's own scaling holds for the skims that the scenario does not name.
@@ -1199,10 +1289,10 @@ the page changed.</p></li>
 </ul>
 </section>
 </section>
-<section id="id7">
-<span id="040-2026-12-28"></span><h2>0.4.0 (2026-12-28)<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h2>
-<section id="id8">
-<span id="results-that-change-3"></span><h3>Results that change<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h3>
+<section id="id12">
+<span id="040-2026-12-28"></span><h2>0.4.0 (2026-12-28)<a class="headerlink" href="#id12" title="Link to this heading">¶</a></h2>
+<section id="id13">
+<span id="results-that-change-4"></span><h3>Results that change<a class="headerlink" href="#id13" title="Link to this heading">¶</a></h3>
 <p>No starter and no example but Brisbane chooses otherwise than with 0.3.1. These do:</p>
 <ul class="simple">
 <li><p><strong>A run on a skim store that was copied over an older one</strong>, or on two-zone skims after an edit to <code class="docutils literal notranslate"><span class="pre">pair_skims:</span></code> or <code class="docutils literal notranslate"><span class="pre">ignore_skims:</span></code>: run again.</p></li>
@@ -1255,8 +1345,8 @@ column with a name such as <code class="docutils literal notranslate"><span clas
 <li><p><strong>Lint says when a GeoJSON file for <code class="docutils literal notranslate"><span class="pre">map:</span></code> is not in degrees</strong>, as its map has no scale then.</p></li>
 </ul>
 </section>
-<section id="id9">
-<span id="runs-1"></span><h3>Runs<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h3>
+<section id="id14">
+<span id="runs-1"></span><h3>Runs<a class="headerlink" href="#id14" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A chooser with no round number stops the run.</strong> With <code class="docutils literal notranslate"><span class="pre">sequence:</span> <span class="pre">{rounds:</span> <span class="pre">tour_num}</span></code>, a tour whose <code class="docutils literal notranslate"><span class="pre">tour_num</span></code> was empty made no choice, and nothing said so. The
 message names the column and for how many it is empty. A chooser that the model's <code class="docutils literal notranslate"><span class="pre">filter:</span></code> leaves out may have none.</p></li>
@@ -1351,8 +1441,8 @@ own to change them there. Before, it showed a Python error.</p></li>
 <li><p><strong>Codes that start with a zero show as they are in the Results tab.</strong> A summary by county showed <code class="docutils literal notranslate"><span class="pre">06075</span></code> as 6,075; the saved CSV was right.</p></li>
 </ul>
 </section>
-<section id="id10">
-<span id="calibration-and-estimation-1"></span><h3>Calibration and estimation<a class="headerlink" href="#id10" title="Link to this heading">¶</a></h3>
+<section id="id15">
+<span id="calibration-and-estimation-1"></span><h3>Calibration and estimation<a class="headerlink" href="#id15" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A target for a code such as <code class="docutils literal notranslate"><span class="pre">01</span></code> finds its row.</strong> A code of text that reads as a number (a county's <code class="docutils literal notranslate"><span class="pre">001</span></code>, a class called <code class="docutils literal notranslate"><span class="pre">1.50</span></code>, <code class="docutils literal notranslate"><span class="pre">True</span></code>) was read
 as that number, so every run set its rows beside a model value of 0, and a calibration left them out as misspelt.</p></li>
@@ -1434,16 +1524,16 @@ do not: only the chart adds them. The page now says so.</p></li>
 </ul>
 </section>
 </section>
-<section id="id11">
-<span id="031-2026-12-27"></span><h2>0.3.1 (2026-12-27)<a class="headerlink" href="#id11" title="Link to this heading">¶</a></h2>
+<section id="id16">
+<span id="031-2026-12-27"></span><h2>0.3.1 (2026-12-27)<a class="headerlink" href="#id16" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p><strong>Compare, &quot;What they could choose&quot;, always shows the numbers of the button that is pressed.</strong> When a click was taken back just as its answer
 arrived, the table could take the answer of the other button and stay faded, until something else on the screen was changed. It was seen in WebKit, the
 engine of Safari, and could happen in any browser on a slow machine.</p></li>
 </ul>
 </section>
-<section id="id12">
-<span id="030-2026-12-27"></span><h2>0.3.0 (2026-12-27)<a class="headerlink" href="#id12" title="Link to this heading">¶</a></h2>
+<section id="id17">
+<span id="030-2026-12-27"></span><h2>0.3.0 (2026-12-27)<a class="headerlink" href="#id17" title="Link to this heading">¶</a></h2>
 <section id="a-new-example-brisbane">
 <h3>A new example: Brisbane<a class="headerlink" href="#a-new-example-brisbane" title="Link to this heading">¶</a></h3>
 <ul class="simple">
@@ -1454,8 +1544,8 @@ and warns and goes on when a file is newer. <a class="reference internal" href="
 cannot do yet.</p></li>
 </ul>
 </section>
-<section id="id13">
-<span id="runs-2"></span><h3>Runs<a class="headerlink" href="#id13" title="Link to this heading">¶</a></h3>
+<section id="id18">
+<span id="runs-2"></span><h3>Runs<a class="headerlink" href="#id18" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A smaller choice log</strong>, with the same choices: 59% less on the disk for the whole Bay Area under <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code> (3.26 GB, now 1.34 GB), and
 39% less under <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code> (50,000 households). It keeps seven digits of <code class="docutils literal notranslate"><span class="pre">prob</span></code>, <code class="docutils literal notranslate"><span class="pre">logsum</span></code> and <code class="docutils literal notranslate"><span class="pre">margin</span></code>, and a run in blocks leaves
@@ -1686,8 +1776,8 @@ the first two as you type, a new <code class="docutils literal notranslate"><spa
 stops a run when the file has the table's own name for it, and <code class="docutils literal notranslate"><span class="pre">1e-3</span></code> is a number.</p></li>
 </ul>
 </section>
-<section id="id14">
-<span id="the-browser-app-1"></span><h3>The browser app<a class="headerlink" href="#id14" title="Link to this heading">¶</a></h3>
+<section id="id19">
+<span id="the-browser-app-1"></span><h3>The browser app<a class="headerlink" href="#id19" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>The Households tab follows one household of a saved run through its day</strong>, on a map and a timeline, with the chance of every choice. Open
 a choice to see what else was available, why it was not taken, and what would have changed it. The list of households begins with the least
@@ -1735,8 +1825,8 @@ no line serves were assigned all the same. Such riders now ride a line or are co
 period in which none of a class's lines run. Of two walk links between the same nodes, riders take the shorter, not both.</p></li>
 </ul>
 </section>
-<section id="id15">
-<span id="coming-from-activitysim-1"></span><h3>Coming from ActivitySim<a class="headerlink" href="#id15" title="Link to this heading">¶</a></h3>
+<section id="id20">
+<span id="coming-from-activitysim-1"></span><h3>Coming from ActivitySim<a class="headerlink" href="#id20" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>Park and ride.</strong> The import of ActivitySim configs now takes <code class="docutils literal notranslate"><span class="pre">park_and_ride_lot_choice.yaml</span></code> and all of its settings: who can use a lot, full
 lots, lots for tours from work, and lots in the logsums. On ActivitySim's example with made-up lots all 5,000 households choose
@@ -1865,8 +1955,8 @@ took 18 seconds, now 2. The time went with the square of the rows.</p></li>
 </ul>
 </section>
 </section>
-<section id="id16">
-<span id="020-2026-12-26"></span><h2>0.2.0 (2026-12-26)<a class="headerlink" href="#id16" title="Link to this heading">¶</a></h2>
+<section id="id21">
+<span id="020-2026-12-26"></span><h2>0.2.0 (2026-12-26)<a class="headerlink" href="#id21" title="Link to this heading">¶</a></h2>
 <p>Calibration, estimation, uncertainty studies, a browser app (experimental), <code class="docutils literal notranslate"><span class="pre">explain</span></code> in plain sentences, a comparison with
 ActivitySim choice by choice, Windows, a faster demand and supply loop, and a review of the whole code: bugs put right, faster
 start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise. The
@@ -2173,8 +2263,8 @@ lint. Lint warns when a project writes again a summary that a parent's Python su
 <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">activitysim/mwcog</span></code> needs its files: make it from the import, or copy the starter from 0.1.0.</p></li>
 </ul>
 </section>
-<section id="id17">
-<span id="results-that-change-4"></span><h3>Results that change<a class="headerlink" href="#id17" title="Link to this heading">¶</a></h3>
+<section id="id22">
+<span id="results-that-change-5"></span><h3>Results that change<a class="headerlink" href="#id22" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>A demand and supply loop ends a little apart from where 0.1.0's did, within what the loop leaves open: each road assignment
 starts from the last one (<a class="reference internal" href="#roads-and-transit-in-a-loop">above</a>). On the Bay Area with 50,000 households 0.2% of the car
@@ -2312,8 +2402,8 @@ of 3.4 KB.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code> takes about a quarter to a third of the time.</p></li>
 </ul>
 </section>
-<section id="python">
-<h3>Python<a class="headerlink" href="#python" title="Link to this heading">¶</a></h3>
+<section id="id23">
+<span id="python-1"></span><h3>Python<a class="headerlink" href="#id23" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>For steps and kinds: <code class="docutils literal notranslate"><span class="pre">step.record(result,</span> <span class="pre">name)</span></code> logs choices (<code class="docutils literal notranslate"><span class="pre">step.log.record</span></code> is gone, and in a step <code class="docutils literal notranslate"><span class="pre">lint</span></code> and the run say so), and <code class="docutils literal notranslate"><span class="pre">step.team</span></code>, <code class="docutils literal notranslate"><span class="pre">step.streams</span></code>,
 <code class="docutils literal notranslate"><span class="pre">step.declarations</span></code>, <code class="docutils literal notranslate"><span class="pre">step.key(table)</span></code>, <code class="docutils literal notranslate"><span class="pre">step.outputs</span></code>, <code class="docutils literal notranslate"><span class="pre">step.rederive(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">step.other_step(name)</span></code>, <code class="docutils literal notranslate"><span class="pre">step.sandbox()</span></code>,
@@ -2345,8 +2435,8 @@ runs on.</p></li>
 </ul>
 </section>
 </section>
-<section id="id18">
-<span id="010-2026-12-25"></span><h2>0.1.0 (2026-12-25)<a class="headerlink" href="#id18" title="Link to this heading">¶</a></h2>
+<section id="id24">
+<span id="010-2026-12-25"></span><h2>0.1.0 (2026-12-25)<a class="headerlink" href="#id24" title="Link to this heading">¶</a></h2>
 <p>First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.</p>
 <section id="projects">
 <h3>Projects<a class="headerlink" href="#projects" title="Link to this heading">¶</a></h3>
@@ -2375,8 +2465,8 @@ the trips settle.</p></li>
 <li><p>Your own steps, in Python: a function in the project, or a pip package that imports from <code class="docutils literal notranslate"><span class="pre">choicegraph.extend</span></code>.</p></li>
 </ul>
 </section>
-<section id="id19">
-<span id="runs-3"></span><h3>Runs<a class="headerlink" href="#id19" title="Link to this heading">¶</a></h3>
+<section id="id25">
+<span id="runs-3"></span><h3>Runs<a class="headerlink" href="#id25" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> keeps a run inside a memory budget by running households in blocks, and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks at
 once. The choices are the same as in one piece.</p></li>
@@ -2470,27 +2560,38 @@ the steps depend on each other and what an edit made stale.</p></li>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Changelog</a><ul>
-<li><a class="reference internal" href="#id1">0.7.0 (2027-01-01)</a><ul>
+<li><a class="reference internal" href="#id1">0.8.0 (2027-01-02)</a><ul>
 <li><a class="reference internal" href="#results-that-change">Results that change</a></li>
-<li><a class="reference internal" href="#scenarios-and-large-runs">Scenarios and large runs</a></li>
+<li><a class="reference internal" href="#calibrate-and-estimate">Calibrate and estimate</a></li>
+<li><a class="reference internal" href="#python">Python</a></li>
 <li><a class="reference internal" href="#commands">Commands</a></li>
 <li><a class="reference internal" href="#the-app-and-the-ai-chat">The app and the AI chat</a></li>
+<li><a class="reference internal" href="#scenarios">Scenarios</a></li>
+<li><a class="reference internal" href="#roads-and-transit">Roads and transit</a></li>
+<li><a class="reference internal" href="#running">Running</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#id2">0.7.0 (2027-01-01)</a><ul>
+<li><a class="reference internal" href="#id3">Results that change</a></li>
+<li><a class="reference internal" href="#scenarios-and-large-runs">Scenarios and large runs</a></li>
+<li><a class="reference internal" href="#id4">Commands</a></li>
+<li><a class="reference internal" href="#id5">The app and the AI chat</a></li>
 <li><a class="reference internal" href="#try-it-in-your-browser-and-the-examples">Try it in your browser, and the examples</a></li>
 <li><a class="reference internal" href="#repairs">Repairs</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id2">0.6.0 (2026-12-30)</a><ul>
-<li><a class="reference internal" href="#id3">Results that change</a></li>
-<li><a class="reference internal" href="#scenarios">Scenarios</a></li>
+<li><a class="reference internal" href="#id6">0.6.0 (2026-12-30)</a><ul>
+<li><a class="reference internal" href="#id7">Results that change</a></li>
+<li><a class="reference internal" href="#id8">Scenarios</a></li>
 <li><a class="reference internal" href="#estimation-and-calibration">Estimation and calibration</a></li>
 <li><a class="reference internal" href="#the-browser-app-and-the-ai-chat">The browser app and the AI chat</a></li>
 <li><a class="reference internal" href="#the-examples">The examples</a></li>
 <li><a class="reference internal" href="#installing">Installing</a></li>
-<li><a class="reference internal" href="#id4">Repairs</a></li>
+<li><a class="reference internal" href="#id9">Repairs</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id5">0.5.0 (2026-12-29)</a><ul>
-<li><a class="reference internal" href="#id6">Results that change</a></li>
+<li><a class="reference internal" href="#id10">0.5.0 (2026-12-29)</a><ul>
+<li><a class="reference internal" href="#id11">Results that change</a></li>
 <li><a class="reference internal" href="#a-range-on-every-forecast">A range on every forecast</a></li>
 <li><a class="reference internal" href="#scenarios-and-future-years">Scenarios and future years</a></li>
 <li><a class="reference internal" href="#who-gains-what-did-what-and-which-value-meets-a-goal">Who gains, what did what, and which value meets a goal</a></li>
@@ -2508,37 +2609,37 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#the-browser-app-on-a-phone-in-a-browser-tab-and-on-windows">The browser app on a phone, in a browser tab and on Windows</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id7">0.4.0 (2026-12-28)</a><ul>
-<li><a class="reference internal" href="#id8">Results that change</a></li>
+<li><a class="reference internal" href="#id12">0.4.0 (2026-12-28)</a><ul>
+<li><a class="reference internal" href="#id13">Results that change</a></li>
 <li><a class="reference internal" href="#blocks-for-each-step">Blocks for each step</a></li>
 <li><a class="reference internal" href="#a-map-of-your-zones-and-a-model-in-a-browser-tab">A map of your zones, and a model in a browser tab</a></li>
-<li><a class="reference internal" href="#id9">Runs</a></li>
+<li><a class="reference internal" href="#id14">Runs</a></li>
 <li><a class="reference internal" href="#windows-and-speed">Windows, and speed</a></li>
 <li><a class="reference internal" href="#compare-and-studies">Compare and studies</a></li>
 <li><a class="reference internal" href="#the-browser-app">The browser app</a></li>
-<li><a class="reference internal" href="#id10">Calibration and estimation</a></li>
+<li><a class="reference internal" href="#id15">Calibration and estimation</a></li>
 <li><a class="reference internal" href="#settings-files-and-what-lint-finds">Settings files, and what <code class="docutils literal notranslate"><span class="pre">lint</span></code> finds</a></li>
 <li><a class="reference internal" href="#coming-from-activitysim">Coming from ActivitySim</a></li>
 <li><a class="reference internal" href="#the-brisbane-example">The Brisbane example</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id11">0.3.1 (2026-12-27)</a></li>
-<li><a class="reference internal" href="#id12">0.3.0 (2026-12-27)</a><ul>
+<li><a class="reference internal" href="#id16">0.3.1 (2026-12-27)</a></li>
+<li><a class="reference internal" href="#id17">0.3.0 (2026-12-27)</a><ul>
 <li><a class="reference internal" href="#a-new-example-brisbane">A new example: Brisbane</a></li>
-<li><a class="reference internal" href="#id13">Runs</a></li>
+<li><a class="reference internal" href="#id18">Runs</a></li>
 <li><a class="reference internal" href="#python-steps">Python steps</a></li>
 <li><a class="reference internal" href="#calibration">Calibration</a></li>
 <li><a class="reference internal" href="#estimation">Estimation</a></li>
 <li><a class="reference internal" href="#settings-files">Settings files</a></li>
-<li><a class="reference internal" href="#id14">The browser app</a></li>
+<li><a class="reference internal" href="#id19">The browser app</a></li>
 <li><a class="reference internal" href="#transit">Transit</a></li>
-<li><a class="reference internal" href="#id15">Coming from ActivitySim</a></li>
+<li><a class="reference internal" href="#id20">Coming from ActivitySim</a></li>
 <li><a class="reference internal" href="#model-specs">Model specs</a></li>
 <li><a class="reference internal" href="#what-lint-finds">What <code class="docutils literal notranslate"><span class="pre">lint</span></code> finds</a></li>
 <li><a class="reference internal" href="#speed">Speed</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id16">0.2.0 (2026-12-26)</a><ul>
+<li><a class="reference internal" href="#id21">0.2.0 (2026-12-26)</a><ul>
 <li><a class="reference internal" href="#studies-and-scenarios">Studies and scenarios</a></li>
 <li><a class="reference internal" href="#explain">Explain</a></li>
 <li><a class="reference internal" href="#roads-and-transit-in-a-loop">Roads and transit in a loop</a></li>
@@ -2547,17 +2648,17 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#import-from-activitysim">Import from ActivitySim</a></li>
 <li><a class="reference internal" href="#windows">Windows</a></li>
 <li><a class="reference internal" href="#added">Added</a></li>
-<li><a class="reference internal" href="#id17">Results that change</a></li>
+<li><a class="reference internal" href="#id22">Results that change</a></li>
 <li><a class="reference internal" href="#fixed">Fixed</a></li>
 <li><a class="reference internal" href="#checks">Checks</a></li>
 <li><a class="reference internal" href="#faster">Faster</a></li>
-<li><a class="reference internal" href="#python">Python</a></li>
+<li><a class="reference internal" href="#id23">Python</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id18">0.1.0 (2026-12-25)</a><ul>
+<li><a class="reference internal" href="#id24">0.1.0 (2026-12-25)</a><ul>
 <li><a class="reference internal" href="#projects">Projects</a></li>
 <li><a class="reference internal" href="#models">Models</a></li>
-<li><a class="reference internal" href="#id19">Runs</a></li>
+<li><a class="reference internal" href="#id25">Runs</a></li>
 <li><a class="reference internal" href="#checks-and-questions">Checks and questions</a></li>
 <li><a class="reference internal" href="#known-limits">Known limits</a></li>
 </ul>
@@ -2573,7 +2674,7 @@ the steps depend on each other and what an edit made stale.</p></li>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="../_static/documentation_options.js?v=486e5634"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

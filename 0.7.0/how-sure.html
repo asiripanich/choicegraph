@@ -1,1 +1,1101 @@
-<!doctype html><meta charset="utf-8"><title>choicegraph documentation</title><script>location.replace("../stable/how-sure.html" + location.search + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url=../stable/how-sure.html"></noscript><a href="../stable/how-sure.html">Open choicegraph documentation</a>
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Studies" href="studies.html"><link rel="prev" title="Effect of each change" href="what-did-what.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/how-sure.html">
+        <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>How sure is a forecast? - choicegraph 0.7.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.7.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="install.html">Install</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">Try it in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="mtc-loop.html">Run it with the roads</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-policies.html">Policies</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="brisbane.html">Brisbane, from open data</a><input aria-label="Toggle navigation of Brisbane, from open data" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-cars.html">Cars</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-lifts.html">School</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-roads.html">Traffic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-tasha.html">The TASHA way</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="activitysim-models.html">ActivitySim's models</a><input aria-label="Toggle navigation of ActivitySim's models" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc.html">MTC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc-extended.html">MTC extended</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/arc.html">ARC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mwcog.html">MWCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/psrc.html">PSRC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/semcog.html">SEMCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/sandag.html">SANDAG</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="compare-specifications.html">Compare specifications</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The app</a><input aria-label="Toggle navigation of The app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="ui-help.html">Help inside the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-look.html">Light or dark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-start.html">Open or make a project in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-project.html">Project settings in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-scenarios.html">Scenarios side by side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-studies.html">Studies in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-estimate.html">Estimate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-whole-model.html">Explain a whole model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-base-map.html">A map under the results</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-counts.html">Calibrate to traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul class="current">
+<li class="toctree-l1 has-children"><a class="reference internal" href="scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="scenario-reuse.html">What it takes from its base</a></li>
+<li class="toctree-l2"><a class="reference internal" href="one-group.html">One group of people</a></li>
+<li class="toctree-l2"><a class="reference internal" href="other-terms.html">Other model terms</a></li>
+<li class="toctree-l2"><a class="reference internal" href="find-a-value.html">A value that meets a goal</a></li>
+<li class="toctree-l2"><a class="reference internal" href="new-base.html">Make it the project</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="who-gains.html">Who gains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">Effect of each change</a></li>
+</ul>
+</li>
+<li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" checked="" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="studies.html">Studies</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="features.html">What you can do, and where</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/household-cars.html">Cars of a household</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="parity.html">Match with ActivitySim</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/skims.html">How skims are stored and read</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="develop/rules/index.html">Rules for agents and contributors</a><input aria-label="Toggle navigation of Rules for agents and contributors" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/commands-and-map.html">Commands and folders</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/checks.html">Checks, CI and setup</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/tests.html">Writing tests</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/features.html">What a new feature updates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/projects.html">Projects, packages and steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/fitting.html">Calibration, estimation and constants</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/code.html">Where code goes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/blocks.html">Runs in blocks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/activitysim.html">ActivitySim</a></li>
+<li class="toctree-l2"><a class="reference internal" href="develop/rules/measuring.html">Measuring speed and memory</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/how-sure.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/how-sure.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="how-sure-is-a-forecast">
+<h1>How sure is a forecast?<a class="headerlink" href="#how-sure-is-a-forecast" title="Link to this heading">¶</a></h1>
+<p><strong>A forecast is a range, not a number.</strong> choicegraph shows how far chance could move each result by itself, and works out the rest when you ask.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/range-on-forecasts.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/range-on-forecasts.mp4" aria-label="Video: A range on every forecast, 1:37"></video>
+<figcaption><strong>Video, 1:37.</strong> How far chance could move a result, what a survey leaves open, and a forecast for Brisbane with its range. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<div class="cg-figure">
+<svg role="img" aria-label="Three doubts of a forecast. Chance is shown by itself, by choicegraph compare. The errors of the coefficients and the inputs take a study, made when you ask. The model itself is in no range: test it on what it has not seen" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 232" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="232" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">Three doubts, and where you see them</text>
+  <rect x="14" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="124.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Chance</text>
+  <text x="124.0" y="90" text-anchor="middle">Other random numbers, or other</text>
+  <text x="124.0" y="107" text-anchor="middle">households like these, would</text>
+  <text x="124.0" y="124" text-anchor="middle">give another answer.</text>
+  <path d="M124.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="14" y="160" width="220" height="58" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="124.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Shown by itself</text>
+  <text x="124.0" y="204" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12">choicegraph compare</text>
+  <rect x="250" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="360.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Coefficients and inputs</text>
+  <text x="360.0" y="90" text-anchor="middle">The survey asked some people and</text>
+  <text x="360.0" y="107" text-anchor="middle">not all. Travel times and prices</text>
+  <text x="360.0" y="124" text-anchor="middle">are not known exactly.</text>
+  <path d="M360.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="250" y="160" width="220" height="58" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="360.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Made when you ask</text>
+  <text x="360.0" y="204" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12">choicegraph study</text>
+  <rect x="486" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="596.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">The model itself</text>
+  <text x="596.0" y="90" text-anchor="middle">What it leaves out, and how it</text>
+  <text x="596.0" y="107" text-anchor="middle">puts together what it has.</text>
+  <path d="M596.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="486" y="160" width="220" height="58" rx="6" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-dasharray="4 4"/>
+  <text x="596.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">In no range</text>
+  <text x="596.0" y="204" text-anchor="middle">test it on what it has not seen</text>
+</svg>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>The doubt</p></th>
+<th class="head"><p>Where you see it</p></th>
+<th class="head"><p>More households</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Chance</strong>: which random numbers were drawn, and which households are in the run</p></td>
+<td><p><a class="reference internal" href="#chance-shown-by-itself">on every comparison</a></p></td>
+<td><p>make it smaller</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>The coefficients</strong>: a survey asked some people and not all</p></td>
+<td><p>in <a class="reference internal" href="#coefficients-and-inputs-when-you-ask">a study</a></p></td>
+<td><p>leave it as it is</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>The inputs</strong>: travel times, prices, next year's fares</p></td>
+<td><p>in the same study</p></td>
+<td><p>leave it as it is</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>The model itself</strong></p></td>
+<td><p><a class="reference internal" href="#the-model-itself-in-no-range">in no range</a></p></td>
+<td><p>leave it as it is</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A run of the whole region has almost no chance left in it. It looks sure, and says nothing yet about the other three.</p>
+<section id="chance-shown-by-itself">
+<h2>Chance, shown by itself<a class="headerlink" href="#chance-shown-by-itself" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code>, its files and the <a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Results tab of the app</span></a> give each change its range, from one run of each side:</p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 216" role="img" aria-label="Faster transit, one run of each side: which changes could be chance? The change of each mode&#x27;s share of trips with its range. AUTO −0.4, from −0.6 to −0.2; NONMOTORIZED −0.03, from −0.1 to +0.1, may be chance; TRANSIT +0.4, from +0.3 to +0.5; RIDEHAIL −0.1, from −0.2 to +0.1, may be chance">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">Faster transit, one run of each side: which changes could be chance?</text>
+<line class="cg-axis" x1="360.0" y1="50.0" x2="360.0" y2="192.0"/>
+<text class="cg-tick" x="360.0" y="44.0" text-anchor="middle">no change</text>
+<text class="cg-label" x="0.0" y="76.0" text-anchor="start">AUTO</text>
+<path class="cg-line cg-s1" d="M165.6,72 L295.2,72"/>
+<circle class="cg-s1" cx="230.4" cy="72" r="6"/>
+<text class="cg-value" x="594.0" y="76.0" text-anchor="start">clear</text>
+<text class="cg-label" x="0.0" y="110.0" text-anchor="start">NONMOTORIZED</text>
+<path class="cg-line cg-s1" d="M317.9,106 L382.7,106"/>
+<circle class="cg-hollow" cx="350.3" cy="106" r="6"/>
+<text class="cg-label" x="594.0" y="110.0" text-anchor="start">may be chance  ?</text>
+<text class="cg-label" x="0.0" y="144.0" text-anchor="start">TRANSIT</text>
+<path class="cg-line cg-s1" d="M457.2,140 L522.0,140"/>
+<circle class="cg-s1" cx="489.6" cy="140" r="6"/>
+<text class="cg-value" x="594.0" y="144.0" text-anchor="start">clear</text>
+<text class="cg-label" x="0.0" y="178.0" text-anchor="start">RIDEHAIL</text>
+<path class="cg-line cg-s1" d="M311.4,174 L376.2,174"/>
+<circle class="cg-hollow" cx="343.8" cy="174" r="6"/>
+<text class="cg-label" x="594.0" y="178.0" text-anchor="start">may be chance  ?</text>
+<text class="cg-tick" x="360.0" y="210.0" text-anchor="middle">points of the share of trips</text>
+</svg>
+</div>
+<section id="how-to-read-it">
+<h3>How to read it<a class="headerlink" href="#how-to-read-it" title="Link to this heading">¶</a></h3>
+<p>Run the same comparison many times, each time with other random numbers and other households like these, and each gives a slightly different change. <strong>The effect of the
+scenario is the average of them all.</strong> Your one run is one of them, and its range says where that average lies: it is right 95 times in 100.</p>
+<div class="cg-figure">
+<svg role="img" aria-label="One run says 19 fewer trips, with a range from 36 to 2 fewer. The average of 40 runs, 11 fewer, is in the range. Of the 39 other runs, 35 are in it and 4 are not" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 252" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="252" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">The range holds the average, and most single runs</text>
+  <rect x="177.2" y="62" width="431.6" height="142" fill="var(--cg-wash, #f3edfe)"/>
+  <text x="14" y="82">Your one run</text>
+  <path d="M177.2 78H608.8M177.2 72V84M608.8 72V84" stroke="var(--cg-focus, #6d28e8)" stroke-width="2"/>
+  <circle cx="393" cy="78" r="5.5" fill="var(--cg-focus, #6d28e8)"/>
+  <text x="393.0" y="54" text-anchor="middle" fill="var(--cg-ink, #17141f)">its range</text>
+  <text x="14" y="172">39 other runs,</text><text x="14" y="188">one dot each</text>
+  <circle cx="354" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="354" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="367" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="380" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="380" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="393" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="406" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="406" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="406" cy="165.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="406" cy="153.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="406" cy="142.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="445" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="445" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="458" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="458" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="471" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="471" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="484" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="484" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="497" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="497" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="523" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="523" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="536" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="536" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="536" cy="165.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="536" cy="153.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="549" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="549" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="575" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="575" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="575" cy="165.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="575" cy="153.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="601" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="601" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="614" cy="188.0" r="4.8" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
+  <circle cx="627" cy="188.0" r="4.8" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
+  <circle cx="627" cy="176.5" r="4.8" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
+  <circle cx="679" cy="188.0" r="4.8" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
+  <path d="M492.4 98V204" stroke="var(--cg-ink, #17141f)" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="486.4" y="110" text-anchor="end" fill="var(--cg-ink, #17141f)">average of all 40</text>
+  <path d="M120 204H692" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="120" y="222" text-anchor="middle">−40</text>
+  <text x="250" y="222" text-anchor="middle">−30</text>
+  <text x="380" y="222" text-anchor="middle">−20</text>
+  <text x="510" y="222" text-anchor="middle">−10</text>
+  <text x="640" y="222" text-anchor="middle">0</text>
+  <text x="406" y="244" text-anchor="middle">change in the trips of two in a car, when driving costs twice as much</text>
+</svg>
+</div>
+<ul class="simple">
+<li><p><strong>It is a range for the average, not for your next run.</strong> One more run has luck of its own, so it falls in the range less often: about 86 times in 100 in our test.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">?</span></code> and a hollow dot</strong> mark a change with 0 in its range: it may be chance.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">none</span> <span class="pre">changed</span></code></strong> marks a row that no household changed, so there is nothing to work a range out from. It says what happened in these runs, and not that it never would.</p></li>
+</ul>
+</section>
+<section id="how-it-is-worked-out">
+<h3>How it is worked out<a class="headerlink" href="#how-it-is-worked-out" title="Link to this heading">¶</a></h3>
+<p><strong>One run is taken as 100 small ones.</strong> The two runs have the same households and the same random numbers, so they differ only where the scenario changed something. What is
+left to ask is how much the change depends on which households are in the run. Here is one row of a real run:</p>
+<div class="cg-figure">
+<svg role="img" aria-label="Two runs of the same households have 219 and 200 trips of two in a car. Of 100 lots of households, 78 did not change, 18 lost trips and 4 gained. From how much the lots differ, the range is 19 fewer, plus or minus 17" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 272" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="272" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">From one run of each side to a range: trips of two in a car</text>
+  <text x="14" y="58" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">1. What changed</text>
+  <text x="250" y="58" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">2. Which lots changed</text>
+  <text x="506" y="58" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">3. How much they differ</text>
+  <rect x="14" y="74" width="180" height="54" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/><text x="28" y="96">today</text><text x="28" y="116" font-size="15" font-weight="600" fill="var(--cg-ink, #17141f)">219 trips</text>
+  <rect x="14" y="142" width="180" height="54" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/><text x="28" y="164">driving costs double</text><text x="28" y="184" font-size="15" font-weight="600" fill="var(--cg-ink, #17141f)">200 trips</text>
+  <text x="14" y="220">The same households and random</text><text x="14" y="237">numbers, so only the scenario</text><text x="14" y="254">differs: <tspan font-weight="600" fill="var(--cg-ink, #17141f)">19 fewer</tspan>.</text>
+  <rect x="250" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="319" y="83.4" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="330" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="359" y="83.4" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="370" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="259" y="96.8" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="270" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-high, #6d28e8)" stroke="var(--cg-high, #6d28e8)" stroke-width="1"/>
+  <text x="359" y="96.8" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">+1</text>
+  <rect x="370" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-high, #6d28e8)" stroke="var(--cg-high, #6d28e8)" stroke-width="1"/>
+  <text x="259" y="110.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">+2</text>
+  <rect x="270" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="359" y="110.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="370" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="279" y="123.6" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="290" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="339" y="123.6" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="350" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="370" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="279" y="137.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="290" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="370" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="259" y="150.4" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="270" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="279" y="150.4" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="290" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="370" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="399" y="150.4" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="410" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-high, #6d28e8)" stroke="var(--cg-high, #6d28e8)" stroke-width="1"/>
+  <text x="299" y="163.8" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">+3</text>
+  <rect x="310" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="370" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="399" y="163.8" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−3</text>
+  <rect x="410" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="259" y="177.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="270" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="370" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-high, #6d28e8)" stroke="var(--cg-high, #6d28e8)" stroke-width="1"/>
+  <text x="419" y="177.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">+1</text>
+  <rect x="430" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="439" y="177.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="250" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="359" y="190.6" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="370" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="419" y="190.6" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="430" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="439" y="190.6" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="250" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="279" y="204.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="290" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="359" y="204.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="370" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <text x="250" y="237">One box is a lot of about 50 homes.</text><text x="250" y="254">78 did not change, 18 lost, 4 gained.</text>
+  <path d="M462 140H494M488 134L494 140L488 146M206 140H238M232 134L238 140L232 146" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="506" y="74" width="200" height="122" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="600.7" y="100" text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">−19 ± 17</text>
+  <path d="M520.8 132H680.6M520.8 125V139M680.6 125V139" stroke="var(--cg-focus, #6d28e8)" stroke-width="2"/><circle cx="600.7" cy="132" r="5.5" fill="var(--cg-focus, #6d28e8)"/>
+  <path d="M690.0 116V152" stroke="var(--cg-mid, #5e596b)" stroke-dasharray="3 3"/>
+  <text x="520.8" y="168" text-anchor="middle">−36</text>
+  <text x="600.7" y="168" text-anchor="middle">−19</text>
+  <text x="675.0" y="168" text-anchor="middle">−2</text>
+  <text x="694.7" y="168" text-anchor="middle">0</text>
+  <text x="506" y="220">Lots that all did the same would</text><text x="506" y="237">give a narrow range. These did</text><text x="506" y="254">not, so it is wide.</text>
+</svg>
+</div>
+<ol class="arabic simple">
+<li><p><strong>The change.</strong> 219 trips became 200, so it is −19.</p></li>
+<li><p><strong>The lots.</strong> <code class="docutils literal notranslate"><span class="pre">compare</span></code> shares the 5,000 households out into 100 lots, by chance. A household is in the same lot in both runs. The changes of the lots add up to −19.</p></li>
+<li><p><strong>How much the lots differ.</strong> 78 lots did not change, 18 lost up to 3 trips, and 4 gained up to 3. From that comes the <em>standard error</em>, how far the change moves by chance: 7.5 trips.</p></li>
+<li><p><strong>The range</strong> is about twice that on each side, here 2.2 times, as only a few lots made the change. So −19 ± 17, which is −36 to −2.</p></li>
+</ol>
+<p>Had every lot lost the same, other households would do so too, and the range would be narrow. The more the change rests on a few lots, the wider it is.</p>
+<p>Survey statistics calls this the <strong>method of random groups</strong>: it says how sure a number from one sample is. Using the same random numbers on both sides, or <em>common random numbers</em>,
+is a usual way to compare two runs of a simulation.</p>
+<details>
+<summary>The formula</summary>
+<p>Take <span class="math notranslate nohighlight">\(e_i\)</span>, the change of lot <span class="math notranslate nohighlight">\(i\)</span> less its share of the whole change, for the households that it has. With <span class="math notranslate nohighlight">\(n = 100\)</span> lots, the standard error of the change is</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\text{SE} = \sqrt{\frac{n}{n-1} \sum_i e_i^2}\]</div>
+</div>
+<p>and the range is the change plus or minus <span class="math notranslate nohighlight">\(t \times \text{SE}\)</span>, with <span class="math notranslate nohighlight">\(t\)</span> from Student's distribution at 95%. When a few lots make most of the change, there is less to learn from, so <span class="math notranslate nohighlight">\(t\)</span> is
+taken for a smaller number of lots, <span class="math notranslate nohighlight">\((\sum e_i^2)^2 / \sum e_i^4\)</span>: 11 in the row above, which makes <span class="math notranslate nohighlight">\(t\)</span> 2.2 and not 2.0. A share or a mean is worked out in the same way, from what
+each lot adds to it.</p>
+</details>
+</section>
+<section id="is-it-right">
+<h3>Is it right?<a class="headerlink" href="#is-it-right" title="Link to this heading">¶</a></h3>
+<p>We ran a scenario that doubles the cost of driving, with 5,000 households and 40 seeds, and looked at the range that each seed gives alone:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Runs</p></th>
+<th class="head text-right"><p>Ranges that hold the average change</p></th>
+<th class="head text-right"><p>How wide they are, beside what the seeds say</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>the same households in each run</p></td>
+<td class="text-right"><p>96 of 100</p></td>
+<td class="text-right"><p>the same</p></td>
+</tr>
+<tr class="row-odd"><td><p>other households in each run</p></td>
+<td class="text-right"><p>96 of 100</p></td>
+<td class="text-right"><p>the same</p></td>
+</tr>
+<tr class="row-even"><td><p>with shadow prices</p></td>
+<td class="text-right"><p>96 of 100</p></td>
+<td class="text-right"><p>the same</p></td>
+</tr>
+<tr class="row-odd"><td><p>with a road loop (12 seeds)</p></td>
+<td class="text-right"><p>93 of 100</p></td>
+<td class="text-right"><p>the same</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>These are for rows where at least six lots or so changed. <strong>Take care with a row that only a few households changed</strong>, such as a rare mode: a few households say little about the
+others, so its range is a rough one. Run more households to be surer.</p>
+</section>
+<section id="when-to-run-several-seeds">
+<h3>When to run several seeds<a class="headerlink" href="#when-to-run-several-seeds" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">compare</span></code> marks a number with <code class="docutils literal notranslate"><span class="pre">*</span></code> when the households alone can't tell its range: traffic on the roads, riders of a transit line, and the trips in the matrices. Run
+both sides with several seeds, and these get a range too:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--seeds</span> <span class="m">4</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> dearer_driving <span class="na">--seeds</span> <span class="m">4</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving
+</pre></div>
+</div>
+<p>The runs are saved to <code class="docutils literal notranslate"><span class="pre">runs/base/seed_0</span></code> to <code class="docutils literal notranslate"><span class="pre">seed_3</span></code>, and the same under <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving/</span></code>. Here are 200 households (<code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">200</span></code>) over 4 seeds, in runs named
+<code class="docutils literal notranslate"><span class="pre">base_200</span></code> and <code class="docutils literal notranslate"><span class="pre">dearer_200</span></code>:</p>
+<div class="cg-wide highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_200 <span class="na">--base</span> base_200
+<span class=" -Cg -Cg-Strong">dearer_200 beside base_200</span>
+
+<span class=" -Cg -Cg-Quiet">                           base_200  dearer_200           change               range</span>
+<span class="go">trips in the matrices        36,003      35,831   </span><span class=" -Cg -Cg-Quiet">-172.0 (-0.5%)</span><span class="go">      </span><span class=" -Cg -Cg-Quiet">-1.2% to +0.3% ?</span>
+<span class="go">tours                         770.5       768.8    </span><span class=" -Cg -Cg-Quiet">-1.75 (-0.2%)</span><span class="go">      </span><span class=" -Cg -Cg-Quiet">-0.7% to +0.3% ?</span>
+<span class="go">trips                         1,900       1,892     </span><span class=" -Cg -Cg-Less">-7.5 (-0.4%)</span><span class="go">     </span><span class=" -Cg -Cg-Quiet">-0.8% to -0.02%  </span>
+<span class="go">person_tours                  792.5         791     </span><span class=" -Cg -Cg-Quiet">-1.5 (-0.2%)</span><span class="go">      </span><span class=" -Cg -Cg-Quiet">-0.8% to +0.4% ?</span>
+<span class="go">person_trips                  1,954       1,946     </span><span class=" -Cg -Cg-Less">-7.5 (-0.4%)</span><span class="go">     </span><span class=" -Cg -Cg-Quiet">-0.8% to -0.02%  </span>
+<span class="go">total_vmt                     9,683       9,027   </span><span class=" -Cg -Cg-Less">-656.3 (-6.8%)</span><span class="go">     </span><span class=" -Cg -Cg-Quiet">-10.9% to -2.7%  </span>
+<span class="go">vmt_per_capita                 18.1        16.8    </span><span class=" -Cg -Cg-Less">-1.23 (-6.8%)</span><span class="go">     </span><span class=" -Cg -Cg-Quiet">-11.0% to -2.6%  </span>
+<span class="go">tours_per_household_count      3.96        3.96  </span><span class=" -Cg -Cg-Quiet">-0.0075 (-0.2%)</span><span class="go">      </span><span class=" -Cg -Cg-Quiet">-0.8% to +0.4% ?</span>
+<span class="go">trips_per_household_count      9.77        9.73  </span><span class=" -Cg -Cg-Less">-0.0375 (-0.4%)</span><span class="go">     </span><span class=" -Cg -Cg-Quiet">-0.8% to -0.02%  </span>
+
+<span class=" -Cg -Cg-Strong">trips_by_mode_count (sum)</span>
+<span class="go">  BIKE                         21.5          26    </span><span class=" -Cg -Cg-More">+4.5 (+20.9%)</span><span class="go">     </span><span class=" -Cg -Cg-Quiet">+6.8% to +35.1%  </span>
+<span class="go">  DRIVEALONEFREE              736.8         714    </span><span class=" -Cg -Cg-Less">-22.8 (-3.1%)</span><span class="go">      </span><span class=" -Cg -Cg-Quiet">-4.1% to -2.0%  </span>
+<span class="go">  DRIVE_LRF                       8           8                </span><span class=" -Cg -Cg-Quiet">0</span><span class="go">    </span><span class=" -Cg -Cg-Quiet">-36.3% to +36.3% ?</span>
+<span class="go">  SHARED2FREE                 342.5       348.8    </span><span class=" -Cg -Cg-More">+6.25 (+1.8%)</span><span class="go">      </span><span class=" -Cg -Cg-Quiet">+1.0% to +2.6%  </span>
+<span class="go">  SHARED3FREE                 291.8       279.2    </span><span class=" -Cg -Cg-Quiet">-12.5 (-4.3%)</span><span class="go">     </span><span class=" -Cg -Cg-Quiet">-10.4% to +1.8% ?</span>
+<span class="go">  TNC_SHARED                     35        37.2    </span><span class=" -Cg -Cg-Quiet">+2.25 (+6.4%)</span><span class="go">     </span><span class=" -Cg -Cg-Quiet">-9.9% to +22.8% ?</span>
+<span class="go">  WALK                        242.5       246.5       </span><span class=" -Cg -Cg-Quiet">+4 (+1.6%)</span><span class="go">      </span><span class=" -Cg -Cg-Quiet">-1.0% to +4.3% ?</span>
+<span class="go">  WALK_LOC                     78.5        85.5       </span><span class=" -Cg -Cg-More">+7 (+8.9%)</span><span class="go">     </span><span class=" -Cg -Cg-Quiet">+5.2% to +12.6%  </span>
+<span class=" -Cg -Cg-Quiet">  and 12 rows that changed less</span>
+
+<span class=" -Cg -Cg-Quiet">means over 4 seeds; ? marks a change that may be chance: its range has 0 in it. The range holds the</span>
+<span class=" -Cg -Cg-Quiet">  average change of many more seeds 95 times in 100</span>
+</pre></div>
+</div>
+<p>That is enough to say that dearer driving cuts driving: the range of <code class="docutils literal notranslate"><span class="pre">total_vmt</span></code> stays below zero.</p>
+<details>
+<summary>How the seeds are paired, and what the files have</summary>
+<p>Seed 3 of the scenario is paired with seed 3 of the base. The change is the mean over the pairs, and the range is that mean plus or
+minus Student's t times the standard error of the pairs' changes. It needs 3 seeds or more. With fewer, the range is that of the households.</p>
+<p>Three seeds give a range about as wide as one run does, as three numbers say little about how far seeds differ. In our test 5 seeds halved it, and 8 made it a third.</p>
+<p>In the CSVs each <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_change</span></code> has <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_low</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_high</span></code> beside it. <code class="docutils literal notranslate"><span class="pre">compare.json</span></code> says under <code class="docutils literal notranslate"><span class="pre">ranges</span></code> what they are worked out from (<code class="docutils literal notranslate"><span class="pre">worked_out_from</span></code>), and
+which numbers have none (<code class="docutils literal notranslate"><span class="pre">without</span></code>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">--seeds</span> <span class="pre">N</span></code> runs the project's <code class="docutils literal notranslate"><span class="pre">seed:</span></code> and the ones after it; <code class="docutils literal notranslate"><span class="pre">--seed</span> <span class="pre">K</span></code> sets the first, or the seed of one run. A
+sampled run draws its households again with each seed, so the range covers the sample too. <code class="docutils literal notranslate"><span class="pre">Project.load(&quot;runs/base/seed_3&quot;)</span></code> opens
+the run of one seed, and <code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">dearer_driving/seed_3</span></code> compares one pair.</p>
+</details>
+</section>
+</section>
+<section id="coefficients-and-inputs-when-you-ask">
+<h2>Coefficients and inputs, when you ask<a class="headerlink" href="#coefficients-and-inputs-when-you-ask" title="Link to this heading">¶</a></h2>
+<p>This range takes many runs, so it is made only when you ask for it. A <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> runs the project again and again with other coefficients and inputs, each as far
+from yours as it could well be:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># studies/how_sure.yaml</span>
+<span class="nt">runs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">60</span>
+<span class="nt">scenarios</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">faster_transit</span><span class="p p-Indicator">]</span>
+<span class="nt">vary</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">estimations</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">modes</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">destinations</span><span class="p p-Indicator">]</span><span class="w">                       </span><span class="c1"># by the errors that `choicegraph estimate` found</span>
+<span class="w">  </span><span class="nt">skims</span><span class="p">:</span>
+<span class="w">    </span><span class="s">"CAR_TIME"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="nv">-10%</span><span class="p p-Indicator">,</span><span class="nt"> to</span><span class="p">:</span><span class="w"> </span><span class="nv">+10%</span><span class="p p-Indicator">,</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">car times</span><span class="p p-Indicator">}</span><span class="w">    </span><span class="c1"># by as much as you think it could be off</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>The errors of the coefficients are known</strong>, when you fitted them to a survey. The fit leaves them in the project, with which coefficients
+<a class="reference internal" href="studies.html#coefficients-that-you-estimated"><span class="std std-ref">go together</span></a>.</p></li>
+<li><p><strong>Those of the inputs are mostly your guess.</strong> Say so when you show the range.</p></li>
+</ul>
+</section>
+<section id="brisbane-a-forecast-with-its-range">
+<h2>Brisbane: a forecast with its range<a class="headerlink" href="#brisbane-a-forecast-with-its-range" title="Link to this heading">¶</a></h2>
+<p>What if every bus, train, tram and ferry in <a class="reference internal" href="brisbane.html"><span class="std std-doc">Brisbane</span></a> were 20% quicker? <code class="docutils literal notranslate"><span class="pre">WALK_TRANSIT</span></code> is a trip by one of them with a walk to the stop:</p>
+<div class="cg-wide highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> faster_transit.models
+<span class=" -Cg -Cg-Strong">faster_transit.models beside models</span>
+
+<span class=" -Cg -Cg-Quiet">                         models  faster_transit.models          change               range</span>
+
+<span class=" -Cg -Cg-Strong">trips_by_mode (share)</span>
+<span class="go">  BIKE                     1.4%                   1.4%       </span><span class=" -Cg -Cg-Quiet">-0.03 pts</span><span class="go">    </span><span class=" -Cg -Cg-Quiet">-0.1 to 0.00 pts ?</span>
+<span class="go">  DRIVEALONE              46.0%                  45.5%        </span><span class=" -Cg -Cg-Less">-0.5 pts</span><span class="go">    </span><span class=" -Cg -Cg-Quiet">-0.5 to -0.4 pts  </span>
+<span class="go">  KISS_RIDE                0.7%                   0.8%        </span><span class=" -Cg -Cg-More">+0.1 pts</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">+0.03 to +0.1 pts  </span>
+<span class="go">  PARK_RIDE                1.3%                   1.5%        </span><span class=" -Cg -Cg-More">+0.2 pts</span><span class="go">    </span><span class=" -Cg -Cg-Quiet">+0.1 to +0.2 pts  </span>
+<span class="go">  SHARED2                 21.4%                  21.2%        </span><span class=" -Cg -Cg-Less">-0.2 pts</span><span class="go">    </span><span class=" -Cg -Cg-Quiet">-0.3 to -0.2 pts  </span>
+<span class="go">  SHARED3                 17.1%                  17.0%        </span><span class=" -Cg -Cg-Less">-0.2 pts</span><span class="go">    </span><span class=" -Cg -Cg-Quiet">-0.2 to -0.1 pts  </span>
+<span class="go">  WALK                     7.5%                   7.5%        </span><span class=" -Cg -Cg-Less">-0.1 pts</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">-0.1 to -0.02 pts  </span>
+<span class="go">  WALK_TRANSIT             3.1%                   3.8%        </span><span class=" -Cg -Cg-More">+0.7 pts</span><span class="go">    </span><span class=" -Cg -Cg-Quiet">+0.6 to +0.7 pts  </span>
+<span class=" -Cg -Cg-Quiet">  and 2 rows that changed less</span>
+</pre></div>
+</div>
+<p>Chance hardly matters here: +0.6 to +0.7 points. For the other two doubts, the example has a study, ready to run:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">study</span> how_sure examples/brisbane/calibrated <span class="na">--sample</span> <span class="m">20000</span> <span class="na">--flow</span> models
+</pre></div>
+</div>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 184" role="img" aria-label="Trips by bus, train or ferry in Brisbane: the change is surer than the share. their share now: 3.1%, from 2.4 to 3.6%; faster transit adds: +0.7 points, from +0.6 to +0.8 points">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">Trips by bus, train or ferry in Brisbane: the change is surer than the share</text>
+<line class="cg-grid" x1="190.0" y1="44.0" x2="190.0" y2="140.0"/>
+<text class="cg-tick" x="190.0" y="158.0" text-anchor="middle">0</text>
+<line class="cg-grid" x1="274.0" y1="44.0" x2="274.0" y2="140.0"/>
+<text class="cg-tick" x="274.0" y="158.0" text-anchor="middle">1</text>
+<line class="cg-grid" x1="358.0" y1="44.0" x2="358.0" y2="140.0"/>
+<text class="cg-tick" x="358.0" y="158.0" text-anchor="middle">2</text>
+<line class="cg-grid" x1="442.0" y1="44.0" x2="442.0" y2="140.0"/>
+<text class="cg-tick" x="442.0" y="158.0" text-anchor="middle">3</text>
+<line class="cg-grid" x1="526.0" y1="44.0" x2="526.0" y2="140.0"/>
+<text class="cg-tick" x="526.0" y="158.0" text-anchor="middle">4</text>
+<line class="cg-grid" x1="610.0" y1="44.0" x2="610.0" y2="140.0"/>
+<text class="cg-tick" x="610.0" y="158.0" text-anchor="middle">5</text>
+<text class="cg-label" x="0.0" y="70.0" text-anchor="start">their share now</text>
+<path class="cg-line cg-s1" style="stroke-width:5" d="M391.6,66 L492.4,66"/>
+<circle class="cg-s1" cx="450.4" cy="66" r="7"/>
+<text class="cg-value" x="630.0" y="70.0" text-anchor="start">2.4 to 3.6%</text>
+<text class="cg-label" x="0.0" y="114.0" text-anchor="start">faster transit adds</text>
+<path class="cg-line cg-s1" style="stroke-width:5" d="M242.9,110 L258.0,110"/>
+<circle class="cg-s1" cx="247.1" cy="110" r="7"/>
+<text class="cg-value" x="630.0" y="114.0" text-anchor="start">+0.6 to +0.8 points</text>
+<text class="cg-tick" x="400.0" y="178.0" text-anchor="middle">points of the share of all trips</text>
+</svg>
+</div>
+<p><strong>What we can say.</strong> Faster transit adds 0.6 to 0.8 points in 90 of 100 draws, and adds in every one of them. How many use transit at all is much less sure: 2.4% to
+3.6% of all trips. Many doubts are the same with and without the scenario, so they drop out of the change.</p>
+<p><strong>What it varies.</strong> The 1,700 <a class="reference internal" href="brisbane-estimates.html"><span class="std std-doc">estimated</span></a> numbers that have an error, by that error, and the times of cars and of transit by up to 10% each.
+<strong>The 10% is our guess</strong>: nobody has measured how far off those times are. The people, the jobs and the prices stay as they are, and count as certain.
+<code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">models</span></code> leaves out <a class="reference internal" href="brisbane-roads.html"><span class="std std-doc">the loop with the roads</span></a>, which would make its own car times in place of the drawn ones.</p>
+<p><strong>What it costs.</strong> 60 draws, each with and without the scenario, took about 15 minutes for 20,000 households, with four runs at once of 0.4 GB each.</p>
+<details>
+<summary>All that the study prints</summary>
+<div class="cg-wide highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">                        </span><span class=" -Cg -Cg-Quiet">project</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">90 in 100 runs lie between</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">moved most by</span>
+<span class=" -Cg -Cg-Strong">trips_by_mode (share)</span>
+<span class="go">  DRIVEALONE             0.4598   0.4544 and 0.4636            estimated coefficients 73%, transit times 23%</span>
+<span class="go">  SHARED2                 0.214   0.210 and 0.221              estimated coefficients 71%, transit times 17%</span>
+<span class="go">  SHARED3                0.1712   0.1658 and 0.1749            estimated coefficients 91%</span>
+<span class="go">  WALK                   0.0753   0.0724 and 0.0806            estimated coefficients 91%</span>
+<span class="go">  WALK_TRANSIT            0.031   0.024 and 0.036              transit times 57%, estimated coefficients 38%</span>
+<span class="go">  BIKE                   0.0143   0.0134 and 0.0160            estimated coefficients 96%</span>
+<span class=" -Cg -Cg-Quiet">  and 4 more</span>
+<span class=" -Cg -Cg-Strong">own_tours_for (share)</span>
+<span class="go">  othdiscr                0.283   0.277 and 0.288              estimated coefficients 91%</span>
+<span class="go">  escort                 0.2319   0.2278 and 0.2373            estimated coefficients 90%, car times 10%</span>
+<span class="go">  shopping               0.2281   0.2234 and 0.2313            estimated coefficients 95%</span>
+<span class="go">  othmaint               0.1625   0.1595 and 0.1667            estimated coefficients 100%</span>
+<span class="go">  social                 0.0485   0.0466 and 0.0506            estimated coefficients 100%</span>
+<span class="go">  eatout                 0.0457   0.0428 and 0.0472            estimated coefficients 94%</span>
+<span class=" -Cg -Cg-Quiet">more tables: 3 more by name and 16 by zone, by hour or by two columns; every table is in ranges/</span>
+<span class=" -Cg -Cg-Quiet">2 of 915 results are the same in every run, and are left out</span>
+
+<span class=" -Cg -Cg-Strong">faster_transit beside the base, same draws</span>
+<span class="go">                         </span><span class=" -Cg -Cg-Quiet">project</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">90 in 100 runs lie between</span><span class="go">                           </span><span class=" -Cg -Cg-Quiet">moved most by</span>
+<span class=" -Cg -Cg-Strong">trips_by_mode (share)</span>
+<span class="go">  WALK_TRANSIT           +0.0068   </span><span class=" -Cg -Cg-More">+0.0063 and +0.0081</span><span class="go">          up in 60 of 60 runs     estimated coefficients 83%, transit times 11%</span>
+<span class="go">  DRIVEALONE             -0.0046   </span><span class=" -Cg -Cg-Less">-0.0057 and -0.0040</span><span class="go">          down in 60 of 60 runs   estimated coefficients 88%</span>
+<span class="go">  SHARED2                -0.0021   </span><span class=" -Cg -Cg-Less">-0.0030 and -0.0019</span><span class="go">          down in 60 of 60 runs   estimated coefficients 87%, car times 11%</span>
+<span class="go">  PARK_RIDE             +0.00183   </span><span class=" -Cg -Cg-More">+0.00160 and +0.00255</span><span class="go">        up in 60 of 60 runs     estimated coefficients 85%, transit times 15%</span>
+<span class="go">  SHARED3               -0.00162   </span><span class=" -Cg -Cg-Less">-0.00187 and -0.00103</span><span class="go">        down in 60 of 60 runs   estimated coefficients 100%</span>
+<span class="go">  KISS_RIDE             +0.00065   </span><span class=" -Cg -Cg-More">+0.00061 and +0.00103</span><span class="go">        up in 60 of 60 runs     estimated coefficients 100%</span>
+<span class=" -Cg -Cg-Quiet">  and 4 more</span>
+<span class=" -Cg -Cg-Quiet">5 of 915 results do not change in any run, and are left out</span>
+
+<span class="go">the results as a page: </span><span class=" -Cg -Cg-Next">examples/brisbane/calibrated/runs/how_sure.models/report.html</span>
+</pre></div>
+</div>
+</details>
+</section>
+<section id="the-model-itself-in-no-range">
+<h2>The model itself, in no range<a class="headerlink" href="#the-model-itself-in-no-range" title="Link to this heading">¶</a></h2>
+<p>No range says whether the model has the right form. These doubts stay outside of it, however many households or runs you make:</p>
+<ul class="simple">
+<li><p><strong>What the model leaves out</strong>, such as a lift from a friend, or a car that comes with a job.</p></li>
+<li><p><strong>How it puts together what it has.</strong> A model with another structure, fitted to the same survey, could answer otherwise.</p></li>
+<li><p><strong>What was held or fixed in the fit.</strong> It has no error, so a study takes it as certain. The constants that a calibration moved keep the error of the fit, and not one of
+the targets.</p></li>
+<li><p><strong>What the study does not vary.</strong> It counts as certain too. Say what you varied when you show the range.</p></li>
+</ul>
+<p>What helps is a test on something the model has not seen: <a class="reference internal" href="brisbane-calibration.html#what-is-left-to-check-against"><span class="std std-ref">households kept aside, tickets, a census</span></a>. For an assumption that you can
+change, run it as <a class="reference internal" href="scenarios.html"><span class="std std-doc">a scenario</span></a> of its own.</p>
+<div class="toctree-wrapper compound">
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="studies.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Studies</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="what-did-what.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Effect of each change</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">How sure is a forecast?</a><ul>
+<li><a class="reference internal" href="#chance-shown-by-itself">Chance, shown by itself</a><ul>
+<li><a class="reference internal" href="#how-to-read-it">How to read it</a></li>
+<li><a class="reference internal" href="#how-it-is-worked-out">How it is worked out</a></li>
+<li><a class="reference internal" href="#is-it-right">Is it right?</a></li>
+<li><a class="reference internal" href="#when-to-run-several-seeds">When to run several seeds</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#coefficients-and-inputs-when-you-ask">Coefficients and inputs, when you ask</a></li>
+<li><a class="reference internal" href="#brisbane-a-forecast-with-its-range">Brisbane: a forecast with its range</a></li>
+<li><a class="reference internal" href="#the-model-itself-in-no-range">The model itself, in no range</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/clips.js?v=9508b7da"></script>
+    <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

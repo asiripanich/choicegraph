@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 194" width="720" height="194" role="img" aria-label="Mode shares by place of home" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="194" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">How people travel, by where they live: share of their trips</text>
+<rect x="16" y="40" width="11" height="11" rx="2" fill="var(--cg-rest, #9a96a6)"/><text x="33.0" y="50.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">Car</text>
+<rect x="71.6" y="40" width="11" height="11" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/><text x="88.6" y="50.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">Taxi, ride hail</text>
+<rect x="213.6" y="40" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/><text x="230.6" y="50.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">BART</text>
+<rect x="276.4" y="40" width="11" height="11" rx="2" fill="var(--cg-focus-soft, #bda6f6)"/><text x="293.4" y="50.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">Other transit</text>
+<rect x="404.0" y="40" width="11" height="11" rx="2" fill="var(--cg-line, #e6e3ec)"/><text x="421.0" y="50.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">Walk, bike</text>
+<text x="164.0" y="96.0" text-anchor="end" fill="var(--cg-ink, #17141f)" font-weight="600">City centres</text>
+<text x="164.0" y="112.0" text-anchor="end" fill="var(--cg-mid, #5e596b)">3.3 trips a person</text>
+<rect x="176.0" y="78" width="116.5" height="40" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="235.2" y="103.0" text-anchor="middle" fill="var(--cg-paper, #ffffff)">25%</text>
+<rect x="294.5" y="78" width="12.4" height="40" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="308.8" y="78" width="10.9" height="40" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<rect x="321.8" y="78" width="63.1" height="40" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="354.3" y="103.0" text-anchor="middle" fill="var(--cg-ink, #17141f)">14%</text>
+<rect x="386.9" y="78" width="267.1" height="40" rx="3" fill="var(--cg-line, #e6e3ec)"/>
+<text x="521.4" y="103.0" text-anchor="middle" fill="var(--cg-ink, #17141f)">56%</text>
+<text x="164.0" y="150.0" text-anchor="end" fill="var(--cg-ink, #17141f)" font-weight="600">Everywhere else</text>
+<text x="164.0" y="166.0" text-anchor="end" fill="var(--cg-mid, #5e596b)">3.7 trips a person</text>
+<rect x="176.0" y="132" width="367.7" height="40" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="360.9" y="157.0" text-anchor="middle" fill="var(--cg-paper, #ffffff)">77%</text>
+<rect x="545.7" y="132" width="8.7" height="40" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="556.5" y="132" width="4.8" height="40" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<rect x="563.2" y="132" width="13.5" height="40" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="578.8" y="132" width="75.2" height="40" rx="3" fill="var(--cg-line, #e6e3ec)"/>
+<text x="617.4" y="157.0" text-anchor="middle" fill="var(--cg-ink, #17141f)">16%</text>
+</svg>

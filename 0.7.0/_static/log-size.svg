@@ -1,0 +1,10 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 116" role="img" aria-label="The choice log on the disk, 1.34 GB: who chose what, probabilities and logsums, in about equal parts.">
+  <text class="cg-title" x="20" y="28">The choice log on the disk, by what it holds</text>
+  <rect x="20.0" y="50" width="78.7" height="34" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-sub" x="59.3" y="101" text-anchor="middle">who, what</text>
+  <rect x="100.7" y="50" width="76.8" height="34" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+  <text class="cg-sub" x="139.0" y="101" text-anchor="middle">probability</text>
+  <rect x="179.4" y="50" width="69.6" height="34" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+  <text class="cg-sub" x="214.2" y="101" text-anchor="middle">logsum</text>
+  <text class="cg-name" x="257.0" y="72">1.34 GB</text>
+</svg>

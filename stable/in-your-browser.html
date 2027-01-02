@@ -9,13 +9,13 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Try it in your browser - choicegraph 0.7.0</title>
+        <title>Try it in your browser - choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
@@ -458,14 +463,14 @@
           <section class="tex2jax_ignore mathjax_ignore" id="try-it-in-your-browser">
 <h1>Try it in your browser<a class="headerlink" href="#try-it-in-your-browser" title="Link to this heading">¶</a></h1>
 <p><strong>Everything runs on your own computer or phone, and nothing is uploaded.</strong> Open one page, change a coefficient and run a real model, without installing anything.</p>
-<p>The page only downloads: the app itself, Python and the data of an example. A map also asks openfreemap.org for the streets of the place you look at, unless you pick <strong>None</strong> under <strong>Base map</strong>, and <strong>? Help</strong> gets its pictures and videos from this site and GitHub.</p>
+<p>The page only downloads: the app itself, Python and the data of an example. A map also asks openfreemap.org for the streets of the place you look at, unless you press the layers button of the map and pick <strong>None</strong> under <strong>Base map</strong>, and <strong>? Help</strong> gets its pictures and videos from this site and GitHub.</p>
 <p><a class="reference external" href="in-your-browser/index.html"><b>Try it in your browser</b></a>, or go
 <a class="reference external" href="in-your-browser/index.html?example=brisbane"><b>straight to Brisbane</b></a> (it downloads about 40 MB and starts in some
 10 seconds)</p>
 <p>The short address of the app is <strong><a class="reference external" href="https://cg.amarin.dev/app/">cg.amarin.dev/app</a></strong>, and <strong>cg.amarin.dev/app/?example=brisbane</strong> starts with Brisbane.
 It opens the same version of the app as <a class="reference external" href="https://cg.amarin.dev">cg.amarin.dev</a> does of these pages.</p>
-<p><a href="in-your-browser/index.html"><img src="_static/in-your-browser.png" width="100%"
-  alt="The Results screen inside a browser tab, under a black bar that says that everything runs in this tab: a run with a change beside the run without it"></a></p>
+<p><a href="in-your-browser/index.html"><picture><source media="(prefers-reduced-motion: reduce)" srcset="_static/in-your-browser.png"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/917572318e8c30d60b836a733bc5c6c92a43c82d/gif/in-your-browser.gif" width="100%"
+  alt="Three steps in the browser version: change the constant for bikes in tour_mode_choice, start the run, and read the change beside base, where bike gains 6.6 percentage points"></picture></a></p>
 <p>This is the no-install version. It is <a class="reference internal" href="ui.html"><span class="std std-doc">the installed app</span></a> that <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> opens on a computer with choicegraph installed, with an example project. A saved run, <code class="docutils literal notranslate"><span class="pre">base</span></code>, is there to look at first.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/in-your-browser.jpg"
@@ -554,7 +559,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <tr class="row-even"><td><p><strong>One run</strong></p></td>
 <td><p>25 seconds</p></td>
 <td><p>2 minutes</p></td>
-<td><p>33 minutes</p></td>
+<td><p>about an hour</p></td>
 </tr>
 </tbody>
 </table>
@@ -584,7 +589,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 (<a class="reference internal" href="ui-roads.html"><span class="std std-doc">how to read the map</span></a>).</p>
 <ul class="simple">
 <li><p><strong>A run takes about 2 minutes on a computer,</strong> and 2.3 GB of memory in Chrome or 3.4 GB in Safari's engine. The page downloads 15 MB for this example, and 18 MB more with its first run.</p></li>
-<li><p><strong>A phone shows the saved run and starts none</strong>, as it has too little memory.</p></li>
+<li><p><strong>A phone shows the saved run and starts none</strong>, as it has too little memory. <a class="reference internal" href="ui-roads.html#one-household-s-car-trips"><span class="std std-ref">Car trips on the roads</span></a> work there too.</p></li>
 <li><p><strong>The traffic is made up.</strong> The 5,000 homes would leave the roads empty, so each car trip counts as 1,170. It says nothing about San Francisco.</p></li>
 <li><p><strong>Transit lines are left out:</strong> they need more memory than a tab has. <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop">The same example on a computer</a> has them, and
 <a class="reference internal" href="mtc-loop.html"><span class="std std-doc">the loop with the roads</span></a> shows the whole region.</p></li>
@@ -937,7 +942,7 @@ numbers, which are shorter in a browser. In our tests its traffic is the same as
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="_static/documentation_options.js?v=486e5634"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

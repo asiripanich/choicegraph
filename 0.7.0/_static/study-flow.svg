@@ -1,0 +1,59 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 206" role="img" aria-label="A study file says which numbers are uncertain and by how much. choicegraph study runs the project as it is and then 100 times with other values drawn from those ranges. The report shows how far each result can move, and which number moves it most.">
+  <defs><marker id="cg-sflow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="10" y="30" width="250" height="122" rx="10"/>
+  <text class="cg-name" x="24" y="54">Which numbers, how uncertain</text>
+  <text class="cg-code" x="24" y="80">costPerMile</text>
+  <text class="cg-code" x="24" y="106">fares</text>
+  <text class="cg-code" x="24" y="132">coef_ivt</text>
+  <rect class="cg-c1" x="130" y="72" width="106" height="9" rx="4"/>
+  <rect class="cg-c2" x="146" y="98" width="60" height="9" rx="4"/>
+  <path class="cg-c3" d="M126,133 C160,133 164,112 176,112 C188,112 192,133 226,133 z"/>
+  <text class="cg-code" x="135" y="178" text-anchor="middle">studies/fares_and_fuel.yaml</text>
+  <path class="cg-arrow" d="M260,91 L300,91" marker-end="url(#cg-sflow)"/>
+  <rect class="cg-cmd" x="302" y="30" width="250" height="122" rx="10"/>
+  <text class="cg-name" x="316" y="54">The project, run 101 times</text>
+  <rect class="cg-mark" x="316" y="68" width="18" height="18" rx="3"/>
+  <text class="cg-sub" x="342" y="82">as it is, then with other values</text>
+  <rect class="cg-c1" fill-opacity="0.35" x="316" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.35" x="331" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.35" x="346" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.35" x="361" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.35" x="376" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.35" x="391" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.35" x="406" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.35" x="421" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.35" x="436" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.35" x="451" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.35" x="466" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.35" x="481" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.35" x="496" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.35" x="511" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.35" x="526" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.74" x="316" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.74" x="331" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.74" x="346" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.74" x="361" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.74" x="376" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.74" x="391" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.74" x="406" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.74" x="421" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.74" x="436" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.74" x="451" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.74" x="466" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.74" x="481" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.74" x="496" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.74" x="511" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.74" x="526" y="115" width="11" height="11" rx="2"/>
+  <text class="cg-code" x="427" y="178" text-anchor="middle">choicegraph study fares_and_fuel</text>
+  <path class="cg-arrow" d="M552,91 L592,91" marker-end="url(#cg-sflow)"/>
+  <rect class="cg-box" x="594" y="30" width="256" height="122" rx="10"/>
+  <text class="cg-name" x="608" y="54">How far each result can move</text>
+  <text class="cg-sub" x="608" y="82">vehicle miles</text>
+  <rect class="cg-c1" x="700" y="73" width="104" height="10" rx="5"/>
+  <path class="cg-mark" d="M772,68 L772,88"/>
+  <text class="cg-sub" x="608" y="108">local bus trips</text>
+  <rect class="cg-c3" x="712" y="99" width="124" height="10" rx="5"/>
+  <path class="cg-mark" d="M770,94 L770,114"/>
+  <text class="cg-sub" x="608" y="138">the colour: the number that moves it most</text>
+  <text class="cg-code" x="722" y="178" text-anchor="middle">runs/fares_and_fuel/report.html</text>
+</svg>

@@ -45,7 +45,7 @@ steps:
 ```
 
 A setting alone goes over those that the model has. A `method:` starts from its own defaults, so nothing that was set for another
-method is left.
+method is left. Picking another method on the model's page in the app does the same, and keeps the settings that you set yourself.
 
 ## Try another method
 
@@ -68,6 +68,13 @@ $ choicegraph compare expected_prices
 expected_prices beside base
 note: expected_prices: shadow prices of school_location: base by simulation, expected_prices by expected
 note: expected_prices: shadow prices of workplace_location: base by simulation, expected_prices by expected
+```
+
+In [the app](../ui-scenarios.md#change-something-else), pick it without writing the file: **Scenarios**, **Change something else**, **Shadow pricing**,
+then the method in the scenario's column.
+
+```{raw} html
+:file: ../_generated/showcase/video-pick-a-shadow-method.html
 ```
 
 - The run takes the steps before the first of these models from the base run, and finds the prices afresh.

@@ -9,13 +9,13 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>What you can do, and where - choicegraph 0.7.0</title>
+        <title>What you can do, and where - choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
@@ -546,8 +551,8 @@
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">about_project</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Open the project's folder</p></td>
-<td><p>○</p></td>
-<td><p>○</p></td>
+<td><p>✕ you gave its path</p></td>
+<td><p>✕ you are in it</p></td>
 <td><p>✅ beside the project's name, Project › Settings files</p></td>
 <td><p>○</p></td>
 </tr>
@@ -578,7 +583,7 @@
 <tr class="row-even"><td><p>Check the input tables and skims before a run</p></td>
 <td><p>○</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">check</span> <span class="pre">--data</span></code></p></td>
-<td><p>○</p></td>
+<td><p>✅ Project › Input tables and Skims</p></td>
 <td><p>○</p></td>
 </tr>
 </tbody>
@@ -682,7 +687,7 @@
 <td><p>○</p></td>
 </tr>
 <tr class="row-odd"><td><p>Follow a run, and stop it</p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.run</span></code> prints each step, and Ctrl-C</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">run</span></code>, and Ctrl-C</p></td>
 <td><p>✅ Run</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">run_status</span></code>, <code class="docutils literal notranslate"><span class="pre">stop_run</span></code></p></td>
@@ -759,7 +764,7 @@
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">about_project</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Hear when a <a class="reference internal" href="run-output.html#id1"><span class="std std-ref">finished run looks wrong</span></a></p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.run</span></code>, <code class="docutils literal notranslate"><span class="pre">cg.compare</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">run</span></code>, <code class="docutils literal notranslate"><span class="pre">compare</span></code></p></td>
 <td><p>✅ Results</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">results</span></code></p></td>
@@ -771,13 +776,13 @@
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">results</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Compare one run with another</p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.compare</span></code>, <code class="docutils literal notranslate"><span class="pre">RunComparison</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">compare</span></code></p></td>
 <td><p>✅ Results</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">results</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>Look at one group of people</p></td>
-<td><p>✅ <code class="docutils literal notranslate"><span class="pre">ChoiceLog</span></code></p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.compare</span></code>, <code class="docutils literal notranslate"><span class="pre">ChoiceLog</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">--segment</span></code></p></td>
 <td><p>✅ Results</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">results</span></code></p></td>
@@ -807,7 +812,7 @@
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">what_did_what</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>See what roads and lines carry</p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.compare</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">compare</span></code></p></td>
 <td><p>✅ Results › Roads</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">network_map</span></code></p></td>
@@ -836,22 +841,34 @@
 <td><p>✅ Explain</p></td>
 <td><p>✕ never a household</p></td>
 </tr>
-<tr class="row-even"><td><p>Ask why somebody chose something</p></td>
+<tr class="row-even"><td><p>See the roads that a household's car trips take</p></td>
+<td><p>○</p></td>
+<td><p>✕ needs a screen</p></td>
+<td><p>✅ Explain</p></td>
+<td><p>✕ never a household</p></td>
+</tr>
+<tr class="row-odd"><td><p>Ask why somebody chose something</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">Project.explain</span></code>, <code class="docutils literal notranslate"><span class="pre">Explanation</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">explain</span></code></p></td>
 <td><p>✅ Explain</p></td>
 <td><p>✕ never a household</p></td>
 </tr>
-<tr class="row-odd"><td><p>Explain a whole model</p></td>
+<tr class="row-even"><td><p>Explain a whole model</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">Project.explain</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">explain</span></code></p></td>
 <td><p>✅ Explain</p></td>
 <td><p>○</p></td>
 </tr>
-<tr class="row-even"><td><p>Ask what if a part of the utility counted more</p></td>
+<tr class="row-odd"><td><p>Ask what if a part of the utility counted more</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">Project.explain</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">explain</span> <span class="pre">--what-if</span></code></p></td>
+<td><p>✕ too rarely needed for a screen</p></td>
 <td><p>○</p></td>
+</tr>
+<tr class="row-even"><td><p>See why one group chose differently from everyone</p></td>
+<td><p>○</p></td>
+<td><p>○</p></td>
+<td><p>✅ Explain</p></td>
 <td><p>○</p></td>
 </tr>
 <tr class="row-odd"><td><p>See the shares if only income changed</p></td>
@@ -873,7 +890,7 @@
 <td><p>○</p></td>
 </tr>
 <tr class="row-even"><td><p>See the time and memory of a run</p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.compare</span></code>, <code class="docutils literal notranslate"><span class="pre">RunResult</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">compare</span></code>, <code class="docutils literal notranslate"><span class="pre">list</span></code></p></td>
 <td><p>✅ Results › Run details</p></td>
 <td><p>○</p></td>
@@ -907,19 +924,25 @@
 <td><p>✅ Run</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">run_scenario</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Turn a scenario into a project</p></td>
+<tr class="row-even"><td><p>Choose how a scenario finds shadow prices</p></td>
+<td><p>✕ edit the files</p></td>
+<td><p>✕ edit the files</p></td>
+<td><p>✅ Scenarios</p></td>
+<td><p>✕ the person's choice</p></td>
+</tr>
+<tr class="row-odd"><td><p>Turn a scenario into a project</p></td>
 <td><p>○</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">promote</span></code>, <code class="docutils literal notranslate"><span class="pre">new</span></code></p></td>
 <td><p>✅ Scenarios</p></td>
 <td><p>✕ it never changes the project</p></td>
 </tr>
-<tr class="row-odd"><td><p>See how sure a forecast is</p></td>
-<td><p>○</p></td>
+<tr class="row-even"><td><p>See how sure a forecast is</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.study</span></code>, <code class="docutils literal notranslate"><span class="pre">cg.load_study</span></code>, <code class="docutils literal notranslate"><span class="pre">StudyResult</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">study</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--seeds</span></code></p></td>
 <td><p>✅ Scenarios</p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">run_scenario</span></code>, with several seeds</p></td>
 </tr>
-<tr class="row-even"><td><p>Find the value that meets a goal</p></td>
+<tr class="row-odd"><td><p>Find the value that meets a goal</p></td>
 <td><p>○</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">find</span></code></p></td>
 <td><p>✅ Scenarios › Find</p></td>
@@ -929,8 +952,8 @@
 </table>
 </div>
 </section>
-<section id="calibrate-and-estimate">
-<h2>Calibrate and estimate<a class="headerlink" href="#calibrate-and-estimate" title="Link to this heading">¶</a></h2>
+<section id="calibrate-estimate-and-validate">
+<h2>Calibrate, estimate and validate<a class="headerlink" href="#calibrate-estimate-and-validate" title="Link to this heading">¶</a></h2>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -942,22 +965,58 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Calibrate to targets</p></td>
+<tr class="row-even"><td><p>Look at a survey beside the model</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">Calibration.look</span></code>, <code class="docutils literal notranslate"><span class="pre">Estimation.look</span></code></p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">calibrate</span> <span class="pre">--look</span></code>, <code class="docutils literal notranslate"><span class="pre">estimate</span> <span class="pre">--look</span></code></p></td>
 <td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">look</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Let the chat see records of a survey</p></td>
+<td><p>✕ read its files</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">mcp</span></code></p></td>
+<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">survey_records</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>See what may change, and its worth in minutes</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">Calibration.moves</span></code>, <code class="docutils literal notranslate"><span class="pre">Estimation.coefficients</span></code></p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">calibrate</span> <span class="pre">--moves</span></code>, <code class="docutils literal notranslate"><span class="pre">estimate</span> <span class="pre">--coefficients</span></code></p></td>
+<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">what_may_move</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Set up a calibration or an estimation</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">Calibration</span></code>, <code class="docutils literal notranslate"><span class="pre">Estimation</span></code></p></td>
+<td><p>✕ edit the files</p></td>
+<td><p>✅ Run › Calibrate, Estimate</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">write_calibration</span></code>, <code class="docutils literal notranslate"><span class="pre">write_estimation</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Calibrate to targets</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">Calibration.calibrate</span></code>, <code class="docutils literal notranslate"><span class="pre">CalibrationResult</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">calibrate</span></code></p></td>
 <td><p>✅ Run › Calibrate</p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">calibrate</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Estimate from a survey</p></td>
+<tr class="row-odd"><td><p>Compare several tries of a calibration</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">Calibration.compare</span></code></p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">calibrate</span> <span class="pre">--compare</span></code></p></td>
 <td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">compare_tries</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Estimate from a survey</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">Estimation.estimate</span></code>, <code class="docutils literal notranslate"><span class="pre">EstimationResult</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">estimate</span></code></p></td>
 <td><p>✅ Run › Estimate</p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">estimate</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Compare specifications</p></td>
-<td><p>○</p></td>
+<tr class="row-odd"><td><p>Compare specifications</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">Estimation.compare</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">estimate</span> <span class="pre">--compare</span></code></p></td>
 <td><p>✅ Estimate</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">compare_tries</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Validate the base run against data that the calibration did not use</p></td>
+<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">validate</span></code></p></td>
+<td><p>✅ Run › Validate, Results</p></td>
 <td><p>○</p></td>
 </tr>
 </tbody>
@@ -1074,7 +1133,7 @@ the other three.</p>
 <li><a class="reference internal" href="#run-it">Run it</a></li>
 <li><a class="reference internal" href="#read-the-results">Read the results</a></li>
 <li><a class="reference internal" href="#scenarios-and-forecasts">Scenarios and forecasts</a></li>
-<li><a class="reference internal" href="#calibrate-and-estimate">Calibrate and estimate</a></li>
+<li><a class="reference internal" href="#calibrate-estimate-and-validate">Calibrate, estimate and validate</a></li>
 <li><a class="reference internal" href="#tools-around-it">Tools around it</a></li>
 </ul>
 </li>
@@ -1087,7 +1146,7 @@ the other three.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="_static/documentation_options.js?v=486e5634"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

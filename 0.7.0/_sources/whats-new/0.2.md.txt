@@ -1,0 +1,162 @@
+# What's new in 0.2
+
+**Match your models to what you observed, ask them why, and say how sure a forecast is**, from the command line or in the browser. Released on
+26 December 2026.
+
+| New | What you can do with it |
+| --- | --- |
+| [Calibrate](#calibrate-models-to-what-you-observed) | make a run match counts and surveys |
+| [Estimate](#estimate-models-from-a-survey) | fit coefficients to what people chose (experimental) |
+| [Studies](#say-how-sure-a-forecast-is) | give a range, and what moves it most |
+| [The browser app](#open-a-project-in-the-browser) | read, edit, run and compare a project (experimental) |
+| [The graph](#see-the-whole-model-on-one-page) | see what a change can reach |
+| [`explain`](#ask-why-in-plain-sentences) | ask why someone chose what they chose |
+| [Check your import](#check-your-model-against-activitysim) | compare every choice with your ActivitySim run |
+| [More of ActivitySim](#shadow-prices-and-telework-from-activitysim) | bring shadow prices and telework over |
+| [A faster loop](#a-faster-demand-and-supply-loop) | iterate demand and roads in less time and memory |
+| [Colours](#read-the-terminal-by-its-colours) | see at once what worked and what to type next |
+
+## Calibrate models to what you observed
+
+Name the coefficients that may move and the targets they should meet. choicegraph finds the shifts, for several models together. Nothing
+in your project changes until you accept the result. The video shows the Bay Area's models meeting 182 survey targets.
+
+```{clips} bay-area
+```
+
+**Try it:**
+
+```console
+$ choicegraph calibrate work_modes            # find the shifts, run them, report
+$ choicegraph calibrate work_modes --accept   # make the result the project's own
+```
+
+[Calibration](../calibration.md) shows how to write the one file it needs.
+
+## Estimate models from a survey
+
+Find the coefficients that make what a survey's people chose most likely. The model you fit is the model you run, so a coefficient means
+the same in both. Day patterns, joint tours, tour times, stops, destinations and vehicles can all be fitted. This is experimental.
+
+```{clips} estimate-day estimate-vehicles
+```
+
+**Try it:** `choicegraph estimate NAME` ([how](../estimation.md#estimate-a-model)), or fit the 24 models of the
+[example](https://github.com/asiripanich/choicegraph/tree/v0.2.0/examples/mtc/estimate) in about a minute and a half.
+
+## Say how sure a forecast is
+
+A forecast rests on numbers nobody knows exactly, such as next year's fares. A study runs the project many times with other values of
+them. It tells you how far each result can move, and which number moves it most.
+
+```{clips} studies
+```
+
+**Try it:** say what is uncertain in one small file, then give one command.
+
+```yaml
+# studies/fares_and_fuel.yaml
+runs: 100
+vary:
+  constants:
+    costPerMile: {from: -20%, to: +50%}
+```
+
+```console
+$ choicegraph study fares_and_fuel
+```
+
+[Studies](../studies.md) explains the ranges you can write and how to read the results.
+
+## Open a project in the browser
+
+`choicegraph ui` shows each model as one table that you can edit in place, starts and follows runs, and puts runs side by side. You can also
+save a part of the population as a [segment](../segments.md), and see whom a policy helps. This is experimental.
+
+```{clips} app-read app-edit app-results
+```
+
+**Try it:** [open it in your browser](../in-your-browser.md) with nothing installed, or open your own project:
+
+```console
+$ choicegraph ui myregion
+```
+
+[The browser app](../ui.md) goes through each screen.
+
+## See the whole model on one page
+
+The Run tab of the browser app shows every step by name. Click one to see what feeds it and what it feeds. **All the way** shows all that a change to it can
+reach.
+
+```{clips} run-tab
+```
+
+**Try it:** open the **Run** tab ([how](../ui-run.md#the-graph)), or write it to a file with `choicegraph graph -o page.html`.
+
+## Ask why, in plain sentences
+
+`explain` says what was chosen, how likely that was, and what spoke for and against it. It works after any saved run, about anyone.
+`--what-if` says what would have changed the choice.
+
+```{clips} explain
+```
+
+**Try it:**
+
+```console
+$ choicegraph explain base tour_mode_choice --where person=42
+$ choicegraph explain base tour_mode_choice --where person=42 --what-if parking=2
+```
+
+[Explain a choice](../explain.md) has more questions to ask.
+
+## Check your model against ActivitySim
+
+Point one command at a finished ActivitySim run. It lists every choice your project makes that ActivitySim did not, model by model.
+Both use the same random numbers, so no difference is chance.
+
+```{clips} switching
+```
+
+**Try it:**
+
+```console
+$ choicegraph compare activitysim ASIM_OUTPUT PROJECT
+```
+
+[Check that it chooses the same](../import-check.md#check-that-it-chooses-the-same) explains the answer.
+
+## Shadow prices and telework from ActivitySim
+
+The import writes ActivitySim's shadow pricing settings into each location model, and takes its two telework models. It also covers the
+extended MTC example, and SEMCOG's but for four university models.
+
+```{clips} shadow-prices telework
+```
+
+**Try it:** import your configs: `choicegraph import activitysim CONFIGS OUT` ([how](../import-activitysim.md#shadow-prices)).
+
+## A faster demand and supply loop
+
+Roads go on from where the last pass ended, and transit is worked out again only where buses changed. The Bay Area with 50,000 households
+and transit takes 32 minutes, and 2.6 GB at its peak.
+
+```{clips} faster-loop
+```
+
+**Try it:** the roads need nothing from you. For transit, set `skim_again` as [the guide](../extensions/aequilibrae.md#in-a-loop) says.
+
+## Read the terminal by its colours
+
+A colour means the same in every command: green worked, red did not, yellow asks you to look, and light blue is what to type next.
+
+```{clips} terminal-colours
+```
+
+**Try it:** nothing to set. `NO_COLOR=1` turns the colours off ([more](../cli.md#colours)).
+
+## Also new
+
+- **Windows** is supported and tested.
+- **Skills for an AI agent** cover calibration, estimation, `explain` and the browser app too ([how](../agent-skills.md)).

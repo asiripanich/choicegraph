@@ -9,13 +9,13 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>The roads and the transit lines, on a map - choicegraph 0.7.0</title>
+        <title>The roads and the transit lines, on a map - choicegraph 0.8.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=3c588e31" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.7.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.8.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.7.0</p>
+</a><p class="cg-version">Version 0.8.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -312,6 +313,7 @@
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -355,6 +357,8 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -403,6 +407,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
@@ -497,7 +502,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </div>
 <p>From an <a class="reference internal" href="ai-chat.html#straight-to-a-map"><span class="std std-ref">AI chat</span></a>, ask for a road or a line by its name, and this map opens there.</p>
 <p><strong>No loop of your own yet?</strong> <a class="reference internal" href="in-your-browser.html#id1"><span class="std std-ref">An example in the no-install version</span></a> has this map, with nothing to install.</p>
-<p>The two ways of a street lie side by side, each on the right of its middle line. <strong>Base map</strong> lays a map of the place under them
+<p>The two ways of a street lie side by side, each on the right of its middle line. <strong>Base map</strong>, in the layers button, lays a map of the place under them
 (<a class="reference internal" href="ui-base-map.html"><span class="std std-doc">A map under the results</span></a>).</p>
 <section id="pick-what-it-shows">
 <h2>Pick what it shows<a class="headerlink" href="#pick-what-it-shows" title="Link to this heading">¶</a></h2>
@@ -559,8 +564,8 @@ their share. The list names where it is highest.</p>
 <figcaption><strong>Video, 1:09.</strong> A road&#x27;s card says who drives there, and where each share likely is: many sampled trips give a narrow range, few a wide one. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><img alt="The card of a road in Oakland: 39% of its morning traffic has a low income, likely 26 to 54%, where all roads together have 11%" src="_images/ui-roads-who-link.png" /></p>
-<p>A click on a road or a line says who uses it, and <strong>how sure each share is</strong>. Low income people make up 39% of the drivers on this road, and likely 26 to 54%. The upright
+<p><img alt="The card of a road in Oakland: 42% of its morning traffic has a low income, likely 29 to 56%, where all roads together have 11%" src="_images/ui-roads-who-link.png" /></p>
+<p>A click on a road or a line says who uses it, and <strong>how sure each share is</strong>. Low income people make up 42% of the drivers on this road, and likely 29 to 56%. The upright
 line is no part of the range: it is their share on <strong>all roads</strong> together, 11%. It lies outside the range, so this road does have more of them.</p>
 <ul class="simple">
 <li><p><strong>Pale</strong>, or dim in the dark look, means under 30 sampled trips: too few to tell. A larger sample has fewer pale roads, and so has <strong>Whole day</strong>, which adds up its times.</p></li>
@@ -592,6 +597,22 @@ is at once.</p></li>
 <p>The numbers add up to the traffic of residents on the road, or to the boardings of the line.</p>
 <p><a class="reference internal" href="ui-results.html#filters-and-segments"><span class="std std-ref">Filters and segments</span></a> do not reach these maps.</p>
 </section>
+<section id="one-household-s-car-trips">
+<span id="one-households-car-trips"></span><h2>One household's car trips<a class="headerlink" href="#one-household-s-car-trips" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/car-trips-on-roads.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/487e4dc182f40911a04d97a25b62376302ba4748/videos/car-trips-on-roads.mp4" aria-label="Video: Car trips on the roads, 0:54"></video>
+<figcaption><strong>Video, 0:54.</strong> One button puts a household&#x27;s car trips on the roads, and a click shows the other ways that drivers took. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The day of two women in San Francisco, with Car trips on roads ticked: their car trips follow the streets from home to the shops and to friends, and one walk is a straight dotted line" src="_images/ui-household-roads.png" /></p>
+<p>In the <strong>Explain</strong> tab, press the layers button at the top right of the map and tick <strong>Car trips on roads</strong>. The car trips of the <a class="reference internal" href="ui-results.html#explain"><span class="std std-ref">household</span></a> then follow the roads of the run, and its people move along them when
+you play the day. Untick it for straight lines. For a household with no car trip it is grey, and it keeps your choice for the next household.</p>
+<p><strong>These are the most used roads, not the trip's own.</strong> An assignment shares out all the drivers between two zones over several ways, and does not say who took which. The map draws the way
+that had the most drivers at that time of day. Click a trip on the map to see the others:</p>
+<p><img alt="The trip of a girl from school to her home: 54% of the drivers between the two zones took the way in green, and 46% another one, in grey" src="_images/ui-household-ways.png" /></p>
+<p>Trips on foot, by bike, by transit and by taxi stay straight lines, and so does a car trip that the run did not assign.</p>
+</section>
 <section id="chance">
 <h2>Chance<a class="headerlink" href="#chance" title="Link to this heading">¶</a></h2>
 <p>A few percent on a small road can be chance, as the trips are those of the sampled households. The large roads and lines tell more. A run of several
@@ -603,6 +624,7 @@ is at once.</p></li>
 <li><p><strong>A run that assigns its trips</strong>, with the <a class="reference internal" href="extensions/aequilibrae.html"><span class="std std-doc">AequilibraE extension</span></a>. Without one, the part is not there.</p></li>
 <li><p><strong>Where the nodes are.</strong> Name a file with a point for each node of the network, under <code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>
 (<a class="reference internal" href="models/inputs.html#the-places-of-the-roads"><span class="std std-ref">The places of the roads</span></a>). No run reads it, so runs that you have show the map too.</p></li>
+<li><p><strong>The run's skims</strong>, for <strong>Car trips on roads</strong>. It is there when the run assigned the trips of its households.</p></li>
 <li><p><strong>Who makes the trips</strong>, for <strong>Who uses it</strong>: a run made with <code class="docutils literal notranslate"><span class="pre">by:</span></code>, as above.</p></li>
 <li><p><strong>Where the zones are</strong>, for <strong>Where they live</strong>: <a class="reference internal" href="models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref">the shapes of your zones, or their places</span></a>.</p></li>
 <li><p><strong>Names, if you have them.</strong> A column <code class="docutils literal notranslate"><span class="pre">name</span></code> in the file of your links, or in that of your transit lines, says what the list calls a road or a line. Without it,
@@ -671,6 +693,7 @@ a road is called by the number of its link.</p></li>
 <li><a class="reference internal" href="#click-a-road-or-a-line">Click a road or a line</a></li>
 <li><a class="reference internal" href="#who-uses-it">Who uses it</a></li>
 <li><a class="reference internal" href="#where-they-live">Where they live</a></li>
+<li><a class="reference internal" href="#one-household-s-car-trips">One household's car trips</a></li>
 <li><a class="reference internal" href="#chance">Chance</a></li>
 <li><a class="reference internal" href="#what-the-map-needs">What the map needs</a></li>
 </ul>
@@ -684,7 +707,7 @@ a road is called by the number of its link.</p></li>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="_static/documentation_options.js?v=486e5634"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
