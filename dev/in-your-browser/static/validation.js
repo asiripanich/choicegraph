@@ -53,9 +53,14 @@ export function ValidationPage({ signature, saved, run, results, toZones, toSumm
         html`<div class="cs-pick"><div class="cs-pick-head"><b>Add observed data</b></div><div class="va-kinds">
           <button disabled=${!it.has_run} onClick=${() => { setError(null); setAdding("shares"); }}><b>Shares or totals</b><span>Type or paste them, such as cars from a census</span></button>
           ${it.roads ? html`<button onClick=${() => { setError(null); setAdding("counts"); }}><b>Traffic counts</b><span>A CSV file with link, period and count</span></button>` : null}
-          ${it.surveys.length ? html`<button disabled=${!it.has_run} onClick=${() => { setError(null); setAdding("survey"); }}><b>A survey project</b><span>Worked out from its homes, tours and trips</span></button>` : null}
+          ${it.surveys.length ? html`<button disabled=${!it.has_run} onClick=${() => { setError(null); setAdding("survey"); }}><b>A survey project</b><span>Worked out from its homes, tours and trips. Some homes can be kept aside</span></button>` : null}
         </div></div>`}
     </section>
+    ${it.aside.length ? html`<section class="cs-part" aria-label="Homes kept aside"><h2>Homes kept aside</h2>
+      <div class="cs-card"><div class="va-for va-aside">${it.aside.map((s) => html`<label key=${s.path}><span>Homes of <b>${s.said}</b> that only this check sees</span>
+        <select aria-label=${`Homes of ${s.said} that only this check sees`} value=${s.value || ""} onChange=${(e) => write({ op: "aside", survey: s.path, value: e.target.value })}>
+          ${[["", "None"], ["1/4", "A quarter"], ["1/3", "A third"], ["1/2", "Half"], ...(s.value && !["1/4", "1/3", "1/2"].includes(s.value) ? [[s.value, s.value]] : [])].map(([v, said]) => html`<option key=${v} value=${v} selected=${v === (s.value || "")}>${said}</option>`)}</select></label>`)}</div>
+      <p class="mut sm">Estimate and Calibrate leave these homes out. Run them again after a change.</p></div></section>` : null}
     <p class="mut sm">${it.file ? html`Written in <span class="mono">${soft(it.file)}</span>, each edit at once.` : html`The first one makes <span class="mono">validation/validation.yaml</span>.`}</p>
   </div></main>`;
 }

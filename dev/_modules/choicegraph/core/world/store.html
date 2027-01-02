@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c9013855153fe6f5c5b3aaf66f3d4ffbf8e6abd4">c901385</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ce50b9fc17b744e13fca7ac9bbeaf058e02598e8">ce50b9f</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -697,6 +697,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_reads</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">Names</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># (entity, column) -&gt; all it is worked out from</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_wanted</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># None: keep every derived column</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">sample_rates</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># table -&gt; the share of its input rows that sample kept</span>
+        <span class="c1"># of a survey that keeps homes aside (core.world.aside): how many of its homes each one that was loaded stands for</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">homes_in_part</span> <span class="o">=</span> <span class="mf">1.0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_slice</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># (block, blocks): this world holds one share of the households</span>
         <span class="c1"># when loaded as one: of each save it is loaded from, table -&gt; the keys of its rows in that share</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_shares</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
