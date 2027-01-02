@@ -42,7 +42,11 @@ export function Visual({ name, side, children }) {
   const own = useRef(null), [large, setLarge] = useState(false), [saving, setSaving] = useState(""), card = () => own.current.closest("[data-visual]");
   // large is an entry of the browser's own, so that Back closes it, as it does on a phone; the app keeps its number in the state (app.js)
   const isEntry = () => !!(history.state && history.state.large);
-  const open = () => { history.pushState({ ...history.state, large: true }, ""); setLarge(true); };
+  const open = (e) => {
+    e.currentTarget.focus({ preventScroll: true });  // Safari gives a clicked button no keyboard, and it comes back here
+    history.pushState({ ...history.state, large: true }, "");
+    setLarge(true);
+  };
   const shut = () => isEntry() ? history.back() : setLarge(false);
   useLayoutEffect(() => {
     if (!large) return;
