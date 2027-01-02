@@ -179,7 +179,7 @@ Starters for ActivitySim's MTC and SANDAG examples ship with the package
 
 ## About this project
 
-**Why I built this.** I work on strategic transport models and have used ActivitySim for several years. choicegraph is my personal experiment in what a platform like it could be: light enough to run often, with a model you can open and see as one connected graph.
+**Why I built this.** I work on strategic transport models and have used ActivitySim for several years. choicegraph is my personal experiment in what a platform like it could be: light enough to run often, with a model you can open and follow as one connected workflow.
 
 With AI, one person can now build what once needed a funded team, and fast models are within everyone's reach. The harder question is what the platform should be.
 
