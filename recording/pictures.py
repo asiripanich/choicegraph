@@ -14,14 +14,11 @@ def choicegraph(folder: Path, *words: str) -> None:
     subprocess.run([sys.executable, "-m", "choicegraph", *words], cwd=folder, check=True)
 
 
-project = work / "story/myregion"
-project.parent.mkdir(parents=True)
-choicegraph(project.parent, "new", project.name, "--extends", "mtc")
-with (project / "project.yaml").open("a", encoding="utf-8") as f:
-    f.write("method: eet\n")
-(project / "inputs").mkdir(exist_ok=True)
-for file in data.iterdir():
-    (project / "inputs" / file.name).write_bytes(file.read_bytes())
+sys.path.insert(0, str(ROOT / "scripts/ui_tab"))
+import build  # noqa: E402
+
+work.mkdir(parents=True)
+build.make_project(project := work / "myregion", data)
 choicegraph(project, "run")
 subprocess.run([sys.executable, str(DOCS / "capture_gumbel_demo.py"), str(project)], check=True)
 

@@ -1,5 +1,0 @@
-made myregion: extends mtc, and holds only what you change
-next: put the input files in myregion/inputs (see its README.md), then cd myregion and run choicegraph check
-agent skills (for writing specs and projects): choicegraph skills install myregion copies them to match this version
-memory: 13.3 GB (15.0 GB available at start, less a 10% margin of 1.7 GB on 16.8 GB); 5,000 households in one piece (about 0.5 GB): with so few, blocks on 4 cores would save little time
-kernels: compiling the 34 the cache lacks while the data loads

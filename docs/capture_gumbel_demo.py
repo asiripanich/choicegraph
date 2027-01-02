@@ -2,9 +2,9 @@
 
     uv run --extra mcp --group browser python docs/capture_gumbel_demo.py PROJECT [CHROMIUM]
 
-PROJECT is the MTC starter with `method: eet` and its run `base` (docs/capture_households.py makes one: WORK/story/myregion): with another method
-the numbers differ from the words. It is copied, and stays as it is. CHROMIUM is a browser to use instead of Playwright's own. An AI
-assistant's side is played here: a client asks `choicegraph mcp` for the tools that an assistant would call, and the app in the browser
+PROJECT is the Bay Area example of the no-install version, which `make_project` of scripts/ui_tab/build.py makes, with its run `base`: with
+another one the numbers differ from the words. It is copied, and stays as it is. CHROMIUM is a browser to use instead of Playwright's own. An
+AI assistant's side is played here: a client asks `choicegraph mcp` for the tools that an assistant would call, and the app in the browser
 follows. So each picture is the app as it was then.
 
 The words are in scenes.json, written by hand. FACTS are what the tools must have answered for those words to be true: where one is missing this stops,
