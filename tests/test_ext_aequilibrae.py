@@ -21,6 +21,7 @@ from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extend import StepContext
 from choicegraph.extensions.aequilibrae import read_links, roads as roads_module
+from choicegraph.extensions.aequilibrae.driver_routes import Ways, _Net
 from choicegraph.extensions.aequilibrae.roads import (
     RoadClass,
     Roads,
@@ -31,7 +32,6 @@ from choicegraph.extensions.aequilibrae.roads import (
     equilibrium,
     skim,
 )
-from choicegraph.extensions.aequilibrae.ways import Ways, _Net
 from choicegraph.skimstore import SkimStoreWriter
 from roads_city import LOOP, WITH, needs_aequilibrae, project
 

@@ -7,7 +7,7 @@ ActivitySim's own code give (`uniforms`). `drawn` and `save` make other runs.
 import numpy as np
 import polars as pl
 
-from choicegraph.extensions.activitysim.compare.draws import uniforms
+from choicegraph.extensions.activitysim.compare.activitysim_draws import uniforms
 from projects import write_project
 
 ENTITIES = """

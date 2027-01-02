@@ -105,16 +105,16 @@ This downloads 430 MB from the publishers, checks every file, and makes all the 
 | [zones.py](zones.py) | joins 8,131 census areas into 2,121 zones, counts the places in each, and draws the zones for the maps of the app |
 | [network.py](network.py) | roads, walks and transit lines |
 | [skims.py](skims.py) | travel times between zones, with AequilibraE |
-| [loads.py](loads.py) | the roads that a run puts its cars on: fewer links, and the lanes, capacity and toll of each |
+| [loaded_roads.py](loaded_roads.py) | the roads that a run puts its cars on: fewer links, and the lanes, capacity and toll of each |
 | [traffic.py](traffic.py) | the traffic that no household makes: vans, trucks, and cars from the towns around |
 | [survey.py](survey.py) | the survey as households, people, tours and trips, and at which minute pupils leave |
-| [stops.py](stops.py) | what the survey's stops are for and when their trips leave, which a run draws from |
+| [stop_purposes.py](stop_purposes.py) | what the survey's stops are for and when their trips leave, which a run draws from |
 | [census.py](census.py) | what the census says of each zone, brought to the people of 2025 |
 | [population.py](population.py) | the households and people, who add up to it |
 | [jobs.py](jobs.py) | the number of jobs in each zone |
 | [targets.py](targets.py) | what the survey of 2025 and 2026 says of the region, and the census of its cars, for the calibrations, and the households kept aside for the test |
 | [check.py](check.py) | a run beside the households kept aside, Translink's tickets and the census |
-| [small.py](small.py), [web.py](web.py) | the data of the two Brisbanes that run [in a browser tab](../../docs/in-your-browser.md): one of whole suburbs, and one with every zone |
+| [small_brisbane.py](small_brisbane.py), [browser_version.py](browser_version.py) | the data of the two Brisbanes that run [in a browser tab](../../docs/in-your-browser.md): one of whole suburbs, and one with every zone |
 | [project](project) | the models and their fitted values, and [who may drive whom to school](project/packages/activitysim/school_runs.py) |
 | [calibrated](calibrated) | the same models with the constants that the calibrations moved, in a loop with the roads |
 | [survey](survey) | the survey as a project, which the models are fitted on |

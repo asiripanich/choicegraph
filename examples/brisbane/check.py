@@ -27,7 +27,7 @@ import polars as pl
 import targets
 from skims import IN_AND_OUT, SLOWER
 
-from choicegraph.extensions.activitysim.cars import number_cars
+from choicegraph.extensions.activitysim.tour_cars import number_cars
 from choicegraph.skimstore import SkimStore
 
 HERE = Path(__file__).resolve().parent

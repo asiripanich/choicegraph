@@ -22,7 +22,7 @@ import polars as pl
 
 from ....core.reporting.colour import bare, mark
 from ....core.reporting.text_format import left, right
-from .found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
+from .comparison_results import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
 
 FOLDER, REPORT = "compare-activitysim", "report.json"
 COLUMNS, VALUES = 10, 3  # columns that the screen shows, and differing rows of each

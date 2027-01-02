@@ -2,7 +2,7 @@
 # ../../../../traffic.py makes. The distances by car stay those of skims.omx: only the minutes change with the traffic.
 classes:
   # one class for all, which halves the time: a toll keeps a truck away for as many minutes as a car, and the room that trucks take is off the
-  # roads' capacity (../../../../loads.py)
+  # roads' capacity (../../../../loaded_roads.py)
   vehicle:
     modes: [DRIVEALONE, SHARED2, SHARED3, PARK_RIDE, RIDEHAIL]
     occupancy: {RIDEHAIL: 1.55}   # people in a taxi, as in the Bay Area example

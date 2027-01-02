@@ -20,7 +20,7 @@ logsums: {trip_mode_out: trip_mode_choice.yaml, trip_mode_on: trip_mode_choice.y
 sample: {size: 30, spec: trip_destination_sample.yaml}
 
 prepare:
-  python: waits.ride_hail_draws
+  python: ride_hail_waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
   derived:
     # the tour's start on the way out, its end on the way back: the trip has no time of its own yet

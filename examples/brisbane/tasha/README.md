@@ -32,9 +32,9 @@ All the people need 8 to 9 GB of memory. With `--workers 4 --blocks 16` it is 4.
 Its coefficients are the result of these lines, so you need them only after a change. They need what [../build.py](../build.py) and [../targets.py](../targets.py) make:
 
 ```bash
-uv run --extra aequilibrae --with access-parser==0.0.6 python $P/days.py    # the survey's days as activities
+uv run --extra aequilibrae --with access-parser==0.0.6 python $P/survey_days.py    # the survey's days as activities
 uv run choicegraph estimate ways $P                   # once more with --accept to keep it. Then take, places and own
-uv run python $P/same_way.py                          # how often people come back the way they went
+uv run python $P/outing_correlation.py                          # how often people come back the way they went
 uv run --extra aequilibrae --with access-parser==0.0.6 python $P/targets.py
 uv run choicegraph calibrate day $P --sample 20000    # once more with --accept to keep it. Then modes
 ```
@@ -55,12 +55,12 @@ uv run choicegraph calibrate day $P --sample 20000    # once more with --accept 
 
 | File | What it does |
 | --- | --- |
-| [days.py](days.py) | tells each day of the survey as activities, and writes the shares that the planner draws from |
+| [survey_days.py](survey_days.py) | tells each day of the survey as activities, and writes the shares that the planner draws from |
 | [packages/tasha/models](packages/tasha/models) | the four new models, each with its coefficients: [own_activities](packages/tasha/models/own_activities.yaml), [activity_place](packages/tasha/models/activity_place.yaml), [take](packages/tasha/models/take.yaml) (what a tour takes from home) and [trip_way](packages/tasha/models/trip_way.yaml) (each trip without a car) |
-| [day.py](packages/tasha/day.py) | puts activities into a day |
-| [household.py](packages/tasha/household.py) | lifts, and the clock |
+| [day_planner.py](packages/tasha/day_planner.py) | puts activities into a day |
+| [household_lifts.py](packages/tasha/household_lifts.py) | lifts, and the clock |
 | [steps.py](packages/tasha/steps.py) | the steps of a run, which call the two above, and share the cars of a home as [the ActivitySim extension](../../../docs/extensions/activitysim/household-cars.md) does |
-| [same_way.py](same_way.py) | fits how much of their luck the trips of one tour share |
+| [outing_correlation.py](outing_correlation.py) | fits how much of their luck the trips of one tour share |
 | [targets.py](targets.py), [compare.py](compare.py) | what it is calibrated to, and how close it comes to the survey |
 
 The method is from TASHA's papers and its documentation. No code of it is here.

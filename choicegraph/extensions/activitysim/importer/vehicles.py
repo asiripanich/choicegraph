@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 import polars as pl
 
 from .configs import Configs, read_numbers
-from .translator import ImportError_, call, identifier, parse
+from .translate_expressions import ImportError_, call, identifier, parse
 
 if TYPE_CHECKING:
     from .annotate import Annotator

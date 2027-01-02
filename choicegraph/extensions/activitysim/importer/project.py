@@ -21,16 +21,16 @@ from choicegraph.core.new import often_changed
 from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
-from . import disaggregate, escorting, lots, scheduling, shadow, unread, vehicles
+from . import disaggregate, escorting, park_and_ride, scheduling, shadow_pricing, unused_settings, vehicles
 from .configs import NOT_FOUND, Configs, Settings, extension_yaml, header, read_table
-from .day import add_day_columns
-from .folder import ModelsFolder
+from .day_columns import add_day_columns
 from .model import Import, Model, Planned
+from .models_folder import ModelsFolder
 from .outputs import STEPS as OUTPUTS, add_outputs, add_trip_columns
 from .periods import MTC, Periods, by_value
 from .report import ModelLine, Report
 from .tables import After, read_tables
-from .translator import UNREADABLE, ImportError_
+from .translate_expressions import UNREADABLE, ImportError_
 
 
 def import_project(config_dirs: list, out: str | Path, name: str | None = None) -> Report:
@@ -50,7 +50,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     run = Import(cfgs, tables, report, load_yaml(_wiring_text(cfgs)), ModelsFolder())
     plan = _plan(settings, run)
     models = [p for p in plan if p.shipped is None]
-    run.lots = lots.chosen(models)
+    run.lots = park_and_ride.chosen(models)
 
     tables.models_write(_written(models))
     tables.links = _written(models, links=True)
@@ -69,8 +69,10 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     first = cfgs.dirs[0]
     name = name or re.sub(r"\W+", "_", (first.parent if first.name == "configs" else first).name)
     entities = _write_project(out, name, steps, run)
-    unread.notes(cfgs, {p.asim: p.yml for p in plan}, report)  # of a model that is several steps, the last has it whole
-    shadow.notes(cfgs, run.folder.priced, report)
+    unused_settings.notes(
+        cfgs, {p.asim: p.yml for p in plan}, report
+    )  # of a model that is several steps, the last has it whole
+    shadow_pricing.notes(cfgs, run.folder.priced, report)
     report.constants = cfgs.constants.finish(out)  # constants.yaml: the numbers the written files read as c.name
     add_outputs(out, entities, cfgs, settings, tables, report)
     report.write(out)
@@ -213,7 +215,7 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
         # ActivitySim's at-work subtours choose a lot inside the choice of their mode, if the yaml says so
         at_work = run.lots is not None and run.cfgs.yaml(same).get("run_atwork_pnr_lot_choice")
         return [
-            *([dict(lots.AT_WORK)] if at_work else []),
+            *([dict(park_and_ride.AT_WORK)] if at_work else []),
             {"use": f"activitysim.{model}", "spec": f"models/{same}.yaml"},
         ]
     steps = [dict(step) for step in over.get("before", [])]

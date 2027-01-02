@@ -1,4 +1,4 @@
-// A Python of the tab: the app, or one run (tab.py). page.js makes the worker, tells it which of the two it is, and gives it work.
+// A Python of the tab: the app, or one run (app_in_tab.py). page.js makes the worker, tells it which of the two it is, and gives it work.
 let python, project, tab, packages;
 
 const say = (stage) => postMessage({ stage });
@@ -9,7 +9,7 @@ const bytes = async (address, more) => {
 };
 
 // What goes to Python and comes from it goes through files of its file system, which are the browser's own memory. Pyodide takes an address
-// beyond 2 GB for a negative one: a text or the bytes of a file that Python has there would arrive as others (tab.py has the other side)
+// beyond 2 GB for a negative one: a text or the bytes of a file that Python has there would arrive as others (app_in_tab.py has the other side)
 const WIRE = "/tmp/wire";
 function give({ files = {}, ...said }) {
   const at = Object.entries(files).map(([path, [body, written]], n) => {
@@ -28,7 +28,7 @@ function take() {
   });
   return { ...said, files: Object.fromEntries(at) };
 }
-// have Python do this with what is given to it, `tab.given()` there
+// have Python do this with what is given to it, `app_in_tab.given()` there
 const order = (what, given = {}) => (give(given), python.runPython(what));
 
 // what Python posts; the bytes of files go without a copy
@@ -106,11 +106,11 @@ async function begin({ pyodide, ...first }) {
     python.unpackArchive(await bytes(first.assigns.zip), "zip", { extractDir: python.runPython("import site; site.getsitepackages()[0]") });
   }
   tab = python.runPython(`
-import lacks
-lacks.install()
-import packed
-packed.install()
-import tab
+import browser_replacements
+browser_replacements.install()
+import packed_skims
+packed_skims.install()
+import app_in_tab as tab
 tab`);
   for (const way of ["in", "out"]) python.FS.mkdirTree(`${WIRE}/${way}`);
   python.globals.set("heard", post);
@@ -125,7 +125,7 @@ tab`);
 let ready;
 const assigns = () => (ready ||= (async () => {
   await python.loadPackage(packages, { messageCallback: () => {} });
-  python.runPython("import lacks; lacks.roads()");
+  python.runPython("import browser_replacements; browser_replacements.roads()");
 })());
 
 const work = {

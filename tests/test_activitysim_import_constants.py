@@ -7,7 +7,7 @@ import yaml
 from choicegraph.extensions.activitysim.importer.annotate import State, translate_rows
 from choicegraph.extensions.activitysim.importer.configs import Configs
 from choicegraph.extensions.activitysim.importer.constants import NamedFloat, NamedTable
-from choicegraph.extensions.activitysim.importer.translator import Translator
+from choicegraph.extensions.activitysim.importer.translate_expressions import Translator
 
 
 def _configs(tmp_path, **files):

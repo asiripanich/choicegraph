@@ -27,7 +27,7 @@ od:
   period: chooser.out_period
   back_period: chooser.in_period
 prepare:
-  python: waits.ride_hail_draws
+  python: ride_hail_waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
   derived:
     tour_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))

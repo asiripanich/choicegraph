@@ -134,7 +134,7 @@ class SkimStore(Skims):
         note_mapped(self)
 
     def _mapped(self) -> mmap.mmap | None:
-        """The data file, mapped, once it is known to be whole. A browser tab has its cells in another file (scripts/ui_tab/packed.py)."""
+        """The data file, mapped, once it is known to be whole. A browser tab has its cells in another file (scripts/ui_tab/packed_skims.py)."""
         size, said = self._data_path.stat().st_size, self.manifest["data"]["bytes"]
         if size != said:
             raise DataError(f"{self._data_path} is {size} bytes, its manifest says {said}")

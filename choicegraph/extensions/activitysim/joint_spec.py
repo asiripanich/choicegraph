@@ -1,4 +1,4 @@
-"""The spec of a joint choice (`type: activitysim.joint`): what its YAML says, checked. joint.py says how it
+"""The spec of a joint choice (`type: activitysim.joint`): what its YAML says, checked. joint_choice.py says how it
 chooses.
 
 Spec (YAML), `type: activitysim.joint` (run by the `activitysim.cdap` kind):

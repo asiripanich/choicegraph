@@ -1,6 +1,6 @@
 """Turn the runs of run_region.sh into tables and two charts: report.py OUT_DIR
 
-Reads OUT_DIR/meta.json and OUT_DIR/raw/<side>_<cold|runN>.json (from harness.py) with
+Reads OUT_DIR/meta.json and OUT_DIR/raw/<side>_<cold|runN>.json (from time_command.py) with
 the steps.csv each run saved beside it, and writes steps.csv, summary.json, summary.md,
 headline.png and step_time.png into OUT_DIR. Run it with matplotlib, for example
 `uv run --no-project --with matplotlib python benchmarks/region/report.py OUT_DIR`;

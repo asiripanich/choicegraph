@@ -3,7 +3,7 @@ description: shares out the cars of the home, and finds out who takes whom along
 with:
   shares: ../../../inputs
   school_bus: 2.5    # times as long as by car, by what 128 children of the survey said
-  own_luck: {study: 0.56, work: 0.52, together: 0.30, other: 0.32}    # how much of a trip's luck it doesn't share with the others of the outing: same_way.py
+  own_luck: {study: 0.56, work: 0.52, together: 0.30, other: 0.32}    # how much of a trip's luck it doesn't share with the others of the outing: outing_correlation.py
 reads:
 - households.auto_ownership
 - persons.licence

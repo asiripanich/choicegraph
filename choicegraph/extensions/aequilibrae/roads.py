@@ -40,7 +40,7 @@ trips: adds traffic that the models do not make (trucks, cars from outside the r
 each period of periods:, for everyone and not for the sample, so scale: leaves them alone. They are read from the
 run's skims, usually a file of their own in the list of skims:, and are the same in every pass of a loop.
 
-In a loop, a pass goes on from the volumes the last one ended with (see start.py): AequilibraE starts with the part of
+In a loop, a pass goes on from the volumes the last one ended with (see warm_start.py): AequilibraE starts with the part of
 the last trips that are still made on their roads, and the new trips on the paths that carried most. The first pass stops
 at 10 times the gap: (at 0.01 at most, where gap: is narrower), since the loop's averages leave its trips out, and the second
 starts from empty roads as a rule, since its trips are all new.
@@ -78,7 +78,6 @@ import polars as pl
 
 from choicegraph.extend import DataError, OdMatrices, SpecError, StepContext, near
 
-from .start import LOADS, Load, Start, assignment, cheapest, save_paths, spread, still_there
 from .transit import (
     Skimmed,
     check_skims,
@@ -91,6 +90,7 @@ from .transit import (
     skim_zones,
     with_road_times,
 )
+from .warm_start import LOADS, Load, Start, assignment, cheapest, save_paths, spread, still_there
 
 MODES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"  # AequilibraE's mode letters, one per class
 _SETTINGS = {"periods", "links", "bpr", "classes", "algorithm", "gap", "max_iterations", "cores"}
@@ -195,7 +195,7 @@ class Loaded:
     volumes: dict[str, np.ndarray] = field(default_factory=dict)  # by class, vehicles
     gap: float = 0.0
     iterations: int = 0
-    loads: list[Load] = field(default_factory=list)  # what the volumes are a mean of (start.py)
+    loads: list[Load] = field(default_factory=list)  # what the volumes are a mean of (warm_start.py)
     turning: dict[str, float] = field(default_factory=dict)  # by class, the minutes its vehicles spend at turns
 
 
@@ -232,7 +232,7 @@ def equilibrium(
 def start_from(
     roads: Roads, classes: list[RoadClass], last: Loaded, was: Callable[[str], np.ndarray], cores: int
 ) -> Start | None:
-    """Volumes of the classes' trips to start their assignment from, near where it ends (start.py). `last` is the
+    """Volumes of the classes' trips to start their assignment from, near where it ends (warm_start.py). `last` is the
     equilibrium of other trips on the same roads, and was(class) are those trips. None when no part of them is left."""
     driven = [c for c in classes if c.demand.sum() > 0]
     # a class at a time: the matrices are large
@@ -270,7 +270,7 @@ def _cheapest(
 
 
 def _aequilibrae(made, roads: Roads, classes: list[RoadClass], trips: list[np.ndarray], algorithm: str):
-    """AequilibraE's assignment of the classes' `trips`, together on the roads: `made`, its class, or one of start.py's."""
+    """AequilibraE's assignment of the classes' `trips`, together on the roads: `made`, its class, or one of warm_start.py's."""
     from aequilibrae.matrix import AequilibraeMatrix
     from aequilibrae.traffic import TrafficClass
     from aequilibrae.traffic.vdf import bpr

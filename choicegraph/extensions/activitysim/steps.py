@@ -28,8 +28,17 @@ from typing import Any
 
 from choicegraph.extend import ExtensionStep, SpecError
 
-from . import disaggregate, escorting, external, matrices, settings, summaries, trips, vehicles
-from .tables import WRITE_TABLES
+from . import (
+    disaggregate_accessibility,
+    escorting,
+    external_travel,
+    settings,
+    summaries,
+    trip_purpose_and_destination,
+    vehicles,
+    write_trip_matrices,
+)
+from .write_tables import WRITE_TABLES
 
 Find = Callable[[str], Path | None]
 
@@ -74,7 +83,7 @@ def _escortees_options(given: dict, find: Find, where: str) -> dict[str, Any]:
 def _tries_options(given: dict, find: Find, where: str) -> dict[str, Any]:
     opts = _settings(
         "trip_purpose_and_destination",
-        tuple(trips.KEYS),
+        tuple(trip_purpose_and_destination.KEYS),
         (),
         "purpose: and destination: (the labels of those two steps, trip_purpose and trip_destination if left out) "
         "and max_iterations: (5 if left out)",
@@ -122,9 +131,9 @@ def _nearest_options(name: str, allowed: tuple[str, ...], needs: tuple[str, ...]
 def _accessibility_options(given: dict, find: Find, where: str) -> dict[str, Any]:
     opts = _nearest_options(
         "disaggregate_accessibility",
-        disaggregate.KEYS,
-        disaggregate.NEEDS,
-        f"{', '.join(k + ':' for k in disaggregate.KEYS)} (see its doc)",
+        disaggregate_accessibility.KEYS,
+        disaggregate_accessibility.NEEDS,
+        f"{', '.join(k + ':' for k in disaggregate_accessibility.KEYS)} (see its doc)",
     )(given, find, where)
     link = opts["origins"].get("link") if isinstance(opts["origins"], dict) else None
     if not isinstance(link, str) or "." not in link:
@@ -241,28 +250,28 @@ STEPS = {
         "escorted children's school escort trips take their chauffeur's trip mode",
     ),
     "trip_purpose_and_destination": ExtensionStep(
-        trips.trip_purpose_and_destination,
+        trip_purpose_and_destination.trip_purpose_and_destination,
         _tries_options,
         lambda options: ["trips", "log"],
         lambda options: ["trips", "log"],
         "another try for the legs whose stops found no zone; what still fails is dropped",
-        check=trips.check,
+        check=trip_purpose_and_destination.check,
         micro="it tries again the stops that found no zone",
     ),
     "parked_trip_ends": ExtensionStep(
-        matrices.parked_trip_ends,
-        matrices.ends_options,
-        lambda options: [f"trips.{c}" for c in matrices.ENDS_READS],
-        lambda options: [f"trips.{c}" for c in matrices.ENDS],
+        write_trip_matrices.parked_trip_ends,
+        write_trip_matrices.ends_options,
+        lambda options: [f"trips.{c}" for c in write_trip_matrices.ENDS_READS],
+        lambda options: [f"trips.{c}" for c in write_trip_matrices.ENDS],
         "the zones the matrices count each trip between: a trip that parks ends at its parking zone",
     ),
     "write_trip_matrices": ExtensionStep(
-        matrices.write_trip_matrices,
-        matrices.options,
+        write_trip_matrices.write_trip_matrices,
+        write_trip_matrices.options,
         lambda options: [f"od_matrices.{options['matrices']}"],
         lambda options: [],
         "the trip matrices as OMX files in the package's folder of the run's outputs",
-        check=matrices.check,
+        check=write_trip_matrices.check,
     ),
     "trip_distances": ExtensionStep(
         summaries.trip_distances,
@@ -274,17 +283,17 @@ STEPS = {
         skims=summaries.skims_of,
     ),
     "disaggregate_accessibility": ExtensionStep(
-        disaggregate.accessibility,
+        disaggregate_accessibility.accessibility,
         _accessibility_options,
         lambda options: ["zones", "households"],
         _accessibility_writes,
         "destination choice logsums of made-up households in each zone, averaged onto the households",
-        check=disaggregate.check,
+        check=disaggregate_accessibility.check,
         skims=_skims_of_nearest,
         runs_models=True,
     ),
     "nearest_external_station": ExtensionStep(
-        external.nearest_station,
+        external_travel.nearest_station,
         _nearest_options(
             "nearest_external_station",
             ("stations", "nearest"),

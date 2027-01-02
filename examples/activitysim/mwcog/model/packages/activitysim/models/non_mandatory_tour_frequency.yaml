@@ -16,7 +16,7 @@ alternatives_from: nmtf_alts
 files:
   nmtf_alts: non_mandatory_tour_frequency_alternatives.csv
 prepare:
-  python: windows.person_windows
+  python: time_window_overlaps.person_windows
   adds:
   - max_window
   derived:

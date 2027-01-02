@@ -2,7 +2,7 @@
 
     uv run --extra aequilibrae --with access-parser==0.0.6 python examples/brisbane/tasha/targets.py [--work FOLDER]
 
-Run days.py first. It writes the target files beside each calibration.yaml in `calibrations/`, and git keeps none of them."""
+Run survey_days.py first. It writes the target files beside each calibration.yaml in `calibrations/`, and git keeps none of them."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import polars as pl
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE / "packages/tasha")]
 import counts
-import days
+import survey_days
 import targets as known
 
 SURVEY = HERE.parent / "survey"
@@ -81,7 +81,7 @@ def write(work: Path) -> None:
     tables = part("calibrate")
     weight = tables["households"]["weight"]
     per_record = (weight**2).sum() / weight.sum()
-    legs = days.read(days.pooled(work), days.zone_of(work))["legs"]
+    legs = survey_days.read(survey_days.pooled(work), survey_days.zone_of(work))["legs"]
     made = {
         "day/trips_for": trips_for(tables, per_record),
         "modes/ways": ways(tables, legs, per_record),

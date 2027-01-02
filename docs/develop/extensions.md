@@ -133,7 +133,7 @@ A model that a spec cannot list alternatives for, a household's whole day, is a 
 spec and tells `check` and the graph what it reads. Its `load(path, folders)` gets the folders of the spec's package,
 nearest first: find each file the spec names with `named_file(path, name, folders)`, so that a project can hold its own
 copy of one of them. The activitysim extension's `type: activitysim.joint` is the
-example, in `choicegraph/extensions/activitysim/joint.py`.
+example, in `choicegraph/extensions/activitysim/joint_choice.py`.
 
 ## A package inside an extension
 

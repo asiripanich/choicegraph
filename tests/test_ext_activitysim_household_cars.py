@@ -15,7 +15,7 @@ from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
 from choicegraph.core.estimation import estimation_file
 from choicegraph.errors import DataError, SpecError
-from choicegraph.extensions.activitysim.cars import number_cars, share_cars
+from choicegraph.extensions.activitysim.tour_cars import number_cars, share_cars
 from choicegraph.testing import LOG_DIGITS
 from household_cars_project import CARS, MODE, OF_ITS_OWN, SOME, STEP, fits, make, most, run, some_homes, tours_of
 from surveydata import ask, bundle_of, survey_of, tables_of

@@ -11,7 +11,7 @@ from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"))
-import tab  # found on the path set above
+import app_in_tab  # found on the path set above
 
 
 class App:
@@ -45,7 +45,7 @@ class Tab(App):
     def __init__(self, root, worker, monkeypatch):
         self.first, self.worker, self.asked = worker / "first", worker / "now" / root.name, []
         shutil.copytree(root.parent, self.first, ignore=shutil.ignore_patterns(worker.name, "runs"))
-        self.app = tab.App(str(root), lambda **more: self.asked.append(more))
+        self.app = app_in_tab.App(str(root), lambda **more: self.asked.append(more))
         self.root, self.answers = root, self.app.answers
         for name in ("stdout", "stderr"):
             monkeypatch.setattr(sys, name, getattr(sys, name))  # which a command changes, as it does the folder
@@ -58,4 +58,4 @@ class Tab(App):
         shutil.copytree(self.first, self.worker.parent)
         argv = [a.replace(here, str(self.worker)) for a in order["argv"]]
         heard = lambda **said: self.app.runner.heard(order["run"], said)
-        tab.run(str(self.worker), argv, order["gone"], heard, order["files"])
+        app_in_tab.run(str(self.worker), argv, order["gone"], heard, order["files"])

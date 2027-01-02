@@ -37,8 +37,8 @@ from choicegraph.core.steps.step_context import StepContext
 from choicegraph.core.steps.steps import PythonStep
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.extensions.activitysim.cdap import cdap_rank
-from choicegraph.extensions.activitysim.generation import make_rows
-from choicegraph.extensions.activitysim.participation import candidates, fits
+from choicegraph.extensions.activitysim.joint_tour_participation import candidates, fits
+from choicegraph.extensions.activitysim.tour_and_stop_generation import make_rows
 from choicegraph.spec_expressions import Ref
 
 PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"

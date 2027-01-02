@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CITY = ROOT / "examples/brisbane"
 OUT = ROOT / "docs/_static/brisbane"
 sys.path.insert(0, str(CITY))
-from lights import ARROW, GREEN, PHASE, QUICK, wait
+from traffic_lights import ARROW, GREEN, PHASE, QUICK, wait
 
 SEEN, MODEL = token("rest"), token("focus")  # what the survey says, and what the model does
 NEAR = token("focus-soft")

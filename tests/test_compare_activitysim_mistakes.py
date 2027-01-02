@@ -16,12 +16,17 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.core.reporting.colour import bare
 from choicegraph.errors import DataError
-from choicegraph.extensions.activitysim.compare import comparison, known, report
+from choicegraph.extensions.activitysim.compare import comparison, known_faults, report
+from choicegraph.extensions.activitysim.compare.activitysim_draws import Draws, uniforms
+from choicegraph.extensions.activitysim.compare.activitysim_run import AsimRun
 from choicegraph.extensions.activitysim.compare.comparison import compare
-from choicegraph.extensions.activitysim.compare.draws import Draws, uniforms
-from choicegraph.extensions.activitysim.compare.found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
-from choicegraph.extensions.activitysim.compare.run import AsimRun
-from choicegraph.extensions.activitysim.departures import schedule
+from choicegraph.extensions.activitysim.compare.comparison_results import (
+    CHOICE_SCHEMA,
+    ColumnFound,
+    Comparison,
+    ModelFound,
+)
+from choicegraph.extensions.activitysim.trip_departures import schedule
 from compared_project import CHOOSERS, N, drawn, make, save, write_run
 from mtcdata import ASIM_RUN, copy_slice
 from projects import write_project
@@ -272,8 +277,8 @@ def test_only_a_university_students_school_trips_are_the_known_fault():
         "escort_bundles": BUNDLES,
     }
     tables = SimpleNamespace(theirs=lambda name, at: theirs[name], run=SimpleNamespace(matched_modes=False))
-    [shows] = known.COLUMNS["trips", "primary_purpose"].values()
-    assert known.rows_of(tables, "trips", 1).filter(shows)["trip_id"].to_list() == [1]
+    [shows] = known_faults.COLUMNS["trips", "primary_purpose"].values()
+    assert known_faults.rows_of(tables, "trips", 1).filter(shows)["trip_id"].to_list() == [1]
 
 
 HOURS_DATA = (
@@ -324,7 +329,7 @@ def test_a_trip_back_that_draws_its_hour_again_is_a_known_fault_and_its_hour_is_
         tour_hour=np.where(out, 2, 7), earliest=2, latest=7, fixed=out | (num == 3)
     )
     draws, rows = Draws(0, "trip_scheduling", lambda stream: "trips"), np.where(legs["fixed"], -1, 0)
-    with known.CHOICES["trip_scheduling"].again(None):
+    with known_faults.CHOICES["trip_scheduling"].again(None):
         hours = schedule(legs, np.full((1, 6), 1 / 6), rows, np.arange(2, 8), 9, draws, "trip_scheduling").hour
     persons = tours.select("person_id", "household_id")
     made = {

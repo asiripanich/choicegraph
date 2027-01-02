@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import polars as pl
 
-from choicegraph.extensions.activitysim.windows import longest_run, person_free_periods
+from choicegraph.extensions.activitysim.time_window_overlaps import longest_run, person_free_periods
 
 PERIODS_7AM_TO_10PM = (9, 38)  # half hours, counted from 3 am
 

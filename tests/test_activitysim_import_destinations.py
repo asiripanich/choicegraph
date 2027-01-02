@@ -8,11 +8,11 @@ import yaml
 
 from choicegraph import SpecError
 from choicegraph.cli import main as cli
-from choicegraph.extensions.activitysim.importer import location, shadow, spec as imp
+from choicegraph.extensions.activitysim.importer import location, shadow_pricing, spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
 from choicegraph.extensions.activitysim.importer.configs import Configs, read_table
 from choicegraph.extensions.activitysim.importer.project import import_project
-from choicegraph.extensions.activitysim.importer.translator import ImportError_
+from choicegraph.extensions.activitysim.importer.translate_expressions import ImportError_
 from mtcdata import asim_configs
 
 SIZES = """model_selector,segment,JOBS,SHOPS,PUPILS
@@ -124,7 +124,7 @@ def priced(folder, rows=STANDARD, yml=None, **given):
     got, _ = rewritten(folder, rows)
     (folder / "settings.yaml").write_text("models: []\nuse_shadow_pricing: True\n")
     (folder / "shadow_pricing.yaml").write_text(yaml.safe_dump(given))
-    return shadow.block(got, yml or {**YML, "MODEL_SELECTOR": "workplace"}, Configs([folder]))
+    return shadow_pricing.block(got, yml or {**YML, "MODEL_SELECTOR": "workplace"}, Configs([folder]))
 
 
 def test_shadow_prices_of_ctramp_and_daysim_hold_a_zone_to_its_size_term(tmp_path):
@@ -152,7 +152,7 @@ def test_shadow_prices_by_simulation_hold_a_zone_to_the_column_of_the_segment(tm
 def test_a_model_without_shadow_prices_has_no_block(tmp_path):
     assert priced(tmp_path, shadow_pricing_models={"school": "school_location"}) is None
     got, _ = rewritten(tmp_path, STANDARD)  # settings.yaml says nothing of them
-    assert shadow.block(got, {**YML, "MODEL_SELECTOR": "workplace"}, Configs([tmp_path])) is None
+    assert shadow_pricing.block(got, {**YML, "MODEL_SELECTOR": "workplace"}, Configs([tmp_path])) is None
 
 
 def test_shadow_prices_that_a_block_cannot_say_are_an_error(tmp_path):

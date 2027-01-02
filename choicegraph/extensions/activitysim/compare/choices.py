@@ -17,9 +17,9 @@ from choicegraph.core.choices.choice import ChoiceResult
 from choicegraph.core.steps.steps import ModelStep
 from choicegraph.data import RowIndex, positions
 
+from .check_choices import Choices
 from .columns import differing
-from .tables import Tables, column_of, ids_in, whole
-from .watch import Choices
+from .set_tables import Tables, column_of, ids_in, whole
 
 
 class Theirs:

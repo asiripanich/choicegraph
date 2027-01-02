@@ -13,11 +13,11 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.errors import DataError
+from choicegraph.extensions.activitysim.compare.activitysim_draws import Draws, normals, uniforms
+from choicegraph.extensions.activitysim.compare.activitysim_run import AsimRun
 from choicegraph.extensions.activitysim.compare.columns import _made
 from choicegraph.extensions.activitysim.compare.comparison import compare
-from choicegraph.extensions.activitysim.compare.draws import Draws, normals, uniforms
-from choicegraph.extensions.activitysim.compare.known import COLUMNS
-from choicegraph.extensions.activitysim.compare.run import AsimRun
+from choicegraph.extensions.activitysim.compare.known_faults import COLUMNS
 from compared_project import CARS, COEFFICIENTS, PARKING, N, drawn, make, save, write_run
 from mtcdata import ASIM_RUN, copy_slice
 from projects import rewrite, write_project

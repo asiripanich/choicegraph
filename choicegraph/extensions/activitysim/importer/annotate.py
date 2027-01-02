@@ -28,7 +28,7 @@ from typing import Any
 from .configs import expression_rows
 from .constants import plain
 from .periods import Periods
-from .translator import (
+from .translate_expressions import (
     FLAG,
     NUMBER,
     UNREADABLE,
@@ -797,7 +797,9 @@ class State:
     filled: dict[str, ast.expr] = field(default_factory=dict)
     positive: list[set[str]] = field(default_factory=list)
     blanks: set[str] = field(default_factory=lambda: set(MAY_BE_BLANK))  # the columns that may be a blank
-    settle: bool = False  # the file's columns are never a blank for a comparison with one (translator.settled)
+    settle: bool = (
+        False  # the file's columns are never a blank for a comparison with one (translate_expressions.settled)
+    )
     draws: dict[str, str] = field(default_factory=dict)
     assigned: set[tuple[str, str]] = field(default_factory=set)
     implied: dict[str, dict[str, str]] = field(default_factory=dict)  # columns the expressions needed that are derived

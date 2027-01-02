@@ -34,7 +34,7 @@ Full numbers, including min and max per setup, are in `results/summary.csv`. Raw
 
 - **Example:** ActivitySim's `prototype_mtc` (25 zones, 5,000 households). The households and persons were copied 10x and 40x to give 91k and 363k tours. Every run used the same skims.
 - **Model ("MTC-lite"):** ActivitySim's MTC tour mode choice, cut to 7 modes in 3 nests: drive alone, shared ride 2 and 3+ (free), walk, bike, walk to local transit and walk to heavy rail. It keeps 102 of the spec rows, all purpose-specific coefficients and the round-trip skims. The cut-down config is in `activitysim_configs/configs_lite`, made by `scripts/make_lite_config.py`. The full 23-mode model was also timed in ActivitySim for reference. It was not rewritten in stmchoice.
-- **stmchoice spec:** `tour_mode_mtc_lite.yaml` with `tour_mode_mtc_lite.csv`, now in `choicegraph_spec/` with today's skim names. The CSV was generated from ActivitySim's own coefficient resolution by `scripts/make_stm_coefficients.py`.
+- **stmchoice spec:** `tour_mode_mtc_lite.yaml` with `tour_mode_mtc_lite.csv`, now in `choicegraph_spec/` with today's skim names. The CSV was generated from ActivitySim's own coefficient resolution by `scripts/make_lite_coefficients.py`.
 - **Inputs:** ActivitySim ran every upstream model once per size. Then only tour mode choice was timed, resumed from that checkpoint (`scripts/run_asim_step.sh`). `scripts/export_inputs.py` exported the same tours, persons, households and zones to Parquet for stmchoice. It also exported ActivitySim's probabilities, captured from the no-sharrow run.
 
 ## Versions and hardware
@@ -54,7 +54,7 @@ Full numbers, including min and max per setup, are in `results/summary.csv`. Raw
 ## Findings for the framework design
 
 - **Round trips are a basic need.** Any tour-based model needs outbound and return legs at different periods. This belongs in the core spec, not as an add-on.
-- **A parameter index must be a data column.** ActivitySim treats school tours by university students as the `univ` purpose. stmchoice can't index `p.ivt[...]` by an expression, so that rule went into the data layer (`scripts/run_stm.py`). That's arguably the right place, but the error message could point there.
+- **A parameter index must be a data column.** ActivitySim treats school tours by university students as the `univ` purpose. stmchoice can't index `p.ivt[...]` by an expression, so that rule went into the data layer (`scripts/run_lite_choicegraph.py`). That's arguably the right place, but the error message could point there.
 - **The dense design matrix sets the memory.** At 7 modes x 29 terms it is fine. A 23-mode model with more terms would roughly triple it. Chunking, which the engine already supports, or a sparse layout should be the default for large runs.
 - **Time periods need one definition.** My first export put hour 5 in AM. ActivitySim uses right-closed bins, so hour 5 is EA. That off-by-one made 2% of tours disagree until I fixed it. The framework should own the period mapping, so it can't drift between steps.
 
@@ -62,7 +62,7 @@ Full numbers, including min and max per setup, are in `results/summary.csv`. Raw
 
 - The test network is tiny: 25 zones, so the skims are about 7 MB. Larger zone systems shift time toward skim lookups, and sharrow is built for that. Its advantage should grow on a real region.
 - The populations are copies of one sample, so the mix of tours is the same at every size.
-- ActivitySim's step time includes its own preprocessor, which derives the same variables stmchoice gets from the spec and from a few lines of Polars in `run_stm.py`. It also includes some fixed overhead (about 2 s at the smallest size). ActivitySim's peak memory covers the whole pipeline state it loads, not only mode choice.
+- ActivitySim's step time includes its own preprocessor, which derives the same variables stmchoice gets from the spec and from a few lines of Polars in `run_lite_choicegraph.py`. It also includes some fixed overhead (about 2 s at the smallest size). ActivitySim's peak memory covers the whole pipeline state it loads, not only mode choice.
 - At-work subtours aren't included. In this pipeline they're created after tour mode choice, so the step sees none.
 - stmchoice timings exclude Python start-up. ActivitySim timings exclude its upstream models. The `process_wall_s` column in `summary.csv` includes start-up for both.
 - The full 23-mode model was only run in ActivitySim.
@@ -100,7 +100,7 @@ python scripts/summarise.py && python scripts/make_chart.py
 Once `inputs/x1` and `inputs/skims_stm` exist, choicegraph runs on its own at the smallest size:
 
 ```
-python scripts/run_stm.py inputs/x1 inputs/skims_stm choicegraph_spec/tour_mode_mtc_lite.yaml --simulate
+python scripts/run_lite_choicegraph.py inputs/x1 inputs/skims_stm choicegraph_spec/tour_mode_mtc_lite.yaml --simulate
 ```
 
 `bench_asim.sh` and `run_asim_step.sh` set `B` (the working folder) and `EX` (the ActivitySim example) to absolute paths from the benchmark machine. Change those two lines to rerun elsewhere.

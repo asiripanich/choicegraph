@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 from .configs import expression_rows
-from .translator import ImportError_, Translator
+from .translate_expressions import ImportError_, Translator
 
 
 def import_accessibility(csv: Path, constants: dict, *, model: str) -> tuple[dict, list, int, list]:

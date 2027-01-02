@@ -31,11 +31,11 @@ from choicegraph.skimstore import SkimStore
 TAB = Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"
 sys.path.insert(0, str(TAB))
 import agencies
+import app_in_tab
+import browser_replacements  # these six are found on the path set above
 import build
-import lacks  # these six are found on the path set above
-import packed
+import packed_skims
 import roads
-import tab
 
 
 # ---------------------------------------------------------------------------- the files that go from one side to the other
@@ -45,7 +45,7 @@ def test_a_mirror_sends_what_changed_and_takes_it_on_the_other_side(tmp_path):
     (here / "a.yaml").write_text("a: 1")
     (here / "runs" / "old.txt").write_text("old")
     shutil.copytree(here, there)
-    mine, theirs = tab.Mirror(here), tab.Mirror(there)
+    mine, theirs = app_in_tab.Mirror(here), app_in_tab.Mirror(there)
     assert mine.changed() == {"files": {}, "gone": []}
 
     (here / "a.yaml").write_text("a: 2, and more")
@@ -70,12 +70,12 @@ def test_a_run_gets_the_files_that_it_needs_and_of_the_saved_runs_only_its_own(t
     stored = io.BytesIO()
     with tarfile.open(fileobj=stored, mode="w:gz") as whole:
         whole.add(here, ".")
-    tab.unpack(stored.getvalue(), str(there), runs=False)
+    app_in_tab.unpack(stored.getvalue(), str(there), runs=False)
     assert sorted(p.name for p in there.iterdir()) == ["a.yaml", "b.yaml"]
-    tab.unpack(stored.getvalue(), str(tmp_path / "app"), runs=True)
+    app_in_tab.unpack(stored.getvalue(), str(tmp_path / "app"), runs=True)
     assert (tmp_path / "app" / "runs" / "other" / "run.json").exists()
 
-    mine = tab.Mirror(here)
+    mine = app_in_tab.Mirror(here)
     (here / "a.yaml").write_text("changed on the page")
     (here / "b.yaml").unlink()
     (here / "runs" / "run-2").mkdir()
@@ -84,7 +84,7 @@ def test_a_run_gets_the_files_that_it_needs_and_of_the_saved_runs_only_its_own(t
     assert list(said["files"]) == ["a.yaml"] and said["gone"] == ["b.yaml"]
     said = mine.for_a_run("base")  # which it replaces
     assert set(said["files"]) == {"a.yaml", os.path.join("runs", "base", "run.json")}
-    theirs = tab.Mirror(there)
+    theirs = app_in_tab.Mirror(there)
     theirs.take(**said)
     assert (there / "runs" / "base" / "run.json").exists() and not (there / "b.yaml").exists()
     assert mine.changed() == theirs.changed() == {"files": {}, "gone": []}
@@ -98,7 +98,7 @@ def test_a_zip_has_the_project_without_what_a_run_makes_again(tmp_path):
     for name in files | again:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(name)
-    with zipfile.ZipFile(io.BytesIO(tab.zipped(root))) as whole:
+    with zipfile.ZipFile(io.BytesIO(app_in_tab.zipped(root))) as whole:
         assert set(whole.namelist()) == {
             f"myregion/{name}" for name in files
         }  # own: no OMX file makes that store again
@@ -108,11 +108,11 @@ def test_a_zip_has_the_project_without_what_a_run_makes_again(tmp_path):
 def test_what_a_worker_is_told_and_says_goes_through_files_whole(tmp_path):
     at = 1_798_610_107_123_456_789  # more digits than a number of the page has
     said = {"run": 3, "argv": ["run", "é"], "gone": [], "files": {"a/b.txt": (b"\0\xff", at), "c": (b"", at + 1)}}
-    tab.leave(said, tmp_path)
-    assert tab.given(tmp_path) == said
+    app_in_tab.leave(said, tmp_path)
+    assert app_in_tab.given(tmp_path) == said
     assert [p.name for p in tmp_path.iterdir()] == ["said.json"]  # a file is taken away once it was read
     (tmp_path / "said.json").write_text('{"run": 3, "files": {}}')  # as the page writes it
-    assert tab.given(tmp_path) == {"run": 3}
+    assert app_in_tab.given(tmp_path) == {"run": 3}
 
 
 # ---------------------------------------------------------------------------- packed travel times
@@ -126,11 +126,11 @@ def tight(tmp_path, monkeypatch):
     whole = convert_omx(omx, tmp_path / "whole")
     store = tmp_path / "city" / "inputs" / "skims"
     shutil.copytree(whole, store)
-    packed.pack(whole, packed.beside(store))
+    packed_skims.pack(whole, packed_skims.beside(store))
     (store / "skims.bin").unlink()
     for name in ("_mapped", "_view"):  # put back after the test
         monkeypatch.setattr(SkimStore, name, getattr(SkimStore, name))
-    packed.install()
+    packed_skims.install()
     return whole, store
 
 
@@ -154,7 +154,7 @@ def test_two_runs_that_are_compared_share_the_tables_that_were_unpacked(tight):
 
 def test_a_packed_store_leaves_the_tab_as_a_computer_reads_it(tight):
     whole, store = tight
-    with zipfile.ZipFile(io.BytesIO(tab.zipped(store.parents[1]))) as leaves:
+    with zipfile.ZipFile(io.BytesIO(app_in_tab.zipped(store.parents[1]))) as leaves:
         assert sorted(leaves.namelist()) == [
             f"city/inputs/skims/{n}" for n in ("manifest.json", "skims.bin", "zones.npy")
         ]
@@ -163,7 +163,7 @@ def test_a_packed_store_leaves_the_tab_as_a_computer_reads_it(tight):
 
 def test_half_a_packed_file_is_refused(tight):
     _, store = tight
-    file = packed.beside(store)
+    file = packed_skims.beside(store)
     file.write_bytes(file.read_bytes()[:-30])
     with pytest.raises(ValueError, match="not all of it"):
         SkimStore(store)
@@ -177,7 +177,7 @@ def two_sides(tmp_path, monkeypatch):
     day_project.run(root)
     other = shutil.copytree(root, tmp_path / "worker")
     asked: list[dict] = []
-    app = tab.App(str(root), lambda **more: asked.append(more))
+    app = app_in_tab.App(str(root), lambda **more: asked.append(more))
     for name, was in (("stdout", sys.stdout), ("stderr", sys.stderr)):
         monkeypatch.setattr(sys, name, was)  # which a run changes, as it does this one
     monkeypatch.setattr(progress, "_note", progress._note)
@@ -187,7 +187,9 @@ def two_sides(tmp_path, monkeypatch):
         order = asked[-1]
         heard: list[dict] = []
         argv = [str(other) if a == str(app.runner.root) else a for a in order["argv"]]
-        tab.run(str(other), [*argv, "--no-compile"], order["gone"], lambda **more: heard.append(more), order["files"])
+        app_in_tab.run(
+            str(other), [*argv, "--no-compile"], order["gone"], lambda **more: heard.append(more), order["files"]
+        )
         for said in heard:
             app.runner.heard(order["run"], said)
             if part and said.get("files"):  # with run.json: its first step has begun
@@ -196,7 +198,7 @@ def two_sides(tmp_path, monkeypatch):
     return app, asked, go
 
 
-def ask(app: tab.App, route: str, body: dict | None = None, **query: str) -> dict:
+def ask(app: app_in_tab.App, route: str, body: dict | None = None, **query: str) -> dict:
     status, text = app.answer(route, query, None if body is None else json.dumps(body))
     assert status == 200, text
     return json.loads(text)
@@ -237,7 +239,7 @@ def test_the_data_check_goes_in_the_worker_of_a_run(two_sides):
     assert order["argv"][0] == "check" and ask(app, "data/check")["going"]["status"] == "running"
     other = app.runner.root.parent / "worker"
     argv = [str(other) if a == str(app.runner.root) else a for a in order["argv"]]
-    tab.run(str(other), argv, order["gone"], lambda **said: app.runner.heard(order["run"], said), order["files"])
+    app_in_tab.run(str(other), argv, order["gone"], lambda **said: app.runner.heard(order["run"], said), order["files"])
     now = ask(app, "data/check")
     assert now["going"]["status"] == "finished" and now["report"]["errors"] == [] == now["report"]["problems"]
 
@@ -293,7 +295,7 @@ def test_the_app_does_a_run_itself_where_there_is_memory_for_one_python(two_side
     was, note = (sys.stdout, sys.stderr, os.getcwd()), progress._note
     ask(app, "run", {"name": "again"})
     said: list[dict] = []
-    tab.run_here(app, asked[0]["run"], [*asked[0]["argv"], "--no-compile"], lambda **more: said.append(more))
+    app_in_tab.run_here(app, asked[0]["run"], [*asked[0]["argv"], "--no-compile"], lambda **more: said.append(more))
     assert (sys.stdout, sys.stderr, os.getcwd()) == was and progress._note is note
     assert {"doing": "trip_mode_choice"} in said and said[-1] == {"doing": ""}
     now = ask(app, "runs")
@@ -310,23 +312,24 @@ TABLE = pl.DataFrame(
 
 
 def test_a_table_and_what_was_said_of_it_come_back_from_a_file(tmp_path):
-    lacks.write_table(TABLE, tmp_path / "a.parquet", compression="zstd", metadata={"tables": "é"})
-    lacks.write_table(TABLE, tmp_path / "b.parquet")
-    assert_frame_equal(lacks.read_table(tmp_path / "a.parquet"), TABLE)
+    browser_replacements.write_table(TABLE, tmp_path / "a.parquet", compression="zstd", metadata={"tables": "é"})
+    browser_replacements.write_table(TABLE, tmp_path / "b.parquet")
+    assert_frame_equal(browser_replacements.read_table(tmp_path / "a.parquet"), TABLE)
     assert_frame_equal(
-        lacks.read_table(str(tmp_path / "*.parquet"), columns=["on", "id"]), pl.concat([TABLE[["on", "id"]]] * 2)
+        browser_replacements.read_table(str(tmp_path / "*.parquet"), columns=["on", "id"]),
+        pl.concat([TABLE[["on", "id"]]] * 2),
     )
-    assert lacks.schema_of(tmp_path / "a.parquet") == TABLE.schema
-    assert lacks.said_of((tmp_path / "a.parquet").read_bytes()) == {"tables": "é"}
-    assert lacks.said_of((tmp_path / "b.parquet").read_bytes()) == {}
+    assert browser_replacements.schema_of(tmp_path / "a.parquet") == TABLE.schema
+    assert browser_replacements.said_of((tmp_path / "a.parquet").read_bytes()) == {"tables": "é"}
+    assert browser_replacements.said_of((tmp_path / "b.parquet").read_bytes()) == {}
     with pytest.raises(NotImplementedError, match="hive"):
-        lacks.read_table(tmp_path / "a.parquet", hive_partitioning=True)
+        browser_replacements.read_table(tmp_path / "a.parquet", hive_partitioning=True)
 
 
 def test_a_csv_is_written_as_polars_writes_it():
-    assert lacks.write_csv(TABLE) == TABLE.write_csv()
+    assert browser_replacements.write_csv(TABLE) == TABLE.write_csv()
     out = io.BytesIO()
-    lacks.write_csv(TABLE, out)
+    browser_replacements.write_csv(TABLE, out)
     assert out.getvalue() == TABLE.write_csv().encode()
 
 
@@ -336,10 +339,8 @@ def test_a_run_gives_the_same_choices_with_what_a_tab_has(tmp_path):
     code = "import polars as pl; read = pl.read_csv\n"  # Polars there reads no CSV of 1 MB by its name
     code += "def read_csv(source, **more): assert isinstance(source, bytes); return read(source, **more)\n"
     code += "pl.read_csv = read_csv\n"
-    code += (
-        f"import sys; sys.modules['numba'] = None; sys.path.insert(0, {str(TAB)!r}); import lacks; lacks.install()\n"
-    )
-    code += "import tab; tab.in_small_pieces(rows=50, mb=0.05)\n"  # which changes nothing
+    code += f"import sys; sys.modules['numba'] = None; sys.path.insert(0, {str(TAB)!r}); import browser_replacements; browser_replacements.install()\n"
+    code += "import app_in_tab; app_in_tab.in_small_pieces(rows=50, mb=0.05)\n"  # which changes nothing
     code += "from choicegraph.cli import main; sys.exit(main(sys.argv[1:]))"
     done = subprocess.run(
         [sys.executable, "-c", code, "run", str(root), "--name", "tab"], capture_output=True, encoding="utf-8"
@@ -349,7 +350,7 @@ def test_a_run_gives_the_same_choices_with_what_a_tab_has(tmp_path):
     files = [f.relative_to(mine) for f in (mine / log).rglob("*.parquet")]
     assert files
     for file in files:
-        there = lacks.read_table(root / "runs" / "tab" / file).drop("run")
+        there = browser_replacements.read_table(root / "runs" / "tab" / file).drop("run")
         assert_frame_equal(there, pl.read_parquet(mine / file).drop("run"), rel_tol=1e-6)
 
 
@@ -365,14 +366,14 @@ def test_the_project_has_the_shapes_that_its_map_names(tmp_path):
 
 def test_data_of_brisbane_that_are_not_there_or_are_others_stop_the_build(tmp_path, monkeypatch):
     monkeypatch.setattr(build, "fetch", lambda address, file: file.write_bytes(b"another file"))
-    with pytest.raises(SystemExit, match="SHA-256 checksum .* was expected.*small.py"):
+    with pytest.raises(SystemExit, match="SHA-256 checksum .* was expected.*small_brisbane.py"):
         build.small_brisbane(tmp_path / "data")
 
     def gone(address, file):
         raise OSError("HTTP Error 404: Not Found")
 
     monkeypatch.setattr(build, "fetch", gone)
-    with pytest.raises(SystemExit, match="can't be fetched from https.*404.*small.py"):
+    with pytest.raises(SystemExit, match="can't be fetched from https.*404.*small_brisbane.py"):
         build.small_brisbane(tmp_path / "data")
 
 
@@ -439,8 +440,8 @@ def test_only_the_example_with_roads_says_what_assigns(tmp_path):
 
 def test_what_aequilibrae_only_names_can_be_imported_and_not_used():
     pytest.importorskip("pandas")
-    code = f"import sys; sys.path.insert(0, {str(TAB)!r}); import lacks\n"
-    code += "lacks.ONLY_NAMED = frozenset({'maps'}); lacks.roads()\n"
+    code = f"import sys; sys.path.insert(0, {str(TAB)!r}); import browser_replacements\n"
+    code += "browser_replacements.ONLY_NAMED = frozenset({'maps'}); browser_replacements.roads()\n"
     code += "from maps.shapes import Point\n"
     code += "class Mine(Point): pass\n"
     code += "assert Point.origin\n"

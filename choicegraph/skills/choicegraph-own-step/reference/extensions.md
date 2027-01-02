@@ -144,9 +144,9 @@ STEPS = {
         "(and, with transit:, the transit skims on those roads)",
         skims=_given_trips,
         libraries=AEQUILIBRAE,
-        follows=("links", start.PATHS),
-        follow=follow.on_a_road,
-        ways=ways.Ways,
+        follows=("links", warm_start.PATHS),
+        follow=trips_on_a_road.on_a_road,
+        ways=driver_routes.Ways,
         volumes="links.parquet",
     ),
     "free_flow": ExtensionStep(
@@ -158,7 +158,7 @@ STEPS = {
         libraries=AEQUILIBRAE,
     ),
     "road_users": ExtensionStep(
-        users.road_users,
+        volumes_by_user.road_users,
         _users_settings,
         _reads,
         lambda opts: [],
@@ -174,7 +174,7 @@ STEPS = {
         "assign the transit trips to the lines and write each line's boardings and riders",
         libraries=AEQUILIBRAE,
         follows=("transit_segments", "transit.parquet"),
-        follow=follow.on_lines,
+        follow=trips_on_a_road.on_lines,
     ),
 }
 ```
@@ -192,7 +192,7 @@ A model that a spec cannot list alternatives for, a household's whole day, is a 
 spec and tells `check` and the graph what it reads. Its `load(path, folders)` gets the folders of the spec's package,
 nearest first: find each file the spec names with `named_file(path, name, folders)`, so that a project can hold its own
 copy of one of them. The activitysim extension's `type: activitysim.joint` is the
-example, in `choicegraph/extensions/activitysim/joint.py`.
+example, in `choicegraph/extensions/activitysim/joint_choice.py`.
 
 ## A package inside an extension
 

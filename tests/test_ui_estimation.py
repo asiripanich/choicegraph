@@ -268,7 +268,7 @@ def test_it_runs_in_a_process_of_its_own_and_can_be_stopped(app):
 
 
 def test_in_a_browser_tab_the_worker_of_a_run_does_the_fit(app, city, tmp_path, monkeypatch):
-    """scripts/ui_tab/tab.py: no process is started there. The page takes the order to a worker, and what it says back."""
+    """scripts/ui_tab/app_in_tab.py: no process is started there. The page takes the order to a worker, and what it says back."""
     new(app)
     there = Tab(city, tmp_path / "worker", monkeypatch)
     assert there.send("estimate", name="modes")["status"] == "running"

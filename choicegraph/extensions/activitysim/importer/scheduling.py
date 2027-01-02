@@ -13,7 +13,7 @@ import polars as pl
 from . import spec as imp
 from .configs import Configs, header, read_table
 from .periods import Periods, by_value
-from .translator import ImportError_
+from .translate_expressions import ImportError_
 
 SEGMENTS_FILE = "tour_departure_and_duration_segments.csv"
 

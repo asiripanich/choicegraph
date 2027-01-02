@@ -1,5 +1,5 @@
-# The columns of road_links.parquet and road_turns.parquet beyond the extension's from_node, via_node and to_node. ../../../loads.py makes
-# the links, and ../../../lights.py the turns at traffic lights that take longer. Minutes with nobody else on the road, by period.
+# The columns of road_links.parquet and road_turns.parquet beyond the extension's from_node, via_node and to_node. ../../../loaded_roads.py makes
+# the links, and ../../../traffic_lights.py the turns at traffic lights that take longer. Minutes with nobody else on the road, by period.
 entities:
   links:
     key: link_id    # one row a direction

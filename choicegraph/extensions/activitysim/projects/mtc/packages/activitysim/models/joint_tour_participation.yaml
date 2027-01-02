@@ -3,7 +3,7 @@
 type: mnl
 unit: joint_tour_participants
 prepare:
-  python: windows.participant_overlaps
+  python: time_window_overlaps.participant_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
   derived:
     adult: person.adult

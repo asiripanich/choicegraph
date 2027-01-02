@@ -3,7 +3,7 @@
 1. Every tour chooses its mode as if a car of the home were there for it.
 2. A tour that chose one of `modes` takes a car from its start to its end. A home that has a car for each of them is done.
 3. In the other homes a car is worth to each of these tours the utility of its choice, less that of the best it can do
-   without one, both with their error terms. The cars go to the tours that make the home's total the largest (cars.py).
+   without one, both with their error terms. The cars go to the tours that make the home's total the largest (tour_cars.py).
 4. The tours that got none choose again without one. They keep their error terms, so each takes the best that is left.
 
 The spec says which modes need a car that is there. It reads the tours' `car_available`, which is false where the home has no
@@ -27,8 +27,8 @@ import polars as pl
 from choicegraph.extend import ChoiceResult, DataError, SpecError, compile_model, positions
 
 from . import settings
-from .cars import number_cars, share_cars
-from .location import merge_results
+from .school_and_work_location import merge_results
+from .tour_cars import number_cars, share_cars
 
 _CARS = {"modes": None, "owned": "auto_ownership"}
 AVAILABLE, CAR = "car_available", "car"
@@ -175,7 +175,7 @@ def _tours(step, tours: pl.DataFrame, owned: str) -> pl.DataFrame:
 
 
 def _shared(tours: pl.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """These columns of tours in the order that cars.py takes them in: by home, start and end."""
+    """These columns of tours in the order that tour_cars.py takes them in: by home, start and end."""
     home, cars, start, end = (tours[column].to_numpy() for column in ("home", "cars", "start", "end"))
     return home, cars, start, end
 

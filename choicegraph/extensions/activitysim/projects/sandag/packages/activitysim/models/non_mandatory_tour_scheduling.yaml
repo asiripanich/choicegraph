@@ -10,7 +10,7 @@ sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [star
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 prepare:
-  python: waits.ride_hail_draws
+  python: ride_hail_waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
   derived:
     miles: skim('DIST', 'MD', person.home_zone_id, destination)

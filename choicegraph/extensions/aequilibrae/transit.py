@@ -56,7 +56,7 @@ import polars as pl
 
 from choicegraph.extend import DataError, OdMatrices, SpecError, StepContext, positions
 
-ON_KEY = "key_lines.npz"  # by period and class, the pairs of zones whose riders take the class's key lines alone, as bits (follow.py)
+ON_KEY = "key_lines.npz"  # by period and class, the pairs of zones whose riders take the class's key lines alone, as bits (trips_on_a_road.py)
 _SETTINGS = {"matrices", "periods", "classes", "walk", "cores"}
 _DEFAULTS = {"wait": 0.5, "ride_share": 0.0, "key_within": 0.0}  # the settings that may be left out
 _OPTIONAL = {*_DEFAULTS, "scale", "buses", "perceived"}

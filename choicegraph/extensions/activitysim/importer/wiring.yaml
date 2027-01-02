@@ -126,7 +126,7 @@ models:
     aggregates:   # the household's joint tours belong to its person 1
       households: {point_person: "sum(members, where(PNUM == 1, person_id, 0))"}
     windows:   # the time windows' overlaps: a python hook gives them, in place of these texts in the preprocessor
-      python: windows.household_overlaps
+      python: time_window_overlaps.household_overlaps
       gives: &household_overlaps {"_HH_OVERLAPS['aa']": time_window_overlap_adult, "_HH_OVERLAPS['cc']": time_window_overlap_child, "_HH_OVERLAPS['ac']": time_window_overlap_adult_child}
       skip: &hh_overlaps {_HH_OVERLAPS: ["hh_time_window_overlap(households, persons)"]}
     spec:
@@ -139,7 +139,7 @@ models:
       households: {num_hh_joint_tours: "sum(members, num_joint_tours_led)"}
     prepare: {num_hh_joint_tours: person.household.num_hh_joint_tours}
     windows:
-      python: windows.participant_overlaps
+      python: time_window_overlaps.participant_overlaps
       gives:
         "reindex(_P_OVERLAPS.aa, participants.person_id)": time_window_overlap_adult
         "reindex(_P_OVERLAPS.cc, participants.person_id)": time_window_overlap_child
@@ -147,7 +147,7 @@ models:
       skip: {_P_OVERLAPS: [person_time_window_overlap(persons)]}
   joint_tour_composition:
     merged: [households]   # ActivitySim merges the household onto the joint tour, and not its person
-    windows: {python: windows.tour_overlaps, gives: *household_overlaps, skip: *hh_overlaps}
+    windows: {python: time_window_overlaps.tour_overlaps, gives: *household_overlaps, skip: *hh_overlaps}
     spec: {filter: "chooser.tour_category == 'joint'"}
   atwork_subtour_frequency:
     spec:
@@ -306,7 +306,7 @@ models:
         is_escort: tour_type == 'escort'
         free_parking_available: tour_type == 'work' and person.free_parking_at_work
   atwork_subtour_mode_choice: {same_as: tour_mode_choice}
-  park_and_ride_lot_choice:   # importer/lots.py: the alternatives are the zones, each the one that the tour goes through
+  park_and_ride_lot_choice:   # importer/park_and_ride.py: the alternatives are the zones, each the one that the tour goes through
     lots: true
     names: {age: chooser.age, value_of_time: chooser.value_of_time}   # and a mode choice's logsum reads this one
     mode:
@@ -340,7 +340,7 @@ models:
     spec:
       files: {stop_alts: stop_frequency_alternatives.csv}
   non_mandatory_tour_frequency:
-    windows: {python: windows.person_windows, gives: {person_max_window(persons): max_window}}
+    windows: {python: time_window_overlaps.person_windows, gives: {person_max_window(persons): max_window}}
     segment_columns: true   # the spec's columns are the person types; the alternative is a row of the alternatives table
     alternative_columns: non_mandatory_tour_frequency_alternatives.csv
     copy: [non_mandatory_tour_frequency_extension_probs.csv]   # read by the step's extend:, not named in the spec

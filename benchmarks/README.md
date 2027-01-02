@@ -99,4 +99,4 @@ Reading the numbers:
 - A ref must read the pack's skim store and tables; a ref that cannot stops at once with the reader's message (pass `--skims-old` or `--skims-new` with a store it reads). For a ref that reads only CSV it makes CSV copies of the pack's Parquet tables.
 - Bring your own harness only for something this does not do (ActivitySim or sharrow side by side: `benchmarks/activitysim/`). Do not copy the per-step timing wrappers older threads used: `choicegraph run --out` already saves each step's time and memory as `steps.csv`.
 
-The pieces: `region/harness.py` runs one command and samples its memory (standard library only), `region/report.py` makes the tables and charts (matplotlib, which `uv run --no-project --with matplotlib` supplies).
+The pieces: `region/time_command.py` runs one command and samples its memory (standard library only), `region/report.py` makes the tables and charts (matplotlib, which `uv run --no-project --with matplotlib` supplies).
