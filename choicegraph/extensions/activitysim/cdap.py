@@ -28,8 +28,8 @@ import polars as pl
 from choicegraph.extend import NOT_OBSERVED, Kind, LeftOut, SpecError, blank_keys, key_texts, never, row_chunks
 
 from . import settings
-from .generation import numbers
-from .joint import _member_bytes, run_joint
+from .joint_choice import _member_bytes, run_joint
+from .tour_and_stop_generation import numbers
 
 _KEYS = ("workers", "children")
 OPTION_COLUMN = "has_joint_tour"  # ActivitySim's households column for the J pick

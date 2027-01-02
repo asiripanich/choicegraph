@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .configs import read_table
-from .translator import ImportError_, attribute, call, isin
+from .translate_expressions import ImportError_, attribute, call, isin
 
 UNAVAILABLE = -999.0
 HELD = {"t", "true", "1", "yes", "y"}  # a `constrain` cell of a coefficient that ActivitySim does not estimate

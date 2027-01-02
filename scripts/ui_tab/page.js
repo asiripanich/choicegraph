@@ -1,5 +1,5 @@
 // The page of the app in a tab. The app's own pages run here unchanged: this file takes their questions to /api/... to the
-// worker that holds the app, and gives a run a worker of its own (tab.py says who does what).
+// worker that holds the app, and gives a run a worker of its own (app_in_tab.py says who does what).
 
 const fetched = window.fetch.bind(window);
 const at = (name) => new URL(name, document.baseURI).href;

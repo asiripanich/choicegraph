@@ -9,8 +9,8 @@
 
 The page opens with myregion, which is project/ beside this file: the MTC starter with ActivitySim's 25 zones and 5,000 households.
 In its bar a visitor picks another one. brisbane is the models of examples/brisbane/calibrated as they are now, with the files of
-brisbane/ beside this one and the small data that examples/brisbane/small.py cuts. Those data are fetched, as main holds none.
-brisbane-all-zones is the same models with every zone and 20,000 homes, on data that examples/brisbane/web.py cuts. Those have an
+brisbane/ beside this one and the small data that examples/brisbane/small_brisbane.py cuts. Those data are fetched, as main holds none.
+brisbane-all-zones is the same models with every zone and 20,000 homes, on data that examples/brisbane/browser_version.py cuts. Those have an
 address of their own, which the page fetches them from: a browser then keeps them when this page is made again.
 bay-area-roads is the first one with its car trips on the roads, made by roads.py; aequilibrae_wasm/ compiles AequilibraE for it.
 The other five are examples of ActivitySim's own, made by agencies.py from its source package.
@@ -19,7 +19,7 @@ Each comes with one saved run, `base`, made here, so that there are results to l
     index.html, static/   the app's own page, as its server gives it
     page.js, page.css     the page's side: they take its questions to a worker
     worker.js             a Python in a worker, which is the app or a run
-    code.zip              choicegraph, and tab.py and lacks.py, which run it there
+    code.zip              choicegraph, and app_in_tab.py and browser_replacements.py, which run it there
     NAME.tar.gz           a project, its skims made ready, and the saved run. The page fetches that of the example it shows alone
     aequilibrae.zip       AequilibraE, which only the example with roads fetches
     tab.json              where these are, and Pyodide
@@ -56,11 +56,11 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
 import agencies  # these and lacks are found on the path set above
-import packed
+import packed_skims
 import polars as pl
 import roads
 from aequilibrae_wasm import compile as wasm
-from lacks import as_here
+from browser_replacements import as_here
 
 import choicegraph
 from choicegraph import running_version
@@ -77,10 +77,10 @@ SHAPES = (
 )
 SHAPEFILE = tuple(f"bayarea_rtaz1454_rev1_WGS84.{part}" for part in ("shp", "dbf", "prj"))
 CITY = ROOT / "examples" / "brisbane"
-# What examples/brisbane/small.py made, in a release of the repository of the examples' data
+# What examples/brisbane/small_brisbane.py made, in a release of the repository of the examples' data
 SMALL_BRISBANE = "https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1/brisbane-small.tar.gz"
 SMALL_BRISBANE_SHA256 = "32e595e07f24f0e81e8a102d384487416903f00817b5a251e5334fd972d6a17b"
-# What examples/brisbane/web.py made, with every zone: the page fetches it itself, from the pages of the same repository, as a browser
+# What examples/brisbane/browser_version.py made, with every zone: the page fetches it itself, from the pages of the same repository, as a browser
 # can't read the files of a release
 WEB_BRISBANE = "https://asiripanich.github.io/choicegraph-data/brisbane-1-web/brisbane-web.tar.gz"
 WEB_BRISBANE_RELEASE = (
@@ -196,7 +196,7 @@ def fetch(address: str, file: Path) -> None:
 
 
 def small_brisbane(file: Path) -> None:
-    otherwise = "Make the file with examples/brisbane/small.py and give it with --brisbane FILE."
+    otherwise = "Make the file with examples/brisbane/small_brisbane.py and give it with --brisbane FILE."
     data_of_brisbane(file, SMALL_BRISBANE, SMALL_BRISBANE_SHA256, otherwise)
 
 
@@ -223,7 +223,7 @@ def make_whole_brisbane(folder: Path, data: Path) -> None:
         tar.extractall(folder, filter="data")
     store = folder / "inputs" / "skims"
     with (store / "skims.bin").open("wb") as f:
-        packed.unpack(store, f)
+        packed_skims.unpack(store, f)
 
 
 def make_brisbane(folder: Path, data: Path | None) -> None:
@@ -267,7 +267,7 @@ def pack_code(file: Path) -> None:
             said["direct_url.json"] = json.dumps({"url": "https://github.com/asiripanich/choicegraph", "vcs_info": vcs})
         for name, text in said.items():
             z.writestr(f"choicegraph-{about.version}.dist-info/{name}", text or "")
-        for name in ("tab.py", "lacks.py", "packed.py"):
+        for name in ("app_in_tab.py", "browser_replacements.py", "packed_skims.py"):
             z.write(HERE / name, name)
 
 
@@ -345,8 +345,8 @@ if __name__ == "__main__":
         "out", type=Path, nargs="?", default=OUT, help="the folder to make (default: docs/_generated/in-your-browser)"
     )
     ap.add_argument("--inputs", type=Path, help="a folder that has some of the Bay Area's input files already")
-    ap.add_argument("--brisbane", type=Path, metavar="FILE", help="what examples/brisbane/small.py made")
-    ap.add_argument("--brisbane-web", type=Path, metavar="FILE", help="what examples/brisbane/web.py made")
+    ap.add_argument("--brisbane", type=Path, metavar="FILE", help="what examples/brisbane/small_brisbane.py made")
+    ap.add_argument("--brisbane-web", type=Path, metavar="FILE", help="what examples/brisbane/browser_version.py made")
     ap.add_argument("--cache", type=Path, help="where what is downloaded and compiled is, or goes (500 MB)")
     ap.add_argument(
         "--pyodide", default=PYODIDE, help="the folder of Pyodide's files, on the web or relative to the page"
@@ -365,7 +365,7 @@ if __name__ == "__main__":
             brisbane / "inputs" / "skims.omx"
         ).unlink()  # the store that the run made has the same numbers, and is the smaller
         if (web := args.brisbane_web) is None:
-            otherwise = "Make the file with examples/brisbane/web.py and give it with --brisbane-web FILE."
+            otherwise = "Make the file with examples/brisbane/browser_version.py and give it with --brisbane-web FILE."
             data_of_brisbane(
                 web := within / "brisbane-web.tar.gz", WEB_BRISBANE_RELEASE, WEB_BRISBANE_SHA256, otherwise
             )

@@ -14,9 +14,9 @@ import polars as pl
 
 from choicegraph.core.packages.step_dependencies import stored
 
-from .found import ColumnFound
-from .known import COLUMNS, rows_of
-from .tables import FIXED, Tables, column_of, ids_in
+from .comparison_results import ColumnFound
+from .known_faults import COLUMNS, rows_of
+from .set_tables import FIXED, Tables, column_of, ids_in
 
 CLOSE = 1e-5  # ActivitySim keeps skims, and what it works out from them, in single precision
 

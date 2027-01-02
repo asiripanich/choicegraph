@@ -33,7 +33,7 @@ def test_tour_mode_probabilities_match_activitysim(tmp_path):
     subprocess.run(
         [
             sys.executable,
-            str(BENCH / "scripts" / "run_stm.py"),
+            str(BENCH / "scripts" / "run_lite_choicegraph.py"),
             str(data / "x1"),
             str(data / "skims_stm"),
             str(BENCH / "choicegraph_spec" / "tour_mode_mtc_lite.yaml"),

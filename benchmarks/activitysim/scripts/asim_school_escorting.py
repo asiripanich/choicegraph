@@ -48,7 +48,7 @@ import yaml
 
 from choicegraph.extensions.activitysim.importer import spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
-from choicegraph.extensions.activitysim.importer.translator import Translator, call
+from choicegraph.extensions.activitysim.importer.translate_expressions import Translator, call
 
 STAGES = ("outbound", "inbound", "outbound_cond")
 ALT_COLS = ["bundle1", "bundle2", "bundle3", "chauf1", "chauf2", "chauf3", "nbund1", "nbund2", "nbundles"]

@@ -120,12 +120,12 @@ def test_what_is_available_never_asks_where_someone_works_or_studies():
 
 @pytest.fixture
 def planner(monkeypatch):
-    """day.py of tasha/ as plain Python, which is quicker for a few people than to compile it."""
+    """day_planner.py of tasha/ as plain Python, which is quicker for a few people than to compile it."""
     monkeypatch.setattr(numba.config, "DISABLE_JIT", True)
     monkeypatch.syspath_prepend(str(CITY / "tasha/packages/tasha"))
-    monkeypatch.delitem(sys.modules, "day", raising=False)
-    yield importlib.import_module("day")
-    sys.modules.pop("day", None)
+    monkeypatch.delitem(sys.modules, "day_planner", raising=False)
+    yield importlib.import_module("day_planner")
+    sys.modules.pop("day_planner", None)
 
 
 def test_an_activity_goes_where_the_day_has_room_or_is_left_out(planner):
@@ -169,8 +169,8 @@ def test_a_policy_for_schools_sets_a_number_that_is_0_without_it(tmp_path, polic
 
 
 def test_the_zones_of_a_suburb_become_one(scripts):
-    """small.py, for the browser tab: nobody and no job is lost, a walk is mostly that of the near pairs, and a station keeps its place."""
-    small = importlib.import_module("small")
+    """small_brisbane.py, for the browser tab: nobody and no job is lost, a walk is mostly that of the near pairs, and a station keeps its place."""
+    small = importlib.import_module("small_brisbane")
     zone = pl.DataFrame({"zone_id": [1, 2, 3], "sa2": [30, 20, 30], "suburb": ["B", "A", "B"], "council": ["C"] * 3})
     counts = {name: [1.0, 2.0, 4.0] for name in small.COUNTED}
     joined = small.Joined(
@@ -321,13 +321,13 @@ def _road(rows: list[tuple[int, int, str, float]], **more: object) -> pl.DataFra
 def test_the_pieces_of_a_road_between_two_junctions_become_one(scripts):
     """Zones 1 and 2 with three pieces of road between them, and a side street at the second joint."""
     pytest.importorskip("aequilibrae")
-    import loads
+    import loaded_roads
     import numpy as np
 
     links = _road(
         [(1, 11, "zone", 1), (11, 12, "primary", 2), (12, 13, "primary", 3), (13, 2, "zone", 1), (13, 3, "zone", 4)]
     )
-    made, part_of = loads.joined(links, np.array([1, 2, 3]))
+    made, part_of = loaded_roads.joined(links, np.array([1, 2, 3]))
     ways = {(a, b): km for a, b, km in made.select("from_node", "to_node", "km").iter_rows()}
     assert ways == {(a, b): km for x, y, km in ((1, 13, 6), (13, 2, 1), (13, 3, 4)) for a, b in ((x, y), (y, x))}
     ids = dict(part_of.iter_rows())
@@ -336,24 +336,24 @@ def test_the_pieces_of_a_road_between_two_junctions_become_one(scripts):
 
 def test_a_road_keeps_its_joint_where_the_capacity_changes(scripts):
     pytest.importorskip("aequilibrae")
-    import loads
+    import loaded_roads
     import numpy as np
 
     links = _road([(1, 11, "primary", 1), (11, 2, "primary", 1)])
     narrow = links.with_columns(
         capacity=pl.when(pl.col("from_node") + pl.col("to_node") == 13).then(50.0).otherwise(100.0)
     )
-    assert len(loads.joined(links, np.array([1, 2]))[0]) == 2
-    assert len(loads.joined(narrow, np.array([1, 2]))[0]) == 4
+    assert len(loaded_roads.joined(links, np.array([1, 2]))[0]) == 2
+    assert len(loaded_roads.joined(narrow, np.array([1, 2]))[0]) == 4
 
 
 def test_a_street_that_no_way_goes_over_is_left_out(scripts):
     pytest.importorskip("aequilibrae")
-    import loads
+    import loaded_roads
     import numpy as np
 
     links = _road([(1, 11, "primary", 1), (11, 2, "primary", 1), (11, 12, "residential", 9), (12, 2, "residential", 9)])
-    kept = loads.taken(links, np.array([1, 2]))
+    kept = loaded_roads.taken(links, np.array([1, 2]))
     assert set(kept["class"]) == {"primary"} and len(kept) == 4
 
 
@@ -361,20 +361,20 @@ def test_a_toll_is_paid_once_each_way(scripts):
     """A tunnel of two pieces, and a motorway with a toll point in the middle one of its three."""
     pytest.importorskip("aequilibrae")
     import geopandas as gpd
-    import loads
+    import loaded_roads
 
-    road, point, dollars = next(t for t in loads.TOLLS if t[1])
-    at = gpd.GeoSeries(gpd.points_from_xy([point[0]], [point[1]]), crs=4326).to_crs(loads.METRES).iloc[0]
+    road, point, dollars = next(t for t in loaded_roads.TOLLS if t[1])
+    at = gpd.GeoSeries(gpd.points_from_xy([point[0]], [point[1]]), crs=4326).to_crs(loaded_roads.METRES).iloc[0]
     nodes = pl.DataFrame({"node": range(11, 15), "x": [at.x + 1000 * (k - 1.5) for k in range(4)], "y": [at.y] * 4})
     links = _road([(11, 12, "motorway", 1), (12, 13, "motorway", 1), (13, 14, "motorway", 1)], name=road).drop("toll")
-    paid = loads.tolls(links, nodes).group_by(pl.col("from_node") < pl.col("to_node")).agg(pl.col("toll").sum())
-    points = [t[2] for t in loads.TOLLS if t[0] == road]
-    assert paid["toll"].to_list() == pytest.approx([sum(points) * loads.MINUTES] * 2)
-    tunnel, _, dollars = next(t for t in loads.TOLLS if not t[1])
+    paid = loaded_roads.tolls(links, nodes).group_by(pl.col("from_node") < pl.col("to_node")).agg(pl.col("toll").sum())
+    points = [t[2] for t in loaded_roads.TOLLS if t[0] == road]
+    assert paid["toll"].to_list() == pytest.approx([sum(points) * loaded_roads.MINUTES] * 2)
+    tunnel, _, dollars = next(t for t in loaded_roads.TOLLS if not t[1])
     links = _road([(11, 12, "motorway", 1), (12, 13, "motorway", 3)], name=tunnel).drop("toll")
-    made = loads.tolls(links, nodes)
-    assert made["toll"].sum() == pytest.approx(2 * dollars * loads.MINUTES)
-    assert made["toll"][0] == pytest.approx(dollars * loads.MINUTES / 4)
+    made = loaded_roads.tolls(links, nodes)
+    assert made["toll"].sum() == pytest.approx(2 * dollars * loaded_roads.MINUTES)
+    assert made["toll"][0] == pytest.approx(dollars * loaded_roads.MINUTES / 4)
 
 
 def _crossing(of: str = "primary", other: str = "primary") -> tuple[pl.DataFrame, pl.DataFrame, list]:
@@ -386,48 +386,48 @@ def _crossing(of: str = "primary", other: str = "primary") -> tuple[pl.DataFrame
 
 def test_a_road_waits_at_the_lights_it_comes_to(scripts):
     pytest.importorskip("geopandas")
-    import lights
     import numpy as np
+    import traffic_lights
 
     links, nodes, points = _crossing()
-    made = lights.add(links, nodes, np.array(points))
+    made = traffic_lights.add(links, nodes, np.array(points))
     comes = pl.col("to_node") == 10
     assert set(made.filter(comes)["phases"]) == {4} and set(made.filter(~comes)["phases"]) == {0}
     assert made.filter(comes)["wait_MD"].to_numpy() * 60 == pytest.approx(0.5 * 120 * 0.55**2)
     assert made.filter(comes)["wait_EV"].to_numpy() * 60 == pytest.approx(0.5 * 60 * 0.55**2)
     assert set(made.filter(~comes)["wait_MD"]) == {0}
     links, nodes, points = _crossing(other="tertiary")
-    made = lights.add(links, nodes, np.array(points)).filter(comes)
+    made = traffic_lights.add(links, nodes, np.array(points)).filter(comes)
     assert set(made["phases"]) == {3}
     assert (
         made.filter(pl.col("class") == "tertiary")["wait_MD"][0]
         > made.filter(pl.col("class") == "primary")["wait_MD"][0]
     )
-    alone = lights.add(links.filter(pl.col("class") == "primary"), nodes, np.array(points))
+    alone = traffic_lights.add(links.filter(pl.col("class") == "primary"), nodes, np.array(points))
     assert set(alone["phases"]) == {0}  # a light for people on foot
 
 
 def test_a_right_turn_at_lights_waits_for_its_arrow(scripts):
     pytest.importorskip("geopandas")
-    import lights
     import numpy as np
+    import traffic_lights
 
     links, nodes, points = _crossing()
-    lit = lights.add(links, nodes, np.array(points))
-    made = lights.turns(lit, lit, lit.select("link_id", part_of="link_id"), nodes, np.array(points))
+    lit = traffic_lights.add(links, nodes, np.array(points))
+    made = traffic_lights.turns(lit, lit, lit.select("link_id", part_of="link_id"), nodes, np.array(points))
     assert set(made.select("from_node", "via_node", "to_node").iter_rows()) == {
         (1, 10, 4), (4, 10, 2), (2, 10, 3), (3, 10, 1)
     }  # fmt: skip
-    assert made["wait_AM"].to_numpy() * 60 == pytest.approx(60 * ((1 - lights.ARROW) ** 2 - 0.55**2))
+    assert made["wait_AM"].to_numpy() * 60 == pytest.approx(60 * ((1 - traffic_lights.ARROW) ** 2 - 0.55**2))
     assert set(made["wait_EV"]) == {0}
 
 
 def test_a_full_road_at_lights_has_the_queue_of_the_handbook(scripts):
     """A cycle of 120 seconds and 900 vehicles an hour: 14.85 seconds for the red, and 30 for the rounds that leave cars behind."""
     pytest.importorskip("geopandas")
-    import lights
+    import traffic_lights
 
-    assert lights.queue(120, 0.45, 900) == pytest.approx(14.85 + 30)
+    assert traffic_lights.queue(120, 0.45, 900) == pytest.approx(14.85 + 30)
 
 
 def test_trucks_start_and_end_where_the_homes_and_the_jobs_are(scripts):

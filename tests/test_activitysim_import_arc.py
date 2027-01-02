@@ -11,7 +11,7 @@ import polars as pl
 import pytest
 import yaml
 
-from choicegraph.extensions.activitysim.importer.translator import ImportError_, Translator
+from choicegraph.extensions.activitysim.importer.translate_expressions import ImportError_, Translator
 from mtcdata import asim_configs
 
 pytestmark = pytest.mark.slow

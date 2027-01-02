@@ -6,7 +6,7 @@ od: {orig: chooser.home_zone_id}
 filter: chooser.num_travel_active > 1
 files: {jtf_alts: joint_tour_frequency_alternatives.csv}
 prepare:
-  python: windows.household_overlaps
+  python: time_window_overlaps.household_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
   derived:
     adults_free: log(1 + time_window_overlap_adult / 2)

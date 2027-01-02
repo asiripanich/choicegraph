@@ -107,7 +107,7 @@ def test_a_blank_in_an_unavailable_zone_is_not_blank_for_the_kernel(ctx, plain_u
 
 
 def test_joint_members_with_a_blank_term_stop_the_run():
-    from choicegraph.extensions.activitysim.joint import compile_joint
+    from choicegraph.extensions.activitysim.joint_choice import compile_joint
 
     members = joint_project.MEMBERS.with_columns(
         pl.when(pl.col("person_id") == 3).then(None).otherwise(pl.col("x")).alias("x")

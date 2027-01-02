@@ -12,7 +12,7 @@ import choicegraph
 from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.choice import ChoiceResult
 from choicegraph.errors import DataError, SpecError
-from choicegraph.extensions.activitysim.location import merge_results
+from choicegraph.extensions.activitysim.school_and_work_location import merge_results
 from projects import rewrite
 from shadow_project import MODE, SPEC, TARGET, TARGETS, counts, make, solved
 
@@ -63,7 +63,7 @@ def test_no_choosers_is_not_an_error(tmp_path, method, segmented):
 
 def test_ctramp_term_is_the_size_factor():
     """ctramp multiplies the size term: log(1 + f * T) - log(1 + T) added to the utility."""
-    from choicegraph.extensions.activitysim.location import shadow_term
+    from choicegraph.extensions.activitysim.school_and_work_location import shadow_term
 
     term = shadow_term("ctramp", np.array([[2.0, 3.0]]), np.array([[10.0, 0.0]]))
     assert np.allclose(np.log1p(10.0) + term[0, 0], np.log1p(20.0))

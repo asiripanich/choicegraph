@@ -18,7 +18,7 @@ from choicegraph.core.tables.table_formulas import parse, to_polars
 from .configs import Configs, expression_rows, read_numbers
 from .report import ModelLine, Report
 from .tables import KEYS, Tables, entity_of, reasons
-from .translator import UNREADABLE, ImportError_
+from .translate_expressions import UNREADABLE, ImportError_
 
 STEP = "activitysim.disaggregate_accessibility"
 LINKS = {"households": {}, "persons": {"household": "households"}, "tours": {"person": "persons"}}

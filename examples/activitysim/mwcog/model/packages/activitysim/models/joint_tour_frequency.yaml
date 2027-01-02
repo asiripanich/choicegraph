@@ -7,7 +7,7 @@ od:
 files:
   jtf_alts: joint_tour_frequency_alternatives.csv
 prepare:
-  python: windows.household_overlaps
+  python: time_window_overlaps.household_overlaps
   adds:
   - time_window_overlap_adult
   - time_window_overlap_child

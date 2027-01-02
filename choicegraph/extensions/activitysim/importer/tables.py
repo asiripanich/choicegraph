@@ -16,7 +16,7 @@ import polars.selectors as cs
 from .annotate import LINKS, MAY_BE_BLANK, Annotated, Annotator, State, translate_file, translate_rows, write_out
 from .configs import Configs, expression_rows, extension_yaml, header
 from .report import ModelLine, Report
-from .translator import FLAG, FRACTION, ZONE_ID, ImportError_, settled
+from .translate_expressions import FLAG, FRACTION, ZONE_ID, ImportError_, settled
 from .vehicles import Fleet
 
 TABLES = {"land_use": "zones"}  # ActivitySim's table name -> choicegraph's
@@ -67,7 +67,7 @@ class Tables:
     constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name
     kinds: dict[str, str] = field(
         default_factory=dict
-    )  # a column's name -> what is known of its values (translator.kind_of)
+    )  # a column's name -> what is known of its values (translate_expressions.kind_of)
     blanks: set[str] = field(default_factory=set)  # columns that may be a blank for some rows
     empty: set[str] = field(default_factory=set)  # those of the input files that have an empty cell
     seen: dict[str, dict[str, str]] = field(

@@ -2,7 +2,7 @@
 
 The extension defines each ActivitySim model by name in models.yaml (who chooses,
 where the choice goes, its kind), with the kinds whose shape plain choices can't
-express and the prepare functions ActivitySim's preprocessors need (windows.py).
+express and the prepare functions ActivitySim's preprocessors need (time_window_overlaps.py).
 A project lists the models it runs, in order, and owns every spec, coefficients
 file and constant:
 
@@ -14,19 +14,19 @@ steps that need no spec, `initialize_vehicles` and the others in steps.py.
 """
 
 from .accessibility import KIND as accessibility
-from .allocation import KIND as allocation
 from .cdap import KIND as cdap
-from .departures import KIND as departures
-from .generation import KIND as generation
-from .joint import JointModel
+from .joint_choice import JointModel
+from .joint_tour_participation import KIND as participation
 from .leg_departures import KIND as leg_departures
-from .location import KIND as location
-from .mode import KIND as mode
-from .od import KIND as od
-from .participation import KIND as participation
-from .start_end import KIND as start_end
+from .mode_choice import KIND as mode
+from .school_and_work_location import KIND as location
 from .steps import STEPS
-from .stops import KIND as stops
+from .stop_destination import KIND as stops
+from .tour_and_stop_generation import KIND as generation
+from .tour_origin_destination import KIND as od
+from .tour_start_end import KIND as start_end
+from .trip_departures import KIND as departures
+from .vehicle_allocation import KIND as allocation
 
 __all__ = ["KINDS", "SPEC_TYPES", "STEPS"]
 

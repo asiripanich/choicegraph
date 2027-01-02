@@ -28,7 +28,7 @@ import yaml
 
 from choicegraph._yaml import load_yaml
 
-from . import ties
+from . import shared_coefficients
 
 TERM = re.compile(r"^p\.(\w+)(\[alt\])?(?: \* (.+))?$", re.S)
 
@@ -85,7 +85,7 @@ def merge(
     sources: dict[str, pl.DataFrame] | None = None,
 ) -> tuple[list, pl.DataFrame, pl.DataFrame]:
     """The merged utilities and coefficient table of `{segment: spec}`, indexed by
-    the key that `segment_key(by)` declares, and where each cell of the table came from (ties.py) when each segment's
+    the key that `segment_key(by)` declares, and where each cell of the table came from (shared_coefficients.py) when each segment's
     `sources` are given. A cell for a segment that leaves the term out is a held 0."""
     specs, tables = _named_numbers(specs, tables)
     segs = list(specs)
@@ -104,7 +104,7 @@ def merge(
     from_of = {
         seg: {
             (r["name"], r["alt"]): (r["source"], r["held"])
-            for r in (sources or {}).get(seg, ties.empty()).iter_rows(named=True)
+            for r in (sources or {}).get(seg, shared_coefficients.empty()).iter_rows(named=True)
         }
         for seg in segs
     }
@@ -140,7 +140,7 @@ def merge(
             rows.append(row)
     named = [c for c in columns if c != "value"]
     schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **dict.fromkeys(named, pl.Float64)}
-    return utilities or [0], pl.DataFrame(rows, schema=schema), ties.records(merged_from)
+    return utilities or [0], pl.DataFrame(rows, schema=schema), shared_coefficients.records(merged_from)
 
 
 def segment_key(by: str, segments: list[str]) -> dict:

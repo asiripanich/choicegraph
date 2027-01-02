@@ -16,7 +16,7 @@ shadow_pricing:         # one target for all occupations
   supply: dest.total_emp_revised
 
 prepare:
-  python: waits.ride_hail_draws
+  python: ride_hail_waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
   derived:            # what the tour mode logsum reads
     tour_purpose: "'work'"

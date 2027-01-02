@@ -9,7 +9,7 @@ import yaml
 from choicegraph.extensions.activitysim.importer import scheduling
 from choicegraph.extensions.activitysim.importer.configs import Configs, load_yaml_file
 from choicegraph.extensions.activitysim.importer.project import import_project
-from choicegraph.extensions.activitysim.importer.translator import ImportError_
+from choicegraph.extensions.activitysim.importer.translate_expressions import ImportError_
 from mtcdata import asim_configs
 
 SETTINGS = "inherit_settings: true\nmodels: [mandatory_tour_scheduling, non_mandatory_tour_scheduling]\n"

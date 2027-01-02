@@ -13,8 +13,8 @@ PY=${PY:-python}
 for scale in x1 x10 x40; do
   for rep in 1 2 3; do
     extra=""; [ $rep = 1 ] && extra="--probs results/stm_probs_${VARIANT}_${scale}.parquet"
-    out=$($PY scripts/run_stm.py inputs/$scale inputs/skims_stm $SPEC --simulate $extra)
+    out=$($PY scripts/run_lite_choicegraph.py inputs/$scale inputs/skims_stm $SPEC --simulate $extra)
     echo "{\"variant\": \"$VARIANT\", \"scale\": \"$scale\", \"rep\": $rep, \"res\": $out}" | tee -a results/stm_runs.jsonl
   done
-  $PY scripts/compare_probs.py inputs/$scale/asim_probs.parquet results/stm_probs_${VARIANT}_${scale}.parquet > results/probcheck_${VARIANT}_${scale}.json
+  $PY scripts/compare_probabilities.py inputs/$scale/asim_probs.parquet results/stm_probs_${VARIANT}_${scale}.parquet > results/probcheck_${VARIANT}_${scale}.json
 done

@@ -6,8 +6,8 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.extensions.activitysim.compare.draws import uniforms
-from choicegraph.extensions.activitysim.compare.lots import LotDraws
+from choicegraph.extensions.activitysim.compare.activitysim_draws import uniforms
+from choicegraph.extensions.activitysim.compare.lot_draws import LotDraws
 from compared_project import save
 from pnr_capacity_project import PNR, make
 

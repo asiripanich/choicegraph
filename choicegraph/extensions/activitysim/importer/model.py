@@ -15,14 +15,26 @@ from pathlib import Path
 
 import polars as pl
 
-from . import accessibility, cdap, escorting, location, lots, scheduling, segments, shadow, spec as imp, ties, vehicles
+from . import (
+    accessibility,
+    cdap,
+    escorting,
+    location,
+    park_and_ride,
+    scheduling,
+    segments,
+    shadow_pricing,
+    shared_coefficients,
+    spec as imp,
+    vehicles,
+)
 from .coefficients import Coefficients
 from .configs import NOT_FOUND, Configs, Settings, as_settings, csv_text, header, read_table
-from .folder import ModelsFolder
+from .models_folder import ModelsFolder
 from .periods import Periods
 from .report import ModelLine, Report
 from .tables import PERSONS_MERGED, Tables, reasons, targets
-from .translator import ImportError_, Translator, blank_with
+from .translate_expressions import ImportError_, Translator, blank_with
 
 # ActivitySim's older name of a key, or the one that ARC's trip_departure_choice has -> the key
 OLD_NAMES = {
@@ -109,10 +121,10 @@ class Model:
         if usual := over.get("filter_column"):
             chosen = f"chooser.{yml.get('CHOOSER_FILTER_COLUMN_NAME', usual)}"
             over = {**over, "spec": {"filter": chosen, **(over.get("spec") or {})}}
-        self.lots: lots.Lots | None = None  # of the choice of a park and ride lot
+        self.lots: park_and_ride.Lots | None = None  # of the choice of a park and ride lot
         self.first = shared.first
         if shared.lots is not None and self.model == "tour_mode_choice":
-            over, self.line.with_ = lots.through(over, yml, shared.lots)
+            over, self.line.with_ = park_and_ride.through(over, yml, shared.lots)
         self.folder.later[self.label] = {column for table in PERSONS_MERGED for column in self.tables.later(table)}
         self.over: dict = over  # what wiring.yaml says of it
         self.yml: Settings = yml
@@ -121,7 +133,7 @@ class Model:
         self.prepare: dict = {}  # the columns that the spec's prepare: makes
         self.attributes: dict[str, str] = {}  # a mode choice's preprocessor
         self.flags: dict = {}  # what a mode choice's expressions ask of ActivitySim's tables
-        self.kinds = dict(self.tables.kinds)  # what is known of the columns (translator.kind_of)
+        self.kinds = dict(self.tables.kinds)  # what is known of the columns (translate_expressions.kind_of)
         self.skipped: list = []  # the rows of the preprocessor that were not converted
 
     def convert(self) -> None:
@@ -137,7 +149,7 @@ class Model:
         if self.over.get("vehicle_types"):
             self._vehicle_types()
         if self.over.get("lots"):
-            self.lots = lots.Lots(self.yml, self.cfgs, self._lot_columns())
+            self.lots = park_and_ride.Lots(self.yml, self.cfgs, self._lot_columns())
         if self.over.get("vehicle_levels"):
             if self.tables.fleet is None:
                 raise ImportError_("it chooses among the vehicles that vehicle_type_choice makes")
@@ -179,7 +191,7 @@ class Model:
     def _add_parameters(self, got: imp.Imported, name: str, source: str) -> bool:
         """`<name>.parameters.yaml`: which coefficients ActivitySim shares between cells and which it holds fixed.
         Whether it has that file."""
-        made = ties.file(name, source, got.coefficients, got.sources)
+        made = shared_coefficients.file(name, source, got.coefficients, got.sources)
         if isinstance(made, str):
             self.report.notes.append(made)
         elif made is not None:
@@ -518,13 +530,13 @@ class Model:
                 self.cfgs.file((self.yml.get("alts_preprocessor") or {}).get("SPEC")),
             ]
             _, made = self.cfgs.preprocessor(self.yml.get("preprocessor"))
-            known = {target for rows in made for target, _ in rows} | {*zones, lots.ZONE, lots.FULL}
+            known = {target for rows in made for target, _ in rows} | {*zones, park_and_ride.ZONE, park_and_ride.FULL}
             known = known.union(*(tables.all_columns(table) for table in ("tours", *PERSONS_MERGED)))
             read = re.findall(r"\bdf\.(\w+)", "\n".join(csv_text(file) for file in files if file is not None))
             zones += dict.fromkeys(c for c in [str(self.yml["LANDUSE_PNR_SPACES_COLUMN"]), *read] if c not in known)
         return zones
 
-    def _read_lots(self, of: lots.Lots) -> None:
+    def _read_lots(self, of: park_and_ride.Lots) -> None:
         """The lot choice, after its tours' preprocessor: who chooses, what is a lot, and the lots' preprocessor."""
         tours = Translator(self.constants, self.names, flags=self.flags, kinds=self.kinds)
         self.attributes = of.renamed(self.attributes)
@@ -536,11 +548,13 @@ class Model:
             self.skipped += made.skipped
             self.attributes = {k: v for k, v in self.attributes.items() if k not in made.attributes} | made.attributes
         self.names = of.names(self.names)
-        self.tables.need("zones", {lots.FULL: "0"})
+        self.tables.need("zones", {park_and_ride.FULL: "0"})
         if (screen := of.screen()) is not None:
-            self.folder.add(lots.SCREEN, screen, "from TRANSIT_SKIMS_FOR_ELIGIBILITY of ActivitySim's lot choice")
-            self.tables.attached.setdefault("zones", set()).add(lots.ACCESS)
-            self.first.append({"use": "activitysim.accessibility", "spec": f"models/{lots.SCREEN}.yaml"})
+            self.folder.add(
+                park_and_ride.SCREEN, screen, "from TRANSIT_SKIMS_FOR_ELIGIBILITY of ActivitySim's lot choice"
+            )
+            self.tables.attached.setdefault("zones", set()).add(park_and_ride.ACCESS)
+            self.first.append({"use": "activitysim.accessibility", "spec": f"models/{park_and_ride.SCREEN}.yaml"})
 
     def _vehicle_columns(self, rows: list[tuple[str, str]]) -> tuple[list[tuple[str, str]], dict[str, str]]:
         """The rows of a mode choice's preprocessor that read the household's vehicles are columns of the chooser. Returns
@@ -728,7 +742,7 @@ class Model:
                 "give a tour of that type no destination, and here it chooses one"
             )
         try:
-            if (priced := shadow.block(got, yml, cfgs)) is not None:
+            if (priced := shadow_pricing.block(got, yml, cfgs)) is not None:
                 top["shadow_pricing"] = priced
                 self.folder.priced.add(self.asim)
         except ImportError_ as exc:  # the model is whole without it

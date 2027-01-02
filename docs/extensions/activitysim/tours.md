@@ -82,7 +82,7 @@ supplies:
 
 ```yaml
 prepare:
-  python: windows.household_overlaps
+  python: time_window_overlaps.household_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
 ```
 
@@ -95,7 +95,7 @@ Over 4 seeds on the full MTC sample, the choice shares were within noise of Acti
 1.6.0 (largest gap 1.5 se, on 1_Eat).
 
 `activitysim.joint_tour_composition` then picks each joint tour's party: adults,
-children or mixed (`tours.composition`). Its spec names `windows.tour_overlaps`, the
+children or mixed (`tours.composition`). Its spec names `time_window_overlaps.tour_overlaps`, the
 same overlaps for the household of the tour's person. ActivitySim's spec compares
 `tour_type` with `'eat'` and `'disc'`, which never match its purposes (`eatout`,
 `othdiscr`); the MTC spec keeps those terms as written, so it runs as ActivitySim does.
@@ -122,7 +122,7 @@ choices matched ActivitySim's create_joint_tours row for row.
 Each member of the household of the tour's person is a candidate (adults only or children
 only rule the others out), as a `joint_tour_participants` row keyed `tour_id * 100 + PNUM`,
 linked to its tour and person. The project's spec has unit `joint_tour_participants` and names
-`windows.participant_overlaps`, each candidate's longest overlap with the rest of their
+`time_window_overlaps.participant_overlaps`, each candidate's longest overlap with the rest of their
 household by kind. A tour's draw stands once its party fits: two or more people, and for
 a mixed tour at least one adult and one child. The other tours draw again, from the same
 probabilities, up to `max_iterations` times.
@@ -157,7 +157,7 @@ Over 4 seeds the mean start was 12.3 here and 12.4 in ActivitySim and the mean d
 `nmtf_alts` (ActivitySim's alternatives file, loaded as a table), with every coefficient
 indexed by `chooser.ptype` in place of ActivitySim's eight segment files, and the step's
 `extend:` adds ActivitySim's extra escort and other tours. `max_window` comes from
-`windows.person_windows`: the person's longest run of free hours, counting the joint
+`time_window_overlaps.person_windows`: the person's longest run of free hours, counting the joint
 tours they go on. Over 4 seeds the share of choosers with a non-mandatory tour was 48.3%
 here and 47.6% in ActivitySim (about 2 se), and tours per chooser 0.669 and 0.658; the
 spec, coefficients, chooser columns and windows match ActivitySim's, so the [40-seed

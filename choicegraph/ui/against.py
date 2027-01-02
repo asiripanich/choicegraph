@@ -35,7 +35,7 @@ class Against(Child):
 
     def start(self, asked: Mapping) -> dict:
         """asked: output, the run's folder as it was typed; base_seed; model: that one alone."""
-        from ..extensions.activitysim.compare.run import AsimRun
+        from ..extensions.activitysim.compare.activitysim_run import AsimRun
 
         said, model = str(asked.get("output") or "").strip(), str(asked.get("model") or "")
         if not said:

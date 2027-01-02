@@ -216,7 +216,7 @@ def test_mwcog_does_not_ask_the_input_file_for_columns_a_python_hook_makes(impor
     for path in (package / "entities.yaml", package / "models/write_tables.yaml", out / "project.yaml"):
         assert "time_window_overlap" not in path.read_text(), path.name
     hook = yaml.safe_load((package / "models/joint_tour_frequency.yaml").read_text())["prepare"]
-    assert hook["python"] == "windows.household_overlaps" and "time_window_overlap_adult" in hook["adds"]
+    assert hook["python"] == "time_window_overlaps.household_overlaps" and "time_window_overlap_adult" in hook["adds"]
 
 
 def test_mwcogs_models_read_a_hooks_column_as_the_preprocessor_scales_it(imported_example):

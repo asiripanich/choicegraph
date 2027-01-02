@@ -27,7 +27,7 @@ import polars as pl
 
 from choicegraph.extend import SpecError
 
-from .generation import numbers
+from .tour_and_stop_generation import numbers
 
 CARS = "auto_ownership"  # the households column auto_ownership's as: makes
 

@@ -18,12 +18,12 @@ from pathlib import Path
 
 import polars as pl
 
-from . import spec as imp, ties
+from . import shared_coefficients, spec as imp
 from .coefficients import Coefficients
 from .configs import Configs, read_table
-from .folder import ModelsFolder
+from .models_folder import ModelsFolder
 from .tables import reasons
-from .translator import ImportError_, Translator, guarded, no_if_blank
+from .translate_expressions import ImportError_, Translator, guarded, no_if_blank
 
 
 def interactions(csv: Path) -> list[dict]:
@@ -118,7 +118,7 @@ def import_cdap(
         indiv.insert({"od": {"orig": "chooser.home_zone_id"}})
     rows = interactions(inter_csv)
     said = {str(r["name"]): r for r in indiv.coefficients.iter_rows(named=True)}  # cdap.csv is of both
-    from_ = {}  # an interaction's coefficient -> its name in ActivitySim, and whether that is held (ties.py)
+    from_ = {}  # an interaction's coefficient -> its name in ActivitySim, and whether that is held (shared_coefficients.py)
     for r in rows:
         name, number = r["coef"], re.fullmatch(r"[-+]?\d*\.?\d+(e[-+]?\d+)?", r["coef"], re.IGNORECASE)
         if number:  # a number (MWCOG) is a coefficient of its own, which is held
@@ -140,7 +140,7 @@ def import_cdap(
     folder.add_file("cdap.csv", table)
     indiv.coefficients = table  # the one file the spec and the interactions share
     more = [n for n in shared["name"] if n not in set(indiv.sources["name"])]
-    more_sources = ties.records((n, "", "", *from_.get(n, (n, n in coefs.held))) for n in more)
+    more_sources = shared_coefficients.records((n, "", "", *from_.get(n, (n, n in coefs.held))) for n in more)
     indiv.sources = pl.concat([indiv.sources, more_sources])
     folder.add("cdap_indiv", indiv.yaml, indiv.header)
     persons = yml.get("PERSON_TYPE_MAP") or {}

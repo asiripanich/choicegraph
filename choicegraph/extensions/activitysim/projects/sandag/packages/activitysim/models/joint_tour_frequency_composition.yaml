@@ -10,7 +10,7 @@ filter: chooser.has_joint_tour == 1
 alternatives_from: jtfc_alts
 files: {jtfc_alts: joint_tour_frequency_composition_alternatives.csv}
 prepare:
-  python: windows.household_overlaps
+  python: time_window_overlaps.household_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
 utilities:
   - p.othmaint * alt.othmaint

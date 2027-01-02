@@ -133,7 +133,7 @@ All of it was changed on the way: sampled, repeated and, for the small one, join
 | Roads and paths, behind the times by car and on foot | © OpenStreetMap contributors, through the Overture Maps Foundation | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), and so are the travel times made from them |
 | Schools, shops and other places | Overture Maps Foundation | [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/) |
 
-[sources.csv](https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/sources.csv) has every address, and `small.py` and `web.py` in
+[sources.csv](https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/sources.csv) has every address, and `small_brisbane.py` and `browser_version.py` in
 [examples/brisbane](https://github.com/asiripanich/choicegraph/tree/main/examples/brisbane) cut the two versions from the whole one.
 
 </details>

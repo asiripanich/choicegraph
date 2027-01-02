@@ -6,7 +6,7 @@ filter: chooser.cdap_activity == 'M' or chooser.cdap_activity == 'N'
 alternatives_from: nmtf_alts
 files: {nmtf_alts: non_mandatory_tour_frequency_alternatives.csv}
 prepare:
-  python: windows.person_windows
+  python: time_window_overlaps.person_windows
   adds: [max_window]
   derived:
     free: log(1 + max_window / 2)

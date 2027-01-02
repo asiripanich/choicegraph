@@ -22,11 +22,11 @@ from choicegraph.core.project import Project, open as open_project
 from choicegraph.core.steps.steps import ModelStep
 from choicegraph.errors import ChoicegraphError, DataError, SpecError
 
-from .check import WIRING, Checker, Matched, Steps, both, few
+from .activitysim_run import LOG, AsimRun
+from .check_steps import WIRING, Checker, Matched, Steps, both, few
 from .columns import Columns
-from .found import Comparison
-from .run import LOG, AsimRun
-from .tables import Tables
+from .comparison_results import Comparison
+from .set_tables import Tables
 
 SHOWN_IN_DETAIL = 3  # choosers whose utilities --model prints
 PRICED = ("school_location", "workplace_location")  # the ActivitySim steps that use shadow prices

@@ -190,7 +190,7 @@ run_one() {  # run_one SIDE KIND(cold|run1|...)
   say "$side $kind"
   # cd into the worktree (harness cwd): `python -m choicegraph` puts the cwd first on the path
   BENCH_THREADS="$THREADS" CHOICEGRAPH_CACHE="$WORK/cache_$side" \
-    python3 -I "$HERE/region/harness.py" ${HARNESS_OPTS[@]+"${HARNESS_OPTS[@]}"} "$json" "$wt" "$wt/.venv/bin/python" -m choicegraph run "$PROJECT" "${opts[@]}" ${RUN_ARGV[@]+"${RUN_ARGV[@]}"} --out "$tmp" \
+    python3 -I "$HERE/region/time_command.py" ${HARNESS_OPTS[@]+"${HARNESS_OPTS[@]}"} "$json" "$wt" "$wt/.venv/bin/python" -m choicegraph run "$PROJECT" "${opts[@]}" ${RUN_ARGV[@]+"${RUN_ARGV[@]}"} --out "$tmp" \
     || {
       # a run stopped by a check (over the memory cap, over the CPU ratio) is a result: the report lists it as failed
       if python3 -I -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('failed') else 1)" "$json" 2>/dev/null; then

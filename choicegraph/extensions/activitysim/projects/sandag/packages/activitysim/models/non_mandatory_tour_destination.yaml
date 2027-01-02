@@ -8,7 +8,7 @@ logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, leave_out: [calib_*, near_*, dist_within_5, miles_*], cap_at_available: true}
 
 prepare:
-  python: waits.ride_hail_draws
+  python: ride_hail_waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
   derived:
     tour_purpose: tour_type

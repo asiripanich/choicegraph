@@ -11,7 +11,13 @@ import yaml
 from choicegraph.core.tables.table_formulas import to_polars
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
-from choicegraph.extensions.activitysim.importer import cdap, escorting, segments as asim_segments, spec as imp, ties
+from choicegraph.extensions.activitysim.importer import (
+    cdap,
+    escorting,
+    segments as asim_segments,
+    shared_coefficients,
+    spec as imp,
+)
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
 from choicegraph.extensions.activitysim.importer.configs import (
     Configs,
@@ -22,7 +28,7 @@ from choicegraph.extensions.activitysim.importer.configs import (
     read_table,
 )
 from choicegraph.extensions.activitysim.importer.periods import Periods
-from choicegraph.extensions.activitysim.importer.translator import CALLS, ImportError_, Translator
+from choicegraph.extensions.activitysim.importer.translate_expressions import CALLS, ImportError_, Translator
 from choicegraph.extensions.activitysim.importer.vehicles import Fleet
 from choicegraph.no_alternative import BlankUtilities
 from choicegraph.spec import parse_spec
@@ -634,11 +640,11 @@ def test_a_row_reads_a_column_as_it_was_when_the_row_ran(tmp_path):
     assert made.attributes == {"y": "chooser.age * 2 + 1", "x": "chooser.age * 100"}
 
 
-# ---------------------------------------------------------------- shared and fixed coefficients (ties.py)
+# ---------------------------------------------------------------- shared and fixed coefficients (shared_coefficients.py)
 def test_the_cells_of_one_coefficient_are_one_entry_and_numbers_and_constrained_are_fixed(tmp_path):
     coefs = Coefficients(COEFS, held=frozenset({"coef_asc_walk"}))  # `constrain T` in the coefficients file
     got = _import(tmp_path, coefs)
-    found = ties.block("m", got.coefficients, got.sources)
+    found = shared_coefficients.block("m", got.coefficients, got.sources)
     tied = {e["name"]: e["rows"]["m"] for e in found.entries}
     # coef_ivt is read by util_ivt (all alternatives) and util_cars (car): two rows of the CSV, one number
     assert tied["coef_ivt"] == ["coef_ivt", "coef_ivt_2"]
@@ -647,7 +653,7 @@ def test_the_cells_of_one_coefficient_are_one_entry_and_numbers_and_constrained_
     assert set(found.fixed) == {"asc[walk]", "young"}  # constrained, and the number -0.5 the spec writes
     assert all(e["group"] == "one" for e in found.entries)
     assert (found.names, found.free, found.held) == (3, 4, 3)
-    assert ties.check("m", got.coefficients, found) == []
+    assert shared_coefficients.check("m", got.coefficients, found) == []
 
 
 def test_a_segment_that_leaves_a_term_out_has_a_fixed_zero_and_segments_share_names(tmp_path):
@@ -657,7 +663,7 @@ def test_a_segment_that_leaves_a_term_out_has_a_fixed_zero_and_segments_share_na
         got = imp.import_spec(read_table(tmp_path / f"{seg}.csv"), Coefficients(COEFS), model="m", unit="tours")
         specs[seg], tables[seg], sources[seg] = got.yaml, got.coefficients, got.sources
     _, table, merged = asim_segments.merge(specs, tables, "chooser.purpose", sources)
-    found = ties.block("m", table, merged)
+    found = shared_coefficients.block("m", table, merged)
     tied = {e["name"]: e["rows"]["m"] for e in found.entries}
     assert tied["coef_ivt"] == ["coef_ivt"]  # both segments: one number
     assert tied["coef_cars"] == ["coef_cars[a/car]"]
@@ -676,7 +682,7 @@ def test_a_nest_scale_is_one_number_for_every_nest_with_the_same_path_of_coeffic
     }
     coefs = Coefficients({**COEFS, "coef_root": 1.0, "coef_m": 0.5}, held=frozenset({"coef_root"}))
     got = imp.import_spec(read_table(tmp_path / "s.csv"), coefs, model="m", unit="tours", nests=nests)
-    found = ties.block("m", got.coefficients, got.sources)
+    found = shared_coefficients.block("m", got.coefficients, got.sources)
     tied = {e["name"]: e["rows"]["m"] for e in found.entries}
     assert tied["nest coef_root x coef_m"] == ["mu"]  # both nests, as every cell of mu
     assert found.names == len(found.entries)
@@ -684,10 +690,10 @@ def test_a_nest_scale_is_one_number_for_every_nest_with_the_same_path_of_coeffic
 
 def test_a_pattern_that_would_pick_another_cell_is_found():
     frame = pl.DataFrame({"name": ["x", "x"], "index": ["a|b", "a"], "value": [1.0, 2.0]})
-    sources = ties.records([("x", "a|b", "", "first", False), ("x", "a", "", "second", False)])
-    found = ties.block("m", frame, sources)
-    assert ties.check("m", frame, found)  # x[a|b] reads as "a or b" and picks the second cell too
-    assert "no parameters file" in ties.file("m", "m.csv", frame, sources)
+    sources = shared_coefficients.records([("x", "a|b", "", "first", False), ("x", "a", "", "second", False)])
+    found = shared_coefficients.block("m", frame, sources)
+    assert shared_coefficients.check("m", frame, found)  # x[a|b] reads as "a or b" and picks the second cell too
+    assert "no parameters file" in shared_coefficients.file("m", "m.csv", frame, sources)
 
 
 def test_a_commented_out_row_of_cdaps_fixed_proportions_is_not_read(tmp_path):

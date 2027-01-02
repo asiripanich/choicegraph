@@ -10,7 +10,7 @@ orig., alt. ...). --constants reads CONSTANTS from an ActivitySim model yaml. Ea
 becomes one term, and its cells one row of the coefficients CSV. Rows the
 importer cannot convert are printed, so they can be written by hand. The importer
 itself is choicegraph/extensions/activitysim/importer/spec.py (unavailable cells, templates,
-nests) and translator.py beside it (expressions).
+nests) and translate_expressions.py beside it (expressions).
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ import yaml
 
 from choicegraph.extensions.activitysim.importer import spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
-from choicegraph.extensions.activitysim.importer.folder import ModelsFolder
+from choicegraph.extensions.activitysim.importer.models_folder import ModelsFolder
 
 
 def main(argv=None):

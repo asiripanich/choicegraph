@@ -178,7 +178,7 @@ def _typed(words: Iterable[str]) -> str:
 def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     """The commands of what the form was given, in the order that they go. several: whether there may be processes side by side;
     a browser tab has one, so there each scenario is a command of its own, and its seeds go one after the other
-    (scripts/ui_tab/tab.py)."""
+    (scripts/ui_tab/app_in_tab.py)."""
     if _text(args, "calibration"):
         return [_calibration(root, args)]
     if args.get("find"):

@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .configs import Configs
-from .translator import ImportError_
+from .translate_expressions import ImportError_
 
 
 @dataclass(frozen=True)

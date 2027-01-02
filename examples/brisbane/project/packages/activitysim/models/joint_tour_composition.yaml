@@ -3,7 +3,7 @@ type: mnl
 unit: tours
 filter: chooser.tour_category == 'joint'
 prepare:
-  python: windows.tour_overlaps
+  python: time_window_overlaps.tour_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
   derived:
     num_active_adults: person.household.num_active_adults

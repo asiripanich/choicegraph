@@ -22,10 +22,10 @@ import polars as pl
 
 from choicegraph._yaml import Dumper, to_yaml
 
-from . import ties
+from . import shared_coefficients
 from .coefficients import Coefficients
 from .configs import extension_yaml
-from .translator import (
+from .translate_expressions import (
     ImportError_,
     Translator,
     guarded,
@@ -64,7 +64,9 @@ class Imported:
     remarks: list[tuple[str, str]] = field(default_factory=list)  # (label, what the report says of the row)
     absent: dict[str, Any] = field(default_factory=dict)  # as Preprocessed has it
     files: dict[str, Imported] = field(default_factory=dict)  # merged from several files: what the report says of each
-    sources: pl.DataFrame = field(default_factory=ties.empty)  # where each cell of `coefficients` came from (ties.py)
+    sources: pl.DataFrame = field(
+        default_factory=shared_coefficients.empty
+    )  # where each cell of `coefficients` came from (shared_coefficients.py)
 
     def insert(self, keys: dict, after: str = "") -> None:
         self.yaml = with_keys(self.yaml, keys, after)
@@ -77,7 +79,7 @@ class Imported:
         if "nests" in self.yaml:  # NL: the members of a nest are alternatives too
             self.yaml["nests"] = {k: [str(new.get(a, a)) for a in v] for k, v in self.yaml["nests"].items()}
         self.coefficients = self.coefficients.rename({a: str(b) for a, b in new.items()}, strict=False)
-        self.sources = ties.rename_alts(self.sources, new)
+        self.sources = shared_coefficients.rename_alts(self.sources, new)
 
 
 def with_keys(spec: dict, keys: dict, after: str = "") -> dict:
@@ -337,7 +339,7 @@ def import_spec(
         labels=labels,
         remarks=remarks,
         absent=translator.absent,
-        sources=ties.records(sources),
+        sources=shared_coefficients.records(sources),
     )
 
 
@@ -357,7 +359,7 @@ def _nests(
     """An ActivitySim NESTS block as `nests:`, the p.mu rows of their scales, and the coefficient of the top nest as a
     row not converted if it is not 1. ActivitySim gives a nest's coefficient relative to the nest it is in;
     choicegraph's scales are absolute (Daly form): the product down the nest's path, so nests with the same path of
-    coefficients have one scale. Last, where each scale came from (ties.py): held when all of its path is."""
+    coefficients have one scale. Last, where each scale came from (shared_coefficients.py): held when all of its path is."""
     nests: dict[str, list[str]] = {}
     rows = []
     segments: list = coefs.segments or [None]
@@ -377,7 +379,7 @@ def _nests(
         nests[name] = members
         rows.append({"name": "mu", "index": name, "value": scale[0]})
         named = [(source, held) for source, held in (coefs.source(c, segments[0]) for c in path) if source]
-        source = ties.NEST + " x ".join(source for source, _ in named) if named else ""
+        source = shared_coefficients.NEST + " x ".join(source for source, _ in named) if named else ""
         sources.append(("mu", name, "", source, all(held for _, held in named)))
         return name
 
@@ -404,7 +406,7 @@ def _cell(text: str) -> tuple[str | float, float]:
 def _terms_and_rows(
     data, listed, coefs: Coefficients, key
 ) -> tuple[list[ast.expr], list[str], list[dict], list[tuple]]:
-    """One term, its label, the coefficient rows and where their cells came from (ties.py) for each spec row. `listed` are the
+    """One term, its label, the coefficient rows and where their cells came from (shared_coefficients.py) for each spec row. `listed` are the
     alternatives that can have a column of their own (none for a table of alternatives
     or an interaction spec, which has one Coefficient column)."""
     groups = []  # (label, data, factor, {alternative: coefficient name or number})

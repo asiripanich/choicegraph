@@ -23,7 +23,7 @@ from choicegraph.ui.workspace import Workspace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"))
 import build  # these three are found on the path set above
-import packed
+import packed_skims
 import roads
 
 pytestmark = pytest.mark.browser
@@ -276,9 +276,9 @@ def test_data_with_an_address_of_their_own_are_fetched_once_and_not_on_a_phone(o
     small, whole = (day_project.make(tmp_path / name) for name in ("brisbane", build.WHOLE))
     day_project.run(whole)
     store = whole / "inputs" / "skims"
-    packed.pack(store, packed.beside(store))
+    packed_skims.pack(store, packed_skims.beside(store))
     with tarfile.open(web := tmp_path / "web.tar.gz", "w:gz") as tar:
-        tar.add(packed.beside(store), "inputs/skims.packed")
+        tar.add(packed_skims.beside(store), "inputs/skims.packed")
     asked = []
     opened.page.on("request", lambda r: asked.append(r.url.rpartition("/")[2]))
     page = opened(small, whole, example=build.WHOLE, web=web)

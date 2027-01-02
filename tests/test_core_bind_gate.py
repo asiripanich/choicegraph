@@ -22,26 +22,32 @@ EXTENSIONS = ROOT / "choicegraph" / "extensions"
 # A new place fails test_extensions_bind_only_where_listed: bind through step.chunks instead,
 # or add it here with the chunker it runs inside.
 ALLOWED = {
-    ("activitysim/joint.py", "run_joint"): "each chunk of whole households from row_chunks",
-    ("activitysim/joint.py", "CompiledJoint.bind"): "the joint model's own bind, checked by the gate",
-    ("activitysim/joint.py", "BoundJoint.__init__"): "member and option models, inside the joint model's bind",
-    ("activitysim/joint.py", "BoundJoint._overflow_bound"): "overflow members, inside the joint model's bind",
+    ("activitysim/joint_choice.py", "run_joint"): "each chunk of whole households from row_chunks",
+    ("activitysim/joint_choice.py", "CompiledJoint.bind"): "the joint model's own bind, checked by the gate",
+    ("activitysim/joint_choice.py", "BoundJoint.__init__"): "member and option models, inside the joint model's bind",
+    ("activitysim/joint_choice.py", "BoundJoint._overflow_bound"): "overflow members, inside the joint model's bind",
     ("activitysim/cdap.py", "marginals"): "each chunk of whole households from row_chunks",
     ("activitysim/cdap.py", "again"): "each chunk of whole households from row_chunks, for a call on a finished run",
     ("activitysim/cdap.py", "together"): "each chunk of whole households from row_chunks, for estimation",
-    ("activitysim/participation.py", "together"): "each chunk of whole tours from row_chunks, for estimation",
-    ("activitysim/od.py", "_choose"): "each chunk of tours from row_chunks",
     (
-        "activitysim/compare/known.py",
+        "activitysim/joint_tour_participation.py",
+        "together",
+    ): "each chunk of whole tours from row_chunks, for estimation",
+    ("activitysim/tour_origin_destination.py", "_choose"): "each chunk of tours from row_chunks",
+    (
+        "activitysim/compare/known_faults.py",
         "_household_of_the_persons_number",
     ): "the choosers of one bound chunk again, while the step computes that chunk",
-    ("activitysim/compare/known.py", "_counts_in_8_bits"): "some of the choosers of one bound chunk again, as above",
     (
-        "activitysim/location.py",
+        "activitysim/compare/known_faults.py",
+        "_counts_in_8_bits",
+    ): "some of the choosers of one bound chunk again, as above",
+    (
+        "activitysim/school_and_work_location.py",
         "_logsum_at",
     ): "no utilities of its own, its sub-model computed per chunk from row_chunks",
     (
-        "activitysim/location.py",
+        "activitysim/school_and_work_location.py",
         "_ShadowPricing.__init__",
     ): "shadow segments and targets, no utilities, per chunk from row_chunks",
 }

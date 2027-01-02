@@ -19,7 +19,7 @@ from choicegraph.extensions.activitysim.escorting import WHO as WHO_IS_ESCORTED
 
 from .configs import Configs, Settings, header
 from .tables import Tables
-from .translator import ImportError_, inlined
+from .translate_expressions import ImportError_, inlined
 
 STAGES = ("outbound", "inbound", "outbound_cond")  # ActivitySim's names, in its order
 WHO = {f"{role}_id{i}": f"{role}{i}" for role, n in (("child", 3), ("chauf", 2)) for i in range(1, n + 1)}

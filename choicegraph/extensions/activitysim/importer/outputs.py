@@ -22,10 +22,10 @@ from choicegraph.core.tables.summaries import Summary, parse_summaries
 from choicegraph.errors import SpecError
 
 from .configs import Configs, extension_yaml
-from .day import COLUMNS as DAY_COLUMNS
+from .day_columns import COLUMNS as DAY_COLUMNS
 from .report import ModelLine, Report
 from .tables import TABLES, Tables
-from .translator import ImportError_
+from .translate_expressions import ImportError_
 
 TABLES_FILE = "write_tables.yaml"
 MATRICES_FILE = "trip_matrices.yaml"

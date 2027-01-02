@@ -5,7 +5,7 @@ import pytest
 
 from choicegraph.core.tables import table_formulas as cexpr
 from choicegraph.extensions.activitysim.importer.configs import Configs
-from choicegraph.extensions.activitysim.importer.day import add_day_columns
+from choicegraph.extensions.activitysim.importer.day_columns import add_day_columns
 from choicegraph.extensions.activitysim.importer.report import Report
 
 LOS = """

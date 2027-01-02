@@ -1,7 +1,7 @@
 """A command that the app starts in a child process, as from a shell, and that is no run: its page shows what it prints until
 it has ended. One at a time of each, and none beside a run that the app started. `choicegraph estimate` (estimating.py),
 `choicegraph compare activitysim` (against.py) and the project's own commands that bring files (getting.py) go this way; runs
-go through runner.py. A browser tab starts none: there it says so (scripts/ui_tab/tab.py has a way of its own for `estimate`).
+go through runner.py. A browser tab starts none: there it says so (scripts/ui_tab/app_in_tab.py has a way of its own for `estimate`).
 """
 
 from __future__ import annotations

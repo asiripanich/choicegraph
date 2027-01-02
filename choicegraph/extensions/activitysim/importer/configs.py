@@ -22,7 +22,7 @@ from choicegraph._yaml import load_foreign_yaml, load_yaml
 from choicegraph.errors import SpecError
 
 from .constants import Book, NamedList
-from .translator import CODE, ZONE_ID, ImportError_
+from .translate_expressions import CODE, ZONE_ID, ImportError_
 
 NOT_FOUND = "not found in the configs folders (a folder that this one inherits from? --configs-dir)"
 NOT_MODELS = {"settings", "constants", "network_los", "logging"}  # their values are never named constants
@@ -35,7 +35,7 @@ _COMPARED = re.compile(r"\b([A-Za-z_]\w*)\s*(?:[=!]=|[<>]=?)\s*(-?[\w.]+)")  # p
 
 
 class Settings(dict):
-    """What a yaml sets. It keeps the keys that the import asks for, and unread.py names the others in the report."""
+    """What a yaml sets. It keeps the keys that the import asks for, and unused_settings.py names the others in the report."""
 
     def __init__(self, given: dict, asked: set[str] | None = None):
         super().__init__({k: v if k == "CONSTANTS" else as_settings(v) for k, v in given.items()})

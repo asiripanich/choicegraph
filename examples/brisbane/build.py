@@ -30,8 +30,7 @@ from pathlib import Path
 import census
 import geopandas as gpd
 import jobs
-import lights
-import loads
+import loaded_roads
 import network
 import numpy as np
 import pandas as pd
@@ -39,10 +38,11 @@ import polars as pl
 import population
 import skims
 import sources
-import stops
+import stop_purposes
 import survey
 import targets
 import traffic
+import traffic_lights
 import yaml
 import zones
 
@@ -105,8 +105,8 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     streets = network.segments(files["roads"][0])
     cut, nodes = network.pieces(streets)
     links = network.roads(streets, cut, nodes, zone)
-    lit = lights.points(files["lights"][0])
-    links = lights.add(pl.from_pandas(links), pl.from_pandas(nodes), lit)
+    lit = traffic_lights.points(files["lights"][0])
+    links = traffic_lights.add(pl.from_pandas(links), pl.from_pandas(nodes), lit)
     day = network.school_day(files["timetable"][0], SCHOOL_DAY)
     rides, halts = network.timetable(files["timetable"][0], day)
     rides, walks = network.transit(cut, nodes, zone, rides, halts)
@@ -118,10 +118,10 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     say(f"{len(links):,} road links and {rides['line'].nunique():,} transit lines on {day}")
 
     read = lambda name: pl.read_parquet(work / "network" / f"{name}.parquet")
-    carry, part_of = loads.make(read("links"), read("nodes"), zone, outline)
+    carry, part_of = loaded_roads.make(read("links"), read("nodes"), zone, outline)
     carry.write_parquet(project / "road_links.parquet")
     part_of.write_parquet(work / "network/part_of.parquet")
-    bends = lights.turns(carry, read("links"), part_of, read("nodes"), lit)
+    bends = traffic_lights.turns(carry, read("links"), part_of, read("nodes"), lit)
     bends.write_parquet(project / "road_turns.parquet")
     say(f"{len(carry):,} links that the traffic of a run goes on, and {len(bends):,} turns at lights that take longer")
     ride, walk = (pl.read_parquet(project / f"{name}.parquet") for name in ("transit_segments", "walk_links"))
@@ -152,7 +152,7 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
             table.write_parquet(folder / f"{name}.parquet")
         if folder == answers:
             mark_open(folder, list(part))
-            shares = stops.tables(people, tours, part["trips"]) | {"siblings": survey.one_school(people)}
+            shares = stop_purposes.tables(people, tours, part["trips"]) | {"siblings": survey.one_school(people)}
             shares["bell"] = survey.bell(people, tours, part["trips"])
             for name, table in shares.items():
                 table.write_csv(project / f"{name}.csv")
