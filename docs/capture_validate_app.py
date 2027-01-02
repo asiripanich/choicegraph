@@ -1,5 +1,5 @@
 """Take the pictures of a validation in the app that docs/validation.md shows (docs/ui-validate*.png), with the maps of
-its results (ui-validate-map and ui-validate-counts-map).
+its results (ui-validate-map and ui-validate-counts-map); and the note of an AI beside them in docs/ai-chat-fit.md (_static/chat-validation.png).
 
     uv run --extra aequilibrae --group browser python docs/capture_validate_app.py OUT_DIR [CHROMIUM]
 
@@ -27,6 +27,9 @@ BY_DISTRICT = """  cars_by_district:
     source: census
 """
 OFF = {"East": 0.07, "North": 0.035, "West": -0.005, "South": -0.03}  # of the households without a car
+
+SAYS = """() => import('/static/chat-note.js').then((its) => its.showNote('Where should I look first?',
+  'The two gaps cancel: 3 points too few homes without a car, and 3 too many with two. One of them may be all there is to repair.'))"""
 
 
 def by_district(city: Path) -> None:
@@ -72,6 +75,12 @@ def main() -> None:
         camera.go("results?base=base&show=validation", height=900)
         page.get_by_text(re.compile("^Each measure")).first.wait_for()
         camera.shoot("ui-validate")
+        camera.go("results?base=base&show=validation&measure=cars", height=760)
+        page.get_by_role("button", name=re.compile("Cars$"), expanded=True).wait_for()
+        page.evaluate(SAYS)
+        page.locator(".cn-says").wait_for()
+        page.wait_for_timeout(3000)  # the note grows
+        camera.shoot("_static/chat-validation")
         by_district(city)
         command("validate", str(city))
         for measure, name in (("cars_by_district", "ui-validate-map"), ("sites", "ui-validate-counts-map")):
