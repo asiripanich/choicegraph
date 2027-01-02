@@ -1,4 +1,4 @@
-"""The live screen: what a run shows on a terminal, redrawn in place from what its board knows (core.reporting.board).
+"""The live screen: what a run shows on a terminal, redrawn in place from what its board knows (core.reporting.run_status).
 
     activitysim_mtc  base, 6 blocks, 3 at once                                    52s
 
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from rich.table import Table
     from rich.text import Text
 
-    from .board import Board, Phase
+    from .run_status import Board, Phase
 
 EVERY = 0.25  # seconds between two drawings
 SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"

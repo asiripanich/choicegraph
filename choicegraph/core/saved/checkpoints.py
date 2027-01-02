@@ -19,7 +19,7 @@ A checkpoint is not made inside a loop, nor after the last step of the run (that
 checkpoint.json in each folder says what the step wrote and what it linked.
 
 A run in blocks makes them too: each process saves its share after the wanted steps (`Writer.share`), and the hub puts the
-shares in one folder (core.parallel.places).
+shares in one folder (core.parallel.block_checkpoints).
 
 project.yaml:   save: {checkpoints: all}          # or stages (after each stage), none, or [tour_mode, travel.accessibility]
                 save: {checkpoints: {steps: all, keep: latest}}

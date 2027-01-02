@@ -1,4 +1,4 @@
-"""What a scenario changes, taken apart (core.settings.parts), and how much each part did (core.dashboard.shares)."""
+"""What a scenario changes, taken apart (core.settings.parts), and how much each part did (core.dashboard.effect_of_each_change)."""
 
 import itertools
 import random
@@ -6,7 +6,7 @@ import random
 import pytest
 import yaml
 
-from choicegraph.core.dashboard import shares
+from choicegraph.core.dashboard import effect_of_each_change
 from choicegraph.core.settings.parts import Parts
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
@@ -25,7 +25,7 @@ def shapley(value, k: int) -> list[float]:
     return [x / len(orders) for x in out]
 
 
-def worked_out(value, weights: shares.Weights) -> float:
+def worked_out(value, weights: effect_of_each_change.Weights) -> float:
     return sum(x * value(those) for those, x in weights.items())
 
 
@@ -33,32 +33,36 @@ def worked_out(value, weights: shares.Weights) -> float:
 def test_a_share_is_the_mean_over_every_order_of_the_parts(k):
     """Of up to three parts whatever they do to each other, of more when they act on each other two by two."""
     r = random.Random(k)
-    size = k if k <= shares.ALL else 2
+    size = k if k <= effect_of_each_change.ALL else 2
     effect = {those: r.uniform(-1, 1) for n in range(1, size + 1) for those in itertools.combinations(range(k), n)}
 
     def value(those: frozenset) -> float:
         return sum(x for part, x in effect.items() if those.issuperset(part))
 
-    found = [worked_out(value, of) for of in shares.weights(k)]
+    found = [worked_out(value, of) for of in effect_of_each_change.weights(k)]
     assert found == pytest.approx(shapley(value, k))
     assert sum(found) == pytest.approx(value(frozenset(range(k))))
-    assert {those for of in shares.weights(k) for those in of} <= set(shares.runs(k))
-    rest = shares.rest(k)
-    assert rest is None if k <= shares.ALL else worked_out(value, rest) == pytest.approx(0)
+    assert {those for of in effect_of_each_change.weights(k) for those in of} <= set(effect_of_each_change.runs(k))
+    rest = effect_of_each_change.rest(k)
+    assert rest is None if k <= effect_of_each_change.ALL else worked_out(value, rest) == pytest.approx(0)
 
 
 def test_what_more_than_two_parts_do_to_each_other_is_said_and_not_shared_out():
     def value(those: frozenset) -> float:
         return len(those) + (10.0 if len(those) == 4 else 0.0)
 
-    found = [worked_out(value, of) for of in shares.weights(4)]
+    found = [worked_out(value, of) for of in effect_of_each_change.weights(4)]
     assert found == pytest.approx([6.0] * 4)  # one alone, eleven as the last
-    assert worked_out(value, shares.rest(4)) == pytest.approx(14 - 24)
+    assert worked_out(value, effect_of_each_change.rest(4)) == pytest.approx(14 - 24)
 
 
 def test_the_runs_that_it_takes():
-    assert [len(shares.runs(k)) for k in (2, 3, 4, 5, 6)] == [4, 8, 10, 12, 14]
-    assert all(of[0] == frozenset() and of[-1] == frozenset(range(k)) for k in (2, 3, 4) for of in [shares.runs(k)])
+    assert [len(effect_of_each_change.runs(k)) for k in (2, 3, 4, 5, 6)] == [4, 8, 10, 12, 14]
+    assert all(
+        of[0] == frozenset() and of[-1] == frozenset(range(k))
+        for k in (2, 3, 4)
+        for of in [effect_of_each_change.runs(k)]
+    )
 
 
 def test_the_example_of_the_docs():
@@ -73,8 +77,8 @@ def test_the_example_of_the_docs():
         (0, 1, 2): -32417,
     }
     value = {frozenset(): 0, **{frozenset(those): x for those, x in changes.items()}}.__getitem__
-    assert [round(worked_out(value, of)) for of in shares.weights(3)] == [-11378, -18101, -2938]
-    assert worked_out(value, shares.alone(3)) == -29799
+    assert [round(worked_out(value, of)) for of in effect_of_each_change.weights(3)] == [-11378, -18101, -2938]
+    assert worked_out(value, effect_of_each_change.alone(3)) == -29799
 
 
 # --------------------------------------------------------------------------- the parts of a scenario

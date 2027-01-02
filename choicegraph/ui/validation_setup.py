@@ -33,7 +33,7 @@ from .target_rows import Rows
 from .words import plain_name
 
 if TYPE_CHECKING:
-    from ..core.dashboard.board import Board
+    from ..core.dashboard.results_screen import Board
     from ..core.settings.validation import Measure, Validation
     from ..core.tables.summaries import Summary
     from .households import Households

@@ -33,7 +33,7 @@ from .files import plain, read
 from .words import Words, plain_name
 
 if TYPE_CHECKING:
-    from ..core.dashboard.board import Board
+    from ..core.dashboard.results_screen import Board
     from ..core.project import Project
     from ..core.settings.calibration import Calibration, Goal
     from ..core.tables.summaries import Summary

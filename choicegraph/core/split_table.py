@@ -7,8 +7,8 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from .compare_table import lines as table_lines, wrapped
-from .dashboard.board import Board
-from .dashboard.shares import ALL
+from .dashboard.effect_of_each_change import ALL
+from .dashboard.results_screen import Board
 from .reporting.colour import mark
 from .settings.parts import TOGETHER, WHOLE
 from .split import CONVENTION, Split, compared

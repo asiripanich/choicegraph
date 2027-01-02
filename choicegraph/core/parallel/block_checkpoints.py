@@ -11,7 +11,7 @@ shares as they are.
         saves/<last>/<block>/   the phase that the checkpoint is in: the tables of its households as they stand too
 
 A run carries on from it in blocks of any number, as a part of a run starts from what the one before saved, whatever
-their number (core.world.share). One process loads every share (`Project.resume`). What stands in a folder is a hard link
+their number (core.world.block_rows). One process loads every share (`Project.resume`). What stands in a folder is a hard link
 to what the phases saved, so that making a checkpoint and starting from one copy no table.
 
     before the first step   the hub says after which steps there is one (`Places.of`), and in which phase it falls

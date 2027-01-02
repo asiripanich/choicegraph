@@ -62,7 +62,7 @@ def write(
 
     member: CompiledModel | None = None
     parties = find_kind(step.step.options["kind"]).together
-    assert parties is not None  # estimation._check asked
+    assert parties is not None  # estimation_file._check asked
     k = 0
     for party in parties(step, model, compiled, observed):
         if isinstance(party, LeftOut):

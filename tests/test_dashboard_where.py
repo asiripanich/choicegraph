@@ -10,8 +10,8 @@ import pytest
 
 import dashboard_project
 from choicegraph.core.dashboard import where
-from choicegraph.core.dashboard.board import Board
-from choicegraph.core.dashboard.opened import opened
+from choicegraph.core.dashboard.results_screen import Board
+from choicegraph.core.dashboard.run_to_count import opened
 from choicegraph.core.panels import by_zone, lots
 from choicegraph.core.saved import seeds
 from choicegraph.errors import SpecError

@@ -16,7 +16,7 @@ import polars as pl
 
 from ..errors import SpecError
 from .compare_many import Compared, compare_many, study_tables
-from .dashboard.board import Board
+from .dashboard.results_screen import Board
 from .reporting.colour import bare
 from .saved import review, runs, seeds, study_runs
 from .saved.against import nearest, read_against

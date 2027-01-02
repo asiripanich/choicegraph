@@ -17,8 +17,8 @@ from ..packages.decl import HOUSEHOLDS
 from ..panels.levels import above
 from .choices import ONLY
 from .day import CARS
-from .opened import OpenRun
 from .rarity import Rarity
+from .run_to_read import OpenRun
 
 RARE, TRIPS, NUMBER = "rare", "trips", "id"  # the ways to sort them
 SORTS = (RARE, TRIPS, NUMBER)

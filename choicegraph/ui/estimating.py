@@ -20,11 +20,11 @@ class Estimating(Child):
         self.specification = ""  # the one of its specifications that is fitted; empty: the project's own model
 
     def start(self, name: str, specification: str = "") -> dict:
-        from ..core.estimation import estimation, specifications
+        from ..core.estimation import estimation_file, specifications
         from ..core.settings.project_decl import ProjectDecl
 
         refuse_beside(self.beside)
-        est = estimation.read(ProjectDecl.load(self.root).chain, name)  # refused here, not in the child
+        est = estimation_file.read(ProjectDecl.load(self.root).chain, name)  # refused here, not in the child
         if specification:
             specifications.read(est, specification)
         more = ["--specification", specification] if specification else []

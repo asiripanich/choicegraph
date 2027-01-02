@@ -41,9 +41,9 @@ from ..machine import interrupt
 from ..skimstore import MANIFEST
 from . import side_by_side
 from .compare import edited_since
-from .dashboard.board import Board
-from .dashboard.opened import opened
+from .dashboard.results_screen import Board
 from .dashboard.rows import Measured, measured
+from .dashboard.run_to_count import opened
 from .launch import NotRun, has_loop
 from .panels import kept
 from .reporting.colour import mark, show

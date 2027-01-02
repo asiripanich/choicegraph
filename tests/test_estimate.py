@@ -11,7 +11,7 @@ import pytest
 
 import choicegraph as cg
 from choicegraph.cli import main
-from choicegraph.core.estimation import estimate, estimation
+from choicegraph.core.estimation import estimate, estimation_file
 from choicegraph.core.estimation.fit import Fitted, ScaleOrder
 from choicegraph.core.reporting.colour import bare
 from choicegraph.core.settings import coefficient_rows, covariance, parameters
@@ -297,7 +297,7 @@ WTP = "  - {rows: {tour_mode: [wtp_ivt, wtp_wait, wtp_xfer]}, group: name}\n"
 
 def fitted(city: Path, parameters: str, say=lambda line: None) -> estimate.Lot:
     ask(city, HEAD + "parameters:\n" + parameters)
-    (lot,) = estimation.run(estimation.survey(city, "modes"), city, say).lots
+    (lot,) = estimation_file.run(estimation_file.survey(city, "modes"), city, say).lots
     return lot
 
 
@@ -393,8 +393,8 @@ def test_the_shares_of_the_modes(city, tours):
 
 
 def test_a_long_fit_says_how_far_it_is(city, monkeypatch):
-    now_and_then = estimation.now_and_then
-    monkeypatch.setattr(estimation, "now_and_then", lambda say: now_and_then(say, every=0))
+    now_and_then = estimation_file.now_and_then
+    monkeypatch.setattr(estimation_file, "now_and_then", lambda say: now_and_then(say, every=0))
     lines: list[str] = []
     fitted(city, "  - {rows: {tour_mode: b_cost}}\n", lambda line: lines.append(bare(line)))
     steps = [line for line in lines if line.startswith("  fit: step ")]
@@ -479,14 +479,14 @@ def test_the_parameters_beside_a_spec_are_the_default(city, capsys):
         "- {name: ride, rows: {tour_mode: [wtp_ivt]}, group: one}\nfixed: {tour_mode: ['wtp_ivt[ferry]']}\n"
     )
     assert main(["check", str(city), "--estimation", "modes"]) == 0
-    found = estimation.survey(city, "modes")
+    found = estimation_file.survey(city, "modes")
     assert [(g.name, len(g.cells)) for g in found.plan.groups] == [("cost", 1), ("ride", 2)]
     assert found.plan.source["tour_mode"].endswith("tour_mode.parameters.yaml")
     # an entry of the estimation takes the file's place whole; its fixed: holds in any case
     ask(city, HEAD + "fixed: {tour_mode: b_cost}\n")
-    assert [g.name for g in estimation.survey(city, "modes").plan.groups] == ["ride"]
+    assert [g.name for g in estimation_file.survey(city, "modes").plan.groups] == ["ride"]
     ask(city, HEAD + "parameters: [{rows: {tour_mode: b_pass}, name: pass}]\n")
-    found = estimation.survey(city, "modes")
+    found = estimation_file.survey(city, "modes")
     assert [g.name for g in found.plan.groups] == ["pass"] and found.plan.source["tour_mode"].startswith("estimations/")
 
 
@@ -587,7 +587,7 @@ def test_bounds_do_not_count_the_cells_that_fixed_holds(city, capsys):
     )
     said, code = check(city, capsys)
     assert code == 0, said
-    assert "bike" not in {c.alt for g in estimation.survey(city, "modes").plan.groups for c in g.cells}
+    assert "bike" not in {c.alt for g in estimation_file.survey(city, "modes").plan.groups for c in g.cells}
 
 
 def test_nothing_left_to_fit_says_why(city, capsys):

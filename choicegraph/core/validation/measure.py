@@ -20,7 +20,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import DataError, SpecError
-from ..dashboard.board import Board
+from ..dashboard.results_screen import Board
 from ..packages.decl import Declarations
 from ..packages.runplan import label_in, package_of
 from ..saved.results import Results

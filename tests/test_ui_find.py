@@ -9,7 +9,7 @@ import yaml
 
 import dashboard_city
 from choicegraph.core import find
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.core.saved import batches
 from choicegraph.errors import ChoicegraphError, SpecError
 from choicegraph.ui import commands, find as page, scenario_sheet

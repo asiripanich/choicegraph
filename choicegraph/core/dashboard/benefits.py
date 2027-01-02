@@ -5,7 +5,7 @@
 
 The people of the base are asked what they would lose or gain if the scenario came over the trips they make, and those of the
 scenario the same of theirs, and a person's benefit is the mean of the two (the rule of a half). The question is the logsum of one
-model, the one whose spec has a `benefits:` block (choicegraph/worth.py), once under the settings of each run
+model, the one whose spec has a `benefits:` block (choicegraph/benefit_units.py), once under the settings of each run
 (`Project.model(under=)`), and `money` and `minutes` of the block turn it into amounts of a day. Only one model is asked:
 the logsums of the models above it hold its own already, so adding them would count a benefit twice.
 

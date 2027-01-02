@@ -42,11 +42,11 @@ if TYPE_CHECKING:
     from ..core.diary.day import Day
     from ..core.diary.everyone import Everyone
     from ..core.diary.finding import Finder
-    from ..core.diary.opened import OpenRun
     from ..core.diary.options import Options
-    from ..core.diary.places import Places
     from ..core.diary.rarity import Rarity
+    from ..core.diary.run_to_read import OpenRun
     from ..core.diary.ways import RoadsOfRun
+    from ..core.diary.zone_names import Places
     from ..core.project import Project
     from ..core.settings.zone_map import ZoneMap
 
@@ -147,9 +147,9 @@ class Households:
         """The zones as the map draws them: each at its point, `x` to the east and `y` to the north of the middle, and with its
         shape when the project says under `map:` where the shapes are, as it is now or as the run had it. `globe` says where on
         the earth 0, 0 is and how many units a degree has, for the streets under the map; without it `unplaced` says why. `larger`:
-        the shapes are of these larger zones (core.diary.places.Larger). roads: whether `roads_of` has something to draw on it."""
+        the shapes are of these larger zones (core.diary.zone_names.Larger). roads: whether `roads_of` has something to draw on it."""
         from ..core.diary import ways
-        from ..core.diary.places import Globe
+        from ..core.diary.zone_names import Globe
 
         p, given = self.ground(run)
         points = None if p.x is None or p.y is None else {"x": _whole(p.x), "y": _whole(p.y)}
@@ -239,19 +239,19 @@ class OneRun:
     """One open run, held by one question at a time."""
 
     def __init__(self, folder: Path, root: Path) -> None:
-        from ..core.diary import places
+        from ..core.diary import zone_names
         from ..core.diary.everyone import Everyone
         from ..core.diary.finding import Finder
-        from ..core.diary.opened import OpenRun
         from ..core.diary.options import Options
         from ..core.diary.rarity import Rarity
+        from ..core.diary.run_to_read import OpenRun
 
         self.run: OpenRun = OpenRun(folder)
         self.root = root  # of the project, whose paths are told from there
         self.options: Options = Options(self.run)
         self.rarity: Rarity = Rarity(self.run.project.log, self.run.project.run_id)
         self.finder: Finder = Finder(self.run, self.rarity)
-        self.places: Places = places.of(self.run)
+        self.places: Places = zone_names.of(self.run)
         self.everyone: Everyone = Everyone(self.run, self.options)
         self._days: OrderedDict[int, tuple[Project, Day, list[Choice]]] = OrderedDict()
         self._lock = threading.RLock()

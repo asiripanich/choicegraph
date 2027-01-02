@@ -7,8 +7,8 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.dashboard.board import HOUSEHOLDS, Board
-from choicegraph.core.dashboard.opened import opened
+from choicegraph.core.dashboard.results_screen import HOUSEHOLDS, Board
+from choicegraph.core.dashboard.run_to_count import opened
 from choicegraph.core.panels import counting, lots
 from choicegraph.core.panels.index import Index
 from choicegraph.core.saved import seeds

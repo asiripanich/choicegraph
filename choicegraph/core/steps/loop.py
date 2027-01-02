@@ -13,12 +13,12 @@ class LoopState:
 
     def __init__(self, loop: PlanLoop, k: int = 0, block: bool = False):
         self.loop = loop
-        self.block = (
-            block  # a block of a run in blocks: it runs one pass's steps and sees no other pass (core.parallel.passes)
-        )
+        self.block = block  # a block of a run in blocks: it runs one pass's steps and sees no other pass (core.parallel.loop_passes)
         self.msa: dict[str, Msa] = {}
         self.kept: dict[tuple[str, str], Any] = {}  # (package, step) -> what it keeps for its next pass
-        self.keep_raw = False  # hold each pass's matrices as they were summed, before the average (core.saved.passes)
+        self.keep_raw = (
+            False  # hold each pass's matrices as they were summed, before the average (core.saved.kept_passes)
+        )
         self.begin(k)
 
     def begin(self, k: int) -> None:

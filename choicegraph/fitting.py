@@ -28,9 +28,9 @@ import polars as pl
 
 from ._near import near
 from ._yaml import load_yaml, to_yaml
-from .core import calibrating, estimating, status
+from .core import calibration_run, estimation_run, status
 from .core.calibration import observed
-from .core.estimation import estimation as estimations, overview, specifications
+from .core.estimation import estimation_file as estimations, overview, specifications
 from .core.exploring import agreeing, comparing, looking
 from .core.launch import NotRun
 from .core.project import Project
@@ -238,20 +238,20 @@ class Calibration(_Fitting):
         sample: int | str | Path | list[int] | None = None,
         options: dict[str, Any] | None = None,
         **differs: Any,
-    ) -> calibrating.CalibrationResult:
+    ) -> calibration_run.CalibrationResult:
         """Move the coefficients until the targets are met, as `choicegraph calibrate NAME` does, or `NAME.TRY` with the name of a try.
         With what differs, the try is written first. The values that it finds wait in a scenario."""
         if differs:
             if attempt is None:
                 raise SpecError("name the try that differs so: calibrate('apart', parameters=[...])")
             self.write(attempt, **differs)
-        return calibrating.calibrate(
+        return calibration_run.calibrate(
             self.root, self._full(attempt), passes=most_passes, resume=resume, sample=sample, options=options
         )
 
-    def result(self, attempt: str | None = None) -> calibrating.CalibrationResult:
+    def result(self, attempt: str | None = None) -> calibration_run.CalibrationResult:
         """What its last run found, or that of a try."""
-        return calibrating.load_calibration(runs.run_folder(self.root, self._full(attempt)))
+        return calibration_run.load_calibration(runs.run_folder(self.root, self._full(attempt)))
 
     def compare(self, first: str | None = None, second: str | None = None) -> pl.DataFrame:
         """Every try beside the others, and the calibration itself, which is called `as set up`.
@@ -494,25 +494,25 @@ class Estimation(_Fitting):
             out[model] = f"{package.name}/{package.relative(step.target).as_posix()}"
         return out
 
-    def estimate(self, specification: str | None = None, **how: Any) -> estimating.EstimationResult:
+    def estimate(self, specification: str | None = None, **how: Any) -> estimation_run.EstimationResult:
         """Fit the coefficients to what the survey's people chose, as `choicegraph estimate NAME` does, or `--specification` with the
         name of one. With what `write` takes, it is written first. The values that it finds wait beside its results."""
         if how:
             if specification is None:
                 raise SpecError("name the specification that is written so: estimate('one_time', parameters=[...])")
             self.write(specification, **how)
-        return estimating.estimate(self.root, self.name, specification=specification)
+        return estimation_run.estimate(self.root, self.name, specification=specification)
 
-    def result(self, specification: str | None = None) -> estimating.EstimationResult:
+    def result(self, specification: str | None = None) -> estimation_run.EstimationResult:
         """What the last fit found, of the project's model or of a specification."""
-        return estimating.load_estimation(estimations.results(self.root, self.name, specification))
+        return estimation_run.load_estimation(estimations.results(self.root, self.name, specification))
 
     def compare(self, first: str | None = None, second: str | None = None) -> pl.DataFrame:
         """The specifications beside the project's own model, which is called `project`, as `choicegraph.compare_specifications` lists
         them: how many coefficients each `fitted`, its `log_likelihood` and that `before` the fit, its `bic` (a lower one is better),
         `rho_squared`, and its `warnings`. With two named, which says better what people chose, and how sure the survey is."""
         if first is None and second is None:
-            return estimating.compare_specifications(self.root, self.name)
+            return estimation_run.compare_specifications(self.root, self.name)
         listed = overview.listing(self.root, self.name)
         pair = [overview.of(listed, name or specifications.PROJECT) for name in (first, second)]
         rows = [

@@ -10,9 +10,9 @@ import polars as pl
 from ..packages.decl import HOUSEHOLDS
 from ..project import Project
 from .day import MODE, TOUR_MODE, Day, Trip
-from .opened import OpenRun
 from .options import Option, Options
 from .rarity import Rarity
+from .run_to_read import OpenRun
 
 ONLY = 0.9995  # a chance above this: there was nothing else to choose
 WHERE, WHEN, HOW, WHAT = "where", "when", "how", "what"  # what a choice is about

@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from ..yaml_lines import shown
 from .compare import Comparison
 from .compare_many import Compared
-from .dashboard.board import HOUSEHOLDS, SEEDS, STUDY, counts_a_level
+from .dashboard.results_screen import HOUSEHOLDS, SEEDS, STUDY, counts_a_level
 from .dashboard.rows import BASE_SIDE, FEW, Shown
 from .reporting.colour import bare, mark
 from .reporting.words import left, right, said as said_line, signed

@@ -1,5 +1,5 @@
 """A survey project: one that `extends:` ours and has the survey's own tables under `inputs:`. An estimation reads what
-its people chose (core.estimation.estimation) and a calibration works its targets out from it
+its people chose (core.estimation.estimation_file) and a calibration works its targets out from it
 (core.calibration.observed)."""
 
 from __future__ import annotations

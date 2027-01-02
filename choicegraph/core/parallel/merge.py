@@ -49,7 +49,7 @@ def merge(
     before: folders of choices made before the blocks began (the log of the shared phase of a run in blocks,
     core.parallel.blocks), which the blocks do not repeat: their choices go in the merged log with the blocks'.
     data: the project's data: function.
-    keep: the saves stay as they are, to be read again (a pass of a loop that is kept, core.saved.passes)."""
+    keep: the saves stay as they are, to be read again (a pass of a loop that is kept, core.saved.kept_passes)."""
     out.mkdir(parents=True, exist_ok=True)
     where = Layout(out)
     _world([Layout(p, flat=True).world for p in saves], where.world, decl, partitioned, data)

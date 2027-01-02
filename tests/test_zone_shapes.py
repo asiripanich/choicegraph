@@ -16,8 +16,8 @@ import pytest
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
-from choicegraph.core.diary import places, shapes
-from choicegraph.core.diary.places import Places
+from choicegraph.core.diary import shapes, zone_names
+from choicegraph.core.diary.zone_names import Places
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.settings.zone_map import ZoneMap
 from choicegraph.core.status import status
@@ -501,6 +501,6 @@ def test_zones_with_only_a_longitude_and_a_latitude_can_be_found_on_the_earth():
         decl=SimpleNamespace(entities={"zones": SimpleNamespace(key="zone_id", attrs=attrs)}),
         columns=SimpleNamespace(stored=lambda table, name: columns[name]),
     )
-    got = places.of(run)
+    got = zone_names.of(run)
     assert [got.globe.lon + x / got.globe.east for x in got.x] == pytest.approx([10.0, 10.2])
     assert [got.globe.lat + y / got.globe.north for y in got.y] == pytest.approx([50.0, 50.4])

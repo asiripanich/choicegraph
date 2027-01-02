@@ -36,7 +36,7 @@ from .errors import ChoicegraphError, DataError, SpecError
 from .evaluator import Evaluator
 from .kernels.plan import NotPlanned, TextValue
 from .kernels.report import computed, given, refused
-from .kernels.worth import pays
+from .kernels.when_to_use import pays
 from .no_alternative import (
     SHOWN,
     BlankUtilities,

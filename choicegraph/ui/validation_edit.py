@@ -37,7 +37,7 @@ from .own_folders import Texts, way
 from .step_edits import set_value
 
 if TYPE_CHECKING:
-    from ..core.dashboard.board import Board
+    from ..core.dashboard.results_screen import Board
     from .workspace import Workspace, _Loaded
 
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")

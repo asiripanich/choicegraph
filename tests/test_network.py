@@ -11,9 +11,9 @@ import pytest
 import dashboard_project
 import network_runs
 from choicegraph.core.dashboard import network
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.core.diary.nodes import onto
-from choicegraph.core.diary.places import Globe, Places, Way
+from choicegraph.core.diary.zone_names import Globe, Places, Way
 from choicegraph.core.saved.results import Results
 from choicegraph.core.settings.zone_map import ZoneMap
 from choicegraph.errors import DataError

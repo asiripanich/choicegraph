@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph import coef_edit
+from choicegraph.core.choices import coefficient_changes
 from choicegraph.core.steps import call
 from choicegraph.core.steps.call import ModelCall
 from choicegraph.errors import DataError, SpecError
@@ -123,7 +123,7 @@ def test_a_logsum_models_coefficients_change_by_prefix(made, stopped, tmp_path):
     other = copy_with_destination(tmp_path / "proj", b_cbd=0.3)
     models = other / "packages" / "travel" / "models"
     alts = m.compiled.submodels["tour_mode"].spec.alternative_names
-    coef_edit.write_csv(got, alts, models / "tour_mode.csv")
+    coefficient_changes.write_csv(got, alts, models / "tour_mode.csv")
     (models / "tour_destination.csv").write_text("name,index,value,note\nb_ls,*,1.0,\nb_cbd,*,0.5,\n")
     fresh = choicegraph.open(other, options={"households": 60})
     fresh.run_until("tour_destination")

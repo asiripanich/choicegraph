@@ -1,7 +1,7 @@
 """The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
 
-    opened.py    a saved run, open to be counted under any filter (core.panels.index)
-    board.py     the runs that can stand beside a base, and what each says under some filters
+    run_to_count.py    a saved run, open to be counted under any filter (core.panels.index)
+    results_screen.py     the runs that can stand beside a base, and what each says under some filters
     rows.py      a panel's rows with every run beside the base: the changes, the ranges, and which are clear
     spread.py    one row in every run behind it, each seed and each draw, and what moves it; what a study takes as uncertain
     could.py     what the people of one run could choose, beside what they chose

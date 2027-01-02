@@ -18,7 +18,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..coef_edit import nearest, numbers_of
+from ..core.choices.coefficient_changes import nearest, numbers_of
 from ..core.settings import coefficient_rows, extends
 from ..core.settings.coefficient_rows import FILE, MANY, Cell, Given, Named, each_row, edited
 from ..core.settings.project_decl import ProjectDecl

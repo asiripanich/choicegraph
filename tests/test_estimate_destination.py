@@ -1,5 +1,5 @@
 """Destinations over every zone (core.estimation.fit_zones) and models fitted one after the other, each logsum with the values of the
-fit before (estimation.run)."""
+fit before (estimation_file.run)."""
 
 import json
 import shutil
@@ -13,7 +13,7 @@ import pytest
 import choicegraph as cg
 from choicegraph import engine
 from choicegraph.cli import main
-from choicegraph.core.estimation import bundle, estimate, estimation, fit, fit_zones
+from choicegraph.core.estimation import bundle, estimate, estimation_file, fit, fit_zones
 from choicegraph.core.estimation.bundle import Bundle
 from choicegraph.core.settings import parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -547,7 +547,7 @@ def test_the_weights_of_a_size_from_the_file_to_the_project(people, city, capsys
     report = (folder / "report.md").read_text()
     assert "Held as the unit of a zone's size" in report and "`size_jobs[high]`" in report
     # the utilities are the engine's, with the size put in again
-    survey = cg.Project(estimation.survey(city, "modes").decl).model("tour_destination").utilities()
+    survey = cg.Project(estimation_file.survey(city, "modes").decl).model("tour_destination").utilities()
     mine = b.utilities().rename({b.key: "key"})
     both = mine.join(survey, on=["key", "alternative"], how="inner", validate="1:1", suffix="_engine")
     assert both.height == mine.height == survey.filter(pl.col("utility").is_finite()).height
@@ -588,10 +588,10 @@ def test_a_sample_of_zones(city, capsys):
     assert b.about["sample"] == {"draws": 6, "model": "tour_destination_sample.yaml"}
     rows = pl.concat(b.parts())
     per = rows.group_by(b.key).agg(n=pl.len(), chosen=pl.col("chosen").sum())
-    zones = len(cg.Project(estimation.survey(city, "modes").decl).model("tour_destination").alternatives)
+    zones = len(cg.Project(estimation_file.survey(city, "modes").decl).model("tour_destination").alternatives)
     assert per["chosen"].to_list() == [1] * b.choosers.height and per["n"].max() <= 7 < zones
     # the utilities are those of every zone, and the correction
-    survey = cg.Project(estimation.survey(city, "modes").decl).model("tour_destination").utilities()
+    survey = cg.Project(estimation_file.survey(city, "modes").decl).model("tour_destination").utilities()
     mine = b.utilities().rename({b.key: "key"}).with_columns(correction=rows["sample_correction"])
     both = mine.join(survey, on=["key", "alternative"], how="inner", validate="1:1", suffix="_engine")
     assert both.height == mine.height
@@ -618,7 +618,7 @@ def test_a_sample_as_large_as_the_table_takes_every_zone(city, capsys):
     alone = body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", "")
     ask(city, alone.replace("tours.went}", "tours.went, sample: 500}"))
     assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0, capsys.readouterr()
-    call = cg.Project(estimation.survey(city, "modes").decl).model("tour_destination")
+    call = cg.Project(estimation_file.survey(city, "modes").decl).model("tour_destination")
     zones = len(call.alternatives)
     assert f"sample: 500 is not under its {zones} zones, so every zone is used" in capsys.readouterr().out
     b = Bundle(city / "runs/modes/estimation/tour_destination")
@@ -754,7 +754,7 @@ def test_a_fit_that_did_not_settle_stops_those_that_read_it(city, monkeypatch, c
 def test_a_step_that_runs_first_keeps_the_old_values(city):
     """Such as disaggregate accessibility, which averages the logsums of the steps its settings name."""
     ask(city, body("tour_mode", "tour_destination"))
-    found = estimation.survey(city, "modes")
+    found = estimation_file.survey(city, "modes")
     project = cg.Project(found.decl, build=False)
     package = project.declarations.packages["travel"]
     step = next(s for s in found.project.load_package("travel").steps if s.label == "make_tours")

@@ -37,8 +37,8 @@ from dataclasses import dataclass
 import numpy as np
 import polars as pl
 
+from ...benefit_units import Benefits
 from ...errors import SpecError
-from ...worth import Benefits
 from ..packages.decl import HOUSEHOLDS
 from ..panels import by_zone, choice_sets, lots
 from ..panels.index import Index

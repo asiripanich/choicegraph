@@ -12,7 +12,7 @@ import pytest
 import choicegraph as cg
 from choicegraph.cli import main
 from choicegraph.core import validate
-from choicegraph.core.estimation import estimation
+from choicegraph.core.estimation import estimation_file
 from choicegraph.core.saved import runs
 from choicegraph.core.saved.results import Results
 from choicegraph.core.settings import validation
@@ -311,7 +311,7 @@ def test_homes_that_a_survey_keeps_aside_are_read_by_validate_alone(city, capsys
     assert aside_n < rest_n and aside_n + rest_n == 100  # every tour of the survey is in one of the two
 
     # estimate reads the rest alone
-    found = estimation.survey(city, "mode")
+    found = estimation_file.survey(city, "mode")
     assert "keep_aside: 33% of its households are left out" in "\n".join(found.lines())
     read = cg.Project(found.decl, build=True).view("households", derived=set())
     everyone = pl.read_parquet(survey / "inputs/households.parquet")

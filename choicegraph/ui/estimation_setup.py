@@ -64,13 +64,13 @@ def _why_not(root: Path, folder: Path) -> str | None:
 
 def surveys(ws: "Workspace", loaded: "_Loaded") -> list[dict]:
     """The projects that extend this one and may hold a survey's tables, those that an estimation uses already first."""
-    from ..core.estimation import estimation
+    from ..core.estimation import estimation_file
 
     root = Path(ws.root).resolve()
     used: list[Path] = []
-    for name in estimation.names(loaded.decl.chain):
+    for name in estimation_file.names(loaded.decl.chain):
         try:
-            used.append(estimation.read(loaded.decl.chain, name).survey)
+            used.append(estimation_file.read(loaded.decl.chain, name).survey)
         except (ChoicegraphError, OSError):
             continue  # its page says what is wrong with it
     found = dict.fromkeys([*used, *sorted(_near(root), key=lambda p: "survey" not in p.name.lower())])
@@ -112,7 +112,7 @@ def survey(ws: "Workspace", path: str) -> dict:
 # ---------------------------------------------------------------------------- the models
 def models(project: "Project", words: Words) -> list[dict]:
     """The models that a survey can fit: what the survey must hold for each, and where its choice is read by itself."""
-    from ..core.estimation import estimation
+    from ..core.estimation import estimation_file
     from ..core.packages.extensions import find_kind
     from ..core.settings import fitted
 
@@ -128,7 +128,7 @@ def models(project: "Project", words: Words) -> list[dict]:
             seen.add(step.label)
             one: dict = {"name": step.label, "said": plain_name(step.label), "observed": None, "needs": None}
             try:
-                listed = estimation._listed(project, estimation.Wanted(step.label), package, step.label)
+                listed = estimation_file._listed(project, estimation_file.Wanted(step.label), package, step.label)
             except SpecError as exc:  # it writes no column of its own, so the file must name one
                 one |= {"needs": str(exc), "choosers": str(getattr(spec, "choosers", "") or "")}
             else:
@@ -145,25 +145,25 @@ def models(project: "Project", words: Words) -> list[dict]:
 
 def start(ws: "Workspace", loaded: "_Loaded") -> dict:
     """What a new estimation can be of."""
-    from ..core.estimation import estimate, estimation
+    from ..core.estimation import estimate, estimation_file
 
     return {
         "surveys": surveys(ws, loaded),
         "models": models(loaded.project(), loaded.words),
-        "taken": estimation.names(loaded.decl.chain),
+        "taken": estimation_file.names(loaded.decl.chain),
         "standard": {"min_choosers": estimate.MIN_CHOOSERS, "hold_size_unit": True},
     }
 
 
 def listed(ws: "Workspace", loaded: "_Loaded") -> list[dict]:
     """The estimations of the project, for the Run screen: what each fits, and what came of its last fit."""
-    from ..core.estimation import estimation
+    from ..core.estimation import estimation_file
 
     out = []
-    for name in estimation.names(loaded.decl.chain):
+    for name in estimation_file.names(loaded.decl.chain):
         one: dict = {"name": name, "description": "", "models": [], "error": None, "fit": None}
         try:
-            est = estimation.read(loaded.decl.chain, name)
+            est = estimation_file.read(loaded.decl.chain, name)
             one |= {"description": est.description or "", "models": [w.model for w in est.models]}
         except (ChoicegraphError, OSError) as exc:
             one["error"] = str(exc)
@@ -177,15 +177,15 @@ def listed(ws: "Workspace", loaded: "_Loaded") -> list[dict]:
 # ---------------------------------------------------------------------------- one of the project's
 def setup(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     """An estimation of the project as its file says it. A file that does not read is `error`."""
-    from ..core.estimation import estimation
+    from ..core.estimation import estimation_file
 
-    path = estimation.extends.find(loaded.decl.chain, f"{estimation.FOLDER}/{name}/{estimation.FILE}")
+    path = estimation_file.extends.find(loaded.decl.chain, f"{estimation_file.FOLDER}/{name}/{estimation_file.FILE}")
     if path is None:
         raise SpecError(f"the project has no estimation {name}")
     root = Path(ws.root).resolve()
     out: dict = {"name": name, "file": ws._shown(path), "owned": ws.owned(path), "error": None}
     try:
-        est = estimation.read(loaded.decl.chain, name)
+        est = estimation_file.read(loaded.decl.chain, name)
         raw = load_yaml(plain(read(path))) or {}
     except (ChoicegraphError, OSError, ValueError) as exc:
         return {**out, "error": str(exc)}
@@ -209,11 +209,11 @@ def setup(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
 
 def plan(ws: "Workspace", name: str) -> dict:
     """What `choicegraph estimate NAME` would do, or what stops it. Two projects are read, so it may take some seconds."""
-    from ..core.estimation import estimate, estimation
+    from ..core.estimation import estimate, estimation_file
 
     out: dict = {"problems": [], "models": [], "fits": [], "notes": [], "runs": [], "draws": []}
     try:
-        found = estimation.survey(ws.root, name)
+        found = estimation_file.survey(ws.root, name)
         out["problems"] = [str(p) for p in found.problems]
         if not found.problems:
             estimate.need_parameters(found)
@@ -241,9 +241,9 @@ NO_BUNDLE = " --bundle-only writes the bundles without it"  # an answer for the 
 
 # ---------------------------------------------------------------------------- what its last fit found
 def folder_of(ws: "Workspace", name: str, specification: str | None = None) -> Path:
-    from ..core.estimation import estimation
+    from ..core.estimation import estimation_file
 
-    return estimation.results(ws.root, name, specification)
+    return estimation_file.results(ws.root, name, specification)
 
 
 def _fit(ws: "Workspace", name: str, specification: str | None = None) -> dict | None:
@@ -258,7 +258,7 @@ def _fit(ws: "Workspace", name: str, specification: str | None = None) -> dict |
 def report(ws: "Workspace", loaded: "_Loaded", name: str, specification: str | None = None) -> dict:
     """What the last fit of an estimation found; `fit` is None when there was none. specification: that of one of its
     specifications, whose values no scenario of the project holds (`standing` and `scenario` are None)."""
-    from ..core.estimation import estimate, estimation
+    from ..core.estimation import estimate, estimation_file
     from ..core.settings.project_decl import ProjectDecl
 
     folder, about, words = folder_of(ws, name, specification), _fit(ws, name, specification), loaded.words
@@ -289,7 +289,7 @@ def report(ws: "Workspace", loaded: "_Loaded", name: str, specification: str | N
         numbers_ = {k: _number(r[k]) for k in ("chosen", "observed", "now", "fitted")}
         shares.setdefault(r["model"], []).append({"name": r["alternative"], "said": said, **numbers_})
     decl = ProjectDecl.load(ws.root)
-    file = estimation.extends.find(loaded.decl.chain, f"{estimation.FOLDER}/{name}/{estimation.FILE}")
+    file = estimation_file.extends.find(loaded.decl.chain, f"{estimation_file.FOLDER}/{name}/{estimation_file.FILE}")
     return {
         "fit": about,
         "when": (folder / estimate.FIT).stat().st_mtime,

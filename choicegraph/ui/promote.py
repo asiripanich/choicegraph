@@ -288,8 +288,8 @@ def _files_of(folder: Path) -> Iterable[Path]:
 
 def matched(root: Path) -> list[str]:
     """The calibrations and the estimations of a project, which match the project itself with what was observed."""
-    from ..core.estimation import estimation
+    from ..core.estimation import estimation_file
 
     chain = extends.resolve(root).chain
-    each = {"calibration": calibration.names(chain), "estimation": estimation.names(chain)}
+    each = {"calibration": calibration.names(chain), "estimation": estimation_file.names(chain)}
     return [f"the {kind} {name}" for kind, names in each.items() for name in names]

@@ -31,7 +31,7 @@ from .edits import EditError
 from .words import Words, plain_name
 
 if TYPE_CHECKING:
-    from ..core.dashboard.board import Board
+    from ..core.dashboard.results_screen import Board
     from ..core.packages.decl import Declarations
     from .did_what import DidWhat
     from .workspace import Workspace
@@ -60,7 +60,7 @@ class Dashboard:
         """The one board of this server, made at the first question."""
         with self._made:
             if self._board is None:
-                from ..core.dashboard.board import Board
+                from ..core.dashboard.results_screen import Board
 
                 self._board = Board(self.workspace.root)
             return self._board

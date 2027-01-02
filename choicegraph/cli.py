@@ -47,14 +47,14 @@ import polars as pl
 
 from . import __version__, schema
 from ._near import near
-from .core import agent_skills, calibrating, estimating, examples, new, own_files, prune, status, validate
+from .core import agent_skills, calibration_run, estimation_run, examples, new, own_files, prune, status, validate
 from .core.calibration import calibrate, observed
 from .core.check import render, tables_page, trace
 from .core.check.graph import describe
 from .core.check.problems import Problem
 from .core.choices.models import overlay_coefficients, overlay_constants
 from .core.data_check import REPORT, check_data
-from .core.estimation import estimate, estimation
+from .core.estimation import estimate, estimation_file
 from .core.launch import (
     NotRun,
     RunRequest,
@@ -72,7 +72,7 @@ from .core.parallel.block_plan import make_plan
 from .core.project import Project
 from .core.reporting.colour import mark, show
 from .core.reporting.words import few, note, problem, said, warnings_as_notes
-from .core.saved import passes, runs, seeds, why, why_words
+from .core.saved import kept_passes, runs, seeds, why, why_words
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
@@ -80,7 +80,7 @@ from .core.side_by_side import listed, run_each
 from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from .engine import compile_model
 from .errors import ChoicegraphError, DataError, SpecError
-from .kernels import cache, worth
+from .kernels import cache, when_to_use
 from .machine import cores, files, interrupt, limits
 from .spec_files import load_spec
 
@@ -471,15 +471,15 @@ def _looks(p: argparse.ArgumentParser, seen: str, flag: str, moves: str) -> None
 
 def cmd_calibrate(args) -> int:
     """`choicegraph calibrate NAME`: move the coefficient rows a calibration file names until its targets are
-    met, and keep the result as the scenario of its name (core.calibrating)."""
+    met, and keep the result as the scenario of its name (core.calibration_run)."""
     if args.accept:
-        for line in calibrating.accept(args.project, args.calibration, args.name):
+        for line in calibration_run.accept(args.project, args.calibration, args.name):
             show(line)
         return 0
     if args.look is not None or args.moves or args.compare is not None:
         return _first(args)
     options = option_pairs(args.option, "--option")
-    done = calibrating.execute(args.project, args.calibration, args.name, options, args.passes, args.resume)
+    done = calibration_run.execute(args.project, args.calibration, args.name, options, args.passes, args.resume)
     return 0 if done.error is None else 1
 
 
@@ -1169,7 +1169,7 @@ def _report_line(args, **found) -> None:
 
 def _check_estimation(args) -> int:
     """Whether the estimation can write its bundles, from the survey project's files alone."""
-    found = estimation.survey(args.project, args.estimation)
+    found = estimation_file.survey(args.project, args.estimation)
     for n in [*found.graph.notes, *found.graph.details] if args.verbose else found.missing:
         show(f"  - {problem(n)}")
     if found.plan is not None and not found.plan.missing:  # without parameters: it may still be for its bundles alone
@@ -1323,10 +1323,10 @@ def cmd_estimate(args) -> int:
         return _specifications(args)
     if args.accept:
         decl = ProjectDecl.load(args.project)
-        for line in estimate.accept(decl, args.name, runs.run_folder(args.project, args.name) / estimation.OUT):
+        for line in estimate.accept(decl, args.name, runs.run_folder(args.project, args.name) / estimation_file.OUT):
             show(line)
         return 0
-    found = estimation.survey(args.project, args.name, args.specification)
+    found = estimation_file.survey(args.project, args.name, args.specification)
     if found.problems:
         return _say_problems(found.estimation.name, found.problems)
     if not args.bundle_only:
@@ -1336,12 +1336,12 @@ def cmd_estimate(args) -> int:
     for line in found.lines():
         show(line)
     try:
-        done = estimation.run(found, args.project, show, fit=not args.bundle_only)
+        done = estimation_file.run(found, args.project, show, fit=not args.bundle_only)
     except DataError as exc:
         _say_error("estimate", str(exc))
         return 1
     if not args.bundle_only:
-        estimating.say_sense(found, done.folder)
+        estimation_run.say_sense(found, done.folder)
     show(f"wrote {mark('next', str(done.folder if args.bundle_only else done.folder / 'report.md'))}")
     empty = [w.model for w in done.written if not w.written]
     if empty:
@@ -1395,7 +1395,7 @@ def _specifications(args) -> int:
 
     root, name, one = args.project, args.name, args.specification
     if args.new:
-        est = estimation.read(ProjectDecl.load(root).chain, name)
+        est = estimation_file.read(ProjectDecl.load(root).chain, name)
         folder = specifications.new(root, est, args.new, one, args.model)
         show(f"wrote {mark('next', str(folder))}, as {one or 'the project'} has it now: change its specs there")
         for path in sorted(p for p in folder.rglob("*") if p.is_file()):
@@ -1479,8 +1479,8 @@ def add_compile(commands: argparse._SubParsersAction) -> None:
 
 
 def cmd_compile(args) -> int:
-    if not worth.NUMBA:
-        raise NotRun(f"there is nothing to compile: {worth.WITHOUT}")
+    if not when_to_use.NUMBA:
+        raise NotRun(f"there is nothing to compile: {when_to_use.WITHOUT}")
     from .core.compile_kernels import (
         Helper,
         Kernel,
@@ -1991,7 +1991,7 @@ def add_explain(commands: argparse._SubParsersAction) -> None:
 def cmd_explain(args) -> int:
     run = runs.resolve_run(args.run)
     if args.loop_pass is not None:
-        run = passes.find(run, args.model, args.loop_pass)
+        run = kept_passes.find(run, args.model, args.loop_pass)
     project = Project.load(run)
     if (args.analytic or args.by) and not args.shares:
         raise SpecError("--analytic and --by go with --shares")

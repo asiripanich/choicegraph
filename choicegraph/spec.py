@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from ._near import near
+from .benefit_units import Benefits, parse_benefits
 from .data import key_text
 from .errors import SpecError, not_imported
 from .labels import parse_labels
@@ -81,7 +82,6 @@ from .spec_tree import (
     unparse,
     without,
 )
-from .worth import Benefits, parse_benefits
 
 if TYPE_CHECKING:
     import polars as pl
@@ -316,7 +316,9 @@ class ChoiceModel:
     # the project's constants (core.tables.constants.Constants) c.name reads; set by the project, None for a spec on its
     # own
     constants: Constants | None = field(default=None, compare=False, repr=False)
-    benefits: Benefits | None = None  # how much utility a dollar and a minute are (worth.py); no choice reads it
+    benefits: Benefits | None = (
+        None  # how much utility a dollar and a minute are (benefit_units.py); no choice reads it
+    )
 
     # ---- introspection used by the engine and by tooling -----------------
     # the utilities: items as written

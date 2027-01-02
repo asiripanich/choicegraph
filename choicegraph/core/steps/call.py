@@ -30,14 +30,13 @@ from typing import TYPE_CHECKING, Any, TypeVar
 import numpy as np
 import polars as pl
 
-from ... import coef_edit
 from ...blank_keys import blank_keys
 from ...engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ...errors import DataError, SpecError
 from ...narrow import widen
 from ...shadow import for_takers
 from ...spec import ChoiceModel
-from ..choices import entity_choice, expected, rounds
+from ..choices import coefficient_changes, entity_choice, expected, rounds
 from ..choices.capacity import Solve
 from ..choices.choice import choosing, reasons_of
 from ..choices.chunks import chunk_rows, chunked, cut, opened
@@ -901,7 +900,7 @@ class ModelCall:
 
         changes is a dict keyed the way the spec reads a coefficient, in the slash form of the
         CSV's index (the last key of p.x[..., alt] is the alternative), or a Polars table with
-        columns name, index and value; see choicegraph.coef_edit. A coefficient of a model this
+        columns name, index and value; see choicegraph.core.choices.coefficient_changes. A coefficient of a model this
         one reads the logsum of, or draws its sample with, is `logsum.<name>.<coefficient>` or
         `sample.<coefficient>`. A name or alternative the spec does not have is an error that
         names the closest one. The result is the same, to the last bit, as a call on a copy of
@@ -916,9 +915,9 @@ class ModelCall:
             raise SpecError(
                 f"{self.spec.name}: a call on a model whose choosers choose together takes no other coefficients yet"
             )
-        new, table = coef_edit.edit(self.compiled, changes)
-        out = self._again(new, coef_edit.changed_names(self.compiled.coefficients, table))
-        for text in coef_edit.new_keys(self.compiled.coefficients, table):
+        new, table = coefficient_changes.edit(self.compiled, changes)
+        out = self._again(new, coefficient_changes.changed_names(self.compiled.coefficients, table))
+        for text in coefficient_changes.new_keys(self.compiled.coefficients, table):
             out.note(f"{self.spec.name}: {text}")
         return out
 
@@ -937,7 +936,7 @@ class ModelCall:
         lists = {
             constants_file.parameter(name) for name in changes if was.members(name) is not None
         }  # they have no rows
-        return self._again(new, coef_edit.changed_names(self.compiled.constants, new.constants) | lists)
+        return self._again(new, coefficient_changes.changed_names(self.compiled.constants, new.constants) | lists)
 
     def _again(self, new: CompiledModel, changed: set[str]) -> ModelCall:
         """This call with `new` in place of its compiled model, and what it computed kept where it does not
@@ -975,7 +974,7 @@ class ModelCall:
         """Write the coefficients as a CSV in the layout specs read (name, index, value, one
         column per alternative), so a calibration result stays a CSV, in a new folder if need be. Notes are not kept."""
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        return coef_edit.write_csv(self.compiled.coefficients, self.spec.alternative_names, path)
+        return coefficient_changes.write_csv(self.compiled.coefficients, self.spec.alternative_names, path)
 
     def coefficients(self, of: str | None = None) -> pl.DataFrame:
         """name, index, value, alt: the coefficients as the model reads them (alt is blank

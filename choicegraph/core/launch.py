@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import BlocksError, DataError, SpecError
-from ..kernels import worth
+from ..kernels import when_to_use
 from ..machine import cores as _cores, interrupt
 from ..machine.files import discard, scratch
 from ..machine.limits import most_processes
@@ -29,9 +29,9 @@ from .parallel import blocks, budget
 from .parallel.block_plan import Plan, make_plan
 from .project import Project
 from .reporting import failure, runlog
-from .reporting.board import Board
 from .reporting.colour import mark, show
 from .reporting.progress import FILE as EVENTS, parse_heartbeat, rows_to, working
+from .reporting.run_status import Board
 from .reporting.screen import wanted
 from .reporting.words import note, said
 from .reuse import Taken, take
@@ -999,8 +999,8 @@ def compile_ahead(request: RunRequest):
     """Start compiling the kernels the cache lacks, in the background, while the run loads its data
     (`--no-compile` skips it). None when the store cannot be built or looked at: then the kernels
     compile when a step first needs them. None too without Numba, which is said."""
-    if not worth.NUMBA:
-        show(note(f"kernels: {worth.WITHOUT}"))
+    if not when_to_use.NUMBA:
+        show(note(f"kernels: {when_to_use.WITHOUT}"))
         return None
     from .compile_kernels import start  # here: it loads Numba, 0.2 s that the commands which run no model do without
 

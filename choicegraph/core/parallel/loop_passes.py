@@ -43,7 +43,7 @@ from ..packages.runplan import PlanLoop
 from ..reporting.colour import mark
 from ..reporting.progress import FILE as EVENTS, SCHEMA, passed, working
 from ..reporting.words import note
-from ..saved import checkpoints, passes, runs, state as saved_state
+from ..saved import checkpoints, kept_passes, runs, state as saved_state
 from ..saved.resume import Made
 from ..settings.options import PASSES_OPTION, STATE_OPTION
 from ..settings.save import Passes
@@ -52,10 +52,10 @@ from ..tables.matrices import OdMatrices
 from ..world.layout import Layout
 from ..world.links import partitioned_entities
 from ..world.log import ChoiceLog
+from .block_checkpoints import Before
 from .hub import Hub, Outcome, Ran, Start
 from .merge import merge, read_shadow_rounds, read_skipped, read_steps, write_skipped
 from .phase_work import OncePass, PhaseResult, Rest, SharedPass, shared
-from .places import Before
 
 
 @dataclass
@@ -99,12 +99,12 @@ AFTER = "after the last pass, "
 
 
 class _Keeping:
-    """The passes of a loop that the run keeps (core.saved.passes), put together here from the blocks' saves."""
+    """The passes of a loop that the run keeps (core.saved.kept_passes), put together here from the blocks' saves."""
 
     def __init__(self, hub: Hub, wanted: Passes, folder: Path, loop: PlanLoop) -> None:
         self.hub, self.wanted, self.loop = hub, wanted, loop
-        self.folder = passes.of_loop(folder, loop.name, len(hub.job.plan.graph.plan.loops) > 1)
-        self.changes = passes.Changes(folder, loop.name)
+        self.folder = kept_passes.of_loop(folder, loop.name, len(hub.job.plan.graph.plan.loops) > 1)
+        self.changes = kept_passes.Changes(folder, loop.name)
 
     @classmethod
     def of(cls, hub: Hub) -> _Keeping | None:
@@ -134,7 +134,7 @@ class _Keeping:
         if not self.wanted.wants(k):
             return
         self._save(k, last, looped, partitioned)
-        passes.drop_old(self.folder, k, self.wanted.last)
+        kept_passes.drop_old(self.folder, k, self.wanted.last)
 
     def close(self, k: int) -> None:
         self.changes.close()
@@ -168,7 +168,7 @@ class _Keeping:
         for row in looped.rows:
             record._record_loop(run=job.run_id, loop=self.loop.name, **row)
         record._save_record(flat.log)
-        passes.write_demand(flat.log, job.run_id, averages, last.state.raw)
+        kept_passes.write_demand(flat.log, job.run_id, averages, last.state.raw)
         for name, summed in averages.items():
             (folder / "state" / "matrices").mkdir(parents=True, exist_ok=True)
             summed.save(folder / "state" / "matrices" / f"{name}.npz")
@@ -186,7 +186,7 @@ class _Keeping:
         meta["project"] = runs.project_ref(decl.root, folder)
         meta.update(name=job.name, status="checkpoint", saved_run=True)
         meta.update(job.warm.record())
-        meta[passes.META] = {"loop": self.loop.name, "iteration": k}
+        meta[kept_passes.META] = {"loop": self.loop.name, "iteration": k}
         steps = pl.concat(looped.steps) if looped.steps else pl.DataFrame(schema=SCHEMA)
         if steps.height:
             steps.write_csv(flat.steps)
@@ -194,9 +194,9 @@ class _Keeping:
 
 
 def _chosen(files: dict[str, tuple[bool, list[Path]]]) -> Iterator[tuple[str, pl.DataFrame]]:
-    """What each model chose in a pass, as core.saved.passes compares it, from the files of its choices."""
+    """What each model chose in a pass, as core.saved.kept_passes compares it, from the files of its choices."""
     for model, (fractional, found) in sorted(files.items()):
-        yield model, passes.compared(pl.scan_parquet(found), fractional)
+        yield model, kept_passes.compared(pl.scan_parquet(found), fractional)
 
 
 def before_the_blocks(hub: Hub, before: Before | None = None) -> tuple[PhaseResult, list[list[Path]]]:

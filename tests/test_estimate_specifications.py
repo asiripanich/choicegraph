@@ -12,7 +12,7 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.estimation import comparison, estimation, overview, specifications, writing
+from choicegraph.core.estimation import comparison, estimation_file, overview, specifications, writing
 from choicegraph.core.reporting.colour import bare
 from choicegraph.core.settings import coefficient_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -32,7 +32,7 @@ def city(fitted, tmp_path):
 
 
 def after(city: Path, name: str | None) -> dict:
-    cells = pl.read_csv(estimation.results(city, "modes", name) / "cells.csv", infer_schema_length=None)
+    cells = pl.read_csv(estimation_file.results(city, "modes", name) / "cells.csv", infer_schema_length=None)
     return {(r["name"], r["index"] or "", r["alt"] or ""): r["after"] for r in cells.iter_rows(named=True)}
 
 
@@ -48,7 +48,7 @@ def test_a_new_one_starts_as_the_model_that_the_project_uses(city, capsys):
     assert main(["estimate", "modes", str(city), "--new", "mine"]) == 0
     assert "--specification mine" in capsys.readouterr().out
     assert (city / HOME / "mine" / f"{FILES}.yaml").read_text() == (city / SPEC).read_text()
-    found = specifications.read(estimation.read(ProjectDecl.load(city).chain, "modes"), "mine")
+    found = specifications.read(estimation_file.read(ProjectDecl.load(city).chain, "modes"), "mine")
     # the value of `coefficients:` is in its CSV, and no row of the project goes over that
     now = coefficients(ProjectDecl.load(city))
     assert now["b_pass", "", ""] == 0.55 and coefficients(found.over(ProjectDecl.load(city))) == now
@@ -62,7 +62,7 @@ def test_a_new_one_starts_as_the_model_that_the_project_uses(city, capsys):
 
 def test_what_is_fitted_follows_the_coefficients_that_it_has(city):
     def notes(name):
-        found = estimation.survey(city, "modes", name)
+        found = estimation_file.survey(city, "modes", name)
         return {r.written for g in found.plan.groups for r in g.cells}, " ".join(found.plan.notes)
 
     base, _ = notes(None)
@@ -72,12 +72,12 @@ def test_what_is_fitted_follows_the_coefficients_that_it_has(city):
     assert {c.partition("[")[0] for c in rich - base} == {"b_rich"} and "fitted, each by itself" in said
     # a name that no way of writing the model has is still a mistake
     ask(city, BODY.replace("b_pass", "b_pas"))
-    assert any("b_pas" in p for p in estimation.survey(city, "modes", "rich").problems)
+    assert any("b_pas" in p for p in estimation_file.survey(city, "modes", "rich").problems)
 
 
 def test_the_likelihood_of_each_choice_adds_up_to_that_of_the_fit(city):
     for name in (None, "rich"):
-        folder = estimation.results(city, "modes", name)
+        folder = estimation_file.results(city, "modes", name)
         each = pl.read_parquet(folder / "tour_mode/likelihood.parquet")
         fit = json.loads((folder / "fit.json").read_text())["fits"][0]
         assert each.height == fit["choosers"] and (each["log_likelihood"] < 0).all()
@@ -86,7 +86,7 @@ def test_the_likelihood_of_each_choice_adds_up_to_that_of_the_fit(city):
 
 # ---------------------------------------------------------------- comparing two
 def compared(city, first, second):
-    (one,) = comparison.beside(*(estimation.results(city, "modes", n) for n in (first, second)))
+    (one,) = comparison.beside(*(estimation_file.results(city, "modes", n) for n in (first, second)))
     return one
 
 
@@ -107,7 +107,7 @@ def test_one_that_holds_the_other_is_told_by_a_ratio_and_others_by_closeness(cit
 
 def test_one_who_asks_while_it_is_kept_finds_it_whole(city, monkeypatch):
     """The page asks for the list and for the pair at once. Each finds what the other keeps whole, or not yet."""
-    one, two = (estimation.results(city, "modes", name) for name in ("no_nest", None))
+    one, two = (estimation_file.results(city, "modes", name) for name in ("no_nest", None))
     want, seen = comparison.beside(one, two), []
     monkeypatch.setattr(comparison, "beside", lambda *folders: want)
     fsync = os.fsync
@@ -131,7 +131,7 @@ def test_a_model_written_another_way_says_the_same(city):
         [("p.b_pass * transit_pass", "p.b_twice * 2 * transit_pass")],
         [("b_pass,,0.8", "b_twice,,0.4")],
     )
-    estimation.run(estimation.survey(city, "modes", "doubled"), city, say=str)
+    estimation_file.run(estimation_file.survey(city, "modes", "doubled"), city, say=str)
     one = compared(city, None, "doubled")
     assert one.test == comparison.SAME and "the two say the same" in one.said("a", "b")
     assert compared(city, "doubled", "rich").test == comparison.RATIO
@@ -140,7 +140,7 @@ def test_a_model_written_another_way_says_the_same(city):
 def test_fits_to_other_choices_are_not_compared(city):
     file = city.parent / "survey/inputs/tours.parquet"
     pl.read_parquet(file).slice(20).write_parquet(file)
-    estimation.run(estimation.survey(city, "modes", "rich"), city, say=str)
+    estimation_file.run(estimation_file.survey(city, "modes", "rich"), city, say=str)
     one = compared(city, None, "rich")
     assert one.better is None and "different choices" in one.why
     listed = {x.name: x for x in overview.listing(city, "modes")}
@@ -172,7 +172,7 @@ def test_as_a_scenario_the_project_stays(city, capsys):
     assert (city / CSV).read_text() == before
     assert same(coefficients(ProjectDecl.load(city, scenario="rich_ones")), after(city, "rich"))
     # the one that the fit left beside its results says the same, for a run that writes nothing to the project
-    beside = estimation.results(city, "modes", "rich") / "modes_rich.yaml"
+    beside = estimation_file.results(city, "modes", "rich") / "modes_rich.yaml"
     assert same(coefficients(ProjectDecl.load(city, scenario=str(beside))), after(city, "rich"))
     assert main(["estimate", "modes", str(city), "--specification", "rich", "--keep-as", "rich_ones"]) == 2
     assert "already" in capsys.readouterr().err
@@ -194,14 +194,14 @@ def test_in_place_of_the_projects_model_and_back(city, capsys):
     listed = {x.name: x for x in overview.listing(city, "modes")}
     assert set(listed) == {"before_rich", "no_nest", "other", "rich"} and listed["rich"].in_project
     assert listed["before_rich"].state == writing.FITTED and listed["before_rich"].side.fitted == 13
-    est = specifications.read(estimation.read(ProjectDecl.load(city).chain, "modes"), "before_rich")
+    est = specifications.read(estimation_file.read(ProjectDecl.load(city).chain, "modes"), "before_rich")
     assert coefficients(est.over(ProjectDecl.load(city))) == before
 
     assert main(["estimate", "modes", str(city), "--specification", "no_nest", "--accept"]) == 0
     out = capsys.readouterr().out
     assert "rich/ is the model that the project had" in out and "scenario nests no longer fits the model" in out
     assert not (city / HOME / "before_no_nest").exists()
-    assert not estimation.survey(city, "modes").problems  # its entries for the nests, and for b_rich, are left out
+    assert not estimation_file.survey(city, "modes").problems  # its entries for the nests, and for b_rich, are left out
     assert main(["estimate", "modes", str(city), "--specification", "rich", "--accept"]) == 0
     assert (city / "estimations/modes/estimation.yaml").read_text().count("b_rich[train]") == 1
 
