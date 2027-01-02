@@ -16,11 +16,11 @@ from choicegraph.kernels import engine_used, when_to_use
 BLOCKED = """
 import sys
 sys.modules["numba"] = None
-from choicegraph import data, engine, rng, twozone, zonesample
+from choicegraph import data, destination_sampling, engine, random_draws, two_zone_skims
 from choicegraph.cli import main
 from choicegraph.core.result_tables import counting
-data.PARALLEL_GATHER_MIN = twozone.PARALLEL_GATHER_MIN = engine.KERNEL_MIN_PAIRS = engine.UTILITY_KERNEL_MIN_CELLS = 0
-rng.PARALLEL_PICK_MIN = zonesample.PARALLEL_PICK_MIN = counting.FEW = 0
+data.PARALLEL_GATHER_MIN = two_zone_skims.PARALLEL_GATHER_MIN = engine.KERNEL_MIN_PAIRS = engine.UTILITY_KERNEL_MIN_CELLS = 0
+random_draws.PARALLEL_PICK_MIN = destination_sampling.PARALLEL_PICK_MIN = counting.FEW = 0
 sys.exit(main(sys.argv[1:]))
 """
 
