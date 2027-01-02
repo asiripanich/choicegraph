@@ -28,7 +28,7 @@ export function useGuide(at, visit) {
         if (go) {
           const name = go.point ? await pointAt(go.point, go.note) : "", why = go.point ? name ? "" : "missing" : go.place && busy() ? "writes" : "";
           if (go.place && !why) now.current.visit(go.place);
-          if (!go.place && !go.point) showNote(go.question, go.note);
+          if (!go.place && !go.point) showNote(go.question, go.note, go.figure);
           setTimeout(() => report({ did: go.number, why, name }), 50);  // once the page has the new address
           return;
         }
