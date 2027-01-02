@@ -50,7 +50,7 @@ def beside(rows: pl.DataFrame, title: str) -> dict | None:
         if any(name == other for other, _ in far)
     ]
     about = "The model less the survey, in percentage points. Right of the line the model has more than people chose"
-    return {"title": title, "about": about, "parts": parts} if parts else None
+    return {"title": title, "about": about, "together": True, "parts": parts} if parts else None
 
 
 def _points(x: float) -> str:
