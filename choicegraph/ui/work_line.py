@@ -7,6 +7,7 @@ has to be told of there. Nothing of the AI's own is in it.
 
 from __future__ import annotations
 
+import math
 import statistics
 import threading
 import time
@@ -54,6 +55,10 @@ class WorkLine:
         self._run: dict = {}  # what the last look at the runs saw
         self._goes = ""  # the run that goes
         self._end: tuple[dict, float] = ({}, float("-inf"))  # the last that ended, and until when it is told
+        self._first: dict[
+            str, float
+        ] = {}  # of it, or of each of its runs, when it began: a run that is being saved says a later time
+        self._most = 1  # how many of its runs went at once
         self._takes: tuple[str, float | None] = ("", None)  # the run that goes, and the seconds that one like it took
 
     def status(self) -> dict:
@@ -68,6 +73,8 @@ class WorkLine:
     def _follow(self, now: float) -> None:
         run = self._run
         if run.get("running"):
+            if self._goes != run["name"]:
+                self._first, self._most = {}, 1
             self._goes, self._end = str(run["name"]), ({}, now)
         elif self._goes and not run.get("going"):
             how, after = run.get("status") if run.get("name") == self._goes else "", self._after(self._goes)
@@ -125,11 +132,29 @@ class WorkLine:
             there = seeds.run_metas(folder)
             done = [m for m in there.values() if m.get("status") == "finished"]
             return f"Running {name}", _far(
-                len(done), len(meta["seeds"]), _left(list(there.values()), len(meta["seeds"])), so_far
+                len(done), len(meta["seeds"]), self._left(name, there, len(meta["seeds"])), so_far
             )
-        like = self._like(name, meta)
-        left = like - run["seconds"] if like and run.get("seconds") else None
-        return f"Running {name}", f"about {span(left)} left" if left and left >= 1 else so_far
+        like, gone = self._like(name, meta), self._gone(name, meta)
+        left = like - gone if like else 0
+        return f"Running {name}", f"about {span(left)} left" if left >= 1 else f"{span(gone)} so far"
+
+    def _gone(self, name: str, meta: Mapping[str, Any]) -> float:
+        """The seconds since a run that goes began."""
+        now, said = self._clock(), _seconds(dict(meta), True) or 0.0
+        return now - self._first.setdefault(name, now - said)
+
+    def _left(self, name: str, there: Mapping[int, dict], of: int) -> float | None:
+        """The seconds that the others of several runs still take, as those that are over took; None before one is."""
+        go = {k: m for k, m in there.items() if runs.going(m)}
+        gone = [self._gone(f"{name}/{k}", m) for k, m in go.items()]
+        self._most = max(self._most, len(go))
+        done = [m["seconds"] for m in there.values() if m.get("status") == "finished" and m.get("seconds")]
+        if not done:
+            return None
+        took = statistics.median(done)
+        waiting, free = of - len(there), self._most - len(go)
+        now = took if waiting and free else max((took - s for s in gone), default=0.0)
+        return now + took * math.ceil(max(0, waiting - free) / self._most)
 
     def _like(self, name: str, meta: Mapping[str, Any]) -> float | None:
         """The seconds that the newest finished run took that is like this one: the same steps of the same households."""
@@ -162,17 +187,6 @@ def _line(says: str, more: str, run: str = "", stop: bool = False, see: str = ""
 def _far(done: int, of: int, left: float | None, so_far: str) -> str:
     time = so_far if left is None else f"about {span(left)} left" if left >= 1 else "nearly finished"
     return f"{done} of {of} runs done, {time}"
-
-
-def _left(there: list[dict], of: int) -> float | None:
-    """The seconds that the others of several runs still take, as those that are over took; None before one is."""
-    done = [m for m in there if m.get("status") == "finished" and m.get("seconds")]
-    go = [m for m in there if runs.going(m)]
-    if not done:
-        return None
-    took, waiting = statistics.median(m["seconds"] for m in done), of - len(there)
-    gone = [min(took, _seconds(m, True) or 0) for m in go]
-    return (took * (waiting + len(go)) - sum(gone)) / max(1, len(go))
 
 
 def span(seconds: float) -> str:
