@@ -220,7 +220,8 @@ Every method gives the step's result a `shadow` table with one row per segment a
 tolerance of its target). A saved run keeps it in `state/shadow_prices/<model>.parquet`, and
 a later call of the model adds the saved prices as its `shadow_price` term. Each round's fit
 goes to the run log as `log.shadow_rounds` (`zones_off`, `worst_gap`, `converged` by round),
-so you can see whether the prices settled or ran out of rounds. To check the fit of segments
+so you can see whether the prices settled or ran out of rounds. [The app](https://cg.amarin.dev/stable/ui-location.html#shadow-pricing) draws both, for
+several runs side by side. To check the fit of segments
 that share a supply, add up their `modelled` first: one segment alone is not held to a target.
 
 The expected, ctramp and daysim methods start from prices already found: inside a

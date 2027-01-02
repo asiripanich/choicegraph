@@ -10,6 +10,8 @@
 // where a run (`of`; without it the first that is beside the base) differs from the base (compare-map.js). area=zones: every zone.
 // #results?base=base&runs=a&show=parts&of=a&open=trip_mode_choice&pick=nest:["TRANSIT"]
 // what each part of the scenario of a run (`of`; without it the first of a scenario) did to one number (compare-parts.js).
+// #results?base=base&runs=a&show=shadow&open=workplace_location
+// whether the shadow prices of a model settled in each run, and how near each zone came to its target (compare-shadow.js).
 // #results?base=base&runs=a&show=gains&of=a&by=households.income  (on=map&area=county: by where they live)
 // what a run (`of`; without it the first that is beside the base) is worth a day to the people of the base (compare-gains.js).
 // #results?base=base&runs=a&show=roads&of=a&what=transit&see=change&time=AM&pick=link:8112  (live=1: where the people on it live, by area=)
@@ -25,7 +27,7 @@ export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 // calibration that is looked at alone, and else `chose`. TABS: how one choice model or summary (`open`) is looked at; without one, `chose` is
 // the overview of them all. WHOLE: what is of the whole run
 export const LEASTS = [1, 5, 10, 20];  // percent: the lowest probabilities that can be picked (choice_sets.LEASTS)
-export const TABS = { chose: "Choices", could: "Alternatives", map: "Map", parts: "Effect of each change" };
+export const TABS = { chose: "Choices", could: "Alternatives", map: "Map", parts: "Effect of each change", shadow: "Shadow pricing" };
 export const WHOLE = { validation: "Validation", calibration: "Calibration", roads: "Roads", transit: "Transit", gains: "Who gains", how: "Run details" };
 const LOOKS = [...Object.keys(TABS), "validation", "calibration", "roads", "gains", "how"];
 

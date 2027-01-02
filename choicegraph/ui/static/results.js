@@ -3,7 +3,7 @@
 // summary (compare.js). The right shows it. Of the whole: every number (compare.js, under the filters of compare-filters.js), what the
 // roads and the transit lines carry (compare-roads.js), who gains (compare-gains.js), how the runs went (results-how.js) or the report of a
 // calibration (calibration.js). Of a choice model, in tabs: what they chose (compare.js), what they could choose (compare-could.js), where
-// it changes (compare-map.js) and what each part of a scenario did (compare-parts.js). What is asked stands in the address (compare-state.js),
+// it changes (compare-map.js), what each part of a scenario did (compare-parts.js) and its shadow prices (compare-shadow.js). What is asked stands in the address (compare-state.js),
 // so a reload and the back button show the same.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Calibration } from "./calibration.js";
@@ -19,6 +19,7 @@ import { both, rankOf, sameFilters } from "./compare-numbers.js";
 import { canPart, partsOpen, useParts, WhatDidWhat } from "./compare-parts.js";
 import { Tip } from "./compare-panels.js";
 import { OnRoads, useRoads } from "./compare-roads.js";
+import { Shadow, useShadow } from "./compare-shadow.js";
 import { alone, bases, beside, called, calledShort, eachItsOwn, groupsOf, ownBases, put, readHash, start, TABS, take, tick, toTick, WHOLE, withSlots, writeHash } from "./compare-state.js";
 import { fmtSeconds } from "./runs.js";
 import { Facts, Found, HowItRan, Since, useRunViews, Written } from "./results-how.js";
@@ -88,9 +89,9 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
   const validated = !!single && !!(folder(single) || {}).validated;  // `choicegraph validate` has compared it
   const possible = (id) => ({ validation: validated, calibration: calibrated.length > 0, how: true, roads: onNetwork.length > 0, gains: ready && !!benefits, parts: ready && scenarios.length > 0 })[id] ?? ready;
   const look = there && !ready ? "how" : state.look && possible(state.look) ? state.look : single && calibrated.length ? "calibration" : "chose";
-  const could = look === "could", map = look === "map", gains = look === "gains", parts = look === "parts";
+  const could = look === "could", map = look === "map", gains = look === "gains", parts = look === "parts", shadow = look === "shadow";
   const ofOne = !!TABS[look];  // a look at one choice model or summary, or at all of them
-  const counts = ofOne || gains;  // it shows numbers that the filters reach
+  const counts = ofOne && !shadow || gains;  // it shows numbers that the filters reach
 
   const key = JSON.stringify([state.base, here, own, made, state.filters, state.anyway, state.bands]);
   useEffect(() => {  // the last click wins: an answer to an older question is dropped here, or not worked out at all. The list needs it on every look
@@ -126,6 +127,10 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
   const others = mapped.filter((n) => n !== state.base), strangers = answer ? answer.view.other_households.runs : [];
   const worth = others.includes(state.of) ? state.of : others.find((n) => !strangers.includes(n)) || others[0] || "";
   const gained = useGains({ on: gains && right, page: PAGE, base: state.base, own, runs: here, run: worth, made, filters: state.filters, anyway: state.anyway, asks: state });
+
+  // the shadow prices, of everyone: no filter reaches them
+  const pricedFirst = answer ? answer.view.panels.find((p) => (answer.view.tabs[p.name] || {}).shadow === "") : null, priced = state.open || (pricedFirst ? pricedFirst.name : "");
+  const prices = useShadow({ on: shadow && ready, runs: [state.base, ...here], panel: priced, made, base: state.base });
 
   // what the roads and lines carry, which no filter reaches
   const networked = here.filter((n) => ((run(n) || {}).network || []).length > 0), onRoads = networked.includes(state.of) ? state.of : networked.find((n) => !own[n]) || networked[0] || "";
@@ -228,7 +233,7 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
   const setBands = (three) => { const { [state.open]: _, ...bands } = state.bands; go({ bands: three ? { ...bands, [state.open]: three } : bands, row: "" }); };
   const decisions = view && ready && view.panels.length && !wrong.length ? view.panels : null;
   // the one that is open; an address that names none has the first that can be shown so, which the answer says
-  const current = !ofOne ? "" : could ? decision || (found.view ? found.view.panel : "") : map ? state.open || (where.view ? where.view.panel : "") : parts ? partsOpen(did.view, state) : state.open;
+  const current = !ofOne ? "" : could ? decision || (found.view ? found.view.panel : "") : map ? state.open || (where.view ? where.view.panel : "") : parts ? partsOpen(did.view, state) : shadow ? priced : state.open;
   const tabs = Object.keys(TABS).filter((id) => id === look || tabsOf(current).includes(id));  // the one that is open too, which says why it can't be shown
   const warned = counts && told ? Object.entries(told.warned).filter(([name]) => fresh || ticked.includes(name)) : [];
   const numbers = view && counts && ready && !failed && !wrong.length;
@@ -264,6 +269,8 @@ export function ResultsScreen({ hash, visit, signature, validation, summary, ope
       ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} changed=${changed} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} short=${onWhole !== "overview"} />` : null}
       ${ofOne && ready && view && !onWhole ? html`<${Tabs} tabs=${tabs} look=${look} without=${withoutTabs(current)} go=${(to) => go({ look: to === "chose" ? chose : to, open: current, row: "" })} />` : null}
+      ${shadow && ready && priced ? html`<${Shadow} found=${prices} slot=${(n) => n === state.base ? -1 : state.places.indexOf(n)} some=${some} />`
+        : shadow && ready && answer ? html`<section class="ccard cstate"><h2>No shadow prices</h2><p class="mut">None of these runs has a model with shadow pricing.</p></section>` : null}
       ${look === "chose" && ready && view && (banded && banded.cut || state.bands[state.open]) ? html`<${Bands} key=${state.open} unit=${banded && banded.bins ? banded.bins.unit : ""} now=${state.bands[state.open] || null} set=${setBands} />` : null}
       ${look === "chose" && fresh && !banded && state.bands[state.open] && view.left_out[state.open] ? html`<section class="ccard cstate"><h2 class="mono">${state.open}</h2><p>These bands can't be worked out: ${view.left_out[state.open]}.</p></section>` : null}
       ${(look === "chose" || gains && !state.on) && (fresh || wait) ? html`<${Same} state=${state} more=${gains ? ` --benefits${state.by ? ` --by ${state.by}` : ""}` : ""} view=${told} fresh=${fresh} segment=${segment} columns=${columns} here=${here} own=${own} some=${some} question=${key} wrong=${wrong.length > 0} askSave=${() => setSaving(true)} />` : null}

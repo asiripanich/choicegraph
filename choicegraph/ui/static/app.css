@@ -989,6 +989,25 @@ details.summary summary { cursor: pointer; }
 .ctable .cnext { border-left: 1px solid var(--line); padding-left: 12px; }  /* where what stands beside another run begins */
 .cpanel.open .cchart, .cpanel.open .cvalues { overflow-x: auto; }
 
+/* shadow pricing: a card for each run, its rounds, and the zones furthest off */
+.cshadow-runs, .cshadow-two { display: grid; gap: 12px; }
+.cshadow-runs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 236px), 1fr)); }
+.cshadow-two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.cshadow-says { margin: 0; }
+.cshadow { display: flex; flex-direction: column; gap: 8px; }
+.cshadow-of { margin: 0 0 3px; overflow-wrap: anywhere; }
+.cshadow > p { margin: 0; }
+.cshadow-reads { min-height: 2.7em; font-variant-numeric: tabular-nums; }
+.cdrawn-chart { touch-action: pan-y; }
+.cdrawn-chart svg { display: block; }
+.cdrawn-chart text { font-size: var(--t-small); fill: var(--mut); }
+.cdrawn-chart .grid { stroke: var(--thin); }
+.cdrawn-chart .even { stroke: var(--ink); stroke-width: 1.4; }
+.cdrawn-chart .dots { fill: none; stroke-width: 4.6; stroke-linecap: round; stroke-opacity: .45; }
+.cdrawn-chart .line { fill: none; stroke-width: 2.2; stroke-linejoin: round; }
+.cdrawn-chart .ring { fill: none; stroke: var(--ink); stroke-width: 2.2; }
+.cshadow .ctable small { display: block; font-size: var(--t-small); }
+
 /* what the studies take as uncertain, and a row in every run behind it */
 .cuncertain summary { cursor: pointer; }
 .cuncertain summary h2 { display: inline; margin-right: 10px; }
