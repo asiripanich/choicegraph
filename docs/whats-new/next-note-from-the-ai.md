@@ -1,9 +1,9 @@
-## Your AI assistant answers inside the app
+## More from your AI assistant, inside the app
 
-Ask in your AI chat, and the gist of the answer stands in a corner of the app, on the page that it is about. The choicegraph logo has eyes now: it
-thinks, hops and speaks. Scroll, and the note folds into the logo; press the logo to read it again.
+Your AI assistant can add to its answer on the page that you have open: a table, a chart, or what each part of a utility adds. It stands in a corner,
+beside the choicegraph logo, which has eyes now. Open it large, or scroll, and it folds into the logo.
 
 ```{clips} ai-note
 ```
 
-**Try it:** [A guide beside the app](../ai-chat-guide.md#its-answer-inside-the-app).
+**Try it:** [More from the AI inside the app](../ai-chat-guide.md#more-from-the-ai-inside-the-app).

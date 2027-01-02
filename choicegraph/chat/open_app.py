@@ -72,9 +72,9 @@ class Opened:
         """Press a button that only changes what is shown (ui/static/chat-view.js): why not, and its name."""
         return self._order({"press": what})
 
-    def note(self, question: str, text: str) -> str:
-        """Show a note of the AI in a corner of the open app: "" once it is there, else why not."""
-        return self._order({"note": text, "question": question})[0]
+    def note(self, question: str, text: str, figure: dict | None = None) -> str:
+        """Show a note of the AI in a corner of the open app, with a chart (note_figure.py) or none: "" once it is there, else why not."""
+        return self._order({"note": text, "question": question, "figure": figure})[0]
 
     def _order(self, order: dict[str, object]) -> tuple[str, str]:
         there = open_apps.find(self.root, self.flow)

@@ -1114,7 +1114,7 @@ To connect an assistant from the app in its place, by a button or an address, st
 | `zoom_map` | takes the map of that page [to a place by its name](ai-chat-guide.md#what-it-can-move-for-you) |
 | `switch_view` | presses a tab or a view of that page, or opens its map large: what changes only what is shown |
 | `household_in_app` | opens a household at random in Explain, or one choice of the one that is open |
-| `note_in_app` | shows a short answer of the AI in a corner of that page |
+| `note_in_app` | adds a table, a chart or a few words of the AI [in a corner of that page](ai-chat-guide.md#more-from-the-ai-inside-the-app) |
 | `network_map` | what the roads or the transit lines carry, or how that changes, on [a map in the chat](ai-chat.md#roads-and-lines-on-a-map) where the program can show one |
 | `results` | totals and shares beside the run without the scenario, with ranges, and a chart where the program can show one |
 | `survey_records` | at most 50 records of a [survey that you share](ai-chat-fit.md#records-of-a-survey) |

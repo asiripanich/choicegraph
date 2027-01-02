@@ -33,9 +33,7 @@ def told(households: "Households", run: str, home: Mapping, choice: str, number:
     """home: as Households.household has it. choice: the one that is open on the page, by its id; number: another one, by its place in the list of this answer.
     brief: for one that the chat has just opened: who they are and their trips, or the one choice and why."""
     key, chosen = home["id"], home["choices"]
-    if number and not 1 <= number <= len(chosen):
-        raise SpecError(f"the household on the screen has {len(chosen)} choices, so there is no number {number}")
-    picked = chosen[number - 1] if number else next((c for c in chosen if c["id"] == choice), None)
+    picked = picked_of(home, choice, number)
     places = home["places"]
     out = [
         f"The household on the screen, number {key} of the run {run}, one of {home['of']:,} simulated ones: {home['title']}"
@@ -89,6 +87,14 @@ def _words(text: str) -> list[str]:
 def _same(said: str, has: str) -> bool:
     """work and workplace, drives and drive."""
     return said == has or min(len(said), len(has)) > 3 and (has.startswith(said) or said.startswith(has))
+
+
+def picked_of(home: Mapping, choice: str, number: int) -> Mapping | None:
+    """The choice that is meant: by its number in the answer, else the one that is open on the page."""
+    chosen = home["choices"]
+    if number and not 1 <= number <= len(chosen):
+        raise SpecError(f"the household on the screen has {len(chosen)} choices, so there is no number {number}")
+    return chosen[number - 1] if number else next((c for c in chosen if c["id"] == choice), None)
 
 
 def _facts(facts: Sequence[Mapping]) -> list[str]:

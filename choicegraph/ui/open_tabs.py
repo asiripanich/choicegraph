@@ -30,7 +30,8 @@ class _Tab:
 @dataclass
 class _Order:
     """place: where the tab goes, or, where that is empty, point: the name of what it puts a ring around, with a note. zoom: the place
-    that the map on the page goes to, or all, in or out. press: a button that only changes what is shown (chat-view.js). With none of them, the note stands in a corner of the app, under the question that it answers."""
+    that the map on the page goes to, or all, in or out. press: a button that only changes what is shown (chat-view.js). With none of them, the note stands in a
+    corner of the app, under the question that it is about, with a figure (chat/note_figure.py) or none."""
 
     number: int
     tab: str
@@ -40,6 +41,7 @@ class _Order:
     question: str
     zoom: str
     press: str
+    figure: dict | None
     name: str = ""  # of what the ring is around, or of where the map is
     why: str | None = None  # "" once it is done, else why not; None: no word of it yet
 
@@ -86,6 +88,7 @@ class OpenTabs:
                     "question": order.question,
                     "zoom": order.zoom,
                     "press": order.press,
+                    "figure": order.figure,
                 }
             }
 
@@ -99,7 +102,14 @@ class OpenTabs:
             return {"open": True, "place": tab.place, "at": tab.at, "shown": tab.shown, "writes": tab.writes}
 
     def go(
-        self, place: str = "", point: str = "", note: str = "", question: str = "", zoom: str = "", press: str = ""
+        self,
+        place: str = "",
+        point: str = "",
+        note: str = "",
+        question: str = "",
+        zoom: str = "",
+        press: str = "",
+        figure: dict | None = None,
     ) -> dict:
         """Take the tab in front to this place, have it point at something on its page or show a note, and wait until it has. `why`: "" once it is
         done; none (no tab can be seen), writes (something is not saved there), missing (the page has nothing of that name), no map or several (as
@@ -110,7 +120,7 @@ class OpenTabs:
                 return {"why": "none"}
             self._orders += 1
             order = self._order = _Order(
-                self._orders, found, place.removeprefix("#"), point, note, question, zoom, press
+                self._orders, found, place.removeprefix("#"), point, note, question, zoom, press, figure
             )
             self._news.wait_for(lambda: order.why is not None or self._order is not order, GOES_IN)
             if self._order is order:
