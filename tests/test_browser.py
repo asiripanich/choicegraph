@@ -6880,7 +6880,13 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         # a line says which run goes, and stops it; the Run page shows that itself
         goes = city / "runs" / "half_fares" / "run.json"
         goes.parent.mkdir()
-        began = {"name": "half_fares", "status": "running", "flow": "default", "started": process()["written"], **process()}
+        began = {
+            "name": "half_fares",
+            "status": "running",
+            "flow": "default",
+            "started": process()["written"],
+            **process(),
+        }
         goes.write_text(json.dumps(began))
         stops = []
         page.route("**/api/stop", lambda r: (stops.append(r.request.post_data_json), r.fulfill(json={})))
