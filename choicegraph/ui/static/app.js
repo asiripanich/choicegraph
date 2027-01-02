@@ -44,6 +44,7 @@ const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_ba
 // #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #estimation/NAME/SPECIFICATION/STEP/FILE, its terms (estimate-terms.js); #results?... (compare-state.js), #against and #against/MODEL (compare-activitysim.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // #explain/RUN/model/MODEL/OPTION (whole-model.js),
+// no name at all: the first page, which is Run; #models: the Models screen at its first model;
 // or a step: #package.step or #package.step|its file, and with ?tab=nests on that tab of its page
 function placeFromHash() {
   if (/^#results(\?|$)/.test(location.hash)) return { screen: "results", hash: location.hash };
@@ -56,12 +57,13 @@ function placeFromHash() {
     tab = new URLSearchParams(query || "").get("tab") || "";
   } catch (e) { parts = [""]; }  // cut short
   const [head, run, part, n, choice] = parts;
+  if (head === "models") return { screen: "models", id: null, file: null, tab: "" };
   if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? part && run === "tables" ? `${run}/${part}` : run : PAGES[0][0], file: run === "files" ? parts.slice(2).join("/") : "" };
   if (head === "scenarios") return { screen: "scenarios", finds: run === "find", name: part || "" };
   if (head === "run" && run === "calibrate") return { screen: "run", calibrates: true, calibration: part || "", picked: n || "", of };
   if (head === "run" && run === "estimate") return { screen: "run", calibrates: false, estimates: true, calibration: "", picked: part || "", of };
   if (head === "run" && run === "validate") return { screen: "run", calibrates: false, validates: true, calibration: "", picked: part || "", of };
-  if (head === "run") return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
+  if (head === "run" || !head) return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
   if (head === "validation") return { screen: head };
   if (head === "estimation" && part && n) return { screen: head, name: run, one: part, step: n, file: choice || null };
   if (head === "calibration" || head === "estimation" || head === "summary") return { screen: head, name: run || "" };
@@ -128,10 +130,11 @@ function App() {
   };
 
   // ---- the address
-  const last = useRef({ project: "project", models: "", scenarios: "scenarios", run: "run", results: "results", explain: "explain" });  // where each screen was
+  const last = useRef({ project: "project", models: "models", scenarios: "scenarios", run: "run", results: "results", explain: "explain" });  // where each screen was
   const entry = useRef(history.state ? history.state.n : 0);  // the browser's entries are numbered, so that a Back can be refused
   const arrived = useRef(null);  // the address that is shown: the browser says a little later that there is another
   const arrive = () => {
+    if (!location.hash.slice(1)) history.replaceState(history.state, "", "#run");  // the first page
     const p = placeFromHash();
     if (p.tab) {  // the address is of the step alone again, as its tabs are not in it
       setAsks({ id: p.id, tab: p.tab });

@@ -18,7 +18,7 @@ choicegraph ui: /home/you/choicegraph/examples/mtc/loop
 open http://127.0.0.1:52817/?token=...
 ```
 
-In a folder without a project, it opens on [a page that opens or makes one](ui-start.md).
+A project opens on its **Run** tab. In a folder without a project, it opens on [a page that opens or makes one](ui-start.md).
 
 ![choicegraph ui with tour_mode_choice open: a row for each term, a column for each mode, and one term open](ui.png)
 

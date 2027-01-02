@@ -219,7 +219,7 @@ def starter(tmp_path_factory):
     yield from served(folder)
 
 
-def go(page, app, place: str = "") -> None:
+def go(page, app, place: str = "models") -> None:
     page.goto(f"http://127.0.0.1:{app.port}/?token={app.token}#{place}")
 
 
@@ -288,7 +288,10 @@ def once(page, value, holds=bool):
 
 
 def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
-    go(page, app)
+    go(page, app, "")  # the first page, when the address names none
+    page.get_by_role("button", name="Start the run").wait_for()
+    assert page.evaluate("location.hash") == "#run"
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Models").click()
     sees(page, "No problems found", "header")
     assert words(page, "main h1") == "tour_mode"  # the first model, when the address names no step
     screens = page.get_by_role("navigation", name="Screens")
