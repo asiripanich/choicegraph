@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8912a4257469a1333dbd6315438c3f6d5ea69951">8912a42</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/222312512a39872ff76502d2d21dc4a7c045aec2">2223125</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -584,7 +584,8 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_read_coefficients</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">df</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">comment_prefix</span><span class="o">=</span><span class="s2">"#"</span><span class="p">,</span> <span class="n">infer_schema_length</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="c1"># as bytes: polars would open the file twice, and an edit of the app may replace it in between</span>
+        <span class="n">df</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(),</span> <span class="n">comment_prefix</span><span class="o">=</span><span class="s2">"#"</span><span class="p">,</span> <span class="n">infer_schema_length</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">pl</span><span class="o">.</span><span class="n">exceptions</span><span class="o">.</span><span class="n">NoDataError</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">_in_file</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="s2">"is empty; its first line names the columns, such as name,index,value"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
     <span class="k">except</span> <span class="n">pl</span><span class="o">.</span><span class="n">exceptions</span><span class="o">.</span><span class="n">ComputeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>

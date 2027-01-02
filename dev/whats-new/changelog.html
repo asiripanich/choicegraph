@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8912a4257469a1333dbd6315438c3f6d5ea69951">8912a42</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/222312512a39872ff76502d2d21dc4a7c045aec2">2223125</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -507,6 +507,9 @@ What is on the main branch and not released yet is in <a class="reference extern
 <li><p><strong>Results say whom they are of while you scroll</strong>: &quot;Only low_income&quot; stays over the charts when a segment or a filter is on.</p></li>
 <li><p><strong>Shorter waits.</strong> The AI speaks once the page is drawn. When it asks for a name that the page doesn't have, it hears at once which names are like it, where it waited four seconds.</p></li>
 <li><p><strong>The AI says that it is checking at most once</strong>, and not before each step.</p></li>
+<li><p><strong>Say &quot;this&quot;, and the AI knows what you mean.</strong> Click a row, a term or a cell of the app, or rest the pointer on it, and ask why it is so. The AI hears its name, its column and its table, as the page writes them (<a class="reference internal" href="../ai-chat-guide.html#say-this-and-it-knows"><span class="std std-ref">Say &quot;this&quot;</span></a>).</p></li>
+<li><p><strong>What you clicked is marked in amber</strong> while an AI is asking. A second click or Esc takes it away.</p></li>
+<li><p>Nothing that you type is read, and a place on a map or in a household that you don't share is not named.</p></li>
 <li><p><strong>Which surveys an AI chat may see records of is said in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></strong>, as <code class="docutils literal notranslate"><span class="pre">ai_chat:</span> <span class="pre">{share_surveys:</span> <span class="pre">[survey]}</span></code>, beside <code class="docutils literal notranslate"><span class="pre">share_simulated</span></code>. It holds in every AI program that you connect and counts at once. It takes the place of the option <code class="docutils literal notranslate"><span class="pre">--share-survey</span></code> of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> (<a class="reference internal" href="../ai-chat-fit.html#records-of-a-survey"><span class="std std-ref">Records of a survey</span></a>).</p></li>
 </ul>
 </section>
@@ -545,6 +548,7 @@ and coefficient file of the MTC starter that the example is made from, not only 
 <li><p><strong>A click that leaves Results right after it opened is no longer lost:</strong> its answer used to bring Results back now and then.</p></li>
 <li><p><strong>A project opens on its Run tab.</strong> So does the version that runs in a browser tab (<a class="reference internal" href="../ui.html#open-it"><span class="std std-ref">The app</span></a>).</p></li>
 <li><p><strong>The Run tab has no Save as a page button.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span> <span class="pre">-o</span> <span class="pre">page.html</span></code> writes the graph as a page (<a class="reference internal" href="../cli.html#the-interactive-page"><span class="std std-ref">The interactive page</span></a>).</p></li>
+<li><p>A page of the app that asked for a model at the very moment when an edit wrote its coefficients could show an error for it.</p></li>
 <li><p><strong>New project offers Brisbane, the TASHA way.</strong> An example to learn from, where each home plans its day together and shares the car. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">--from</span> <span class="pre">brisbane-tasha</span></code> makes it too (<a class="reference internal" href="../brisbane-tasha.html#try-it"><span class="std std-ref">Brisbane, the TASHA way</span></a>).</p></li>
 <li><p><strong>A time of day that a model sets itself reads as a word.</strong> Where level of service is read, MD is now <strong>Midday</strong> with a clock, grey as it is the same for everyone, and shows the same while you edit it. After it, the box offers the other times of day, not × + − /.</p></li>
 </ul>

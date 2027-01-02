@@ -44,6 +44,19 @@ to another one, moves its map, and points at the button that you need. Whatever 
 
 ![The results of half_fares for the segment low_income. Purple rings are around the rows Walk, Walk to heavy rail and Walk to bus, and a note says: Bus and rail gain what walking loses. A label above the chart says: Only low_income](_static/chat-rows.png)
 
+## Say "this", and it knows
+
+```{raw} html
+:file: _generated/showcase/video-say-this.html
+```
+
+Click a row, a term or a cell, or only rest the pointer on it, and ask: why does this one go down? What is this? The AI hears its name, as the page writes it, with its
+column and its table.
+
+- **What you clicked is marked in amber** while you talk with an AI. Click it again, or press Esc, to take the mark away.
+- **Resting for half a second is enough.** What the pointer left counts for ten seconds more.
+- **Only names are told.** Nothing that you type is read, and the numbers the AI asks for as ever. On a map it hears only that you point at something.
+
 ## What it can move for you
 
 ```{raw} html
@@ -184,5 +197,6 @@ What the AI reads goes to the company behind it, as [in any chat](ai-chat.md#wha
 | the model, run, scenario or table that is picked | a zone, a road or a household that is picked |
 | a filter by age, income and the like | a filter by a zone or an id |
 | the name of a place that you ask for, a tab or a button that it pressed, a row that it pointed at | the other names on the page or on your map, except a few that are like the one you asked for |
+| the name of [what you clicked or point at](#say-this-and-it-knows), such as a row and its column | the same on a map, or in a household that you don't share |
 | what choicegraph found wrong there | the numbers on the page. For those it asks, with the [usual limits](ai-chat.md#when-the-chat-says-no) |
 | whether something is not saved yet | the address of the app, which would open it |

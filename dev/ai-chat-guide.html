@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8912a4257469a1333dbd6315438c3f6d5ea69951">8912a42</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/222312512a39872ff76502d2d21dc4a7c045aec2">2223125</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -542,6 +542,22 @@ another table, choicegraph tells the AI so, and it opens the right one first.</p
 </ul>
 <p><img alt="The results of half_fares for the segment low_income. Purple rings are around the rows Walk, Walk to heavy rail and Walk to bus, and a note says: Bus and rail gain what walking loses. A label above the chart says: Only low_income" src="_images/chat-rows.png" /></p>
 </section>
+<section id="say-this-and-it-knows">
+<h2>Say &quot;this&quot;, and it knows<a class="headerlink" href="#say-this-and-it-knows" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/say-this.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/cbf28a72d7ce61e85def4bb1015b3684245fe240/videos/say-this.mp4" aria-label="Video: Say “this”, and your AI knows, 0:44"></video>
+<figcaption><strong>Video, 0:44.</strong> Click a row, or only rest the pointer on it, and ask why it changed: the AI hears which one you mean. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>Click a row, a term or a cell, or only rest the pointer on it, and ask: why does this one go down? What is this? The AI hears its name, as the page writes it, with its
+column and its table.</p>
+<ul class="simple">
+<li><p><strong>What you clicked is marked in amber</strong> while you talk with an AI. Click it again, or press Esc, to take the mark away.</p></li>
+<li><p><strong>Resting for half a second is enough.</strong> What the pointer left counts for ten seconds more.</p></li>
+<li><p><strong>Only names are told.</strong> Nothing that you type is read, and the numbers the AI asks for as ever. On a map it hears only that you point at something.</p></li>
+</ul>
+</section>
 <section id="what-it-can-move-for-you">
 <h2>What it can move for you<a class="headerlink" href="#what-it-can-move-for-you" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
@@ -794,10 +810,13 @@ estimation or a validation uses as its survey. choicegraph can't know of any oth
 <tr class="row-odd"><td><p>the name of a place that you ask for, a tab or a button that it pressed, a row that it pointed at</p></td>
 <td><p>the other names on the page or on your map, except a few that are like the one you asked for</p></td>
 </tr>
-<tr class="row-even"><td><p>what choicegraph found wrong there</p></td>
+<tr class="row-even"><td><p>the name of <a class="reference internal" href="#say-this-and-it-knows">what you clicked or point at</a>, such as a row and its column</p></td>
+<td><p>the same on a map, or in a household that you don't share</p></td>
+</tr>
+<tr class="row-odd"><td><p>what choicegraph found wrong there</p></td>
 <td><p>the numbers on the page. For those it asks, with the <a class="reference internal" href="ai-chat.html#when-the-chat-says-no"><span class="std std-ref">usual limits</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>whether something is not saved yet</p></td>
+<tr class="row-even"><td><p>whether something is not saved yet</p></td>
 <td><p>the address of the app, which would open it</p></td>
 </tr>
 </tbody>
@@ -864,6 +883,7 @@ estimation or a validation uses as its survey. choicegraph can't know of any oth
 <li><a class="reference internal" href="#">A guide beside the app</a><ul>
 <li><a class="reference internal" href="#how-it-works">How it works</a></li>
 <li><a class="reference internal" href="#the-page-shows-what-it-says">The page shows what it says</a></li>
+<li><a class="reference internal" href="#say-this-and-it-knows">Say &quot;this&quot;, and it knows</a></li>
 <li><a class="reference internal" href="#what-it-can-move-for-you">What it can move for you</a></li>
 <li><a class="reference internal" href="#what-changed-and-when">What changed, and when</a></li>
 <li><a class="reference internal" href="#where-the-answer-is">Where the answer is</a></li>
