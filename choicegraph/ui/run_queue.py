@@ -275,7 +275,7 @@ class Runner:
         self.flow = ""  # the flow asked for; empty: the first of run:
         self.calibration: dict | None = None  # {name, limit, passes, from} of a calibration: the passes last seen
         self.followed: tuple[str, int] | None = None  # (name, process) of a run the app did not start
-        self.of_chat: set[str] = set()  # the runs that an AI chat on this computer said it started
+        self.of_chat: list[str] = []  # the runs that an AI chat on this computer said it started last, in their order
         self.began: Callable[[list[str]], None] = lambda names: None  # told of the runs that were asked for
         self._lock = threading.Lock()
 
@@ -321,7 +321,7 @@ class Runner:
                 self.jobs = []
                 raise
         names = [name for job in self.jobs for name in job.command.makes]
-        self.of_chat.difference_update(names)
+        self.of_chat = [name for name in self.of_chat if name not in names]
         self.began(names)
         return self.status()
 

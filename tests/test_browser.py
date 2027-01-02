@@ -6940,6 +6940,27 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         expect(face).to_have_attribute("title", "Gumbel thinks")
         before = pupil.get_attribute("cx")
         expect(pupil).not_to_have_attribute("cx", before)
+        # a line says which run goes, and stops it; the Run page shows that itself
+        goes = city / "runs" / "half_fares" / "run.json"
+        goes.parent.mkdir()
+        began = {"name": "half_fares", "status": "running", "flow": "default", "started": process()["written"], **process()}
+        goes.write_text(json.dumps(began))
+        stops = []
+        page.route("**/api/stop", lambda r: (stops.append(r.request.post_data_json), r.fulfill(json={})))
+        chat.app.at_work("runs", runs=["half_fares"])
+        line = page.locator(".cn-doing")
+        expect(line).to_contain_text("Running half_fares")
+        line.get_by_role("button", name="Stop half_fares").click()
+        expect(line.get_by_role("button")).to_have_text("Stopping…")
+        assert stops == [{"name": "half_fares"}]
+        go(page, app, "run")
+        expect(page.get_by_text("Your AI assistant started this run.")).to_be_visible()
+        expect(line).to_have_count(0)
+        go(page, app, "results")
+        goes.write_text(json.dumps({**began, "status": "finished", "seconds": 42.0}))
+        expect(line).to_contain_text("half_fares finished")
+        expect(line.get_by_role("link")).to_have_attribute("href", "#results?base=half_fares")
+        shutil.rmtree(goes.parent)
         # it steps aside from what can be pressed, and can be sent away until the next note
         page.set_viewport_size({"width": 1280, "height": 800})
         go(page, app, "run")
