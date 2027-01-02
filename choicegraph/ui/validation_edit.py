@@ -75,8 +75,11 @@ def edit(ws: "Workspace", body: Mapping[str, Any], board: "Board") -> dict:
 def _aside(ws: "Workspace", loaded: "_Loaded", body: Mapping[str, Any]) -> dict:
     """keep_aside: in the project.yaml of a survey that a measure is worked out from: {survey, value}."""
     here = Path(ws.root).resolve() / validation.FOLDER
-    survey = (here / str(body.get("survey") or "")).resolve()
-    if survey not in {m.survey.project.resolve() for m in validation.read(loaded.decl.chain).measures if m.survey}:
+    measures = validation.read(loaded.decl.chain).measures
+    # the folder comes from the measures: what the page sends only picks one, and never makes a path
+    known = {way(folder, here): folder for folder in (m.survey.project.resolve() for m in measures if m.survey)}
+    survey = known.get(str(body.get("survey") or ""))
+    if survey is None:
         raise EditError("that is no survey of a measure here")
     texts = Texts()
     value = str(body.get("value") or "").strip() or None
