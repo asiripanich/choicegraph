@@ -11,7 +11,7 @@ merge and record the results in the PR.
 `.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`, and `windows-latest` and `macos-latest` for the tests), never on a
 self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
 
-`main` can require three checks, which every pull request has: `tests passed` and `browser passed` (the last job of each workflow, green too when only documentation changed) and `sphinx build`. `rerun.yml` asks again for a Mac that GitHub did not give; it never runs a failed test again.
+`main` can require three checks, which every pull request has: `tests passed` and `browser passed` (the last job of each workflow, green too when only documentation changed) and `sphinx build`. `rerun.yml` asks again for a Mac that GitHub did not give; it never runs a failed test again. The one failed test that is run again, once and inside its own run, is a test of `tests/test_browser_tab.py` whose page crashed in WebKit on macOS, a fault of that engine (`tests/crashed_page.py`). The warnings at the end of the run name it.
 
 `pr-text.yml` fails a pull request whose title, description or commit messages hold a private link or path (`scripts/check_pr_text.py` has the list), and runs again when the description is edited. Its job `no private links` also fails a description whose video cover shows as raw text: write a cover in HTML, `<a href="VIDEO"><img src="COVER" alt="..." width="640"></a>`, never in Markdown.
 

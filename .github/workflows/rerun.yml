@@ -1,7 +1,8 @@
 name: try a machine again
 
 # GitHub is short of Macs, and cancels a job that got no machine after 15 minutes or more. Main's run is then red though no test
-# failed. This asks once more for those jobs. A test that failed is not run again: it is to be repaired.
+# failed. This asks once more for those jobs. A test that failed is not run again: it is to be repaired. One test is, inside
+# its own run: a browser test whose page crashed in WebKit on macOS (tests/crashed_page.py).
 on:
   workflow_run:
     workflows: [tests, browser]

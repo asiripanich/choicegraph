@@ -63,6 +63,7 @@ os.environ.setdefault("PYTHONWARNDEFAULTENCODING", "1")
 pytest.register_assert_rewrite("citydata", "kerneldata", "pnr_capacity_project")
 
 import forked  # after the environment above, which numpy and choicegraph read as they are imported
+from crashed_page import pytest_runtest_protocol  # noqa: F401  (a hook of this file too)
 
 forked.use()
 
