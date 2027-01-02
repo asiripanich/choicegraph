@@ -510,7 +510,7 @@ def the_loop(camera: Camera) -> None:
 
 
 def saved_graph(camera: Camera, project: Path) -> None:
-    """The page that Save as a page makes of the graph, with a table picked."""
+    """The page that `choicegraph graph -o` writes, with a table picked."""
     page, file = camera.page, project.parent / "graph.html"
     command(project, "graph", ".", "-o", str(file)).wait()
     page.set_viewport_size({"width": 1360, "height": 800})

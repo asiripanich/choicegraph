@@ -4,7 +4,7 @@ first page, which opens and makes projects, has answers of its own (first_page.p
     GET project         the project: name, parents, flows, check's problems
     GET steps           the run order
     GET graph?flow=     the model system as the Run screen draws it (core.check.draw_graph.as_dict); flow: another one of run:
-    GET page/graph?flow=, page/tables   that, or what the tables hold, as a page to save: {name, text} (saved_page.py)
+    GET page/tables                     what the tables hold, as a page to save: {name, text} (saved_page.py)
     GET flow?name=      the run order and check's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
     GET names?id=&file=   every name that a formula of that spec can read, for the list beside one that is written (formula_names.py)
@@ -238,8 +238,8 @@ class Answers:
                 return ws.steps()
             case "graph":
                 return ws.graph(query.get("flow"))
-            case "page/graph" | "page/tables":
-                return saved_page.page(ws, route.removeprefix("page/"), query.get("flow"))
+            case "page/tables":
+                return saved_page.tables(ws)
             case "flow":
                 return ws.of_flow(name)
             case "add":

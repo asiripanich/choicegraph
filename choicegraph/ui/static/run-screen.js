@@ -6,7 +6,7 @@
 //               (run-asked.js), or the form that starts them (run-form.js)
 //   the foot    the last line that the run printed; a click opens them all
 import { html, render, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, plural, SavePage } from "./common.js";
+import { api, plural } from "./common.js";
 import { CarryOn, cuts, Going } from "./calibrate.js";
 import { drawGraph } from "./graph/graph.js";
 import { Asked, oneOf, pageOf, toCome, toCompare } from "./run-asked.js";
@@ -114,7 +114,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
 
   // ---- the drawing
   const box = useRef(null), drawn = useRef(null), now = useRef(null);
-  const [parts] = useState(() => Object.fromEntries(["bar", "end", "under", "home", "says", "foot"].map((k) => [k, Object.assign(document.createElement("div"), { className: `r-${k}` })])));
+  const [parts] = useState(() => Object.fromEntries(["bar", "under", "home", "says", "foot"].map((k) => [k, Object.assign(document.createElement("div"), { className: `r-${k}` })])));
   const node = (id) => graph && Object.keys(graph.ids).find((k) => graph.ids[k] === id) || id || null;
   const pick = (id) => see(id, of, calibrates ? aim : null);
   now.current = { picked: node(picked), pick: (at) => pick(at ? graph.ids[at] || at : ""), open: (at) => open(graph.ids[at]), opens: (at) => here.has(graph.ids[at]), look: () => setFollow(false) };
@@ -177,7 +177,6 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
     ${graph ? null : drawing ? null : html`<p class="loading">Reading the project…</p>`}
     <div class="graphbox" ref=${box}></div>
     <${Into} to=${parts.bar}><${Bar} ...${tell} live=${live} saved=${saved} show=${(n) => see(picked, n)} home=${home} picked=${picked} rows=${rows} setRows=${setRows} going=${going} left=${left} halt=${halt} stopping=${stopping} follow=${follow} setFollow=${setFollow} loops=${plan && plan.order ? plan.order.loops : []} /><//>
-    <${Into} to=${parts.end}>${graph ? html`<${SavePage} of=${`graph${flow === project.flow ? "" : `?flow=${encodeURIComponent(flow)}`}`} says="This graph as one file, to send or to keep: it opens in any browser" said=${setError} />` : null}<//>
     <${Into} to=${parts.under}>${it && !again && !from ? html`<${Passes} it=${it} view=${shown} setView=${setView} />` : null}<//>
     <${Into} to=${parts.says}>${it && picked && it.ran.has(picked) ? html`${broke === picked ? html`<${Why} message=${run.message} />` : null}<${StepTimes} it=${it} step=${picked} view=${shown} />` : null}<//>
     <${Into} to=${parts.home}>${!data ? html`<p>Reading…</p>` : home ? html`<${RunForm} data=${data} what=${ahead} form=${form} setForm=${setForm} plan=${plan} flows=${flows} chosen=${chosen} reads=${project.signature} open=${open} here=${here} send=${send}

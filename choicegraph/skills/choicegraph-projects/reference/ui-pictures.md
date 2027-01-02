@@ -25,5 +25,5 @@ A base map of [your own address](https://cg.amarin.dev/stable/ui-base-map.html) 
 
 ## What has no such buttons
 
-- **The steps of [Run](ui-run.md)** fill the window already, and **Save as a page** keeps them with every detail.
+- **The steps of [Run](ui-run.md)** fill the window already. [`choicegraph graph -o`](https://cg.amarin.dev/stable/cli.html#the-interactive-page) writes them as a page, with every detail.
 - **Single numbers**, such as the headline figures, and the small bars inside a list: there is nothing more to see in them. [**Save these tables**](ui-results.md) writes the numbers.
