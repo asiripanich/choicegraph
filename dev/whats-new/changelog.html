@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bf0deb8fd682b8dc424e41abb9f77b6d3b3a3d83">bf0deb8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/43c2ec37c153ba61948dff5ec703305a86b1320b">43c2ec3</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -481,6 +481,7 @@ What is on the main branch and not released yet is in <a class="reference extern
 <li><p><strong>The AI chat is a guide beside the app.</strong> With the app open, ask what you are looking at, where to change something or what to do next. The chat knows the page that is open and what is picked on it, takes that tab to another page, and puts a ring with a note around a button, a cell or a row. It can't press or type, and it is never told which household, zone or road is picked (<a class="reference internal" href="../ai-chat-guide.html"><span class="std std-doc">A guide beside the app</span></a>).</p></li>
 <li><p><strong>The AI chat opens nearly every page of the app</strong>: a model at its coefficients or nests, the scenarios, the constants, the page that sets up a calibration, a whole model in Explain and more, besides results and maps (<a class="reference internal" href="../ai-chat-guide.html#pages-it-can-open"><span class="std std-ref">Pages it can open</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">ai_chat:</span> <span class="pre">{share_simulated:</span> <span class="pre">true}</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></strong> lets the AI read the simulated household that you have open in Explain, and say why each choice came out so. It is off by default, and does not count in a project that is used as a survey (<a class="reference internal" href="../ai-chat-guide.html#id1"><span class="std std-ref">The household on your screen</span></a>).</p></li>
+<li><p><strong>Which surveys an AI chat may see records of is said in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></strong>, as <code class="docutils literal notranslate"><span class="pre">ai_chat:</span> <span class="pre">{share_surveys:</span> <span class="pre">[survey]}</span></code>, beside <code class="docutils literal notranslate"><span class="pre">share_simulated</span></code>. It holds in every AI program that you connect and counts at once. It takes the place of the option <code class="docutils literal notranslate"><span class="pre">--share-survey</span></code> of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> (<a class="reference internal" href="../ai-chat-fit.html#records-of-a-survey"><span class="std std-ref">Records of a survey</span></a>).</p></li>
 </ul>
 </section>
 <section id="the-app">

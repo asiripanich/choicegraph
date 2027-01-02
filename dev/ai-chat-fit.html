@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bf0deb8fd682b8dc424e41abb9f77b6d3b3a3d83">bf0deb8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/43c2ec37c153ba61948dff5ec703305a86b1320b">43c2ec3</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -566,21 +566,24 @@ others, and to say when it found one source alone. Open the links: an AI can mis
 <span id="records-of-a-survey-if-you-choose"></span><h2>Records of a survey, if you choose<a class="headerlink" href="#records-of-a-survey" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/chat-survey-records.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/312068a9657fb3d22fa9fd2a758fe545141a790b/videos/chat-survey-records.mp4" aria-label="Video: Let the AI chat see records of your survey, if you choose, 1:00"></video>
-<figcaption><strong>Video, 1:00.</strong> It is off until you name the survey. What is then sent, what never is, where it goes, and why the Brisbane example has it on. Recorded with the development version, January 2027; the voice is computer-generated,
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/fa023e65bcddec08ebbe6c29abe8a564ba0d0cf3/videos/chat-survey-records.mp4" aria-label="Video: Let the AI chat see records of your survey, if you choose, 0:59"></video>
+<figcaption><strong>Video, 0:59.</strong> It is off until you name the survey. What is then sent, what never is, where it goes, and why the Brisbane example has it on. Recorded with the development version, January 2027; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <p>Before an estimation, the AI can look for miscoded values or days that can't be. For that it needs records, not only shares. Name the
-survey (its folder, which the chat lists) where you connect the assistant:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">mcp</span> PROJECT <span class="na">--share-survey</span> survey
+survey (its folder, which the chat lists) in the project:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># project.yaml</span>
+<span class="nt">ai_chat</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">share_surveys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">survey</span><span class="p p-Indicator">]</span><span class="w">    </span><span class="c1"># none when left out</span>
 </pre></div>
 </div>
+<p>It counts at once, in every AI program that you connect.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p></p></th>
 <th class="head"><p>Off, as it comes</p></th>
-<th class="head"><p>With <code class="docutils literal notranslate"><span class="pre">--share-survey</span></code></p></th>
+<th class="head"><p>With <code class="docutils literal notranslate"><span class="pre">share_surveys</span></code></p></th>
 </tr>
 </thead>
 <tbody>
@@ -593,15 +596,15 @@ survey (its folder, which the chat lists) where you connect the assistant:</p>
 <td><p>of any group; the model's side still of 20 or more</p></td>
 </tr>
 <tr class="row-even"><td><p>Simulated households</p></td>
-<td><p>totals only</p></td>
-<td><p>totals only</p></td>
+<td><p>nothing changes</p></td>
+<td><p>nothing changes: they have <a class="reference internal" href="ai-chat-guide.html#id1"><span class="std std-ref">a switch of their own</span></a></p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <ul class="simple">
 <li><p>A record has only columns that your models read, <strong>never an id or a zone</strong>.</p></li>
-<li><p>The AI can't turn it on, and each answer says how many records went.</p></li>
+<li><p>The chat can't turn it on: its tools don't write <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, and a scenario can't hold it. Each answer says how many records went.</p></li>
 <li><p><strong>Records go to the company behind your AI assistant.</strong> Read your survey's agreement first, as it may forbid that.</p></li>
 <li><p>The Brisbane example has it on: its survey is open data of the Queensland Government (CC BY 4.0). Put a table of your own in place of
 one of its tables, and it is off.</p></li>
