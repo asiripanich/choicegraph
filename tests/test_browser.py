@@ -6810,7 +6810,7 @@ def test_a_scenarios_shadow_pricing_method_is_picked_on_a_phone_too(serve, page,
     assert page.locator(".chl > .new").first.bounding_box()["width"] > 40
 
 
-def test_the_change_log_shows_who_changed_what_and_goes_back(page, app, city):
+def test_the_change_log_shows_who_changed_what_and_goes_back(app, page, city):
     go(page, app, "project/simulation")
     page.get_by_role("textbox", name="Random seed").fill("7")
     page.keyboard.press("Enter")
