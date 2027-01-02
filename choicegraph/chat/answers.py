@@ -7,6 +7,7 @@ import time
 from collections.abc import Sequence
 from pathlib import Path, PurePath
 
+from .._closest_name import closest
 from ..core.change_by_part import Split
 from ..core.editing import change_log
 from ..core.saved import runs, seeds
@@ -98,9 +99,12 @@ class Chat:
         return said
 
     def _terms(self, model: str) -> list[str]:
-        found = scenario_sheet.Project(self.workspace, self.workspace._loaded()).models.get(model)
+        its = scenario_sheet.Project(self.workspace, self.workspace._loaded())
+        found = its.models.get(model)
         if found is None:
-            raise SpecError(f"no model {model!r} with coefficients: about_project lists them")
+            raise SpecError(
+                f"no model {model!r} with coefficients{closest(model, its.models)}: about_project lists them"
+            )
         return [text for _, text, _, _ in proposed_edits.terms_of(self.workspace, found[1])[0]]
 
     def network(self, run: str, against: str, asked: maps.Asked) -> network.Drawn:

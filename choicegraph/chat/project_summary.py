@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .._closest_name import closest
 from ..core.choices.models import specs_of
 from ..core.packages.declarations import HOUSEHOLDS, PERSONS
 from ..core.saved import runs, seeds
@@ -123,7 +124,7 @@ def coefficients(ws: "Workspace", model: str) -> str:
     loaded = ws._loaded()
     models = scenario_sheet.Project(ws, loaded).models
     if model not in models:
-        raise SpecError(f"no model {model!r} with coefficients: about_project lists them")
+        raise SpecError(f"no model {model!r} with coefficients{closest(model, models)}: about_project lists them")
     words = loaded.words
     out = [
         f"{model}{_says(words.steps.get(model, ''))}",

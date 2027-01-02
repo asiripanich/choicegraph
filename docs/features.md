@@ -35,7 +35,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
-| Change a coefficient or a term | ✕ edit the files | ✕ edit the files | ✅ Models | ✕ in a scenario only |
+| Change a coefficient or a term | ✕ edit the files | ✕ edit the files | ✅ Models | ✅ `propose_edit`, for a term: you save it in the app |
 | Change a constant or a setting | ✕ edit the files | ✕ edit the files | ✅ Project, Models | ✕ in a scenario only |
 | Copy a step's files to edit them | ✕ edit the files | ✅ `copy` | ✅ the first edit does it | ✕ it never changes the project |
 | Reorder the run, or add a step | ✕ edit the files | ✕ edit the files | ✅ Models › Arrange, Add a step | ✕ it never changes the project |

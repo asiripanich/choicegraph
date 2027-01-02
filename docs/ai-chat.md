@@ -196,6 +196,7 @@ Connect each, and one chat can use them all:
 | What if buses were 10% faster? | the same with the [skims](scenarios.md) of bus times, for every pair of zones at once |
 | What if transit were free from age 65? | names [the group](one-group.md), and writes a scenario with a number for these people alone |
 | What if time and cost weighed 20% more when people choose how to travel? | the same with a coefficient, **in the scenario only** |
+| Let the young driver term run to age 21 | [proposes the new formula](ai-chat-edit.md) in the app |
 | How does that differ by income? | reads another table of the same run |
 | How sure is that? | [runs each side several times](#how-sure-is-it), with other random numbers |
 | Who gains from that, and who loses? | says [what a day is worth](#who-gains-and-which-change-did-what) to each group, in dollars and minutes |
@@ -218,11 +219,9 @@ The chat is quick for a question. [The app](ui.md) shows what the chat never get
 - **It opens on what you talk about**: a run beside the one it is read against, a model at its coefficients, the scenarios, or [any other page](ai-chat-guide.md#pages-it-can-open).
 - **One app per project.** If `choicegraph ui` already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI assistant.
 - **Leave it open beside the chat**, and the AI is [your guide in it](ai-chat-guide.md). It is told which page you have open, and can take you to another.
-- **The AI can't press or type anything in the app.** It is yours, and it can change the project itself.
+- **The AI can't press or type anything in the app.** An [edit that it proposes](ai-chat-edit.md) waits there for you.
 
 ### Straight to a map
-
-Ask for a road, a transit line or a place in the app, and it opens on the map of just that.
 
 <details>
 <summary>What to ask, and where the app then opens</summary>
@@ -260,12 +259,11 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 
 ## What it can't do
 
-- **It never changes your project.** Every change, a coefficient's too, goes into a new file of `scenarios/`. To make one the project's own,
-  use [the app](ui.md) or edit the file. It can add a group of people to `segments.yaml`, which changes no result by itself.
+- **It never changes your project by itself.** Every change, a coefficient's too, goes into a new file of `scenarios/`. An edit of a utility waits in the app [until you save it](ai-chat-edit.md). It can add a group of people to `segments.yaml`, which changes no result by itself.
 - **It never overwrites or deletes** a scenario or a finished run, and it stops only the runs that it started.
 - **It can't open the app on another computer.**
 - **It can't accept [a calibration or an estimation](ai-chat-fit.md).**
-- **It can't change what belongs to one zone, road or person**, such as a parking price, or a model's formulas.
+- **It can't change what belongs to one zone, road or person**, such as a parking price.
 
 (what-the-ai-sees)=
 ## What the AI sees
