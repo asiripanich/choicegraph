@@ -64,6 +64,25 @@ to another one, moves its map, and points at the button that you need. Whatever 
 - **Two places of one name?** The chat asks which. A name that the map doesn't have, it says so.
 - **To say why, the chat needs the household shared.** [Without that](#the-household-on-your-screen) the app opens the choice, and you read it there.
 
+## What changed, and when
+
+```{raw} html
+:file: _generated/showcase/video-chat-change-log.html
+```
+
+Ask about the [change log](ui-project.md#change-log) of your project:
+
+| Ask | The chat |
+| --- | --- |
+| What changed in mode choice this week? | lists the changes of the last 7 days, with the value before and after |
+| What was the cost constant before? | finds the last changes of it |
+| Show me | opens the page Change log on just those |
+
+It only reads. To go back to earlier settings, you press **Go back** on that page.
+
+**The AI gets** the time, the setting, both values, a note of the change, and how it was made, such as *in the app* or *by hand*. **It doesn't get** the names of people: where
+several work on a project, it reads *person 1* and *person 2*. The lines of your files stay on your computer too. The page in the app shows who it was.
+
 ## Where the answer is
 
 **Talk, and keep your eyes on the app.** With voice in your AI assistant it is like a call: you ask, it moves the app and says what you see.
