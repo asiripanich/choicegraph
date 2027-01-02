@@ -13,6 +13,10 @@ const onResults = (run) => {
 let seen = "";  // the run whose end was opened
 export const shows = (line) => line && !(line.run && (onRun() || line.see && (line.run === seen || onResults(line.run)))) ? line : null;
 
+// what the AI did with the page, with the way back (chat-moves.js)
+export const Moved = ({ what, back }) => html`<section class="cn-doing" aria-label="What your AI assistant moved"><span role="status">Your AI assistant ${what}</span>
+  <button class="btn" title="To what was there before its last answer" onClick=${back}>Back</button></section>`;
+
 // again(): draws it anew, without the end that was opened
 export function Doing({ line, again }) {
   const [stopped, setStopped] = useState(""), [why, setWhy] = useState("");

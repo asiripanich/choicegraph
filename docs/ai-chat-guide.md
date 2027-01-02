@@ -92,10 +92,28 @@ choicegraph begins with what the AI has missed since it last asked, so you don't
 | Show it as a table. Show the transit lines. The whole day | the tabs and views of the page |
 | Show me another household. The next one | the household in Explain |
 | Why did they go to work at Main Beach? | opens that choice, with what adds to the utility of each alternative |
+| Go back | what the app showed before the chat moved it |
+
+<details>
+<summary>Names of places, and saying why</summary>
 
 - **Places go by the names that your map has**: your zones, the suburbs and towns written on it, and roads with a name. *CBD*, *downtown* and *city centre* find the centre of a place.
 - **Two places of one name?** The chat asks which. A name that the map doesn't have, it says so.
 - **To say why, the chat needs the household shared.** [Without that](#the-household-on-your-screen) the app opens the choice, and you read it there.
+
+</details>
+
+### One press takes you back
+
+```{raw} html
+:file: _generated/showcase/video-go-back.html
+```
+
+When the chat moves the page, a small **Back** stands beside the mascot and says what moved. Press it, or say *go back*, and you have what you had before.
+
+- **All the moves of one answer are one step**: however many pages and views it went through, one press returns to where you were.
+- **It stays until your next click or key.** After that, saying *go back* goes to the page before.
+- **Only what the app shows goes back.** Nothing of your project changes, as the chat changed none of it.
 
 ## What changed, and when
 
