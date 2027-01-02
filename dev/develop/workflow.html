@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/847da227447eefaa9bd7e49795404ceb7b775048">847da22</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c9746b5285ec1fb6678d3ad4d55be7ceaf0f03b3">c9746b5</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -626,6 +626,12 @@ in that table and on no page of What's new. A new release's page goes first in t
 and the site serves it at <code class="docutils literal notranslate"><span class="pre">in-your-browser/</span></code>. <code class="docutils literal notranslate"><span class="pre">docs.yml</span></code> does that before it builds the site; a build without it is complete but for that page, whose links
 then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shapes of its zones (7 MB).</p>
 </details>
+<section id="seeing-a-change-before-the-merge">
+<h2>Seeing a change before the merge<a class="headerlink" href="#seeing-a-change-before-the-merge" title="Link to this heading">¶</a></h2>
+<p>A pull request that changes <code class="docutils literal notranslate"><span class="pre">docs/</span></code>, <code class="docutils literal notranslate"><span class="pre">choicegraph/ui/</span></code> or <code class="docutils literal notranslate"><span class="pre">scripts/ui_tab/</span></code> gets a copy of the site of its own, with the app to try in the
+browser. A few minutes after a push, the links are at the end of the description, and they name the commit they show. Only the owner's
+pull requests from this repository get one. The copy is public, and nothing of it is committed.</p>
+</section>
 <section id="making-a-release">
 <h2>Making a release<a class="headerlink" href="#making-a-release" title="Link to this heading">¶</a></h2>
 <div class="cg-figure">
@@ -899,6 +905,7 @@ put <code class="docutils literal notranslate"><span class="pre">$</span> </code
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Making a change</a><ul>
+<li><a class="reference internal" href="#seeing-a-change-before-the-merge">Seeing a change before the merge</a></li>
 <li><a class="reference internal" href="#making-a-release">Making a release</a></li>
 <li><a class="reference internal" href="#figures">Figures</a></li>
 </ul>
