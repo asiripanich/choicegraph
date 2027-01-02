@@ -1116,7 +1116,7 @@ VIDEOS = (
         "ai-chat-guide",
         "Ask about the page that you have open. The chat explains it, goes to another page and points at the cell that you need.",
         "Recorded with the development version, January 2027",
-        commit="f8936d3c0688bd02206aace0b926537cc031cf74",
+        commit="fa023e65bcddec08ebbe6c29abe8a564ba0d0cf3",
         group="videos-app",
     ),
     Video(
@@ -1132,11 +1132,11 @@ VIDEOS = (
     Video(
         "chat-survey-records",
         "Let the AI chat see records of your survey, if you choose",
-        "1:00",
+        "0:59",
         "ai-chat-fit",
         "It is off until you name the survey. What is then sent, what never is, where it goes, and why the Brisbane example has it on.",
         "Recorded with the development version, January 2027",
-        commit="312068a9657fb3d22fa9fd2a758fe545141a790b",
+        commit="fa023e65bcddec08ebbe6c29abe8a564ba0d0cf3",
         section="#records-of-a-survey",
         group="videos-app",
     ),

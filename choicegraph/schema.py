@@ -268,7 +268,13 @@ PROJECT = obj(
                         "true lets the AI read the household that is open in Explain: its people, trips and choices. Only for "
                         "households that a model made up, never for people who answered a survey",
                         "Share simulated households",
-                    )
+                    ),
+                    "share_surveys": described(
+                        {"type": "array", "items": STR},
+                        "the surveys, each by the name of its folder, of which the AI may see records: at most 50 for a question, with no "
+                        "id and no zone. They go to the company behind the AI, which the survey's agreement may forbid",
+                        "Share records of surveys",
+                    ),
                 }
             ),
             "what an AI chat (choicegraph mcp) may be told beyond totals; a project that extends this one does not get it",

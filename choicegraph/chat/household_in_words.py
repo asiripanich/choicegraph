@@ -3,7 +3,7 @@
 
 It is the one on the screen and no other: the chat can't ask for a household by itself. A project that another one uses as its
 survey holds people who answered, so nothing is told there whatever its project.yaml says (`shared`), and only
---share-survey tells of those.
+`share_surveys:` tells of those.
 """
 
 from __future__ import annotations
@@ -103,7 +103,7 @@ def _why(c: Mapping, its: Mapping) -> list[str]:
 
 def shared(project: Path) -> tuple[bool, str]:
     """Whether the chat may be told of the household on the screen; and where project.yaml says so but it may not, why."""
-    if not ai_chat.shares_simulated(project):
+    if not ai_chat.of(project).simulated:
         return False, ""
     try:
         by = survey_of(project)
