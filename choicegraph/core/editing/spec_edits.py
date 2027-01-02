@@ -178,12 +178,16 @@ class Session:
                 self.files.pop(path, None)
                 continue
             text = files.read(path) if is_now is not None and path.exists() else None
+            if text is not None and not _reads(path, text):  # half written, by hand
+                continue
             if was is None:
                 start = came(path)
                 if start is None:
                     start = held.original if held is not None and held.made else is_now
             else:
                 start = was
+            if start and not _reads(path, start):
+                start = is_now
             original = files.as_was(text, start or "") if text is not None else start or ""
             mine = original if text is None else text
             self.files[path] = _File(original, text, mine, made=was is None, taken=text is None)

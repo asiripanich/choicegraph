@@ -47,6 +47,9 @@ class App:
 def made(tmp_path_factory):
     root = with_runs(tmp_path_factory.mktemp("promotion") / "loop")
     (root / "scenarios" / "dearer.yaml").write_text("constants: {fares: {train: 3}}\n")
+    shutil.rmtree(
+        root / "history"
+    )  # the change log begins with dearer in the project: one added later goes with Undo all
     return root
 
 

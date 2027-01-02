@@ -205,3 +205,20 @@ def test_the_log_says_which_defaults_count_and_finds_words_in_names_and_values(p
         (first, True, False),
     ]
     assert rows(q="tour mode 0.65") and rows(q="agreed") and not rows(q="tour mode 0.66")
+
+
+@pytest.mark.parametrize("log", ["began before", "begins in the middle"])
+def test_a_file_that_somebody_is_in_the_middle_of_is_counted_once_it_reads(tmp_path, log):
+    root = copy_city(tmp_path / "mine")
+    file = root / "project.yaml"
+    whole = file.read_text()
+    if log == "began before":
+        change_log.of(root).look()
+    file.write_text(whole + "save: {margin\n")
+    change_log.of(root).look()  # as a run or an edit in the app does
+    ws = Workspace(root)
+    assert not ws.changes()["total"]
+    for text, total in ((whole, 0), (whole.replace("seed: 42", "seed: 7"), 1)):
+        file.write_text(text)
+        assert change_log.notice(root)  # as the app does, which looks at the files now and then
+        assert ws.changes()["total"] == Workspace(root).changes()["total"] == total

@@ -130,18 +130,19 @@ function App() {
   // ---- the address
   const last = useRef({ project: "project", models: "", scenarios: "scenarios", run: "run", results: "results", explain: "explain" });  // where each screen was
   const entry = useRef(history.state ? history.state.n : 0);  // the browser's entries are numbered, so that a Back can be refused
+  const arrived = useRef(null);  // the address that is shown: the browser says a little later that there is another
   const arrive = () => {
     const p = placeFromHash();
     if (p.tab) {  // the address is of the step alone again, as its tabs are not in it
       setAsks({ id: p.id, tab: p.tab });
       history.replaceState(history.state, "", `#${stepAddress(p.id, p.file)}`);
     }
-    last.current[p.screen] = location.hash.slice(1);
+    last.current[p.screen] = arrived.current = location.hash.slice(1);
     setPlace(p);
     if (p.screen === "models") setWhere((w) => w.id === p.id && w.file === p.file ? w : p);
   };
   const visit = (address, replace) => {
-    if (location.hash.slice(1) === address || !leave()) return;
+    if (location.hash.slice(1) === address || replace && location.hash.slice(1) !== arrived.current || !leave()) return;
     if (!replace) { location.hash = address; return; }
     history.replaceState({ n: entry.current }, "", `#${address}`);
     arrive();

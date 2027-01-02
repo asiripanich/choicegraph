@@ -6721,6 +6721,24 @@ def test_help_says_what_can_be_done_on_the_screen_that_is_open(app, helped):
     expect(page.locator(".help")).to_have_count(0)
 
 
+def test_a_screen_that_was_just_left_does_not_bring_its_address_back(app, page):
+    """The browser tells of a new address a little later; an answer for Results that comes in between must not put its own there."""
+    page.add_init_script("""addEventListener("hashchange", (e) => {
+        if (!window.slow || e.again) return;
+        e.stopImmediatePropagation();
+        setTimeout(() => { const later = new Event("hashchange"); later.again = true; dispatchEvent(later); }, 1000);
+    });""")
+    held = []
+    page.route("**/api/dashboard/runs", lambda route: held.append(route))
+    with page.expect_request("**/api/dashboard/runs"):
+        page.goto(f"{app.url}#results")
+    page.evaluate("window.slow = true; location.hash = 'summary'")
+    with page.expect_response("**/api/dashboard/runs"):
+        held[0].continue_()
+    page.wait_for_timeout(1200)
+    assert page.url.endswith("#summary")
+
+
 def test_help_finds_a_topic_and_plays_its_video_and_gives_the_keyboard_back(app, helped):
     from playwright.sync_api import expect
 

@@ -363,7 +363,7 @@ class Workspace:
 
     def _count(self) -> None:
         """Count what changed from the base that the change log has, when it has one."""
-        from ..core.editing.change_log import _stands_in_for
+        from ..core.editing.change_log import _reads, _stands_in_for
 
         log = self._log
         try:
@@ -384,8 +384,12 @@ class Workspace:
             text = new_defaults.first_held(log, rel.as_posix())
             return "\n".join(text) if isinstance(text, list) else None
 
-        whole = [r for r in {**base.files, **now} if not any(isinstance(x.get(r), str) for x in (base.files, now))]
-        then, is_now = ({self.root / r: "\n".join(x[r]) for r in whole if r in x} for x in (base.files, now))
+        began = dict(base.files)
+        for rel, text in base.files.items():
+            if text != now.get(rel) and not _reads(rel, text):
+                began[rel] = new_defaults.first_that_reads(log, base, rel) or text
+        whole = [r for r in {**began, **now} if not any(isinstance(x.get(r), str) for x in (began, now))]
+        then, is_now = ({self.root / r: "\n".join(x[r]) for r in whole if r in x} for x in (began, now))
         self.session.count_from(then, is_now, came)
 
     def from_starter(self, loaded: _Loaded) -> bool:

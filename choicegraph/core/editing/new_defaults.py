@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .change_log import PROMOTED, ChangeLog, Entry, State, Text, _differs, _with
+from .change_log import PROMOTED, ChangeLog, Entry, State, Text, _differs, _reads, _with
 from .files import carried
 
 NEW, UNDONE = "new defaults", "new defaults taken back"
@@ -85,6 +85,16 @@ def first_held(log: ChangeLog, rel: str) -> Text | None:
     for e in reversed(log.entries()):
         if rel in e.files and e.after and rel not in (log.state(e.after[0]) or {}):
             return (log.state(e.id) or {}).get(rel)
+    return None
+
+
+def first_that_reads(log: ChangeLog, base: Base, rel: str) -> Text | None:
+    """What a file first held that reads, from the base on: a log can begin while somebody is in the middle of a file."""
+    entries = log.entries()
+    for e in entries[entries.index(base.mark or base.began) :]:
+        text = (log.state(e.id) or {}).get(rel)
+        if isinstance(text, list) and _reads(rel, text):
+            return text
     return None
 
 
