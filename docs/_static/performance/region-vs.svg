@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 568" width="760" height="568" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-<rect width="760" height="568" rx="8" fill="var(--cg-paper, #ffffff)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 574" width="760" height="574" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="760" height="574" rx="8" fill="var(--cg-paper, #ffffff)"/>
 <text class="cg-title" x="20" y="28" font-size="15" font-weight="600">Two whole regions, choicegraph beside ActivitySim</text>
 <text x="20" y="56" font-weight="600">Run time (shorter is faster)</text>
 <text x="20" y="84">Bay Area</text>
@@ -19,7 +19,7 @@
 <text x="311.8" y="166"><tspan font-weight="600" font-size="14">30.0 minutes</tspan></text>
 <text x="240" y="190" text-anchor="end">choicegraph, GitHub</text>
 <rect x="250" y="176" width="290.0" height="19" rx="4" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.5"/>
-<text x="550.0" y="190"><tspan font-weight="600" font-size="14">168 minutes</tspan> · one run</text>
+<text x="550.0" y="190"><tspan font-weight="600" font-size="14">168 minutes</tspan></text>
 <text x="240" y="214" text-anchor="end">ActivitySim</text>
 <rect x="250" y="200" width="243.6" height="19" rx="4" fill="var(--cg-rest, #9a96a6)"/>
 <text x="503.6" y="214"><tspan font-weight="600" font-size="14">141.1 minutes</tspan> · 40 processes, 64 cores</text>
@@ -44,10 +44,21 @@
 <text x="240" y="408" text-anchor="end">ActivitySim</text>
 <rect x="250" y="394" width="290.0" height="19" rx="4" fill="var(--cg-rest, #9a96a6)"/>
 <text x="550.0" y="408"><tspan font-weight="600" font-size="14">about 540 GB</tspan> · one process</text>
-<text x="20" y="448" font-size="12" font-weight="600">The machines differ, so read this as a rough guide.</text>
-<text x="20" y="466" font-size="12">choicegraph 0.7.0, 1 January 2027. Laptop: Apple M3 Pro laptop, 36 GB, 8 workers, allowed up to 32 GB of memory.</text>
-<text x="20" y="484" font-size="12">GitHub: its free Linux runner, 4 cores, 16 GB, allowed up to 14 GB. The CPU differs from runner to runner.</text>
-<text x="20" y="502" font-size="12">Memory is without the skims. Bay Area: the middle of three runs, on GitHub of three runners. San Diego: one run.</text>
-<text x="20" y="520" font-size="12">ActivitySim's fastest published times: the Bay Area on 24 processes; San Diego on 40 processes, on 64 cores.</text>
-<text x="20" y="538" font-size="12">ActivitySim's memory is from other runs, on one process.</text>
+<path d="M20 432H740" stroke="var(--cg-line, #e6e3ec)" fill="none"/>
+<text x="20" y="452" font-size="12" font-weight="600">choicegraph ran on</text>
+<text x="330" y="452" font-size="12" font-weight="600">Cores</text>
+<text x="420" y="452" font-size="12" font-weight="600">Memory</text>
+<text x="520" y="452" font-size="12" font-weight="600">Allowed to use</text>
+<rect x="20" y="464" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="38" y="474" font-size="12">a laptop, Apple M3 Pro</text>
+<text x="330" y="474" font-size="12">11</text>
+<text x="420" y="474" font-size="12">36 GB</text>
+<text x="520" y="474" font-size="12">32 GB</text>
+<rect x="20" y="484" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.5"/>
+<text x="38" y="494" font-size="12">GitHub's free Linux runner</text>
+<text x="330" y="494" font-size="12">4</text>
+<text x="420" y="494" font-size="12">16 GB</text>
+<text x="520" y="494" font-size="12">14 GB</text>
+<text x="20" y="526" font-size="12">choicegraph 0.7.0, 1 January 2027. Memory leaves out the skims. San Diego is one run, Bay Area the middle of three.</text>
+<text x="20" y="544" font-size="12">The machines differ, so read this as a rough guide. ActivitySim's figures are its best published ones.</text>
 </svg>

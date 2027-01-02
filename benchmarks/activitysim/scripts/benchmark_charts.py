@@ -78,7 +78,6 @@ def region_vs():
 
     low, high = (float(x) for x in re.findall(r"[\d.]+", on_github["Bay Area time, lowest and highest, on GitHub"]))
     release = bay["release"]
-    machine = re.sub(r", \d+ cores|, macOS", "", bay["machine"])
     date = f"{bay['date'].day} {bay['date']:%B %Y}"
 
     def rows(laptop, runner, asim, rest):  # the three bars of one region
@@ -107,7 +106,7 @@ def region_vs():
                         sd_time,
                         (*gh("San Diego time on GitHub"), None),
                         (141.1, "141.1 minutes"),
-                        ("", "one run", "40 processes, 64 cores"),
+                        ("", "", "40 processes, 64 cores"),
                     ),
                 ),
             ],
@@ -138,17 +137,22 @@ def region_vs():
     ]
     limit = re.search(r"--memory (\d+)", bay["source"])[1]
     runner_limit = re.search(r"--memory (\d+)", github["source"])[1]
-    notes = [
-        "The machines differ, so read this as a rough guide.",
-        f"choicegraph {release}, {date}. Laptop: {machine}, 8 workers, allowed up to {limit} GB of memory.",
-        f"GitHub: its free Linux runner, 4 cores, 16 GB, allowed up to {runner_limit} GB. The CPU differs from runner to runner.",
-        "Memory is without the skims. Bay Area: the middle of three runs, on GitHub of three runners. San Diego: one run.",
-        "ActivitySim's fastest published times: the Bay Area on 24 processes; San Diego on 40 processes, on 64 cores.",
-        "ActivitySim's memory is from other runs, on one process.",
+    chip = re.search(r"Apple \w+(?: Pro| Max| Ultra)?", bay["machine"])[0]
+    cores, held = re.search(r"(\d+) cores, (\d+ GB)", bay["machine"]).groups()
+    columns = (38, 330, 420, 520)  # the machine, its cores, its memory, what choicegraph was allowed of it
+    heads = ("choicegraph ran on", "Cores", "Memory", "Allowed to use")
+    machines = [  # opacity of its bars, then a cell under each head
+        (1, (f"a laptop, {chip}", cores, held, f"{limit} GB")),
+        (0.5, ("GitHub's free Linux runner", "4", "16 GB", f"{runner_limit} GB")),
     ]
+    notes = [
+        f"choicegraph {release}, {date}. Memory leaves out the skims. San Diego is one run, Bay Area the middle of three.",
+        "The machines differ, so read this as a rough guide. ActivitySim's figures are its best published ones.",
+    ]
+    table = 30 + 20 * len(machines) + 12  # the head, its rows, and the space below
     step, gap, between = 24, 10, 26  # from bar to bar, between regions, between panels
     panel = 14 + 2 * 3 * step + gap + between
-    h = 56 + 2 * panel + 4 + 18 * len(notes) + 12
+    h = 56 + 2 * panel + table + 18 * len(notes) + 12
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 {h}" width="760" height="{h}" '
         f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
@@ -182,10 +186,18 @@ def region_vs():
                 y += step
             y += gap
         top += panel
-    base = top + 4
+    out.append(f'<path d="M20 {top - 12}H740" stroke="{LINE}" fill="none"/>')
+    for x, head in zip(columns, heads):
+        out.append(f'<text x="{x if x != 38 else 20}" y="{top + 8}" font-size="12" font-weight="600">{head}</text>')
+    for i, (opacity, cells) in enumerate(machines):
+        y = top + 30 + 20 * i
+        faded = f' fill-opacity="{opacity}"' if opacity != 1 else ""
+        out.append(f'<rect x="20" y="{y - 10}" width="11" height="11" rx="2" fill="{CG}"{faded}/>')
+        for x, cell in zip(columns, cells):
+            out.append(f'<text x="{x}" y="{y}" font-size="12">{cell}</text>')
+    base = top + table
     for i, line in enumerate(notes):
-        weight = ' font-weight="600"' if i == 0 else ""
-        out.append(f'<text x="20" y="{base + 18 * i}" font-size="12"{weight}>{line}</text>')
+        out.append(f'<text x="20" y="{base + 18 * i}" font-size="12">{line}</text>')
     out.append("</svg>")
     return "\n".join(out) + "\n"
 
