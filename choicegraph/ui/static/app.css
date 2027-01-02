@@ -1157,7 +1157,7 @@ details.summary summary { cursor: pointer; }
 .cband label { display: inline-flex; align-items: center; gap: 6px; }
 .cband input { width: 64px; border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; }
 .cband input[aria-invalid] { border-color: currentColor; }
-.cask > p { margin: 0; }
+.compare .cask > p { margin: 0; }
 .cask-one select { max-width: min(420px, 100%); }
 .ccould { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .ccould > .cpanel-head, .ccould > .ctable { width: 100%; }
