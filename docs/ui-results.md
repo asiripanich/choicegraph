@@ -36,7 +36,7 @@ The list at the left says what you look at, from the top:
 | **Whole run** | **Overview**, **Roads**, **Transit**, **Who gains** and **Run details**, each where a run has it |
 | **Choice models** and **Summaries** | one table at a time, with tabs for how to look at it |
 
-A choice model has the tabs that can show it: **Choices**, [**Options**](#what-people-could-choose), [**Map**](ui-map.md) and [**Effect of each change**](what-did-what.md).
+A choice model has the tabs that can show it: **Choices**, [**Alternatives**](#what-people-could-choose), [**Map**](ui-map.md) and [**Effect of each change**](what-did-what.md).
 
 **Tick the runs that you want to see**: one for its own results, or two and more for what each changes, in its own colour.
 
@@ -93,6 +93,20 @@ At the foot of the overview are the totals of the roads, transit and the matrice
 everyone: no filter reaches them. Only [several seeds](how-sure.md#when-to-run-several-seeds) give the first three a range. A run of another sample or another seed than the
 base is shown only after you press **Compare anyway**.
 
+(distance-bands)=
+### How far people go
+
+A model that chooses a zone, such as a workplace, a school or a destination, is shown by how far away the zone is. Open it and press **Even steps** to pick
+the distances yourself:
+
+![workplace_location, open, in steps of 10 miles up to 60: a bar for each run in every band, and one last band for everyone beyond 60 miles](ui-distance-bands.png)
+
+- **From** and **Maximum** are the ends of the steps, and **Step** is the width of each. Up to 50 bands fit.
+- **Everyone beyond the maximum** is in one last band, such as **>60**, so the shares still add up to 100%.
+- **Standard** goes back to the bands that the model's summary has. `choicegraph compare` and **Save these tables** always use those.
+
+Each model keeps its own bands, and they stand in the address. They are counted from the tables of a run, so a run saved without its tables has the standard bands only.
+
 ### How sure the numbers are
 
 ```{raw} html
@@ -121,9 +135,9 @@ study: how far the result goes when that input goes from low to high, and its sh
 </details>
 
 (what-people-could-choose)=
-## Options: what people could choose
+## Alternatives: what people could choose
 
-Few people take the bus. Is there none for them, or do they prefer something else? Click a choice model at the left, then **Options**. The light
+Few people take the bus. Is there none for them, or do they prefer something else? Click a choice model at the left, then **Alternatives**. The light
 bar is how many an alternative was **available** to, and the dark bar on it how many **chose** it.
 
 ![tour_mode_choice by person type: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group](ui-could.png)
@@ -145,7 +159,7 @@ Working them out takes a few seconds a model.
 
 - Of more than 100,000 households it reads 100,000, evenly picked, and says so.
 - When a later step changed what a choice had read, a line counts the choices that do not fit any more.
-- Some models have no **Options**: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), one with more than
+- Some models have no **Alternatives** tab: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), one with more than
   64 alternatives, and one that chooses several times for the same chooser.
 - A fractional run, and one saved without its tables, have none either.
 

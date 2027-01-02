@@ -2402,7 +2402,7 @@ def test_what_each_change_of_a_scenario_did(app, page, city):
     assert main(["run", str(city), "--scenario", "pricing", *dashboard_city.OPT]) == 0
     go(page, app, "results?base=base&runs=short_walks")
     pick(page, "tour_mode", "Choice models")
-    assert tabs(page) == ["Choices", "Options", "Map"]  # it changes one thing
+    assert tabs(page) == ["Choices", "Alternatives", "Map"]  # it changes one thing
     go(page, app, "results?base=base&runs=pricing")
     pick(page, "tour_mode", "Choice models")
     page.get_by_role("button", name="Effect of each change").click()
@@ -2771,7 +2771,7 @@ def test_what_people_could_choose_beside_what_they_chose(app, page, city):
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
     pick(page, "tour_mode", "Choice models")
-    page.get_by_role("button", name="Options", exact=True).click()
+    page.get_by_role("button", name="Alternatives", exact=True).click()
     card = page.get_by_role("article", name="tour_mode")
     row = lambda name: re.split(r"\s+", card.get_by_role("row", name=re.compile(f"^{name}")).inner_text())
     page.get_by_role("button", name="Save these tables").wait_for(state="hidden")
@@ -2843,7 +2843,7 @@ def test_a_summary_that_is_open_makes_way_for_a_decision(app, page):
 
 @pytest.fixture(scope="module")
 def greys(tmp_path_factory):
-    """A project with a decision that Options cannot show, and a table that a map cannot."""
+    """A project with a decision that Alternatives cannot show, and a table that a map cannot."""
     models = dict(day_project.MODELS)
     models["workplace_location.yaml"] = models["workplace_location.yaml"].replace("od.MINUTES", "od.DIST")
     models["summaries.yaml"] = "summaries:\n  each_age: {python: steps.each_age, reads: [persons.age]}\n"
@@ -2857,7 +2857,7 @@ def greys(tmp_path_factory):
 @pytest.mark.parametrize(
     ("look", "tab", "name", "why"),
     [
-        ("could", "Options", "workplace_location", "it chooses among the zones"),
+        ("could", "Alternatives", "workplace_location", "it chooses among the zones"),
         ("map", "Map", "each_age", "it is worked out by Python code"),
     ],
 )
@@ -2873,6 +2873,30 @@ def test_a_choice_model_has_only_the_tabs_that_can_show_it(greys, page, look, ta
     page.locator("section.cstate").filter(has_text=why).wait_for()
     page.get_by_role("button", name="Choices", exact=True).click()
     page.get_by_role("article", name=name).wait_for()
+
+
+def test_the_distance_bands_of_a_zone_choice_are_picked_on_the_page(greys, page):
+    """The shares are those of tests/test_distance_bands.py; here: that each box is sent, kept in the address and checked."""
+    go(page, greys, "results?base=base&open=workplace_location")
+    bands = page.get_by_role("group", name="Distance bands")
+    bands.get_by_role("button", name="Even steps").click()
+    card = page.get_by_role("article", name="workplace_location")
+    card.get_by_text("45 to 50").wait_for()
+    bands.get_by_label("Maximum").fill("4")
+    bands.get_by_label("Maximum").press("Tab")
+    step = bands.get_by_label("Step")
+    step.fill("2")  # at once: the first change may still be on its way
+    step.press("Enter")
+    card.get_by_text("2 to 4").wait_for()
+    card.get_by_text(">4", exact=True).wait_for()
+    page.wait_for_url(lambda url: "d.workplace_location=0,4,2" in url)
+    step.fill("0.01")
+    page.get_by_role("alert").filter(has_text="more than 50 bands").wait_for()
+    page.reload()
+    page.get_by_role("article", name="workplace_location").get_by_text("2 to 4").wait_for()
+    bands.get_by_role("button", name="Standard").click()
+    bands.get_by_label("Step").wait_for(state="detached")
+    page.wait_for_url(lambda url: "d.workplace_location" not in url)
 
 
 def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
@@ -6559,7 +6583,7 @@ CHAT_OPENS = {  # a page that a chat can open -> what is picked on it, and a tex
     "set_up_validation": ({}, "h1", "Validation"),
     "new_summary": ({}, "h1", "New summary"),
     "results": ({"run": "both"}, "[aria-current=true]", "Overview"),
-    "options": ({"run": "short_walks", "named": "tour_mode"}, "[aria-current=true]", "Options"),
+    "options": ({"run": "short_walks", "named": "tour_mode"}, "[aria-current=true]", "Alternatives"),
     "who_gains": ({"run": "both"}, "[aria-current=true]", "Who gains"),
     "effect_of_each_change": ({"run": "both"}, "[aria-current=true]", "Effect of each change"),
     "run_details": ({"run": "both"}, "[aria-current=true]", "Run details"),

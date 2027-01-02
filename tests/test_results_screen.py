@@ -191,7 +191,7 @@ def test_a_table_that_only_one_run_has_or_works_out_in_another_way(city):
     summaries.write_text(text + "  ages: {from: persons, value: age, bins: [0, 40, .inf]}\n")
     view = Board(city).view("base", ["short_walks"])
     ages = rows(view, "ages")
-    assert set(ages) == {"0 to 40", "40 and more"} and ages["0 to 40"]["changes"] == {}
+    assert set(ages) == {"0 to 40", ">40"} and ages["0 to 40"]["changes"] == {}
     assert ages["0 to 40"]["values"][""] is None and 0 < ages["0 to 40"]["values"]["short_walks"] < 1
     assert "it works out cars in another way than base, so it is not beside it" in view["warned"]["short_walks"]
     assert list(rows(view, "cars")["no car"]["values"]) == [""]
@@ -219,7 +219,7 @@ def test_runs_already_made_have_the_summaries_that_the_project_has_got_since(cit
     ):  # one that is open, a new one, and what `compare` prints
         view = one.view("base", ["short_walks"])
         ages, cars = rows(view, "ages"), rows(view, "cars")
-        assert set(ages) == {"0 to 40", "40 and more"} and set(ages["0 to 40"]["values"]) == {"", "short_walks"}
+        assert set(ages) == {"0 to 40", ">40"} and set(ages["0 to 40"]["values"]) == {"", "short_walks"}
         assert set(cars) == {"one car", "two cars", "three cars"} and not view["warned"]
         assert "hats" in view["left_out"]["no_such"]
     people = rows(board.view("base", ["short_walks"], filters={"persons": "age < 40"}), "ages")
@@ -646,7 +646,7 @@ def test_the_labels_of_codes_bins_and_values_that_are_no_text(about):
     inf = float("inf")
     bins = Summary("ages", "bins", table="persons", value="age", bins=(0.0, 2.5, 5.0, inf), by=("worker",))
     frame = _counts({"worker": [True, True, False], "lo": [5.0, 0.0, 2.5], "hi": [inf, 2.5, 5.0]}, [1.0, 2.0, 1.0])
-    assert labels(bins, frame) == ["no, 2.5 to 5", "yes, 0 to 2.5", "yes, 5 and more"]
+    assert labels(bins, frame) == ["no, 2.5 to 5", "yes, 0 to 2.5", "yes, >5"]
     json.dumps(made(_shown(bins, [frame], [], about)), allow_nan=False)
 
 

@@ -1154,6 +1154,10 @@ details.summary summary { cursor: pointer; }
 .compare .cviews { flex-wrap: wrap; align-self: flex-start; }
 .cask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
 .cask-one { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
+.cband label { display: inline-flex; align-items: center; gap: 6px; }
+.cband input { width: 64px; border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; }
+.cband input[aria-invalid] { border-color: currentColor; }
+.cask > p { margin: 0; }
 .cask-one select { max-width: min(420px, 100%); }
 .ccould { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .ccould > .cpanel-head, .ccould > .ctable { width: 100%; }
