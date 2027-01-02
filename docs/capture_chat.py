@@ -1,5 +1,5 @@
 """Take the pictures of docs/ai-chat.md: the chart that a chat shows (docs/_static/chat-chart.png), and the app that it opens on the same run
-(docs/_static/chat-open-app.png); and of docs/ai-chat-guide.md: what the chat points at there (docs/_static/chat-points.png); and of
+(docs/_static/chat-open-app.png); and of docs/ai-chat-guide.md: what the chat points at there (docs/_static/chat-points.png and chat-rows.png); and of
 docs/ai-chat-edit.md: an edit that waits for the person (docs/_static/chat-edit.png).
 
     uv run --extra mcp --group browser python docs/capture_chat.py PROJECT OUT_DIR DATA [CHROMIUM]
@@ -19,6 +19,7 @@ import sys
 import time
 from importlib.resources import files
 from pathlib import Path
+from urllib.parse import quote
 
 from capture_ui import Camera
 from playwright.sync_api import sync_playwright
@@ -26,6 +27,7 @@ from playwright.sync_api import sync_playwright
 from choicegraph.chat.answers import Chat
 
 HALF = "half_fares"
+LOW = "income_in_thousands < 30"
 SAYS = "Transit costs half of what it does today; nothing else changes"
 BOTH = "cheaper_transit"  # half fares, and driving a tenth dearer
 TWO = [{"id": "skims/*_FAR", "value": "-50%"}, {"id": "constants/costPerMile", "value": "+10%"}]
@@ -134,6 +136,12 @@ def main(project: Path, out: Path, data: Path, chromium: str | None = None) -> N
         camera.page.get_by_role("button", name="New scenario").wait_for()
         camera.page.evaluate(POINTS, [f"*_FAR in {HALF}", "All fares times this number"])
         camera.shoot("_static/chat-points")
+        (project / "segments.yaml").write_text(f"low_income: {{households: {LOW}}}\n", encoding="utf-8")
+        camera.go(f"results?base=base&runs={HALF}&open=tour_mode_choice&f.households={quote(LOW)}", height=760)
+        camera.page.locator(".cresult:not(.cdim) .crow.data").first.wait_for()
+        camera.page.wait_for_timeout(1500)
+        camera.page.evaluate(POINTS, ["Walk to bus; Walk to heavy rail; Walk", "Bus and rail gain what walking loses"])
+        camera.shoot("_static/chat-rows")
         edit(camera)
         browser.close()
 

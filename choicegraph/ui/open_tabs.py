@@ -29,9 +29,9 @@ class _Tab:
 
 @dataclass
 class _Order:
-    """place: where the tab goes, or, where that is empty, point: the name of what it puts a ring around, with a note. zoom: the place
-    that the map on the page goes to, or all, in or out. press: a button that only changes what is shown (chat-view.js). With none of them, the note stands in a
-    corner of the app, under the question that it is about, with a figure (chat/note_figure.py) or none."""
+    """place: where the tab goes, or, where that is empty, point: the names of what it puts rings around, with a semicolon between them, and a
+    note. zoom: the place that the map on the page goes to, or all, in or out. press: a button that only changes what is shown (chat-view.js).
+    With none of them, the note stands in a corner of the app, under the question that it is about, with a figure (chat/note_figure.py) or none."""
 
     number: int
     tab: str
@@ -119,7 +119,7 @@ class OpenTabs:
         figure: dict | None = None,
     ) -> dict:
         """Take the tab in front to this place, have it point at something on its page or show a note, and wait until it has. `why`: "" once it is
-        done; none (no tab can be seen), writes (something is not saved there), missing (the page has nothing of that name), no map or several (as
+        done; none (no tab can be seen), writes (something is not saved there), missing (the page has nothing of that name), loading (it is there, and not drawn yet), no map or several (as
         map-places.js says them), edits (as chat-view.js does) or silent."""
         with self._news:
             found = self._front()

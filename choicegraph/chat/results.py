@@ -151,9 +151,9 @@ def _finished(dashboard: "Dashboard", *names: str) -> dict[str, dict]:
     return have
 
 
-def base_of(dashboard: "Dashboard", run: str) -> str:
-    """The run that a finished one is read against, or itself where there is none."""
-    return _beside(dashboard, _finished(dashboard, run), run, "", {})[1]
+def base_of(dashboard: "Dashboard", run: str, against: str = "") -> str:
+    """The run that a finished one is read against, or itself where there is none. against: the one that was named, if it can stand there."""
+    return _beside(dashboard, _finished(dashboard, run, against), run, against, {})[1]
 
 
 def _beside(
