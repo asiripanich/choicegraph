@@ -20,7 +20,7 @@ uv run mypy                                                        # mypy on cho
 uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph ui PROJECT                                      # open the project in the app, in your browser: the run order, each model's utilities and coefficients
-uv run choicegraph mcp                                             # let an AI assistant on this computer, such as the Claude desktop app, read the totals of every project that is open in the app, write scenarios and run them (Model Context Protocol; needs choicegraph[mcp])
+uv run choicegraph mcp PROJECT                                     # let an AI assistant on this computer, such as the Claude desktop app, read the totals of your open projects, write scenarios and run them (Model Context Protocol; needs choicegraph[mcp])
 uv run choicegraph check PROJECT                                   # check declarations, models, links and measures; --data checks the input tables and skims too
 uv run choicegraph estimate NAME PROJECT                           # fit a model's coefficients to what a survey's people chose
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
