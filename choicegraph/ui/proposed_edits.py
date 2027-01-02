@@ -292,11 +292,45 @@ def _edit(opened: "_Opened", asked: Mapping[str, Any]) -> Edit:
         )
     if do == CHANGE and formula == one_line(was):
         raise SpecError(f"term {number} says that already")
-    rows, starts = _new_rows(opened, formula, str(asked.get("start") or "").strip())
+    formula, start = _by_alternative(opened, formula, str(asked.get("start") or "").strip())
+    rows, starts = _new_rows(opened, formula, start, f"{label} {asked.get('why') or ''}")
     return Edit(do, number, place, was, formula, label, rows=rows, starts=starts, alike=_alike(opened, formula))
 
 
-def _new_rows(opened: "_Opened", formula: str, start: str) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+def _by_alternative(opened: "_Opened", formula: str, start: str) -> tuple[str, str]:
+    """A new coefficient for one alternative, as small models write it, in the way of a spec: p.new[walk] * x, or
+    p.new[alt] * x * (alt == 'walk'), with start -0.5, is p.new[alt] * x with start walk=-0.5."""
+    have, codes = {r.name for r in opened.view.rows}, {a.lower(): a for a in opened.view.alternatives}
+    new = [m for m in _COEFFICIENT.finditer(formula) if m[1] not in have and m[2]]
+    if len(new) != 1 or not _BARE.fullmatch(start) or re.search(r"[+]|\s-\s", formula):
+        return formula, start
+    keys = [k.strip() for k in new[0][2].split(",")]
+    if codes.keys() & {k.strip("'\"").lower() for k in keys}:
+        named = [k for k in keys if k.strip("'\"").lower() in codes]
+        text = (
+            formula[: new[0].start(2)] + ", ".join("alt" if k in named else k for k in keys) + formula[new[0].end(2) :]
+        )
+    elif "alt" in keys and (test := _OF_ALTERNATIVES.search(formula)):
+        named = [m[1] for m in _ONE_ALTERNATIVE.finditer(test[0])]
+        text = formula[: test.start()] + formula[test.end() :]
+        if test[0].lstrip().startswith("and") and re.search(r"\bor\b", text):
+            return formula, start
+    else:
+        return formula, start
+    of = [codes.get(k.strip("'\"").lower(), "") for k in named]
+    return (text, ", ".join(f"{a}={start}" for a in of)) if all(of) and "alt ==" not in text else (formula, start)
+
+
+_BARE = re.compile(r"[-+]?[\d.]+(?:[eE][-+]?\d+)?")
+_ONE_ALTERNATIVE = re.compile(r"\balt\s*==\s*(['\"]?\w+['\"]?)")
+_OF_ALTERNATIVES = re.compile(
+    rf"\s*(?:\*|\band\b)\s*(?:\(\s*{_ONE_ALTERNATIVE.pattern}(?:\s+or\s+{_ONE_ALTERNATIVE.pattern})*\s*\)|{_ONE_ALTERNATIVE.pattern})"
+)
+
+
+def _new_rows(
+    opened: "_Opened", formula: str, start: str, says: str
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     """The rows of a coefficient that the formula names and the model does not have, and the values that it starts at."""
     view = opened.view
     have = {r.name for r in view.rows}
@@ -310,8 +344,11 @@ def _new_rows(opened: "_Opened", formula: str, start: str) -> tuple[list[dict[st
             )
         return [], []
     alternatives = view.alternatives
-    sample = f"{alternatives[-1]}=-0.5" if alternatives else "-0.5"
-    name = new[0]
+    name, value = new[0], start if _BARE.fullmatch(start) else "-0.5"
+    told = [re.split(r"[\W_]+", text.lower()) for text in (f"{name} {says}", start)]
+    named = [a for words in told for a in alternatives if a.lower() in words]
+    meant = (named or alternatives or [""])[0]
+    sample = f"{meant}={value}" if meant else value
     by_alternative = "alt" in reads[name]
     if len(new) > 1:
         raise SpecError(f"one new coefficient in a term, and this has {len(new)}: {', '.join(new)}")
@@ -325,16 +362,19 @@ def _new_rows(opened: "_Opened", formula: str, start: str) -> tuple[list[dict[st
     given: dict[str, str] = {}
     for part in filter(None, (p.strip() for p in re.split(r"[,;]", start))):
         left, equals, value = part.rpartition("=")
-        code = left.strip()
+        code = left.strip(" []'\"")
         if by_alternative and not equals:
             raise SpecError(
-                f"{name}[alt] has a value for each alternative, and the same for all would change no choice. Say for which: {sample}. "
+                f"{name}[alt] has a value for each alternative, and the same for all would change no choice. Call propose_edit again with "
+                f'start="{sample}", naming the alternatives that are meant; the others get 0. Keep p.{name}[alt] in the formula, with no test of alt. '
                 f"The alternatives are {', '.join(alternatives)}"
             )
         if by_alternative:
             code = next((a for a in alternatives if a.lower() == code.lower()), code)
             if code not in alternatives:
-                raise SpecError(f"no alternative {code!r}{near(code, alternatives)} They are {', '.join(alternatives)}")
+                raise SpecError(
+                    f"no alternative {code!r}{near(code, alternatives)} They are {', '.join(alternatives)}. Write start as {sample}"
+                )
         given[code if by_alternative else ""] = _number(value)
     if not by_alternative and len(given) != 1:
         raise SpecError(f"{name} has one value: {sample.rpartition('=')[2]}")

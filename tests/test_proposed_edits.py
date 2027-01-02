@@ -58,6 +58,7 @@ def terms(asks: Answers) -> list[str]:
         ({"do": "delete", "term": 3}, "do is change, add, switch_off, switch_on"),
         ({**FROM_65, "start": ""}, "give start"),
         ({**FROM_65, "start": "-0.5"}, "for each alternative"),
+        ({**FROM_65, "start": "-0.7", "why": "less likely to walk"}, 'start="walk=-0.7"'),
         ({**FROM_65, "start": "wlak=-0.5"}, "did you mean 'walk'"),
         ({**FROM_65, "start": "walk=low"}, "not a number"),
     ],
@@ -158,3 +159,25 @@ def test_the_chat_is_told_the_terms_and_what_the_person_decided(asks, monkeypatc
     assert "NOTHING IS SAVED" in chat.current_page()
     decide(asks, "save")
     assert "The person saved 1 change of tour_mode to the project" in chat.current_page()
+
+
+@pytest.mark.parametrize(
+    ("formula", "start"),
+    [
+        ("p.b_from_65[walk] * (person.age >= 65)", "-0.5"),
+        ("p.b_from_65['WALK'] * (person.age >= 65)", "-0.5"),
+        ("p.b_from_65[alt] * (person.age >= 65) * (alt == 'walk')", "-0.5"),
+        ("p.b_from_65[alt] * (person.age >= 65) and alt == 'walk'", "-0.5"),
+        ("p.b_from_65[alt] * (person.age >= 65)", "[walk] = -0.5"),
+    ],
+)
+def test_a_coefficient_of_one_alternative_is_read_as_small_models_write_it(asks, formula, start):
+    shown = propose(asks, **{**FROM_65, "formula": formula, "start": start})
+    edit = shown["edits"][0]
+    assert edit["now"] == FROM_65["formula"]
+    assert [(s["alternative"], s["value"]) for s in edit["starts"]] == [("walk", "-0.5")]
+
+
+def test_a_formula_that_says_more_of_the_alternatives_is_not_rewritten(asks):
+    of_two = "p.b_from_65[alt] * (person.age >= 65) * (alt == 'walk') + p.b_from_65[alt] * (person.age < 18)"
+    assert "for each alternative" in propose(asks, **{**FROM_65, "formula": of_two, "start": "-0.5"})["refused"]
