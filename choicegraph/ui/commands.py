@@ -203,6 +203,8 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
             of.get(kind, []).append(name)
             if kind not in of or not name or name.startswith("-"):
                 raise SpecError(f"{thing!r} is nothing that can be run")
+            if kind == "scenario" and scenarios.is_path(name):  # which --scenario takes, for a file of any folder
+                raise SpecError(f"{name} is a file: name a scenario of the project, such as 2050")
     alone = len(things) == 1 and not of["study"]
     seeds = int(_whole(args, "seeds", "Runs with other seeds", 1) or 1)
     at_once = _whole(args, "at_once", "Runs at once", 1)
