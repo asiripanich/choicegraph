@@ -966,6 +966,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "distance-bands",
+        "See how far people go, in bands that you pick",
+        "0:45",
+        "ui-location",
+        "A workplace, school or destination choice by distance: give a maximum and a step, and everyone beyond is in one last band.",
+        "Recorded with the development version, January 2027",
+        commit="b151b94cb87c60afe56cf4f9486b56d54436f937",
+        group="videos-app",
+    ),
+    Video(
         "app-map",
         "See where a scenario changes something",
         "1:09",

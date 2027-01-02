@@ -8,6 +8,7 @@
 |---|---|
 | what a run gave | [Results](#results) |
 | what a scenario changes, and for whom | [Overview](#compare) |
+| how far people go | [Distance bands](ui-location.md) |
 | where it changes something | [Map](ui-map.md) |
 | the effect of each change | [Effect of each change](https://cg.amarin.dev/stable/what-did-what.html) |
 | who gains, in dollars and minutes | [Who gains](https://cg.amarin.dev/stable/who-gains.html) |
@@ -32,7 +33,7 @@ The list at the left says what you look at, from the top:
 | **Whole run** | **Overview**, **Roads**, **Transit**, **Who gains** and **Run details**, each where a run has it |
 | **Choice models** and **Summaries** | one table at a time, with tabs for how to look at it |
 
-A choice model has the tabs that can show it: **Choices**, [**Options**](#what-people-could-choose), [**Map**](ui-map.md) and [**Effect of each change**](https://cg.amarin.dev/stable/what-did-what.html).
+A choice model has the tabs that can show it: **Choices**, [**Alternatives**](#what-people-could-choose), [**Map**](ui-map.md) and [**Effect of each change**](https://cg.amarin.dev/stable/what-did-what.html).
 
 **Tick the runs that you want to see**: one for its own results, or two and more for what each changes, in its own colour.
 
@@ -95,8 +96,8 @@ project's own value. A study that varies less has narrower ranges, and is no sur
 
 ![two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving](https://cg.amarin.dev/stable/_images/ui-compare-uncertain.png)
 
-In the panels, the line of a study is how far the uncertain inputs move a number, with the input that moves it most under it. It says nothing about
-chance, as every draw has the same households and random numbers. A filled dot goes the same way in every draw (in nearly every
+In the panels, the line of a study is how far the uncertain inputs move a number, with the input that moves it most under it. It leaves out
+chance, as every draw has the same random numbers. A filled dot goes the same way in every draw (in nearly every
 one, where there are 20 or more), and a hollow one up in some and down in others.
 
 ![tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most](https://cg.amarin.dev/stable/_images/ui-compare-study.png)
@@ -111,9 +112,9 @@ study: how far the result goes when that input goes from low to high, and its sh
 
 </details>
 
-## Options: what people could choose
+## Alternatives: what people could choose
 
-Few people take the bus. Is there none for them, or do they prefer something else? Click a choice model at the left, then **Options**. The light
+Few people take the bus. Is there none for them, or do they prefer something else? Click a choice model at the left, then **Alternatives**. The light
 bar is how many an alternative was **available** to, and the dark bar on it how many **chose** it.
 
 ![tour_mode_choice by person type: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group](https://cg.amarin.dev/stable/_images/ui-could.png)
@@ -135,7 +136,7 @@ Working them out takes a few seconds a model.
 
 - Of more than 100,000 households it reads 100,000, evenly picked, and says so.
 - When a later step changed what a choice had read, a line counts the choices that do not fit any more.
-- Some models have no **Options**: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), one with more than
+- Some models have no **Alternatives** tab: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), one with more than
   64 alternatives, and one that chooses several times for the same chooser.
 - A fractional run, and one saved without its tables, have none either.
 

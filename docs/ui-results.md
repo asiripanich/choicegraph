@@ -6,6 +6,7 @@
 |---|---|
 | what a run gave | [Results](#results) |
 | what a scenario changes, and for whom | [Overview](#compare) |
+| how far people go | [Distance bands](ui-location.md) |
 | where it changes something | [Map](ui-map.md) |
 | the effect of each change | [Effect of each change](what-did-what.md) |
 | who gains, in dollars and minutes | [Who gains](who-gains.md) |
@@ -69,7 +70,7 @@ uses its own.
 
 ![the filter on the counties that households live in: a tick for each county, with how many households live there](ui-compare-filter.png)
 
-A filter keeps the rows on its own level and what belongs to them on the levels after it. A filter on trips leaves the households whole.
+A filter keeps the rows on its own level and what belongs to them on the next ones. A filter on trips keeps all households.
 
 **Save as segment** gives the filters a [name](segments.md) for the command line too, and [**Change**](ui-summaries.md#save-a-group) renames or deletes it.
 A study can show everyone, and the segments saved before its runs.
@@ -93,20 +94,6 @@ At the foot of the overview are the totals of the roads, transit and the matrice
 everyone: no filter reaches them. Only [several seeds](how-sure.md#when-to-run-several-seeds) give the first three a range. A run of another sample or another seed than the
 base is shown only after you press **Compare anyway**.
 
-(distance-bands)=
-### How far people go
-
-A model that chooses a zone, such as a workplace, a school or a destination, is shown by how far away the zone is. Open it and press **Even steps** to pick
-the distances yourself:
-
-![workplace_location, open, in steps of 10 miles up to 60: a bar for each run in every band, and one last band for everyone beyond 60 miles](ui-distance-bands.png)
-
-- **From** and **Maximum** are the ends of the steps, and **Step** is the width of each. Up to 50 bands fit.
-- **Everyone beyond the maximum** is in one last band, such as **>60**, so the shares still add up to 100%.
-- **Standard** goes back to the bands that the model's summary has. `choicegraph compare` and **Save these tables** always use those.
-
-Each model keeps its own bands, and they stand in the address. They are counted from the tables of a run, so a run saved without its tables has the standard bands only.
-
 ### How sure the numbers are
 
 ```{raw} html
@@ -118,8 +105,8 @@ project's own value. A study that varies less has narrower ranges, and is no sur
 
 ![two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving](ui-compare-uncertain.png)
 
-In the panels, the line of a study is how far the uncertain inputs move a number, with the input that moves it most under it. It says nothing about
-chance, as every draw has the same households and random numbers. A filled dot goes the same way in every draw (in nearly every
+In the panels, the line of a study is how far the uncertain inputs move a number, with the input that moves it most under it. It leaves out
+chance, as every draw has the same random numbers. A filled dot goes the same way in every draw (in nearly every
 one, where there are 20 or more), and a hollow one up in some and down in others.
 
 ![tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most](ui-compare-study.png)
@@ -152,7 +139,7 @@ An alternative can be available and still too slow or dear. Under **Count altern
 
 **Group by** splits the choosers by any column of their own, or of their person or household. Filters work here too; buttons pick the run.
 
-Working them out takes a few seconds a model.
+This takes a few seconds a model.
 
 <details>
 <summary>Its limits</summary>

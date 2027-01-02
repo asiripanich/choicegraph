@@ -6,4 +6,4 @@ Everyone beyond the maximum is in one last band, so nobody is left out.
 ```{clips} distance-bands
 ```
 
-**Try it:** [How far people go](../ui-results.md#distance-bands).
+**Try it:** [How far people go](../ui-location.md).
