@@ -102,6 +102,9 @@ function joined(boxes) {
   return out;
 }
 
+// a note of the AI that lies over it folds (chat-note.js): false where one did
+const points = (e) => e.dispatchEvent(new CustomEvent("points", { bubbles: true, cancelable: true }));
+
 let away = () => {};
 export const clearRings = () => away();
 
@@ -124,6 +127,7 @@ export async function pointAt(what, note) {
   const show = (e, block) => e.scrollIntoView({ block, inline: e.matches(ROWS) ? "nearest" : e.closest(ROWS) ? "end" : "center" });  // a cell at the end, away from the names that stay at the left
   for (const e of rows) if (e !== middle) show(e, "nearest");  // it may be in another part of the page, with a scroll bar of its own
   show(middle, "center");
+  if (rows.map(points).includes(false)) await new Promise((go) => setTimeout(go, LOOKS));  // what a note lay over can be seen now
   const rings = rows.map(() => { const at = document.createElement("div"); at.className = "chat-points"; return at; });
   const says = document.createElement("p"), from = document.createElement("small");
   says.className = "chat-points-says";
@@ -152,6 +156,7 @@ export async function pointAt(what, note) {
     says.style.top = `${boxes[0].top + beside[1]}px`;
   };
   place();
+  if (!says.hidden) points(says);
   const again = () => { if (moved) { moved = false; beside = null; } place(); };  // the best place for the note, once the page stands still
   const timer = setInterval(again, LOOKS), key = (k) => { if (k.key === "Escape") away(); };
   const heard = [["scroll", () => { moved = true; place(); }], ["resize", () => { beside = null; place(); }], ["pointerdown", () => away()], ["keydown", key], ["hashchange", () => away()]];

@@ -1,6 +1,7 @@
 """The calibrations and estimations of a project from an AI chat: what it is told of them, and what it is not."""
 
 import re
+import threading
 
 import pytest
 
@@ -48,9 +49,25 @@ def test_a_result_that_is_there_is_told_and_not_made_again(calibrated):
     assert "Only the person can make them its own" in said and str(calibrated.workspace.root) not in said
 
 
+def told_to_the_app(chat, monkeypatch):
+    """What the mascot of the app hears, once nothing is followed any more."""
+    words = []
+    monkeypatch.setattr(chat.fits, "tell", words.append)
+
+    def over():
+        for thread in threading.enumerate():
+            if thread.name == "choicegraph-follows":
+                thread.join(30)
+        return words
+
+    return over
+
+
 @pytest.mark.slow
-def test_a_calibration_is_started_followed_and_read_as_a_run(calibrated):
+def test_a_calibration_is_started_followed_and_read_as_a_run(calibrated, monkeypatch):
+    words = told_to_the_app(calibrated, monkeypatch)
     said = calibrated.calibrate("modes")
+    assert words() == ["runs", "done"]
     assert "7 of 7 target rows are met" in said and "wait in the scenario modes" in said
     assert calibrated.run_status("modes") == said  # what is over is told again
     assert "3,000 households" in calibrated.results("modes").text  # the run with the new values
@@ -60,6 +77,7 @@ def test_a_calibration_is_started_followed_and_read_as_a_run(calibrated):
 @pytest.mark.slow
 def test_one_that_goes_is_waited_for_and_stopped(calibrated, monkeypatch):
     monkeypatch.setattr(calibrated.fits, "wait", 0)
+    words = told_to_the_app(calibrated, monkeypatch)
     before = calibrated.calibrate("tight")
     said = calibrated.calibrate("tight", again=True)
     assert "The calibration tight is running: pass 1" in said and "run_status" in said
@@ -68,6 +86,7 @@ def test_one_that_goes_is_waited_for_and_stopped(calibrated, monkeypatch):
     assert "Asked the calibration tight to stop" in calibrated.stop_run("tight")
     monkeypatch.setattr(calibrated.fits, "wait", 60)
     assert "was stopped. The result that it had before is there as it was." in calibrated.run_status("tight")
+    assert words()[-1] == "runs"  # one that was stopped is no news
     assert calibrated.calibrate("tight") == before
 
 
@@ -94,10 +113,12 @@ def test_an_estimation_is_made_again_only_when_asked(estimated):
 
 
 @pytest.mark.slow
-def test_an_estimation_that_failed_keeps_the_reason_here(estimated, tmp_path):
+def test_an_estimation_that_failed_keeps_the_reason_here(estimated, tmp_path, monkeypatch):
     chat = Chat(specifications_city.copy(estimated.workspace.root.parent, tmp_path / "it"), wait=60)
     (tmp_path / "it" / "survey" / "inputs" / "tours.parquet").write_text("household 7 told us")
+    words = told_to_the_app(chat, monkeypatch)
     said = chat.estimate("modes", again=True)
+    assert words()[-1] == "failed"
     assert "The estimation modes failed. The reason is not sent here" in said and "household 7" not in said
 
 

@@ -41,6 +41,7 @@ from . import (
     proposal_in_words,
     results,
     shared_surveys,
+    validation_in_words,
     who_gains,
     who_is_shown,
 )
@@ -82,7 +83,7 @@ class Chat:
         self.app = open_app.Opened(self.workspace)
         self.gains = who_gains.Gains(self.dashboard, wait)
         self.shares = shared_surveys.Shares(Path(self.workspace.root))  # the surveys that are shared record by record
-        self.fits = calibrate_and_estimate.Fits(self.workspace, wait, self.shares)
+        self.fits = calibrate_and_estimate.Fits(self.workspace, wait, self.shares, lambda word: self.app.at_work(word))
         self.explore = before_fitting.Explore(self.workspace, self.shares)
         self._listed: dict[str, list[str]] = {}  # the terms of a model as the chat was told of them
         self._chart: dict | None = None  # of the last answer that has one, for a note in the app
@@ -104,7 +105,28 @@ class Chat:
             if yes
             else f"No single household, simulated or not, is told of. {why_not}".strip()
         )
-        return "\n".join([project_summary.project(self.workspace), "", *self.fits.listed(), "", shared])
+        return "\n".join(
+            [
+                project_summary.project(self.workspace),
+                "",
+                *self.fits.listed(),
+                *validation_in_words.listed(self.dashboard),
+                "",
+                shared,
+            ]
+        )
+
+    def validation(self, measure: str = "") -> str:
+        """How near the base run is to data that nothing was fitted to."""
+        return validation_in_words.told(self.dashboard, self.households, self.shares, measure)
+
+    def look(
+        self, model: str, by: str = "", survey: str = "", where: str = "", observed: str = "", run: str = ""
+    ) -> str:
+        """A survey beside the model, with a chart for a note in the app, as no page of it shows the two."""
+        text, chart = self.explore.look(model, by, survey, where, observed, run)
+        self._chart = chart or self._chart
+        return text
 
     def change_log(self, about: str = "", days: int = 0) -> str:
         return change_log_in_words.told(self.workspace, about, days)
@@ -401,6 +423,7 @@ class Chat:
                 app_pages.part_of(part) in app_pages.LOOKS and there and there["at"].partition("/")[0] == "results"
             )
             page = app_pages.RESULTS if of_results else app_pages.MODEL
+        run = run or app_pages.run_of(self.dashboard, page, named)
         run = run or (self._run_meant(there) if show or page in app_pages.VIEWS else "")
         if page and not (
             page == app_pages.RESULTS and run and not named and not part
@@ -497,6 +520,8 @@ class Chat:
             )
         if page["at"] == "explain" and not self._household_shared()[0] and (why == "missing" or not (why or name)):
             return f"The app has switched to {button!r} if the page has it. Whether it does is not told, to protect privacy."
+        if why == "already":
+            return f"{name!r} is open or picked already, so nothing was pressed. To close a part that is open: close {name}."
         if why:
             raise SpecError(
                 f"the page that is open has no tab or view called {button!r}. Names are as the page writes them, and current_page tells of "
@@ -647,7 +672,7 @@ class Chat:
                 )
         if chart and self._chart is None:
             raise SpecError(
-                "choicegraph has no chart yet: ask results, who_gains, what_did_what, or current_page with a choice, first"
+                "choicegraph has no chart yet: ask results, who_gains, what_did_what, look, or current_page with a choice, first"
             )
         figure = self._chart if chart else note_figure.bars(bars) if bars else None
         if not text and not figure:
