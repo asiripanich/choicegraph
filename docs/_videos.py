@@ -1257,6 +1257,17 @@ VIDEOS = (
         section="#what-it-can-move-for-you",
     ),
     Video(
+        "go-back",
+        "One press takes you back",
+        "0:49",
+        "ai-chat-guide",
+        "When your AI moves the app, press Back or say go back, and you have what you were looking at before.",
+        "Recorded with the development version, January 2027",
+        commit="bfa1e7642f5860eb5b12a83b5c842f94ef2c97d2",
+        group="videos-app",
+        section="#one-press-takes-you-back",
+    ),
+    Video(
         "chat-change-log",
         "Ask your AI what changed",
         "0:41",

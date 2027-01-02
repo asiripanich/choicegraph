@@ -105,6 +105,10 @@ choicegraph begins with what the AI has missed since it last asked, so you don't
 
 ### One press takes you back
 
+```{raw} html
+:file: _generated/showcase/video-go-back.html
+```
+
 When the chat moves the page, a small **Back** stands beside the mascot and says what moved. Press it, or say *go back*, and you have what you had before.
 
 - **All the moves of one answer are one step**: however many pages and views it went through, one press returns to where you were.
