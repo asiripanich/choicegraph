@@ -525,7 +525,7 @@ def _ai(ws: "Workspace", loaded: "_Loaded") -> dict:
     from .estimation_setup import surveys
 
     always = (
-        f"Results for 20 or more households or persons, the names and values of the settings, and the project's name."
+        "Results for 20 or more households or persons, the names and values of the settings, and the project's name."
     )
     file, shares = _project(ws, loaded), Shares(ws.root)
     share = file.row(
