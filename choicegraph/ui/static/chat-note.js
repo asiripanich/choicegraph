@@ -44,9 +44,9 @@ function Note({ question, text, figure, at }) {
     <button class="cn-face" ref=${face} aria-expanded=${look === "said" ? "true" : "false"} aria-label="Note from your AI assistant" onClick=${() => setLook(look === "said" ? "tucked" : "said")}>${FACE}</button>
     ${look === "thinking" ? html`<div class="cn-dots" aria-hidden="true"><i></i><i></i><i></i></div>` : null}
     <div role="status">${look === "said" ? html`<section class="cn-says" data-visual aria-label="Note from your AI assistant">
-      <header><b>From your AI assistant, ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b><${Visual} name="Note from your AI assistant" /><button class="cn-x" aria-label="Close the note" onClick=${tuck}>×</button></header>
+      <header><b>From your AI assistant, ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b><${Visual} name="Note from your AI assistant" /><button class="cn-x" data-no-picture aria-label="Close the note" onClick=${tuck}>×</button></header>
       <div class="cn-text" tabindex="0">${question ? html`<p class="mut cn-asked">You asked: ${question}</p>` : null}<${NoteText} text=${text} />${figure ? html`<${Figure} figure=${figure} />` : null}</div>
-      <small>${!figure ? "The AI wrote this. The numbers on the page are choicegraph’s." : figure.by === "ai" ? "The AI wrote this, and gave the numbers of the chart." : `${text ? "The AI wrote the words. " : ""}choicegraph drew the chart from its own numbers.`}</small></section>` : null}</div></div>`;
+      <small>${!figure ? /\d/.test(text) ? "The AI wrote this, and gave its numbers." : "The AI wrote this." : figure.by === "ai" ? "The AI wrote this, and gave the numbers of the chart." : `${text ? "The AI wrote the words. " : ""}choicegraph drew the chart from its own numbers.`}</small></section>` : null}</div></div>`;
 }
 
 let box = null;  // first in the page, so that one Tab from its top leads here
