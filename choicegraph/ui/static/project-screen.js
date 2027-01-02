@@ -1,4 +1,4 @@
-// The Project screen: the settings that hold for every run of the project, one page at a time (ui/pages.py),
+// The Project screen: the settings that hold for every run of the project, one page at a time (ui/settings_pages.py),
 // and the files that hold them (project-files.js).
 import { html, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, Fold } from "./common.js";

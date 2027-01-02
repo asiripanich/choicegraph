@@ -7,7 +7,7 @@ import { useAsked, Working } from "./compare-asked.js";
 import { ENOUGH, Homes, HomesAsk, tip, useDrawn, useHomes } from "./compare-homes.js";
 import { Key as KeyOfHomes } from "./compare-map.js";
 import { BASE, colorOf, signed, whole } from "./compare-numbers.js";
-import { onPage } from "./look.js";
+import { onPage } from "./light-dark.js";
 import { change, Key, kindsOf, LESS, looks, MORE, OTHER, percent, step, strip, topOf } from "./network-look.js";
 import { BAND, drawing, network } from "./network-map.js";
 import { ZoneMap } from "./zone-map.js";

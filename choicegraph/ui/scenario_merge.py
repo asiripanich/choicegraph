@@ -33,8 +33,8 @@ from .settings import GONE, held, note_at, value_at, with_key, with_note, withou
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import PackageDecl
-    from .edits import Change
-    from .workspace import Workspace
+    from .project_view import Workspace
+    from .spec_edits import Change
 
 Place = tuple[str, Path, str, tuple[str, ...]]  # one number: a package, its file, the name there and the keys of a row
 HEAD = "name,index,value\n"

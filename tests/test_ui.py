@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 
 from choicegraph.errors import SpecError
-from choicegraph.ui import model as ui_model
+from choicegraph.ui import spec_reader as ui_model
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import SHARED, STATIC, App, serve
-from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
 
@@ -307,7 +307,7 @@ def test_every_colour_has_one_for_a_dark_page():
 
 
 def test_a_script_gives_the_page_no_colour_without_one_for_a_dark_page():
-    """onPage(colour) of look.js does it."""
+    """onPage(colour) of light-dark.js does it."""
     raw = re.compile(rf"""(?:background|color|fill|stroke)\s*[:=]\s*[`"'{{$]*(?:{COLOUR})""")
     found = [
         f"{script.name}: {one}"

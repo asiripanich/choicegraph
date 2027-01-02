@@ -1,8 +1,8 @@
 """What came out of a run, for an AI chat: totals and shares in ready lines, beside the run that it is read against.
 
-The numbers are those of the Results screen (ui.dashboard). A line has what a number was and is, the change, and the range that
+The numbers are those of the Results screen (ui.compare_results). A line has what a number was and is, the change, and the range that
 holds the average change of many runs 95 times in 100, so that the chat need not work anything out. Left out: every table by zone, one that names its rows by
-ids, and everything that chat.limits refuses, which would tell of a handful of people.
+ids, and everything that chat.privacy_limits refuses, which would tell of a handful of people.
 """
 
 from __future__ import annotations
@@ -16,13 +16,13 @@ from ..core.compare_results.results_screen import RUN, SEEDS
 from ..core.saved import odd_results, runs
 from ..core.settings import segments
 from ..errors import SpecError
-from ..ui.results import saved_folder
-from ..ui.words import plain_name
-from . import limits
-from .limits import FEW, PLACES as _PLACES, Withheld
+from ..ui.one_run_results import saved_folder
+from ..ui.plain_names import plain_name
+from . import privacy_limits
+from .privacy_limits import FEW, PLACES as _PLACES, Withheld
 
 if TYPE_CHECKING:
-    from ..ui.dashboard import Dashboard
+    from ..ui.compare_results import Dashboard
 
 NO_RANGE = ", no range"
 MORE_SEEDS = "A change with no range may be chance: run_scenario with seeds=5 gives it one."
@@ -46,9 +46,9 @@ def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", s
     """The totals of a run, and what changed most in it; table: every row of one table; segment: of a part of the people."""
     have = _finished(dashboard, run, against)
     filters = _filters(dashboard, segment) if segment else {}
-    limits.answer(dashboard, have, (run, against), segment)
+    privacy_limits.answer(dashboard, have, (run, against), segment)
     view, base, note = _beside(dashboard, have, run, against, filters)
-    limits.answer(dashboard, have, (run, base), segment)
+    privacy_limits.answer(dashboard, have, (run, base), segment)
     every = [*view["heads"], *view["panels"]]
     panels = [p for p in every if not _private(p) and not _unknown(p)]
     beside = "" if base == run else run
@@ -84,7 +84,7 @@ def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", s
         left = any(_few(shown, r, beside) for r in (*shown["alternatives"], *shown["groups"]))
         return Told(
             "\n".join([*out, *_unranged(out, have[run])]),
-            {**chart, "parts": [_whole(shown, beside)], **({"note": limits.LEFT_OUT} if left else {})},
+            {**chart, "parts": [_whole(shown, beside)], **({"note": privacy_limits.LEFT_OUT} if left else {})},
         )
     heads = [(p, r) for p in view["heads"] if p in panels for r in p["alternatives"] if not _few(p, r, beside)]
     gone = [_title(p) for p in view["heads"] if p in panels for r in p["alternatives"] if _few(p, r, beside)]
@@ -111,11 +111,16 @@ def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", s
         out += ["", "Not among them", *(f"- {name}: {why}" for name, why in view["left_out"].items())]
     left = bool(beside) and _hidden_change(panels, beside)
     if left:
-        out += ["", f"{limits.LEFT_OUT} Some of them changed: the person can see which in the app. Tell the person."]
+        out += [
+            "",
+            f"{privacy_limits.LEFT_OUT} Some of them changed: the person can see which in the app. Tell the person.",
+        ]
     if hidden := [p for p in every if not _private(p) and _unknown(p)]:
         out += ["", "Not shown, to protect privacy", *(f"- {p['name']}: it {_why_not(p)}" for p in hidden)]
     out += _unranged(out, have[run])
-    return Told("\n".join(out), {**chart, "parts": parts, **({"note": limits.LEFT_OUT} if gone or left else {})})
+    return Told(
+        "\n".join(out), {**chart, "parts": parts, **({"note": privacy_limits.LEFT_OUT} if gone or left else {})}
+    )
 
 
 def _unranged(lines: Sequence[str], run: Mapping) -> list[str]:

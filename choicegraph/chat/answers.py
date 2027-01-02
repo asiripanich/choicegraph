@@ -1,0 +1,502 @@
+"""What is behind the tools of `choicegraph mcp`, one method each. Every answer is a text for a language model to read."""
+
+from __future__ import annotations
+
+import re
+import time
+from collections.abc import Sequence
+from pathlib import Path, PurePath
+
+from ..core.change_by_part import Split
+from ..core.saved import runs, seeds
+from ..core.saved.seeds import FEWEST
+from ..core.settings import scenarios
+from ..core.settings.project_settings import ProjectDecl
+from ..errors import ChoicegraphError, SpecError
+from ..ui.commands import BASE, free_name
+from ..ui.compare_results import Dashboard
+from ..ui.households import Households
+from ..ui.network import Roads
+from ..ui.project_view import Workspace, shorter
+from . import (
+    app_pages,
+    before_fitting,
+    calibrate_and_estimate,
+    change_by_part,
+    household_in_words,
+    maps,
+    network,
+    new_scenario,
+    open_app,
+    open_page,
+    privacy_limits,
+    project_summary,
+    results,
+    shared_surveys,
+    who_gains,
+)
+from .results import Told
+
+WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
+LOOK = 0.25  # seconds between two looks at a run
+MOST_SEEDS = 20  # of a chat's run: one more run of the model for each, of each side
+
+
+def _without(folder: PurePath, called: str, message: str) -> str:
+    """A message that calls a folder by another name. Windows writes a path with either slash, and a quoted one with two."""
+    if len(folder.parts) < 2:  # the root of a disk is in every path
+        return message
+    path = r"[\\/]+".join(re.escape(part.strip("\\/")) for part in folder.parts)
+    return re.sub(rf"{path}(?![\w-])", called, message, flags=re.IGNORECASE)
+
+
+class Chat:
+    """A project, as an AI chat asks about it. Several threads may ask at once."""
+
+    def __init__(
+        self,
+        project: str | Path,
+        flow: str | None = None,
+        wait: float = WAIT,
+        shares: Sequence[str] = (),
+    ) -> None:
+        self.workspace = Workspace(Path(project).resolve(), flow=flow)
+        self.dashboard = Dashboard(self.workspace)
+        self.households = Households(self.dashboard)
+        self.roads = Roads(self.dashboard, self.households)
+        self.wait = wait
+        self.app = open_app.Opened(self.workspace)
+        self.gains = who_gains.Gains(self.dashboard, wait)
+        self.shares = shared_surveys.Shares(
+            Path(self.workspace.root), shares
+        )  # the surveys that are shared record by record
+        self.fits = calibrate_and_estimate.Fits(self.workspace, wait, self.shares)
+        self.explore = before_fitting.Explore(self.workspace, self.shares)
+        self._failed: set[int] = set()  # the jobs of what did what whose failure the chat has heard of
+
+    def clean(self, message: str) -> str:
+        """An error without the paths of this computer in it."""
+        root = self.workspace.root
+        return privacy_limits.no_paths(
+            _without(Path.home(), "~", _without(root, "the project", shorter(message, root)))
+        )
+
+    # ---------------------------------------------------------------- reading
+    def about_project(self) -> str:
+        yes, why_not = self._household_shared()
+        shared = (
+            "The person shares the simulated household that they have open in Explain: current_page tells of it"
+            if yes
+            else f"No single household, simulated or not, is told of. {why_not}".strip()
+        )
+        return "\n".join([project_summary.project(self.workspace), "", *self.fits.listed(), "", shared])
+
+    def coefficients(self, model: str) -> str:
+        return project_summary.coefficients(self.workspace, model)
+
+    def network(self, run: str, against: str, asked: maps.Asked) -> network.Drawn:
+        """The roads or the transit lines of a run beside another, or beside the one that it is read against."""
+        have = results._finished(self.dashboard, run, against)
+        against = against or results.base_of(self.dashboard, run)
+        privacy_limits.answer(self.dashboard, have, (run, against))
+        return network.drawn(self.roads, run, against, asked)
+
+    def lines_here(self, run: str, against: str, time: str, piece: int) -> dict:
+        """The transit lines on one piece of the map, which somebody clicked."""
+        return network.lines_at(self.roads, run, against or results.base_of(self.dashboard, run), piece, time)
+
+    def results(self, run: str, against: str = "", table: str = "", segment: str = "") -> results.Told:
+        return results.told(self.dashboard, run, against, table, segment)
+
+    def who_gains(self, run: str, against: str = "", by: str = "", segment: str = "") -> Told | str:
+        return self.gains.of(run, against, by, segment)
+
+    def what_did_what(self, run: str, table: str = "", segment: str = "") -> Told | str:
+        """How much of what a scenario changes each part of it did. The runs that tell the parts apart are started where they are not
+        there; a text alone while they go."""
+        have = results._finished(self.dashboard, run)
+        if self._seeds(run):
+            raise SpecError(
+                f"the effect of each change is worked out from a run with one seed, and {run} has several: ask it of a run "
+                "of the scenario with one seed"
+            )
+        base = results.base_of(self.dashboard, run)
+        if base == run:
+            raise SpecError(f"{run} stands beside no other run: give the run of a scenario that changes several things")
+        filters = results._filters(self.dashboard, segment) if segment else {}
+        privacy_limits.answer(self.dashboard, have, (run, base), segment)
+        answer = self.dashboard.parts(base, run, filters)
+        for why in (answer["why"], answer["refused"], answer["cannot"]):
+            if why:
+                raise SpecError(str(why))
+        if answer["view"] is None:
+            waiting = self._make_parts(run, base, answer)
+            if waiting:
+                return waiting
+            answer = self.dashboard.parts(base, run, filters)
+            if answer["view"] is None:
+                raise SpecError(str(answer["why"] or answer["refused"] or answer["cannot"] or "the runs are not there"))
+        return change_by_part.told(answer, table)
+
+    def _make_parts(self, run: str, base: str, answer: dict) -> str:
+        """Start the runs that tell the parts apart, unless they go, and wait a little for them. What to say while they are not all
+        there; "" once they are."""
+        runner = self.workspace.runner
+        meta = runs.read(runs.run_folder(self.workspace.root, run))
+        name = Split.of(self.workspace.root, meta["scenario"], meta.get("flow")).name
+        job = next((j for j in reversed(runner.jobs) if name in j.command.makes), None)
+        row = self._row(name)
+        if (
+            job is None
+            or row is None
+            or row["state"] != "running"
+            and (row["state"] == "finished" or id(job) in self._failed)
+        ):
+            self.fits.refuse_beside()
+            runner.start({"split": {"run": run, "base": base}})
+        until = time.monotonic() + self.wait
+        while self._goes(name) and time.monotonic() < until:
+            time.sleep(LOOK)
+        row = self._row(name)
+        assert row is not None
+        if row["state"] == "finished":
+            return ""
+        if row["state"] == "running":
+            done = f", and {row['done']} of the {row['whole']} to be made are there" if row["whole"] else ""
+            return (
+                f"Making the runs that tell the {len(answer['parts'])} parts of {run} apart: {answer['needs']} runs in all{done}. "
+                f"Ask what_did_what again, with the same run. stop_run with {name} stops them."
+            )
+        self._failed.add(id(runner.jobs[-1]))
+        raise SpecError(
+            f"the runs that tell the parts apart {'were stopped' if row['state'] == 'stopped' else 'failed'}. The reason is not sent "
+            f"here, as it can quote the data: the person can run `choicegraph compare {run} --parts` in the project's folder to read it"
+        )
+
+    # ---------------------------------------------------------------- writing and running
+    def write_scenario(self, name: str, description: str, changes: Sequence[new_scenario.Asked]) -> str:
+        said = new_scenario.write(self.dashboard, name, description, changes)
+        return "\n".join([f"Wrote the scenario {name}. It changes, and nothing else:", *said, "It has not run yet."])
+
+    def name_group(self, name: str, description: str, persons: str = "", households: str = "") -> str:
+        return new_scenario.name_group(self.dashboard, name, description, persons, households)
+
+    def run_scenario(self, scenario: str = "", sample: str = "", seeds: int = 0) -> str:
+        """Run a scenario, or the project as it is, with the households and the seed of the run that it is read against.
+        seeds: how many runs of each side, with other random numbers; 0 or 1: as many as the project's own run has."""
+        ws, runner = self.workspace, self.workspace.runner
+        self.fits.refuse_beside()
+        have = scenarios.names(ws._loaded().decl.chain)
+        if scenario and scenario not in have:
+            raise SpecError(
+                f"no scenario {scenario!r}: {', '.join(have) or 'there is none yet, write_scenario makes one'}"
+            )
+        if seeds not in (0, 1) and not FEWEST <= seeds <= MOST_SEEDS:
+            raise SpecError(
+                f"seeds: {FEWEST} to {MOST_SEEDS} for a range from them, or leave it out for one run, not {seeds}"
+            )
+        own = self._own()
+        there = project_summary.run_of(ws, own)
+        if seeds <= 1 and there is not None and project_summary.has_results(there):
+            seeds = len(there.get("seeds", ()))  # the scenario gets those of the run that it is read against
+        if seeds > 1:
+            return self._run_seeds(scenario, sample, seeds)
+        thing = f"scenario/{scenario}" if scenario else BASE
+        plan = runner.plan(
+            {"things": [thing], "name": "", "sample": sample}
+        )  # what it would be read against, and its name
+        name = plan["saves"][thing]
+        args: dict = {"things": [thing]}
+        if there is not None and project_summary.has_results(there):
+            if not scenario:
+                raise SpecError(f"the project as it is has a finished run, {own}: read it with results")
+            args |= {"sample": self._same_sample(sample, own, there), "seed": str(there.get("seed") or 0)}
+        else:  # one that failed or was stopped holds no results, so it makes way
+            args |= {"things": [BASE, thing] if scenario else [BASE], "sample": sample}
+            args["replace"] = [own] if there is not None else []
+            if scenario:
+                name = runner.plan(args)["saves"][thing]
+        runner.start(args)
+        return self.run_status(name)
+
+    def _run_seeds(self, scenario: str, sample: str, many: int) -> str:
+        """`run_scenario` with several seeds. The runs of the seeds go into folders of their own, so that a run with one seed
+        stays, and those of the project as it is are made once for all scenarios that are run with as many."""
+        ws, runner = self.workspace, self.workspace.runner
+        root, decl = ws.root, ws._loaded().decl
+        have = project_summary.saved(ws)
+        own = self._own()
+        sets = {  # the newest first
+            n: m
+            for n, m in sorted(have.items(), key=lambda it: str(it[1].get("started")), reverse=True)
+            if "seeds" in m and m.get("flow") in (None, decl.flow) and m["done"]
+        }
+        of = {n: runs.scenario_name(m) for n, m in sets.items()}  # "": the project as it is
+
+        # The households and the first seed are those of a run of the project as it is, where there is one
+        plain = [own, *(n for n in sets if of[n] == "")]
+        first = decl.seed
+        if like := next((n for n in plain if n in have and project_summary.has_results(have[n])), None):
+            first, sample = int(have[like].get("seed") or 0), self._same_sample(sample, like, have[like])
+        wanted = list(range(first, first + many))
+
+        def there(which: str) -> str:
+            """A run of the scenario with these very seeds and households, or ""."""
+            fits = (
+                n
+                for n, m in sets.items()
+                if of[n] == which and m["done"] == wanted == m["seeds"] and project_summary.sample_of(m) == sample
+            )
+            return next(fits, "")
+
+        if name := there(scenario):
+            raise SpecError(
+                f"{name} already holds {scenario or 'the project as it is'} with {many} seeds: read it with results"
+            )
+        things, names, base = [], {}, ""
+        if scenario:
+            below = ProjectDecl.load(root, flow=decl.flow, scenario=scenario)
+            starts = below.scenario.below if below.scenario is not None else []
+            base = next(filter(None, map(there, (*starts, ""))), "")
+        if not base:
+            base = names[BASE] = free_name(root, f"{own}_seeds")
+            things.append(BASE)
+        if scenario:
+            thing = f"scenario/{scenario}"
+            name = names[thing] = free_name(root, f"{scenario}_seeds")
+            things.append(thing)
+        else:
+            name = base
+        asked = {"things": things, "names": names, "seeds": many, "seed": str(first), "sample": sample}
+        runner.start({**asked, "start": base if scenario else ""})
+        made = " and ".join(names.values())
+        beside = f" beside {base}, which is there already" if BASE not in names else ""
+        head = f"Running {made} with {many} seeds{' each' if len(names) > 1 else ''}{beside}. Read {name} with results once it is finished."
+        return f"{head}\n{self.run_status(name)}"
+
+    def _same_sample(self, sample: str, run: str, meta: dict) -> str:
+        """The households of a run, as `--sample` takes them, once `sample` asks for no others."""
+        if sample and sample != project_summary.sample_of(meta):
+            raise SpecError(
+                f"the run {run}, which it is read against, holds {project_summary.households_of(meta)}: leave sample out, so that "
+                "both are of the same households"
+            )
+        return project_summary.sample_of(meta)
+
+    def run_status(self, run: str) -> str:
+        """How a run goes, a calibration or an estimation. It waits a little for one that goes, so that a chat need not ask again
+        and again."""
+        if fit := self.fits.status(run):
+            return fit
+        until = time.monotonic() + self.wait
+        while self._goes(run) and time.monotonic() < until:
+            time.sleep(LOOK)
+        return self._how(run)
+
+    def calibrate(self, calibration: str, sample: str = "", again: bool = False) -> str:
+        return self.fits.calibrate(calibration, sample, again)
+
+    def estimate(self, estimation: str, specification: str = "", again: bool = False) -> str:
+        return self.fits.estimate(estimation, specification, again)
+
+    def stop_run(self, run: str) -> str:
+        """Stop a run that this server started: not one that a person started in the app or in a shell."""
+        if self.fits.stop(run):
+            return f"Asked the estimation {run} to stop. What it found before is there as it was."
+        if not any(run in job.command.makes and (job.going() or job.waits()) for job in self.workspace.runner.jobs):
+            if self.fits.known(run):
+                raise SpecError(f"{run} is over already: run_status says how it ended")
+            raise SpecError(f"no run {run} that this chat started is going")
+        self.workspace.runner.stop()
+        if self.fits.calibrates(run):
+            return f"Asked the calibration {run} to stop. What it found before is there as it was."
+        kept = "It keeps nothing that results can read."
+        if self._seeds(run):
+            kept = "The seeds that had finished stay, and results reads them."
+        return f"Asked {run} to stop. {kept}"
+
+    # ---------------------------------------------------------------- the app
+    def open_app(
+        self,
+        run: str = "",
+        show: str = "",
+        named: str = "",
+        time: str = "",
+        change: bool = False,
+        page: str = "",
+        part: str = "",
+    ) -> str:
+        """Open the app on this computer: on a page (app_pages), or with a run alone on its results, or on its progress while it has
+        none. show, time and change: on one of the maps of its results (maps.Asked)."""
+        place = where = ""
+        if (time or change or named and not page) and not show:
+            raise SpecError(
+                "named is for a page or a map, and time and change are for a map: say in page or show which one"
+            )
+        if part and not page:
+            raise SpecError(f"part is of a model: give page {app_pages.MODEL} and its name in named")
+        if page and show:
+            raise SpecError("page and show are two places: give one of them")
+        if show and not run:
+            raise SpecError("a map is of a run: say which one")
+        if page and not (page == "results" and run and not named):  # which is also the page of a run that has none yet
+            place, where = app_pages.find(self.dashboard, page, named, run, part)
+        elif run:
+            meta = project_summary.run_of(self.workspace, run)
+            if meta is None:
+                have = ", ".join(r["name"] for r in runs.list_runs(self.workspace.root))
+                raise SpecError(f"no run {run!r}: {have or 'there is none yet'}")
+            if project_summary.has_results(meta) and not self._goes(run):
+                base = results.base_of(self.dashboard, run)
+                where = f", on the results of {run}" + (f" beside {base}" if base != run else "")
+                place = open_app.results_page(run, base)
+                if show:
+                    place, what = maps.page(
+                        self.dashboard, self.roads, run, base, maps.Asked(show, named, time, change)
+                    )
+                    where += f": {what}"
+            elif show:
+                raise SpecError(f"{run} has no results yet, so it has no map: ask run_status")
+            else:
+                where, place = f", on the Run screen of {run}, which has no results", open_app.run_page(run)
+        there = self.app.front()
+        if there and there["shown"]:
+            why = self.app.move(place) if place else ""
+            if why == "writes":
+                raise SpecError(
+                    "the page that is open has something that is not saved yet, so it stays as it is. Ask the person to save or "
+                    "close it, then ask again"
+                )
+            if not why:
+                went = f"Took the app's open tab there{where}" if place else "The app is open already, in front of them"
+                return f"{went}. Back in the browser returns to where they were. current_page says what they see."
+        address, own = self.app.address()
+        if not open_app.in_browser(address + place):
+            raise SpecError(f"no browser could be opened from here. {open_app.BY_HAND}")
+        ends = " It runs until this AI assistant is closed." if own else ""
+        return f"Opened the choicegraph app in the person's browser{where}.{ends} current_page says which page they are on."
+
+    def point_at(self, what: str, note: str = "") -> str:
+        """Put a ring around a button, a cell or a row of the page that is open, with a note of the AI beside it."""
+        if not what.strip():
+            raise SpecError("say what to point at, by the name that the page has for it")
+        if len(note) > open_page.NOTE:
+            raise SpecError(f"the note is longer than {open_page.NOTE} characters: say the rest here in the chat")
+        page = self.app.front()
+        if page is None:
+            raise SpecError(f"{open_page.NOTHING} Nothing was pointed at.")
+        why, name = self.app.point(what, note)
+        if why == "none":
+            raise SpecError("the app is behind another window: ask the person to bring it to the front, then ask again")
+        if why in ("", "missing") and open_page.of_few(page, self._household_shared()[0]):
+            return f"The app puts a ring around {what!r} if the page has it. Whether it does is not told, to protect privacy."
+        if why:
+            raise SpecError(
+                f"the page that is open has nothing called {what!r} that can be seen. Names are as the page writes them: the Help lines of "
+                "current_page name its buttons, about_project the constants and scenarios, coefficients those of a model"
+            )
+        return (
+            f"The app shows a ring around {name!r}. If that is not what you meant, ask again with more of its name. The ring goes away "
+            "when the person clicks or presses Esc."
+        )
+
+    def current_page(self, choice: int = 0) -> str:
+        """The page of the app that the person looks at. choice: of the household that is open and shared, one by its number."""
+        page = self.app.front()
+        if page is None:
+            return open_page.NOTHING
+        opened = open_page.household(page)
+        yes, why_not = self._household_shared() if opened else (False, "")
+        opened = opened if yes else None
+        if opened is None:
+            if choice:
+                raise SpecError("choice is of a household that is open in Explain and that the person shares: none is")
+            return open_page.told(self.households, page, why_not=why_not)
+        run, key, picked = opened
+        run = run or self.households.newest
+        try:
+            home = self.households.household(run, key)
+        except ChoicegraphError as exc:  # the page shows the same in place of the household
+            return open_page.told(self.households, page, f"There is no household on the screen: {exc}")
+        home_in_words = household_in_words.told(self.households, run, home, picked, choice)
+        return open_page.told(self.households, page, home_in_words)
+
+    def _household_shared(self) -> tuple[bool, str]:
+        """Asked each time, so that a change of project.yaml counts at once."""
+        return household_in_words.shared(Path(self.workspace.root))
+
+    # ---------------------------------------------------------------- how a run goes
+    def _row(self, run: str) -> dict | None:
+        """The run as one of those that this server started last."""
+        runner = self.workspace.runner
+        return next((runner._row(job, run) for job in reversed(runner.jobs) if run in job.command.makes), None)
+
+    def _goes(self, run: str) -> bool:
+        row = self._row(run)
+        return row["state"] in ("running", "waiting") if row else bool(self.workspace.runner.of(run)["running"])
+
+    def _seeds(self, run: str) -> dict:
+        """What seeds.json of a run with several seeds says; {} of another run, and before the first seed starts."""
+        folder = runs.run_folder(self.workspace.root, run)
+        return seeds.read(folder) if seeds.is_seeds(folder) else {}
+
+    def _how(self, run: str) -> str:
+        ws, row, it = self.workspace, self._row(run), self.workspace.runner.of(run)
+        state = str(row["state"] if row else "running" if it["running"] else it["status"])
+        seconds = f"{it['seconds']:.0f} s" if it["seconds"] is not None else ""
+        if state == "finished":
+            return f"{run} finished in {seconds}. Read it with results."
+        if state == "waiting":
+            first = next((j for j in ws.runner.jobs if j.going()), None)
+            goes = f": {ws.runner._front(first)} goes first" if first else ""
+            return f"{run} waits for its turn{goes}. Ask run_status again."
+        if state == "left":
+            base = row["bases"][0] if row and row["bases"] else self._own()
+            return f"{run} never started, as the run before it did not finish. Ask run_status about {base}."
+        if state == "running":
+            return f"{run} is running: {self._far(run, row, it)} Ask run_status again."
+        if state == "stopped":
+            return f"{run} was stopped after {seconds or 'no time'}."
+        # The message of a failure can quote a row of a table, so the chat gets the step, and the person reads the rest
+        if several := self._seeds(run):
+            lost = [k for k, status in several["runs"].items() if status != "finished"]
+            read = " Those that finished can be read with results." if len(lost) < len(several["seeds"]) else ""
+            if lost:
+                return (
+                    f"{run} failed: {len(lost)} of its {len(several['seeds'])} seeds did not finish. The reason is not sent "
+                    f"here, as it can quote the data: it is at the end of runs/{run}/seed_{lost[0]}/run.log, for the "
+                    f"person to read.{read}"
+                )
+        steps = it["progress"]["steps"]
+        failed = next((str(s["name"]) for s in steps if s["status"] == "failed"), "")
+        if it["shown"]:
+            where = f" at the step {failed}" if failed else ""
+            return (
+                f"{run} failed{where}. The reason is not sent here, as it can quote the data: it is at the end of "
+                f"runs/{run}/run.log, for the person to read."
+            )
+        found = [self.clean(str(p)) for p in ws._loaded().graph.problems[:3]]
+        scenario = str(row["of"]).partition("/")[2] if row else ""
+        command = "choicegraph run ." + (f" --scenario {scenario}" if scenario else "")
+        why = f" The project has mistakes: {'; '.join(found)}." if found else ""
+        return f"{run} did not start.{why} The person can type `{command}` in the project's folder to read why."
+
+    def _far(self, run: str, row: dict | None, it: dict) -> str:
+        """How far a run that goes is, as words that stand after "NAME is running: "."""
+        seconds = f"{it['seconds'] or 0:.0f} s so far."
+        base = row["bases"][0] if row and row["bases"] else self._own()
+        of = project_summary.run_of(self.workspace, base)
+        whole = of.get("seconds") if of is not None and run != base and project_summary.has_results(of) else None
+        took = f" {base} took {whole:.0f} s." if whole else ""
+        if several := self._seeds(run):
+            over = len(several["runs"])
+            return f"{over} of {len(several['seeds'])} seeds done. {seconds}{took}"
+        steps, words = it["progress"]["steps"], self.workspace._loaded().words
+        done = sum(s["status"] == "done" for s in steps)
+        at = next((str(s["name"]) for s in reversed(steps) if s["status"] == "running"), "")
+        now = f", now at {at}{': ' + words.steps[at] if at in words.steps else ''}" if at else ""
+        return f"{done} steps done{now}. {seconds}{took}"
+
+    def _own(self) -> str:
+        """The name of the run of the project as it is."""
+        return runs.default_name(self.workspace._loaded().decl)

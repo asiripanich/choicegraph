@@ -3,16 +3,16 @@
 // apart: a model as a specification of an estimation has it (estimate-terms.js): the step itself, its place and its settings are the project's.
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { focusOn, kept, labelOf, leave, plural, useAway, useKept } from "./common.js";
-import { Flow } from "./flow.js";
+import { Flow } from "./other-step.js";
 import { countPart, Formulas, Options, PARTS } from "./formulas.js";
 import { badNests, countNests, Nests } from "./nests.js";
-import { Views } from "./pills.js";
-import { tableRoles } from "./roles.js";
+import { Views } from "./formula-pills.js";
+import { tableRoles } from "./screen-reader.js";
 import { Segments } from "./segments.js";
-import { Fixed, Sheet, Together } from "./sheet.js";
-import { Shares, sharesWarning } from "./shares.js";
+import { Fixed, Sheet, Together } from "./model-table.js";
+import { Shares, sharesWarning } from "./probability-table.js";
 import { countSettings, StepSettings } from "./step-settings.js";
-import { Spec } from "./vocab.js";
+import { Spec } from "./formula-names.js";
 
 export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, showing, seeGraph, asks = null, apart = false }) {
   const model = step.model;

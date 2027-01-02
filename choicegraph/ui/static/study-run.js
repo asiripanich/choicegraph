@@ -1,5 +1,5 @@
 // A study on the Run screen: what it draws, and how far it is. A study is many runs, so the graph
-// shows one of them: the project as it is, then the run that started last (ui/studying.py).
+// shows one of them: the project as it is, then the run that started last (ui/run_study.py).
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { api, plural, sentence, soft } from "./common.js";
 import { reason } from "./run-times.js";
@@ -23,7 +23,7 @@ export function StudyDraws({ name, alone, reads, change }) {
   return html`<details class="rs" open=${alone}><summary>What <span class="mono">${soft(name)}</span> draws</summary>${table}</details>`;
 }
 
-// s: how far it is (ui/studying.py); short: its line among those that were asked for has its bar already; carry: to the form that starts the runs that are left
+// s: how far it is (ui/run_study.py); short: its line among those that were asked for has its bar already; carry: to the form that starts the runs that are left
 export function StudyGoes({ s, goes, shown, short, carry }) {
   const over = s.done + s.failures;
   const part = (n) => `${s.of ? 100 * n / s.of : 0}%`;

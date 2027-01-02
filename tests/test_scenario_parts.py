@@ -10,7 +10,7 @@ from choicegraph.core.compare_results import effect_of_each_change
 from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.settings.scenario_parts import Parts
 from choicegraph.errors import SpecError
-from choicegraph.ui.did_what import several
+from choicegraph.ui.change_by_part import several
 from citydata import copy_city
 
 

@@ -22,9 +22,9 @@ from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.settings.zone_map import ZoneMap
 from choicegraph.core.status import status
 from choicegraph.errors import DataError, SpecError
-from choicegraph.ui.dashboard import Dashboard
+from choicegraph.ui.compare_results import Dashboard
 from choicegraph.ui.households import Households
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 from projects import write_project
 
 METRES = 111_320.0  # in a degree to the north

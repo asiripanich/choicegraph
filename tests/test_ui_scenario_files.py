@@ -15,7 +15,7 @@ from choicegraph.errors import ChoicegraphError
 from choicegraph.omx import write_omx
 from choicegraph.ui import scenario_files, scenario_runs, scenario_sheet
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 from citydata import copy_city
 
 ROADS = ("CAR_TIME__AM", "CAR_TIME__PM", "CAR_DIST")

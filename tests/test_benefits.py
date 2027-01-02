@@ -16,8 +16,8 @@ from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.core.packages.step_dependencies import Touched
 from choicegraph.core.reporting.colour import bare
 from choicegraph.errors import SpecError
-from choicegraph.ui.dashboard import SUPERSEDED, Dashboard
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.compare_results import SUPERSEDED, Dashboard
+from choicegraph.ui.project_view import Workspace
 from toll_city import BLOCK, MODEL, MODES, TOLL, TRANSIT, edit, make, run, skims_of_the_city
 
 

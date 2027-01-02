@@ -2,7 +2,7 @@
 // What is clicked is picked, to be moved or made a nest of; what is dragged onto a nest goes in it.
 import { html, useContext, useState } from "./vendor/preact-htm.js";
 import { fmt, inCase, labelOf, Stopped, useDraft } from "./common.js";
-import { Files, Num, useNumbers } from "./sheet.js";
+import { Files, Num, useNumbers } from "./model-table.js";
 
 const LEAF = 23;
 const COLUMN = 240;

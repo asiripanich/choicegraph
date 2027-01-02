@@ -1,4 +1,4 @@
-# What the settings of the assignment steps do, for `choicegraph ui` (choicegraph/ui/words.py).
+# What the settings of the assignment steps do, for `choicegraph ui` (choicegraph/ui/plain_names.py).
 settings:
   aequilibrae.assign: &roads
     matrices: {name: Trips, says: The step whose matrices are put on the roads.}

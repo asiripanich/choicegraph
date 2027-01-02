@@ -21,12 +21,12 @@ from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..errors import ChoicegraphError
-from . import app_pages, explore, maps, open_page
-from .change import Asked
-from .chat import Chat
+from . import app_pages, before_fitting, maps, open_page
+from .answers import Chat
 from .connect import called
-from .limits import FEW, Withheld
-from .page import page
+from .map_page import page
+from .new_scenario import Asked
+from .privacy_limits import FEW, Withheld
 from .results import Told
 
 RULES = f"""\
@@ -179,9 +179,9 @@ class OneMove(BaseModel):
     ] = None
     name: Annotated[str, Field(description="What people call it: walk to transit")] = ""
 
-    def movable(self) -> explore.Movable:
+    def movable(self) -> before_fitting.Movable:
         move = None if self.down is None and self.up is None else (self.down or 0.0, self.up or 0.0)
-        return explore.Movable(self.model, self.rows, self.group, move, self.name)
+        return before_fitting.Movable(self.model, self.rows, self.group, move, self.name)
 
 
 def build(chat: Chat, name: str = "") -> MCPServer:
@@ -394,7 +394,7 @@ def build(chat: Chat, name: str = "") -> MCPServer:
             attempt,
             description,
             survey,
-            [explore.Target(**t.model_dump()) for t in targets],
+            [before_fitting.Target(**t.model_dump()) for t in targets],
             leave_out,
             [p.movable() for p in parameters],
         )

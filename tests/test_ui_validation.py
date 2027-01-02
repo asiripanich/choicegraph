@@ -10,7 +10,7 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.ui import validation_setup
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 from citydata import copy_city
 
 CARS = {"from": "households", "share_of": "cars"}

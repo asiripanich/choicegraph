@@ -17,9 +17,9 @@ from typing import TYPE_CHECKING, TypeVar
 import numpy as np
 
 from ..errors import ChoicegraphError, SpecError
-from .choice import because, part_in_words
-from .dashboard import UNITS, _group, _hour, _place, areas_said
-from .day import asks, number, sentence, took_in_words
+from .compare_results import UNITS, _group, _hour, _place, areas_said
+from .explain_choice import because, part_in_words
+from .household_day import asks, number, sentence, took_in_words
 
 if TYPE_CHECKING:
     from ..core.explain.choices import Choice

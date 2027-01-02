@@ -10,7 +10,7 @@
     specifications, pair, ahead    its specifications, two of them, and what writing one would do (specifications.py)
     terms      a model as a specification has it (specification_terms.py)
 
-What is written is estimation_edit.py's, and what starts one is estimating.py.
+What is written is estimation_edit.py's, and what starts one is run_estimation.py.
 """
 
 from __future__ import annotations
@@ -22,16 +22,16 @@ from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
 from ..errors import ChoicegraphError, SpecError
-from . import beside_model, number_table, specification_terms, specifications
-from .calibration import _number, _rows, _shift_said
+from . import number_table, parameter_notes, specification_terms, specifications
+from .calibration_results import _number, _rows, _shift_said
 from .calibration_setup import for_page, from_page, numbers, picked
 from .files import plain, read
-from .own_folders import way
-from .words import Words, plain_name
+from .plain_names import Words, plain_name
+from .settings_folders import way
 
 if TYPE_CHECKING:
     from ..core.project import Project
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 HIDDEN = {"runs", "packages", "inputs", "scenarios", "estimations", "calibrations", "docs"}  # they hold no project
 
@@ -136,7 +136,7 @@ def models(project: "Project", words: Words) -> list[dict]:
                 one["fixed"] = listed.several or bool(
                     listed.members and not listed.observed
                 )  # no other column may hold it
-            beside = beside_model.find(project, step.label)
+            beside = parameter_notes.find(project, step.label)
             one["zones"] = getattr(spec, "sample", None) is not None
             one["beside"] = None if beside is None else beside[1].name
             out.append(one)
@@ -190,7 +190,7 @@ def setup(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     except (ChoicegraphError, OSError, ValueError) as exc:
         return {**out, "error": str(exc)}
     given = raw.get("parameters")
-    entries = beside_model.items(given)
+    entries = parameter_notes.items(given)
     return {
         **out,
         "description": est.description or "",

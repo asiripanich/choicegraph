@@ -14,9 +14,9 @@ from pathlib import Path
 from ..core.reporting.colour import mark, show
 from ..core.settings.ai_chat import SHARED
 from ..errors import SpecError
-from .chat import Chat
+from .answers import Chat
 from .household_in_words import shared as household_shared
-from .sharing import MOST
+from .shared_surveys import MOST
 
 NAME = "choicegraph"  # what the AI assistant calls the server
 # of a name: the names of the tools hold it, and some programs take only these characters, and 64 of them in all

@@ -6,10 +6,10 @@ import {
   amongSays, beside, classesOf, count, gapSays, half, halfSays, hourSays, levelsOf, nth, oddsSay, placeSays, REST, rivalOf, scaleOf, shortly, signed, spaceOf, zoneSays,
 } from "./choice-space.js";
 import { chanceSays, ended, goesHome, Icon, iconOf, lower, notDrawn, RARE, timeSays, whoseSays } from "./day-timeline.js";
-import { asks, useAnswer } from "./answer.js";
+import { asks, useAnswer } from "./keep-answer.js";
 import { Working } from "./compare-asked.js";
-import { amount, Changed, Curve, saidOf } from "./curve.js";
-import { onPage } from "./look.js";
+import { amount, Changed, Curve, saidOf } from "./what-if-curve.js";
+import { onPage } from "./light-dark.js";
 import { wholeAddress } from "./whole-model.js";
 import { drawnOf } from "./zone-areas.js";
 import { MiniMap, VIOLET } from "./zone-map.js";

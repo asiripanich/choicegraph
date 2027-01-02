@@ -8,7 +8,7 @@ import { isStudy } from "./scenarios-study.js";
 export const FEW = 6;  // as many have a column each with nothing picked
 const YEAR = 365 * 24 * 60 * 60, MOST = 2000;  // the letters that a cookie may have: a longer choice is forgotten as the app is closed
 
-// What somebody ticked is kept for the project in a cookie, as light or dark is (look.js says why)
+// What somebody ticked is kept for the project in a cookie, as light or dark is (light-dark.js says why)
 const cookieOf = (folder) => `choicegraph-scenarios-${[...folder].reduce((n, x) => (n * 31 + x.codePointAt(0)) >>> 0, 7).toString(36)}`;
 function recall(folder) {
   const had = document.cookie.split("; ").find((x) => x.startsWith(`${cookieOf(folder)}=`));

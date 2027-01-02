@@ -18,8 +18,8 @@ from pathlib import Path
 from capture_scenarios import PROJECT, SCENARIOS, SEGMENT, STUDY
 from playwright.sync_api import Page, sync_playwright
 
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.workspace import Workspace
 
 FUEL = """\
 description: and if only the price of fuel is uncertain?

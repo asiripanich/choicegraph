@@ -1,5 +1,5 @@
 // Make a scenario the project: the question that comes first, with the tree as it is and as it is then, and what becomes of the
-// saved runs. The server works that out, again for each other answer, and writes nothing before the press (ui/promotion.py).
+// saved runs. The server works that out, again for each other answer, and writes nothing before the press (ui/promote_in_app.py).
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { and, api, first, sentence } from "./common.js";
 import { calledNow } from "./changes.js";

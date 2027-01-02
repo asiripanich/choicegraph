@@ -21,15 +21,15 @@ import dashboard_city
 import dashboard_project
 import network_runs
 import toll_city
-from choicegraph.chat import app, connect, gains, limits, maps, network, results
-from choicegraph.chat.chat import Chat, _without
-from choicegraph.chat.page import _first, page
+from choicegraph.chat import connect, maps, network, open_app, privacy_limits, results, who_gains
+from choicegraph.chat.answers import Chat, _without
+from choicegraph.chat.map_page import _first, page
 from choicegraph.cli import main
 from choicegraph.core.compare_results import separate_process
 from choicegraph.errors import ChoicegraphError
-from choicegraph.ui import running
+from choicegraph.ui import open_apps
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
 
 SECRET = "acme-region"  # the project's folder, which no answer names
@@ -305,7 +305,7 @@ def pages(tmp_path, monkeypatch) -> list[str]:
     """The addresses that a browser was asked to open, in place of one; the apps of this computer are those of the test."""
     opened: list[str] = []
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
-    monkeypatch.setattr(app, "in_browser", lambda url: opened.append(url) or True)
+    monkeypatch.setattr(open_app, "in_browser", lambda url: opened.append(url) or True)
     return opened
 
 
@@ -531,15 +531,15 @@ def test_a_page_that_is_not_there_says_why_and_opens_nothing(mapped, pages):
 def test_an_app_that_already_runs_on_the_project_is_the_one_that_opens(chat, pages, tmp_path):
     root, folder = chat.workspace.root, tmp_path / "config/choicegraph/running"
     there = App(Workspace(root))
-    with running.noted(there):
+    with open_apps.noted(there):
         threading.Thread(target=there.serve_forever, daemon=True).start()
         [file] = folder.iterdir()
         assert sys.platform == "win32" or file.stat().st_mode & 0o077 == 0  # it holds the token
         assert "until this AI assistant" not in chat.open_app()
-        assert running.find(root, flow="other") is None and running.find(root.parent) is None
+        assert open_apps.find(root, flow="other") is None and open_apps.find(root.parent) is None
         killed = folder / "1.json"
         killed.write_text(file.read_text(encoding="utf-8"), encoding="utf-8")
-        assert running.find(root).url == there.url and not killed.exists()
+        assert open_apps.find(root).url == there.url and not killed.exists()
         there.shutdown()
     there.server_close()
     assert pages == [there.url] and not list(folder.iterdir())
@@ -549,7 +549,7 @@ def test_a_browser_gets_the_address_where_no_other_user_can_read_it(chat, tmp_pa
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     asked = []
     monkeypatch.setattr(
-        app.subprocess, "run", lambda argv, **how: asked.append((argv, how)) or SimpleNamespace(returncode=1)
+        open_app.subprocess, "run", lambda argv, **how: asked.append((argv, how)) or SimpleNamespace(returncode=1)
     )
     with pytest.raises(ChoicegraphError, match="no browser could be opened"):
         chat.open_app()
@@ -563,7 +563,7 @@ def test_an_app_that_can_open_no_port_says_what_to_do(chat, pages, monkeypatch):
     def refused(project):
         raise PermissionError(1, "Operation not permitted")
 
-    monkeypatch.setattr(app, "App", refused)
+    monkeypatch.setattr(open_app, "App", refused)
     with pytest.raises(ChoicegraphError, match="Operation not permitted.*choicegraph ui"):
         chat.open_app()
     chat.app.close()
@@ -722,7 +722,7 @@ def test_a_chat_hears_of_no_group_of_a_few_and_the_chart_says_why(tmp_path):
     ],
 )
 def test_a_chat_is_told_no_folder_of_this_computer(message, said):
-    assert limits.no_paths(message) == said
+    assert privacy_limits.no_paths(message) == said
 
 
 # --------------------------------------------------------------------------- who gains, and which change did what
@@ -759,10 +759,10 @@ def test_an_answer_that_takes_long_says_to_ask_again(monkeypatch):
         return {"why": "nobody travels", "run": "fares"}
 
     view = SimpleNamespace(gains=slow)
-    monkeypatch.setattr(limits, "answer", lambda *_: None)  # what is not told is not what this asks
+    monkeypatch.setattr(privacy_limits, "answer", lambda *_: None)  # what is not told is not what this asks
     monkeypatch.setattr(results, "_finished", lambda *_: {"a": {"ended": 1}, "b": {"ended": 2}})
     monkeypatch.setattr(results, "base_of", lambda *_: "b")
-    worker = gains.Gains(view, wait=0)
+    worker = who_gains.Gains(view, wait=0)
     assert "Ask who_gains again" in worker.of("a")
     done.set()
     worker.wait = 10

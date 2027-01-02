@@ -46,7 +46,7 @@ import traffic_lights
 import yaml
 import zones
 
-from choicegraph.chat.sharing import BRISBANE, MARK
+from choicegraph.chat.shared_surveys import BRISBANE, MARK
 from choicegraph.engine import load_coefficients
 
 HERE = Path(__file__).resolve().parent
@@ -162,7 +162,7 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
 
 
 def mark_open(folder: Path, tables: list[str]) -> None:
-    """Note beside the survey's tables that they may be passed on, so that an AI chat may see their records (choicegraph.chat.sharing)."""
+    """Note beside the survey's tables that they may be passed on, so that an AI chat may see their records (choicegraph.chat.shared_surveys)."""
     sums = {f"{name}.parquet": hashlib.sha256((folder / f"{name}.parquet").read_bytes()).hexdigest() for name in tables}
     said = {"credit": BRISBANE.credit, "asks": BRISBANE.asks, "tables": sums}
     (folder / MARK).write_text(yaml.safe_dump(said, sort_keys=False, width=110), encoding="utf-8")

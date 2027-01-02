@@ -1,5 +1,5 @@
 """choicegraph compare SCENARIO --parts: what each part of a scenario did (core.change_by_part, core.change_by_part_printout), and what the Results screen of
-the app asks for it (ui.did_what)."""
+the app asks for it (ui.change_by_part)."""
 
 import json
 
@@ -10,8 +10,8 @@ from choicegraph.core import several_runs
 from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.errors import SpecError
 from choicegraph.ui.commands import asked
-from choicegraph.ui.dashboard import Dashboard, ask
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.compare_results import Dashboard, ask
+from choicegraph.ui.project_view import Workspace
 from dashboard_city import make
 
 PRICING = """\

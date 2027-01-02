@@ -18,13 +18,13 @@ from typing import TYPE_CHECKING
 from ..core.settings import coefficient_rows
 from ..core.settings.coefficient_rows import FILE, KEY as COEFFICIENTS, MANY, OFF
 from ..errors import ChoicegraphError
-from .edits import Change, EditError, still_shown
 from .settings import held, text_of, typed, value_at, with_key
+from .spec_edits import Change, EditError, still_shown
 
 if TYPE_CHECKING:
+    from .plain_names import Words
+    from .project_view import Workspace
     from .scenario_sheet import Cell as Said, Column, Project
-    from .words import Words
-    from .workspace import Workspace
 
 ANY = "*"
 _EMPTY = "name,index,value\n"
@@ -247,7 +247,7 @@ def _key_names(project: "Project", whole: Whole, many: int) -> list[tuple[str, .
 
 def _called(names: Iterable[str], words: "Words") -> str:
     """A key in a word or two."""
-    from .words import plain_name
+    from .plain_names import plain_name
 
     name = next(iter(names), "")
     if name in ("", "alt"):

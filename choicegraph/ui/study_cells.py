@@ -25,7 +25,6 @@ from typing import TYPE_CHECKING, Any
 
 from ..core.settings import studies
 from ..errors import SpecError
-from .edits import Change, EditError, still_shown
 from .files import as_was, plain, read
 from .settings import (
     GONE,
@@ -40,10 +39,11 @@ from .settings import (
     with_key,
     without_key,
 )
+from .spec_edits import Change, EditError, still_shown
 from .step_edits import flow
 
 if TYPE_CHECKING:
-    from .workspace import Workspace
+    from .project_view import Workspace
 
 RUNS = 100  # the draws of a study that is made here
 FORMS = "-20% to +50%, 15 to 25, sd 10%, or low, high"

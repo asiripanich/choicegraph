@@ -3,7 +3,7 @@ of another starter, or a new one, written from what the page asks.
 
 A step is `models/<name>.yaml` and a place. The files go in the project's own package folder. The place is a line of
 `steps:` in project.yaml, or, in a package.yaml that the project owns and that lists its steps by stage, the step's name
-in its stage. The files that the app made go again when the step is taken back (history.py), unless someone else wrote in
+in its stage. The files that the app made go again when the step is taken back (change_history.py), unless someone else wrote in
 them.
 """
 
@@ -24,15 +24,15 @@ import yaml
 from .._yaml import load_yaml, with_names
 from ..core.packages.run_order import label_in, package_of
 from ..spec_files import named_file
-from .edits import Change, EditError, change
+from .change_history import _named, _raw
 from .files import plain, read
-from .history import _named, _raw
-from .left_out import _loads
+from .removed_steps import _loads
+from .spec_edits import Change, EditError, change
 from .step_edits import add_to_stage, flow, set_step_change
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import Declarations, EntityDecl, StepDecl
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 OP = "add_step"
 KINDS = {  # the kinds of a new step, as the page asks for one
@@ -147,7 +147,7 @@ def _says(file: Path) -> str:
 
 @lru_cache(maxsize=8)
 def _read_project(folder: Path) -> "_Loaded | None":
-    from .workspace import Workspace
+    from .project_view import Workspace
 
     return Workspace(folder).state().loaded
 
@@ -360,7 +360,7 @@ def {name}({table.name}: pl.DataFrame) -> pl.DataFrame:
 # ---------------------------------------------------------------------- whether one would fit
 def checked(ws: "Workspace", args: Mapping[str, Any]) -> dict:
     """What check would say of the step in the run, of a project beside this one that extends it: nothing is written here."""
-    from .workspace import Workspace
+    from .project_view import Workspace
 
     loaded = ws._loaded()
     sid, made = added(ws, loaded, args)

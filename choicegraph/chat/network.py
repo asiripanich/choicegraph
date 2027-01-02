@@ -2,7 +2,7 @@
 
 The numbers are those of the part Network of the Results screen (ui.network). An answer of a tool has little room (a chat app puts
 one that is too long into a file, and the page gets nothing), so the map has the roads that carry or change the most, packed as below, and
-the page asks again for another time of day. Left out: a road that fewer than FEW use in any run that is shown (chat.limits).
+the page asks again for another time of day. Left out: a road that fewer than FEW use in any run that is shown (chat.privacy_limits).
 """
 
 from __future__ import annotations

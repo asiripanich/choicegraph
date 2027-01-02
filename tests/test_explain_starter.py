@@ -14,9 +14,9 @@ from choicegraph.core.explain import one_choice
 from choicegraph.core.explain.day import read
 from choicegraph.core.explain.find_households import Finder
 from choicegraph.core.explain.run_to_read import OpenRun
-from choicegraph.ui.dashboard import Dashboard
+from choicegraph.ui.compare_results import Dashboard
 from choicegraph.ui.households import Households, ask
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 from day_project import chosen_by, unlike, wrong_with
 from mtcdata import copy_slice, copy_starter
 

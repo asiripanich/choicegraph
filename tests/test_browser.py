@@ -34,8 +34,8 @@ import shadow_project
 import toll_city
 from activitysim_configs import make_configs
 from choicegraph.chat import maps
-from choicegraph.chat.chat import Chat
-from choicegraph.chat.page import page as bundled
+from choicegraph.chat.answers import Chat
+from choicegraph.chat.map_page import page as bundled
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.check.draw_graph import to_html
@@ -45,10 +45,10 @@ from choicegraph.core.project import Project
 from choicegraph.core.saved.runs import process
 from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.machine.files import insist
-from choicegraph.ui import own_folder
+from choicegraph.ui import open_folder
 from choicegraph.ui.network import Roads
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
 from projects import write_project
 from surveydata import make_city, make_survey
@@ -1192,7 +1192,7 @@ def test_every_formula_of_a_starter_is_the_same_once_it_is_typed_letter_by_lette
     go(page, starter)
     page.get_by_role("navigation", name="Screens").wait_for()
     said = page.evaluate("""async () => {
-        const { Names } = await import("./static/vocab.js"), caret = await import("./static/caret.js"), { join, pieces } = await import("./static/syntax.js");
+        const { Names } = await import("./static/formula-names.js"), caret = await import("./static/caret.js"), { join, pieces } = await import("./static/syntax.js");
         const { api } = await import("./static/common.js"), wrong = [];
         let n = 0;
         for (const id of ["auto_ownership", "workplace_location", "cdap", "mandatory_tour_scheduling_work", "school_escorting_outbound", "tour_mode_choice", "trip_destination"].map((s) => `activitysim.${s}`)) {
@@ -4167,8 +4167,8 @@ def test_a_project_that_does_not_load_is_mended_on_the_files_page(app, page, cit
 
 def test_the_folder_of_the_project_is_opened_or_its_path_is_given(app, page, city, monkeypatch):
     opened = []
-    monkeypatch.setattr(own_folder, "_why_not", lambda: "")
-    monkeypatch.setattr(own_folder, "opened", lambda folder: opened.append(folder) or {})
+    monkeypatch.setattr(open_folder, "_why_not", lambda: "")
+    monkeypatch.setattr(open_folder, "opened", lambda folder: opened.append(folder) or {})
     go(page, app, "run")
     page.get_by_role("banner").get_by_role("button", name="Open folder").click()
     once(page, lambda: opened == [city])
@@ -4176,7 +4176,7 @@ def test_the_folder_of_the_project_is_opened_or_its_path_is_given(app, page, cit
     page.get_by_role("main").get_by_role("button", name="Open folder").click()
     once(page, lambda: opened == [city, city])
     page.get_by_role("main").get_by_role("button", name="Opened").wait_for()
-    monkeypatch.setattr(own_folder, "_why_not", lambda: "The app runs on another computer.")
+    monkeypatch.setattr(open_folder, "_why_not", lambda: "The app runs on another computer.")
     page.reload()
     page.get_by_role("main").get_by_role("button", name="Copy path").wait_for()
     page.get_by_role("banner").get_by_role("button", name="Open folder").click()
@@ -4890,7 +4890,7 @@ def test_a_limit_of_a_loop_typed_while_the_one_before_is_saved_is_the_one_kept(l
 
 
 def test_a_limit_being_typed_stays_when_another_program_changes_it(looped, page, monkeypatch):
-    """The page says what the number was when the typing began, by which the app refuses the edit (test_ui_loops.py)."""
+    """The page says what the number was when the typing began, by which the app refuses the edit (test_ui_loop_settings.py)."""
     ws, asked = looped.answers.workspace, []
     monkeypatch.setattr(ws, "edit", lambda step, file, op, args: asked.append(args) or {"changes": ws.changes()})
     go(page, looped, "loop:demand_supply")
@@ -6537,7 +6537,7 @@ def test_each_page_that_a_chat_opens_is_there(tolled, app, page):
     from playwright.sync_api import expect
 
     from choicegraph.chat import app_pages
-    from choicegraph.ui.dashboard import Dashboard
+    from choicegraph.ui.compare_results import Dashboard
 
     assert set(CHAT_OPENS) == set(app_pages.NAMES)
     boards = {its.url: Dashboard(Workspace(folder_of(its))) for its in (tolled, app)}
@@ -6555,9 +6555,9 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
     """The whole way: the tool of the chat, the server of the app, and the tab in a browser."""
     from playwright.sync_api import expect
 
-    from choicegraph.chat.chat import Chat
+    from choicegraph.chat.answers import Chat
     from choicegraph.errors import ChoicegraphError
-    from choicegraph.ui import running
+    from choicegraph.ui import open_apps
 
     def asked(tool, *given, **named) -> str:
         """The answer of a tool, while the page goes on."""
@@ -6577,7 +6577,7 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     chat = Chat(folder_of(app))
-    with running.noted(app):
+    with open_apps.noted(app):
         assert "no page" in chat.current_page()
         go(page, app, "project/constants")
         sees(page, "Constants and options")

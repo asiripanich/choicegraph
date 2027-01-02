@@ -1,5 +1,5 @@
 """The settings files changed in the app: one key at a time (ui/settings.py), what differs in them and its Undo
-(ui/settings_changed.py), and the pages that show them (ui/pages.py)."""
+(ui/settings_changed.py), and the pages that show them (ui/settings_pages.py)."""
 
 import json
 import random
@@ -14,11 +14,11 @@ from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.settings.save import parse as parse_save
 from choicegraph.core.world.run_tables import parse_sample
 from choicegraph.errors import SpecError
-from choicegraph.ui import pages, settings
+from choicegraph.ui import settings, settings_pages
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.edits import Change, EditError
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.settings import GONE
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.spec_edits import Change, EditError
 from citydata import copy_city
 
 DEMO = """# my project
@@ -198,7 +198,7 @@ def key_of(change: dict) -> str:
 
 
 def rows(ws: Workspace, page: str = "constants") -> dict[str, dict]:
-    return {r["name"]: r for g in pages.page(ws, page)["groups"] for r in g["rows"]}
+    return {r["name"]: r for g in settings_pages.page(ws, page)["groups"] for r in g["rows"]}
 
 
 def test_a_constant_of_the_starter_is_changed_in_the_projects_own_file_which_goes_with_its_last_one(child):
@@ -401,7 +401,9 @@ def test_a_change_made_by_hand_stays_when_the_apps_goes(child):
 # ---------------------------------------------------------------------- Choice simulation, Run size and speed, Saved outputs
 def by_key(ws: Workspace, page: str) -> dict[str, dict]:
     """The rows of a page by their key: "here.KEY" for those of this computer only."""
-    return {"here." * r["here"] + ".".join(r["path"]): r for g in pages.page(ws, page)["groups"] for r in g["rows"]}
+    return {
+        "here." * r["here"] + ".".join(r["path"]): r for g in settings_pages.page(ws, page)["groups"] for r in g["rows"]
+    }
 
 
 def test_the_standard_values_are_those_of_a_project_and_a_machine_that_say_nothing(tmp_path):
@@ -410,14 +412,17 @@ def test_the_standard_values_are_those_of_a_project_and_a_machine_that_say_nothi
     bare = tmp_path / "bare"
     bare.mkdir()
     (bare / "project.yaml").write_text(text, encoding="utf-8")
-    decl, said = ProjectDecl.load(bare), pages.STANDARD["project"]
+    decl, said = ProjectDecl.load(bare), settings_pages.STANDARD["project"]
     assert (decl.method, decl.save) == (said["method"], parse_save(said["save"], ""))
     assert decl.options.get("sample") is None is parse_sample(said["sample"], "")
     assert decl.skip_failed_households == parse_skip_limit(said["skip_failed_households"], "")
     root = copy_city(tmp_path / "root")
     (root / "project.yaml").write_text(replaced((root / "project.yaml").read_text(encoding="utf-8"), "seed: 42\n", ""))
     assert ProjectDecl.load(root).seed == said["seed"]
-    assert (Local().chunk_mb, HEARTBEAT) == (pages.STANDARD["local"]["chunk_mb"], pages.STANDARD["local"]["heartbeat"])
+    assert (Local().chunk_mb, HEARTBEAT) == (
+        settings_pages.STANDARD["local"]["chunk_mb"],
+        settings_pages.STANDARD["local"]["heartbeat"],
+    )
 
 
 def test_a_setting_says_its_value_and_whether_the_project_the_starter_or_nobody_gave_it(child):
@@ -552,7 +557,7 @@ def test_the_page_asks_for_its_settings_and_writes_them_over_the_server(child):
     status, out = told(answers.to_question("settings", {"page": "nowhere"}))
     assert status == 409 and "no page of settings 'nowhere'" in out["error"]
     with pytest.raises(SpecError):
-        pages.page(answers.workspace, "")
+        settings_pages.page(answers.workspace, "")
 
 
 def test_the_csv_of_a_scenario_goes_and_comes_back_with_it_and_is_a_change_of_its_own_when_it_stays(tmp_path):

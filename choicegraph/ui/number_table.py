@@ -21,20 +21,20 @@ from typing import TYPE_CHECKING, Any
 
 from ..core.packages.run_order import label_in
 from ..errors import SpecError
-from . import beside_model
-from .beside_model import items
+from . import parameter_notes
 from .calibration_setup import _models, tables_of
-from .entries import with_entry, without_entry
 from .files import plain, read
-from .own_folders import Texts, main_file, raw
-from .sheet import _codes_of, _with_codes, refs_of
+from .list_entries import with_entry, without_entry
+from .model_table import _codes_of, _with_codes, refs_of
+from .parameter_notes import items
+from .plain_names import Words, plain_name
+from .settings_folders import Texts, main_file, raw
 from .step_edits import set_value
-from .words import Words, plain_name
 
 if TYPE_CHECKING:
     from ..core.project import Project
     from ..core.settings.parameters import Cell, Cells
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 OPTION = "alt"  # the kind of a key that is the alternative
 MOST = 24  # the columns that a table may have
@@ -192,7 +192,7 @@ def lots(ws: "Workspace", project: "Project", held: Mapping[str, Any]) -> list[L
         for step in pkg.models:
             if step.label in labels:
                 files.setdefault((package, _file_of(pkg, step) or step.label), []).append(step.label)
-    named = beside_model.told(held.get("parameters")) | {str(m) for m in held.get("fixed") or ()}
+    named = parameter_notes.told(held.get("parameters")) | {str(m) for m in held.get("fixed") or ()}
     out, seen = [], set()
     for names in files.values():
         names = sorted(
@@ -213,14 +213,14 @@ def _lot(ws: "Workspace", project: "Project", held: Mapping[str, Any], names: li
         for name, its in (held.get("fixed") or {}).items():
             if str(name).rpartition(".")[2] in names:
                 lot.held += [(str(name), p, _picks(lot.cells, p)) for p in items(its)]
-        if not beside_model.told(entries) & {*names}:
-            found = next((f for n in names if (f := beside_model.find(project, n)) is not None), None)
+        if not parameter_notes.told(entries) & {*names}:
+            found = next((f for n in names if (f := parameter_notes.find(project, n)) is not None), None)
             if found is None:
                 return lot
             lot.file = ws._shown(found[1])
-            said = beside_model._read(plain(read(found[1])), found[1])
+            said = parameter_notes._read(plain(read(found[1])), found[1])
             entries = items(said.get("parameters"))
-            lot.beside = [(p, _picks(lot.cells, p)) for p in beside_model._fixed(said)]
+            lot.beside = [(p, _picks(lot.cells, p)) for p in parameter_notes._fixed(said)]
             names = [*names, *(str(m) for e in entries for m in e["rows"])]  # it may call the model by its spec's name
         for entry in entries:
             _group(lot, entry, names)
@@ -376,14 +376,14 @@ def put(ws: "Workspace", project: "Project", texts: Texts, folder: Path, body: M
         return
     _hold(texts, folder, lot, these, free=True)
     if let_go := [pattern for pattern, its in lot.beside if its & these]:
-        reader = next(n for n in lot.names if beside_model.find(project, n) is not None)
-        beside_model.free(ws, project, texts, reader, let_go)
+        reader = next(n for n in lot.names if parameter_notes.find(project, n) is not None)
+        parameter_notes.free(ws, project, texts, reader, let_go)
     left = these - lot.groups.keys() - set().union(*(its for _, its in lot.beside))
     if not left:
         return
     if lot.file is not None:  # what the file beside the model says goes along, as it is not read any more
-        beside_model.here(
-            project, texts, folder, [n for n in lot.names if beside_model.find(project, n) is not None][:1]
+        parameter_notes.here(
+            project, texts, folder, [n for n in lot.names if parameter_notes.find(project, n) is not None][:1]
         )
         lot, these = now()
         _hold(texts, folder, lot, these, free=True)

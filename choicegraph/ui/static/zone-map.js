@@ -10,9 +10,9 @@
 //
 // A map that somebody moved goes back to all of it when `zones` changes, unless `stays` is the same as before: then only the areas on it have changed.
 //
-// Under them all lies a map of the place, the quiet one until somebody picks another or none: ground.js, by the `globe` of the zones. `grounds`: the kinds there are to pick from,
+// Under them all lies a map of the place, the quiet one until somebody picks another or none: base-map.js, by the `globe` of the zones. `grounds`: the kinds there are to pick from,
 // all of them if it is left out. On a dark one the zones and the lines
-// have their colours turned round (look.js, `turned`), and so has a key that lies over the map or beside it (zone-map.css). With none, it is as the app is.
+// have their colours turned round (light-dark.js, `turned`), and so has a key that lies over the map or beside it (zone-map.css). With none, it is as the app is.
 //
 // A zone with a shape is an area. One without is a circle in its colour, or only a dot while it has none. Where no zone has a place,
 // `zones.box` is what there is to see: [left, bottom, right, top]. `zones.places`, if it is given, has the names that are written on the ground in
@@ -33,10 +33,10 @@
 //     person  {at, n, colour, ride, says, go}  a numbered disc, on the way of its own path (the one with its number, or its colour) while it is on it;
 //                                        ride: {trip, share}, the path that it is on and how far, for one with a route
 //     label   {at, text, more, main, must, edge, gap, says, go}      left out where there is no room, unless it must be there
-import { drawGround, fetchSquares, forgetLost, kindOf, latAt, lonAt, NONE, OWN, ownMap, paintedAs, STREET_MAP, STREETS, useGround, wrong } from "./ground.js";
-import { GroundPicker } from "./ground-picker.js";
-import { turned, useDark } from "./look.js";
-import { DARK_LAND, QUIET_MAPS } from "./quiet.js";
+import { drawGround, fetchSquares, forgetLost, kindOf, latAt, lonAt, NONE, OWN, ownMap, paintedAs, STREET_MAP, STREETS, useGround, wrong } from "./base-map.js";
+import { GroundPicker } from "./map-menu.js";
+import { turned, useDark } from "./light-dark.js";
+import { DARK_LAND, QUIET_MAPS } from "./quiet-base-map.js";
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 
 // the classes of a chance, from none to the most
@@ -1254,7 +1254,7 @@ function start(box) {
   on(top, "pointerleave", (e) => { if (e.pointerType !== "touch") leave(); });
   on(top, "wheel", wheel, { passive: false });
   on(box, "keydown", key);
-  on(document, "visibilitychange", () => { if (!document.hidden) { forgetLost(); ask(true); } });  // the canvas may be empty now (ground.js)
+  on(document, "visibilitychange", () => { if (!document.hidden) { forgetLost(); ask(true); } });  // the canvas may be empty now (base-map.js)
   let pinch = 1;  // Safari on a Mac has events of its own for a pinch on the touchpad
   on(top, "gesturestart", (e) => { e.preventDefault(); pinch = 1; });
   on(top, "gesturechange", (e) => {
@@ -1372,7 +1372,7 @@ export function ZoneMap(props) {
 export function MiniMap({ zones, shade, frame, ring, width = 116, height = 74 }) {
   const own = useRef(null), drawn = useRef({}), [, again] = useState(0), dark = useDark(), tone = dark ? NIGHT : LIGHT;
   useEffect(() => {
-    const back = () => { if (!document.hidden) { drawn.current = {}; again((n) => n + 1); } };  // the canvas may be empty now (ground.js)
+    const back = () => { if (!document.hidden) { drawn.current = {}; again((n) => n + 1); } };  // the canvas may be empty now (base-map.js)
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
   }, []);

@@ -4,7 +4,7 @@
 import { html, useMemo, useState } from "./vendor/preact-htm.js";
 import { first, soft } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
-import { onPage } from "./look.js";
+import { onPage } from "./light-dark.js";
 import { rowId, rowOf } from "./compare-state.js";
 import { rowName, rowsOf, signed, whole } from "./compare-numbers.js";
 import { canJoin, joined } from "./zone-areas.js";

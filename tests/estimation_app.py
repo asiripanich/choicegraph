@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"))
 import app_in_tab  # found on the path set above

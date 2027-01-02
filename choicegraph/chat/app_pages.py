@@ -17,12 +17,12 @@ from ..core.saved import seeds
 from ..core.settings import calibration
 from ..errors import SpecError
 from ..ui import find as goal_seek
-from . import about, results
+from . import project_summary, results
 from .maps import _meant, _none, _some
 
 if TYPE_CHECKING:
-    from ..ui.dashboard import Dashboard
-    from ..ui.workspace import Workspace
+    from ..ui.compare_results import Dashboard
+    from ..ui.project_view import Workspace
 
 # a part of a model's page -> what the app calls it (the tabs in ui/static/step.js)
 PARTS = {
@@ -188,10 +188,10 @@ def _view(dashboard: "Dashboard", page: str, named: str, run: str) -> tuple[str,
 def _explain(ws: "Workspace", page: str, named: str, run: str) -> tuple[str, str]:
     """One household by the number that the person gave, or the choices of everybody in one model. Nothing of the household is read
     here: whether the run has it, the app says to the person and not to the chat."""
-    meta = about.run_of(ws, run) if run else None
+    meta = project_summary.run_of(ws, run) if run else None
     if run:
-        if meta is None or not about.has_results(meta):
-            have = [name for name, its in about.saved(ws).items() if about.has_results(its)]
+        if meta is None or not project_summary.has_results(meta):
+            have = [name for name, its in project_summary.saved(ws).items() if project_summary.has_results(its)]
             raise SpecError(f"no finished run {run!r}: {', '.join(have) or 'there is none yet'}")
     of = f" of {run}" if run else " of the newest run"
     if run and meta and "seeds" in meta:

@@ -28,16 +28,16 @@ from .._yaml import load_yaml
 from ..core.tables.road_counts import VALUE
 from ..data import key_text
 from ..errors import ChoicegraphError, SpecError
-from .calibration import _bins_of, _cell_said, _key_said, _shift_said
+from .calibration_results import _bins_of, _cell_said, _key_said, _shift_said
 from .files import plain, read
-from .words import Words, plain_name
+from .plain_names import Words, plain_name
 
 if TYPE_CHECKING:
     from ..core.compare_results.results_screen import Board
     from ..core.project import Project
     from ..core.settings.calibration import Calibration, Goal
     from ..core.tables.summaries import Summary
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 MOST = 200  # the rows of a target that the page shows
 _ASC = re.compile(r"(^|_)asc(_|$)", re.IGNORECASE)  # a coefficient that its name calls a constant

@@ -4,12 +4,12 @@ the method, shows its settings, which the file sets, and keeps both through each
 import pytest
 import yaml
 
-from choicegraph.chat import about
+from choicegraph.chat import project_summary
 from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import scenario_sheet
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.promote import promote
-from choicegraph.ui.workspace import Workspace
 from shadow_project import make
 
 STEP = "workplace_location"
@@ -97,4 +97,4 @@ def test_such_a_scenario_is_not_made_the_project(proj):
 
 
 def test_the_chat_is_told(proj):
-    assert f"how the shadow prices of {STEP} are found (expected)" in about.project(Workspace(proj))
+    assert f"how the shadow prices of {STEP} are found (expected)" in project_summary.project(Workspace(proj))

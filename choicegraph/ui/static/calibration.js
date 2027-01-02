@@ -1,9 +1,9 @@
 // The report of a calibration, on the Results screen: how many target rows are met, how far each was and is from its
-// target, and what the calibration changed. The numbers come from ui/calibration.py.
+// target, and what the calibration changed. The numbers come from ui/calibration_results.py.
 import { html, useState } from "./vendor/preact-htm.js";
 import { api, first, labelOf, plural } from "./common.js";
 import { BASE } from "./compare-numbers.js";
-import { CALIBRATE, Next, point } from "./next.js";
+import { CALIBRATE, Next, point } from "./next-steps.js";
 import { Table } from "./runs.js";
 
 const LONG = 12;  // a target with more rows than this shows those that were or are off

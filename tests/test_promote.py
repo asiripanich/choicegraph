@@ -1,5 +1,5 @@
-"""A scenario made the project (ui/promote.py): the tree of scenarios is turned, every scenario reads what it read (ui/swapped.py,
-ui/same_numbers.py), and the saved runs go along and need not run again (ui/promote_runs.py)."""
+"""A scenario made the project (ui/promote.py): the tree of scenarios is turned, every scenario reads what it read (ui/swap_with_project.py,
+ui/numbers_read.py), and the saved runs go along and need not run again (ui/promote_runs.py)."""
 
 import json
 import os
@@ -18,8 +18,8 @@ from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import ChoicegraphError, SpecError
 from choicegraph.ui import promote as promote_module, promote_runs
+from choicegraph.ui.numbers_read import _given, every, rows_more
 from choicegraph.ui.promote import promote
-from choicegraph.ui.same_numbers import _given, every, rows_more
 from citydata import copy_city
 from dashboard_city import edit_meta
 from scenarios_city import OPT, below, chosen, contents, grown, ran as with_runs

@@ -29,7 +29,7 @@ it: its own and its comments (`with_comments`). What stands between the entries 
 
 A mapping written as a block changes only at the keys that differ (`_rewritten`), so its comments stay; a value on
 one line is written again as one line, with the comment at its end. Comments inside a value of several lines that is
-written again as one go above it. Like edits.py, every edit is read back: the file must load as exactly what the
+written again as one go above it. Like spec_edits.py, every edit is read back: the file must load as exactly what the
 edit meant.
 """
 
@@ -47,8 +47,8 @@ from .. import spec_expressions
 from .._yaml import EXPONENT, STEP_KEYS, compose, load_yaml, scan
 from ..core.packages import step_changes
 from ..yaml_lines import key_lines
-from .edits import EditError
-from .model import _term_spans
+from .spec_edits import EditError
+from .spec_reader import _term_spans
 
 SETTING_OPS = ("set_setting", "unset_setting", "restore_setting")
 LIST_OPS = ("move_step", "take_out_step", "put_back_step")

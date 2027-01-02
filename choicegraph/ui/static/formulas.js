@@ -4,8 +4,8 @@ import { html, useState } from "./vendor/preact-htm.js";
 import { focusOn, inCase, leave, plural, useDraft, useFirst } from "./common.js";
 import { Briefs, PartRow, useAsked } from "./names.js";
 import { OptionFormula } from "./option-formula.js";
-import { Files } from "./sheet.js";
-import { TermEditor, useWriting } from "./terms.js";
+import { Files } from "./model-table.js";
+import { TermEditor, useWriting } from "./edit-terms.js";
 
 export const PARTS = {
   availability: { title: "Availability", about: "When each alternative is available. One that is not listed always is." },
@@ -32,7 +32,7 @@ const idOf = (p) => `${p.section}|${p.under}|${p.name}`;
 
 export function Formulas({ model, section, find, open, step, edit, picked }) {
   const asked = useAsked(model, open, step.id);
-  const [editing, write, shut] = useWriting();  // the formula that is written (terms.js), and whose it is: id and part
+  const [editing, write, shut] = useWriting();  // the formula that is written (edit-terms.js), and whose it is: id and part
   const [opened, setOpened] = useState(null);  // the row that tells what its names are
   const nameOf = (code) => (model.options.find((o) => o.code === code) || { name: code }).name;
   const words = find.trim().toLowerCase();

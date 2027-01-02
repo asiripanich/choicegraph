@@ -1,5 +1,5 @@
 """What the app answers the page of a project, however the question comes: over HTTP (server.py), or inside a browser tab. The
-first page, which opens and makes projects, has answers of its own (start.py).
+first page, which opens and makes projects, has answers of its own (first_page.py).
 
     GET project         the project: name, parents, flows, check's problems
     GET steps           the run order
@@ -7,19 +7,19 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET page/graph?flow=, page/tables   that, or what the tables hold, as a page to save: {name, text} (saved_page.py)
     GET flow?name=      the run order and check's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
-    GET names?id=&file=   every name that a formula of that spec can read, for the list beside one that is written (vocabulary.py)
+    GET names?id=&file=   every name that a formula of that spec can read, for the list beside one that is written (formula_names.py)
     GET add             the steps that can be added, and what a new one can be about (add_step.py)
     GET add?name=&from=&after=   what would not fit of one, which adds nothing
     GET arrange?flow=   the stages, loops and steps of a flow of run:, for the page that puts them in order (arrange.py)
     GET calibrations    the calibrations the project can run, for the Run screen
-    GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
+    GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibration_list.py)
     GET calibration/...     start, target, numbers, picked, setup: what the page that sets one up asks (calibration_setup.py)
     GET summary/...          start, shown: a summary, from what it can count to what it says of a run (summary_edit.py)
     GET validation/...       state, setup, target, areas, surveys, results: the validation of the base run, from setting it up to
-                             what it found (validation_setup.py), and going: the comparison that the app started (validating.py)
+                             what it found (validation_setup.py), and going: the comparison that the app started (run_validation.py)
     GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed, specifications, pair, ahead, terms: an estimation, from setting it up to what it
-                             found (estimation_setup.py), and going: the one that the app started (estimating.py)
-    GET settings?page=  one page of the project's own settings: constants (pages.py)
+                             found (estimation_setup.py), and going: the one that the app started (run_estimation.py)
+    GET settings?page=  one page of the project's own settings: constants (settings_pages.py)
     GET disk            the runs, what they take and what of them can go (disk_page.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
                              scenarios/notes: what to know of what they change for one group of people;
@@ -27,29 +27,29 @@ first page, which opens and makes projects, has answers of its own (start.py).
                              scenario has yet; scenarios/folder?name=&from=
                              what one made from a folder of the inputs says (scenario_sheet.py); scenarios/stale?name=   which
                              of its saved runs an edit put out of date (scenario_runs.py); scenarios/promotion?name=&keep=&others=
-                             the tree and the runs as they would be with this one made the project (promotion.py);
+                             the tree and the runs as they would be with this one made the project (promote_in_app.py);
                              scenarios/own?name=   what is asked before it is saved as a project of its own, and
-                             scenarios/own/files?name=&along=   the input files that would go with it (own_project.py)
+                             scenarios/own/files?name=&along=   the input files that would go with it (scenario_as_project.py)
     GET find/start      what a search for a value can change and watch; find/search?name=: one, and its runs so far (find.py)
     GET files           every file of the project, and in how many lines each differs (files_page.py)
     GET file?name=      one of them, line by line
     GET signature       changes when a file of the project changes; the page asks every two seconds
     POST here           a tab of the app says which page it shows; the answer may send it to another (open_tabs.py)
-    GET there           the page that the person looks at, for an AI chat on this computer (chat/guide.py)
+    GET there           the page that the person looks at, for an AI chat on this computer (chat/open_page.py)
     POST go             take the tab in front to {place}, or put a ring around what {point} names, for the same chat
-    GET changes         what the project changes in its models and steps, one change at a time (history.py)
-    GET runs            the saved runs, what the Run form can tick, and what the app was asked to run (runner.py)
-    GET carry?run=      what carrying on from a saved run would run again after an edit, and what it takes from it (carry.py)
-    GET study?name=     what a study would run, and how much of it is there (studying.py)
-    GET progress?name=  how a saved run went, or goes: its steps with their times, the passes of its loops, its log (runner.py)
-    GET run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py), and
-                             the report of a calibration (calibration.py)
-    GET against         a comparison with an ActivitySim run: what the last one found, and the one that goes (against.py)
+    GET changes         what the project changes in its models and steps, one change at a time (change_history.py)
+    GET runs            the saved runs, what the Run form can tick, and what the app was asked to run (run_queue.py)
+    GET carry?run=      what carrying on from a saved run would run again after an edit, and what it takes from it (continue_run.py)
+    GET study?name=     what a study would run, and how much of it is there (run_study.py)
+    GET progress?name=  how a saved run went, or goes: its steps with their times, the passes of its loops, its log (run_queue.py)
+    GET run?name=       one saved run: its steps, its summaries, what an edit made stale (one_run_results.py), and
+                             the report of a calibration (calibration_results.py)
+    GET against         a comparison with an ActivitySim run: what the last one found, and the one that goes (compare_activitysim.py)
     GET against/model?name=   why the first choices of one model that differ came out as they did
-    GET data/check      the check of the input data: the one that goes, and what the last one found (checking.py)
-    GET get             the command that brings missing files that the app started last: how it goes, or went (getting.py)
+    GET data/check      the check of the input data: the one that goes, and what the last one found (data_check.py)
+    GET get             the command that brings missing files that the app started last: how it goes, or went (fetch_files.py)
     GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
-    GET compare_results/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
+    GET compare_results/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (compare_results.py)
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
     GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
     GET choice?run=&id=&choice=   one of these choices: all that it was made from
@@ -65,7 +65,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
     POST disk           delete what was ticked: {picks: [[kind, run], ...]}; dry: true only says what it would free
-    POST edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again. Or of a settings
+    POST edit           one edit of a model's files: {step, file, op, ...} (spec_edits.py); answers the step again. Or of a settings
                              file of the project: {file, op: set_key, path, value, was}, {file, op: set_text, text, was}
                              (settings.py); page: answers that page of settings again
     POST calibration    one edit of a calibration's files: {op, name, ...} (calibration_edit.py)
@@ -77,14 +77,14 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST terms          one edit of a model as a specification has it, or that taken back: {estimation, specification, step, file, op, ...}
                         (specification_terms.py)
     POST promote        make a scenario the project: {name, keep: what the project is called as a scenario from then on, others: keep
-                             or follow} (promotion.py)
+                             or follow} (promote_in_app.py)
     POST own            save a scenario as a project of its own, beside this one: {name, as, along: with those that start from
-                             it, inputs: with a copy of the input files} (own_project.py)
+                             it, inputs: with a copy of the input files} (scenario_as_project.py)
     POST against        start `choicegraph compare activitysim` ({output, base_seed, model}); {stop: true} stops it
     POST data/check     start `choicegraph check --data` ({scenario}: whose data, none for the project's); {stop: true} stops it
     POST get            start the project's command for missing files ({name, command}: as the page showed it); {stop: true} stops
                              it; {close: true} forgets the one that ended, and {close: true, remove: true} removes what it left
-    POST folder         open the project's folder in Finder, or what the computer has for it (own_folder.py)
+    POST folder         open the project's folder in Finder, or what the computer has for it (open_folder.py)
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}; open: {step, file}:
                              answers that step again too; {last: true, open}: the last edit of it, again: make that again;
                              {turned: true}: the scenario that was made the project
@@ -110,36 +110,36 @@ from ..errors import ChoicegraphError
 from ..machine.files import insist
 from . import (
     add_step,
-    against,
     calibration_edit,
     calibration_setup,
-    carry,
-    checking,
-    dashboard,
+    compare_activitysim,
+    compare_results,
+    continue_run,
+    data_check,
     disk_page,
     estimation_edit,
     estimation_setup,
     files_page,
     find,
+    formula_names,
     households,
     network,
-    own_folder,
-    own_project,
-    pages,
-    promotion,
+    open_folder,
+    promote_in_app,
+    run_study,
     saved_page,
+    scenario_as_project,
     scenario_runs,
     scenario_sheet,
+    settings_pages,
     specification_terms,
-    studying,
     summary_edit,
     validation_edit,
     validation_setup,
-    vocabulary,
 )
-from .child import refuse_beside
+from .background_command import refuse_beside
 from .open_tabs import OpenTabs
-from .workspace import Workspace
+from .project_view import Workspace
 
 
 def error(status: int, why: str) -> tuple[int, str]:
@@ -168,7 +168,7 @@ class Answers:
 
     def _read_anew(self) -> None:
         """With nothing read of any saved run yet."""
-        self.dashboard = dashboard.Dashboard(self.workspace)
+        self.dashboard = compare_results.Dashboard(self.workspace)
         self.households = households.Households(self.dashboard)
         self.roads = network.Roads(self.dashboard, self.households)
 
@@ -222,9 +222,9 @@ class Answers:
             case "step":
                 return ws.step(query.get("id", ""), query.get("file") or None)
             case "names":
-                return vocabulary.names_of(ws, query.get("id", ""), query.get("file") or None)
+                return formula_names.names_of(ws, query.get("id", ""), query.get("file") or None)
             case "settings":
-                return pages.page(ws, query.get("page", ""))
+                return settings_pages.page(ws, query.get("page", ""))
             case "disk":
                 return disk_page.shown(ws)
             case "scenarios":
@@ -242,23 +242,23 @@ class Answers:
             case "scenarios/stale":
                 return scenario_runs.stale(ws, name)
             case "scenarios/promotion":
-                return promotion.ahead(ws, query)
+                return promote_in_app.ahead(ws, query)
             case "scenarios/own":
-                return own_project.asked(ws.root, name)
+                return scenario_as_project.asked(ws.root, name)
             case "scenarios/own/files":
-                return own_project.counted(ws.root, name, query.get("along") != "no")
+                return scenario_as_project.counted(ws.root, name, query.get("along") != "no")
             case "files":
                 return files_page.listing(ws)
             case "file":
                 return files_page.text_of(ws, name)
             case "against":
-                return against.shown(ws)
+                return compare_activitysim.shown(ws)
             case "data/check":
-                return checking.shown(ws)
+                return data_check.shown(ws)
             case "get":
                 return ws.getting.status()
             case "against/model":
-                return against.model(ws, name)
+                return compare_activitysim.model(ws, name)
             case "signature":
                 return {"signature": ws.signature()}
             case "there":
@@ -268,16 +268,16 @@ class Answers:
             case "runs":
                 return ws.runs()
             case "carry":
-                return carry.ahead(ws, query.get("run", ""))
+                return continue_run.ahead(ws, query.get("run", ""))
             case "study":
-                return studying.ahead(ws, name)
+                return run_study.ahead(ws, name)
             case "progress":
                 return ws.runner.of(name)
             case "run":
                 return ws.run(name)
         first, _, rest = route.partition("/")
         if first == "dashboard":
-            return dashboard.ask(self.dashboard, rest, query)
+            return compare_results.ask(self.dashboard, rest, query)
         if first == "calibration":
             return calibration_setup.ask(ws, self.dashboard.board, rest, query)
         if first == "estimation":
@@ -325,11 +325,11 @@ class Answers:
             case "terms":
                 return specification_terms.do(ws, body)
             case "promote":
-                return self._with_other_names(lambda: promotion.make(ws, body))
+                return self._with_other_names(lambda: promote_in_app.make(ws, body))
             case "own":
-                return own_project.make(ws.root, body)
+                return scenario_as_project.make(ws.root, body)
             case "folder":
-                return own_folder.opened(ws.root)
+                return open_folder.opened(ws.root)
             case "against":
                 return ws.against.stop() if body.get("stop") else ws.against.start(body)
             case "data/check":
@@ -339,7 +339,7 @@ class Answers:
                     return ws.getting.close(remove=bool(body.get("remove")))
                 return ws.getting.stop() if body.get("stop") else ws.getting.start(ws, body)
             case "undo":
-                return self._with_other_names(lambda: promotion.back(ws)) if body.get("turned") else ws.undo(body)
+                return self._with_other_names(lambda: promote_in_app.back(ws)) if body.get("turned") else ws.undo(body)
             case "run":
                 if body.get("dry"):
                     return ws.runner.plan(body)
@@ -349,4 +349,4 @@ class Answers:
             case "stop":
                 return ws.runner.stop(str(body.get("name") or "") or None)
         first, _, rest = route.partition("/")
-        return dashboard.do(self.dashboard, rest, body) if first == "dashboard" else None
+        return compare_results.do(self.dashboard, rest, body) if first == "dashboard" else None

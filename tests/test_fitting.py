@@ -9,8 +9,8 @@ import pytest
 
 import choicegraph as cg
 import specifications_city
-from choicegraph.chat import explore
-from choicegraph.chat.chat import Chat
+from choicegraph.chat import before_fitting
+from choicegraph.chat.answers import Chat
 from choicegraph.cli import main
 from choicegraph.core.estimation import fit
 from choicegraph.core.fit_checks import doubtful_values
@@ -261,7 +261,7 @@ def test_the_chat_is_told_the_weights_inside_a_time():
         ),
     )
     its = pl.DataFrame({"kind": ["time", "other"], "of": ["ivt", "rain"]})
-    assert explore._inside(project, "tour_mode", its)[2:] == [
+    assert before_fitting._inside(project, "tour_mode", its)[2:] == [
         "- ivt of BUS, TRAIN = od.*_TIME + 2 * od.*_WAIT",
         "- ivt of WALK = slow * od.*_TIME",
         "- slow = 2.5",
@@ -301,7 +301,7 @@ def test_the_chat_says_why_it_does_not_tell_of_one(made, how, why):
 def test_what_is_left_out_can_not_be_worked_out():
     people = {"a": [300, 40, 7], "b": [200, 60, 50]}
     rows = [(g, c, n) for g, its in people.items() for c, n in zip("xyz", its)]
-    told, left = explore._safe(
+    told, left = before_fitting._safe(
         pl.DataFrame(rows, schema=["group", "choice", "chose"], orient="row"), "group", "choice", "chose"
     )
     # z of a is a handful, so y of a goes, and those of b, as everyone's share of y and of z is told too
@@ -323,10 +323,10 @@ def test_a_try_is_one_of_the_files_that_are_there(tmp_path):
 @pytest.mark.slow
 def test_the_chat_writes_tries_and_compares(city):
     chat = Chat(city, wait=60)
-    goal = explore.Target(
+    goal = before_fitting.Target(
         "modes", "tours", "tour_mode", 0.02, shares={"train": 0.27, "bus": 0.08, "bike": 0.2}, source="a count"
     )
-    move = explore.Movable("tour_mode", ["asc[*/train|bus|bike]"], "alt", (-3, 3), "asc")
+    move = before_fitting.Movable("tour_mode", ["asc[*/train|bus|bike]"], "alt", (-3, 3), "asc")
     wrote = chat.explore.write_calibration("shares", targets=[goal], parameters=[move])
     assert "may go -3 to +3" in wrote and "- modes, bike: 20.0%, give or take 2.0%; the run has 2.3%" in wrote
     chat.explore.write_calibration("shares", "tied", parameters=[replace(move, group="one")])
@@ -343,7 +343,7 @@ def test_the_chat_writes_tries_and_compares(city):
 @pytest.mark.slow
 def test_the_chat_writes_a_specification(city):
     chat = Chat(city, wait=60)
-    cost = explore.Movable("tour_mode", ["b_cost"])
+    cost = before_fitting.Movable("tour_mode", ["b_cost"])
     with pytest.raises(cg.ChoicegraphError, match="names one place"):
         chat.explore.write_estimation(
             "cost", models=["tour_mode"], observed={"tour_mode": "tours.home_zone"}, fitted=[cost]

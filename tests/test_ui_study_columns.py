@@ -9,7 +9,7 @@ import pytest
 
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import scenario_sheet
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 from citydata import copy_city
 
 FARES = """# asked by the board

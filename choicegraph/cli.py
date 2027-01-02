@@ -607,13 +607,13 @@ def cmd_new(args) -> int:
 
 
 def _new_from_scenario(args) -> int:
-    from .ui import own_project  # the settings files are written by the code of the app
+    from .ui import scenario_as_project  # the settings files are written by the code of the app
 
     if args.source is None:
         raise SpecError("--scenario names a scenario of a project: --from . --scenario 2050")
     root, folder = new.find_starter(args.source)[0], Path(args.name)
-    out = own_project.save(root, args.scenario, folder, along=not args.alone, inputs=args.with_inputs)
-    show("\n".join(own_project.lines(root, out)))
+    out = scenario_as_project.save(root, args.scenario, folder, along=not args.alone, inputs=args.with_inputs)
+    show("\n".join(scenario_as_project.lines(root, out)))
     show(f"next: {mark('next', f'cd {folder}')} and run {mark('next', 'choicegraph run')}")
     return 0
 

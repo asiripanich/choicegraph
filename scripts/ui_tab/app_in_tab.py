@@ -40,12 +40,12 @@ import packed_skims
 from choicegraph.errors import SpecError
 from choicegraph.ui import commands
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.checking import Checking
-from choicegraph.ui.child import Child, refuse_beside
-from choicegraph.ui.estimating import Estimating
-from choicegraph.ui.left_out import NOTE
-from choicegraph.ui.runner import Job, Runner
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.background_command import Child, refuse_beside
+from choicegraph.ui.data_check import Checking
+from choicegraph.ui.project_view import Workspace
+from choicegraph.ui.removed_steps import NOTE
+from choicegraph.ui.run_estimation import Estimating
+from choicegraph.ui.run_queue import Job, Runner
 
 Post = Callable[
     ..., None

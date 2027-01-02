@@ -5,8 +5,8 @@
     model        a model put in after the others, or its keys changed: {model, written: {observed, weight, sample}}
     no_model     a model taken out, with what `parameters:` and `fixed:` say of it alone
     order        the models in the order they are fitted: {models: [names]}
-    parameter    an entry of `parameters:`, in place of entry `index`, or put in after the last (own_folders.py)
-    here         a model said in the estimation itself: what its `.parameters.yaml` says is copied (beside_model.py)
+    parameter    an entry of `parameters:`, in place of entry `index`, or put in after the last (settings_folders.py)
+    here         a model said in the estimation itself: what its `.parameters.yaml` says is copied (parameter_notes.py)
     fit          numbers of a model that are fitted, or keep their value: {model, cells: [as the files write them], fit}
                  (number_table.py)
     no_parameter entry `index` taken out
@@ -32,16 +32,16 @@ from typing import TYPE_CHECKING, Any
 from ..core.estimation import estimate, estimation_file, specifications as core
 from ..errors import ChoicegraphError, SpecError
 from . import number_table, specifications
-from .beside_model import every, here, items, told
 from .calibration_setup import from_page, tables_of
-from .edits import Change, EditError
-from .entries import with_entry, without_entry
 from .estimation_setup import folder_of, models as offered
-from .own_folders import OPS as OF_ANY, Kind, Op, Texts, main_file, raw, way
+from .list_entries import with_entry, without_entry
+from .parameter_notes import every, here, items, told
+from .settings_folders import OPS as OF_ANY, Kind, Op, Texts, main_file, raw, way
+from .spec_edits import Change, EditError
 from .step_edits import _block, _children, _join, _lines, flow, set_value
 
 if TYPE_CHECKING:
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 
 def edit(ws: "Workspace", body: Mapping[str, Any]) -> dict:

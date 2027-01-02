@@ -20,9 +20,9 @@ from choicegraph.core.explain.option_names import Options
 from choicegraph.core.explain.run_to_read import OpenRun
 from choicegraph.core.project import Project
 from choicegraph.skimstore import SkimStoreWriter
-from choicegraph.ui.dashboard import Dashboard
+from choicegraph.ui.compare_results import Dashboard
 from choicegraph.ui.households import Households, ask
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 from projects import write_project
 
 # the households that are written out

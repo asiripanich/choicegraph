@@ -18,13 +18,13 @@ from typing import TYPE_CHECKING
 
 from ..core.packages.run_order import package_of
 from ..errors import SpecError
-from . import history, own_folder
-from .edits import EditError
+from . import change_history, open_folder
 from .files import _hunks, plain, read
 from .settings import TEXTS, held, kind_of
+from .spec_edits import EditError
 
 if TYPE_CHECKING:
-    from .workspace import Workspace
+    from .project_view import Workspace
 
 PROJECT = "project.yaml"
 LARGEST = 2_000_000  # bytes of a file that a page of the browser still shows and edits with ease
@@ -66,7 +66,7 @@ def listing(ws: "Workspace") -> dict:
     return {
         "name": _name(ws),
         "extends": [layer.label for layer in decl.chain[1:]] if decl is not None else [],
-        "folder": own_folder.said(ws.root),
+        "folder": open_folder.said(ws.root),
         "error": state.error,
         "files": [_entry(s) for s in sorted(seen, key=lambda s: ("/" in s.file, os.path.split(s.file)))],
     }
@@ -94,7 +94,7 @@ def _bases(ws: "Workspace") -> dict[Path, tuple[str, str]]:
     if loaded is None:
         return {}
     out = {}
-    for path, (base, steps, starter) in history._bases(ws, loaded).items():
+    for path, (base, steps, starter) in change_history._bases(ws, loaded).items():
         if starter:
             pkg = loaded.declarations.packages[package_of(steps[0])]
             out[path] = (base, (ws._overrides(pkg, path) or "").partition(": ")[0] or "the starter")

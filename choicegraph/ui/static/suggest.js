@@ -4,7 +4,7 @@
 import { keyed } from "./caret.js";
 import { first, plural } from "./common.js";
 import { callAround, comparedWith, unread } from "./syntax.js";
-import { bare, COEF } from "./vocab.js";
+import { bare, COEF } from "./formula-names.js";
 
 const VALUE = new Set(["name", "coef", "num", "fixed", "str"]);
 const SIGNS = [["*", "times"], ["+", "plus"], ["-", "minus"], ["/", "divided by"]];

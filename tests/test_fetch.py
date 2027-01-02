@@ -14,7 +14,7 @@ from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
 from choicegraph.core.settings import download
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 from getting_app import ask, begin, ended
 from projects import write_project
 

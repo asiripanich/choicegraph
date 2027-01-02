@@ -14,8 +14,8 @@ from capture_map import lay_under
 from PIL import Image
 from playwright.sync_api import Page, sync_playwright
 
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.workspace import Workspace
 
 ASKS = "results?base=base&runs=dearer_driving&show=roads"
 BAY = (0.52, 0.6)  # where the bay is on the map of the whole region, as shares of its width and height

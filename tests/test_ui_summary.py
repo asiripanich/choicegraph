@@ -8,7 +8,7 @@ import pytest
 import dashboard_city
 from choicegraph._yaml import load_yaml
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 
 FILE = "packages/travel/models/summaries.yaml"
 AGES = {"from": "persons", "value": "age", "bins": [0, 40, ".inf"]}

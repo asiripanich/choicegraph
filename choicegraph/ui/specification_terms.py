@@ -13,15 +13,15 @@ from typing import TYPE_CHECKING, Any
 
 from ..core.estimation import estimation_file, specifications
 from ..errors import SpecError
-from . import formulas
-from .edits import LINE_OPS, ROW_OPS, TERM_OPS, Change, EditError
-from .workspace import Workspace
+from . import formula_edits
+from .project_view import Workspace
+from .spec_edits import LINE_OPS, ROW_OPS, TERM_OPS, Change, EditError
 
 if TYPE_CHECKING:
     from ..core.settings.project_settings import ProjectDecl
 
 # the edits of a step's page that are of its spec and its numbers, and none of the step's own settings
-OF_A_MODEL = {*TERM_OPS, *LINE_OPS, *ROW_OPS, *formulas.OPS, "set_value"}
+OF_A_MODEL = {*TERM_OPS, *LINE_OPS, *ROW_OPS, *formula_edits.OPS, "set_value"}
 
 
 class Specified(Workspace):

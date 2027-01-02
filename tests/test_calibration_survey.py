@@ -11,7 +11,7 @@ from choicegraph.core.calibration import survey_targets
 from choicegraph.core.settings import calibration
 from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError, SpecError
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 from surveydata import make_city, make_survey
 
 MODES = "  modes: {summary: {from: tours, share_of: tour_mode}, tolerance: 0.01}\n"

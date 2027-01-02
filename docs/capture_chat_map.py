@@ -15,9 +15,9 @@ from capture_calibration_counts import choicegraph
 from capture_chat import FRAME, PROGRAM
 from playwright.sync_api import sync_playwright
 
-from choicegraph.chat.chat import Chat
+from choicegraph.chat.answers import Chat
+from choicegraph.chat.map_page import page as whole_page
 from choicegraph.chat.maps import Asked
-from choicegraph.chat.page import page as whole_page
 
 HALF = "half_fares"
 SAYS = "Transit costs half of what it does today; nothing else changes"

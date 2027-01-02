@@ -27,17 +27,17 @@ import polars as pl
 from ..core.settings import validation
 from ..core.tables import road_counts, summaries
 from ..errors import ChoicegraphError, SpecError
-from .calibration import _key_said
+from .calibration_results import _key_said
 from .calibration_setup import _run, _value_of, for_page, from_page, light, own, what_it_is
+from .plain_names import plain_name
 from .target_rows import Rows
-from .words import plain_name
 
 if TYPE_CHECKING:
     from ..core.compare_results.results_screen import Board
     from ..core.settings.validation import Measure, Validation
     from ..core.tables.summaries import Summary
     from .households import Households
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 ZONES = "zones"  # the table of zones
 MOST_ROWS = 5000  # of one measure that a page is sent
@@ -604,7 +604,7 @@ def surveys(ws: "Workspace") -> list[dict]:
 
 
 def _way(folder: Path, start: Path) -> str:
-    from .own_folders import way
+    from .settings_folders import way
 
     return way(folder, start)
 
@@ -614,7 +614,7 @@ def results(ws: "Workspace", loaded: "_Loaded", board: "Board", households: "Hou
     """What `choicegraph validate` found of a saved run, with its keys in words."""
     from ..core import validate
     from ..core.saved import runs
-    from .results import saved_folder
+    from .one_run_results import saved_folder
 
     folder = saved_folder(Path(ws.root), run or validation.BASE)
     about = _about(folder)

@@ -1,4 +1,4 @@
-"""Every name that a formula can read, what may be typed for it and how it shows (ui/vocabulary.py): the answer to GET names."""
+"""Every name that a formula can read, what may be typed for it and how it shows (ui/formula_names.py): the answer to GET names."""
 
 import re
 from pathlib import Path
@@ -8,9 +8,9 @@ import pytest
 import choicegraph
 import leg_departures_project
 from choicegraph.expressions import function_names
-from choicegraph.ui.vocabulary import FUNCTIONS, names_of
-from choicegraph.ui.words import plain_name
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.formula_names import FUNCTIONS, names_of
+from choicegraph.ui.plain_names import plain_name
+from choicegraph.ui.project_view import Workspace
 from citydata import child_of, copy_city
 
 MODE = "travel.tour_mode"
@@ -66,7 +66,7 @@ def test_a_place_says_what_may_be_typed_for_it_and_where_it_leads(names):
 
 def test_each_picture_that_a_name_can_have_is_drawn_and_the_docs_list_them(names):
     """The page draws a table for a picture that it does not know, so a slip would not show."""
-    page = (Path(choicegraph.__file__).parent / "ui/static/pills.js").read_text(encoding="utf-8")
+    page = (Path(choicegraph.__file__).parent / "ui/static/formula-pills.js").read_text(encoding="utf-8")
     drawn = set(re.findall(r'^  (\w+): "M', page, re.MULTILINE))
     assert names["whose"]["skims"]["icon"] == "pins"
     assert {look["icon"] for look in names["whose"].values()} <= drawn

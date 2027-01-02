@@ -9,7 +9,7 @@ ones that the models need, the skims, and what the maps draw (inputs:, skims:, m
     as_mapping    an entry that is only a file's name, as a mapping that takes other keys (settings.set_key)
 
 What a table needs is what the steps of the run read before any step writes it (core.packages.step_dependencies). Of a file, only its
-first rows are read. matching.py says which column is which.
+first rows are read. match_columns.py says which column is which.
 """
 
 from __future__ import annotations
@@ -36,19 +36,19 @@ from ..core.world.skim_catalog import (
 from ..core.world.spec_tables import model_files
 from ..errors import DataError, SpecError
 from ..skimstore import MANIFEST, is_store
-from . import getting, matching
-from .edits import EditError, still_shown
+from . import fetch_files, match_columns
 from .files import plain, read
-from .matching import as_entry
-from .page import meaning
+from .match_columns import as_entry
+from .plain_names import plain_name
 from .settings import GONE, change_of, held, text_of, value_at, with_key, without_key, write
+from .spec_edits import EditError, still_shown
+from .step_description import meaning
 from .step_edits import flow
-from .words import plain_name
 
 if TYPE_CHECKING:
     from ..core.packages.step_dependencies import Need
-    from .pages import _File
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
+    from .settings_pages import _File
 
 FILE = "project.yaml"
 TABLES, SHAPES = (".csv", ".parquet"), (".geojson", ".json", ".shp", ".gpkg", ".parquet")
@@ -57,7 +57,7 @@ _NUMBERS = frozenset({"int", "float"})
 
 
 def page(ws: "Workspace", loaded: "_Loaded") -> dict:
-    from .pages import _group, _project, folder
+    from .settings_pages import _group, _project, folder
 
     project = _project(ws, loaded)
     inputs = inputs_folder(loaded.decl.root, loaded.decl.options)
@@ -68,7 +68,7 @@ def page(ws: "Workspace", loaded: "_Loaded") -> dict:
         "title": "Input tables",
         "says": "Which file fills which table, and which of its columns is which.",
         "folder": ws._shown(inputs),
-        "lacks": [getting.said(ws, t) for t in ws._lacks(loaded)],
+        "lacks": [fetch_files.said(ws, t) for t in ws._lacks(loaded)],
         "files": [f for f in _files_in(inputs) if f.endswith(TABLES)],
         "tables": list(_tables(ws, loaded, project)),
         "more": _others(loaded),
@@ -81,7 +81,7 @@ def page(ws: "Workspace", loaded: "_Loaded") -> dict:
 
 
 def skims_page(ws: "Workspace", loaded: "_Loaded") -> dict:
-    from .pages import _group, _project, folder
+    from .settings_pages import _group, _project, folder
 
     there = _files_in(inputs_folder(loaded.decl.root, loaded.decl.options))
     its = {Path(f).name for store, omx, small in loaded.decl.skims for f in (store, small, *(omx or ())) if f}
@@ -89,14 +89,14 @@ def skims_page(ws: "Workspace", loaded: "_Loaded") -> dict:
     return {
         "title": "Skims",
         "says": "Times, costs and distances between zones.",
-        "lacks": [getting.said(ws, t) for t in ws._lacks(loaded) if any(f.name in its for f in t.files)],
+        "lacks": [fetch_files.said(ws, t) for t in ws._lacks(loaded) if any(f.name in its for f in t.files)],
         "skims": _skims(ws, loaded, _project(ws, loaded), there),
         "groups": [_group([elsewhere], "Folder", "Where the skims are, when they are not with the input files")],
     }
 
 
 def maps_page(ws: "Workspace", loaded: "_Loaded") -> dict:
-    from .pages import _group, _project
+    from .settings_pages import _group, _project
 
     return {
         "title": "Map layers",
@@ -196,7 +196,7 @@ def _table(ws: "Workspace", loaded: "_Loaded", project: "_File", table: str, nee
         wrong = str(exc)
     else:
         wrong = ""
-    first = matching.head(path, d.comment) if path is not None else None
+    first = match_columns.head(path, d.comment) if path is not None else None
     if path is not None and path.exists() and first is None:
         wrong = f"{ws._shown(path)} does not read as a table."
     columns = list(_columns(loaded, table, d, needs, first)) if needs and not (d.python and first is None) else []
@@ -215,7 +215,7 @@ def _table(ws: "Workspace", loaded: "_Loaded", project: "_File", table: str, nee
         "wrong": wrong,
         "needed": bool(needs),
         "columns": columns,
-        "has": [[c, matching.some(v)] for c, v in (first or {}).items()],
+        "has": [[c, match_columns.some(v)] for c, v in (first or {}).items()],
         "matched": sum(bool(c["column"]) or c["made"] for c in columns),
         "rows": _more_of(project, table, d, loaded) if table in loaded.decl.inputs else [],
     }
@@ -230,7 +230,7 @@ def _columns(
     read_by = {n.column: n for n in needs}
     names = list(dict.fromkeys([entity.key, *(n.column for n in needs)]))
     names[1:] = [*(n for n in names[1:] if n in links), *(n for n in names[1:] if n not in links)]
-    got = matching.filled(d, first or {}, names, links)
+    got = match_columns.filled(d, first or {}, names, links)
     code = d.python.partition(":")[0] if d.python else ""
     for name in names:
         n, column = read_by.get(name), got.get(name, "")
@@ -265,7 +265,7 @@ def _guess(
     }
     numbers = {n for n in wanted if n in links or n == entity.key or entity.attrs[n].type in _NUMBERS}
     left = {c: v for c, v in first.items() if c not in taken}
-    return matching.likely(table, wanted, left, numbers)
+    return match_columns.likely(table, wanted, left, numbers)
 
 
 def _more_of(project: "_File", table: str, d: InputDecl, loaded: "_Loaded") -> list[dict]:
@@ -316,7 +316,7 @@ def set_table(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
     """What fills a table: {table, input, columns, out}. input: the name of a file in the inputs folder, or a whole path; null for
     the one of the project below, or none. columns: {a column or link that the models need: the file's column, or null}.
     out: true for a table of a project below that this one has no file for. was: the file that the page showed."""
-    from .pages import _project
+    from .settings_pages import _project
 
     table = str(args.get("table") or "")
     with ws._at_once():
@@ -341,13 +341,13 @@ def set_table(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
         picks = args.get("columns") or {}
         if first is not None and (own or picks):
             wanted = [loaded.declarations.entities[table].key, *(n.column for n in _needed(loaded).get(table, []))]
-            own = matching.matched(table, own, below, first, picks, loaded.declarations, wanted)
+            own = match_columns.matched(table, own, below, first, picks, loaded.declarations, wanted)
         elif picks:
             raise EditError(f"the file of {table} is not there")
         own = {k: v for k, v in own.items() if k != "file" or v != below.get("file")}
         out = bool(args.get("out") and below)
         own = {} if args.get("out") else own
-        value: Any = None if out else matching.written(own)
+        value: Any = None if out else match_columns.written(own)
         path = ("inputs", table)
 
         def edit(text: str) -> str:
@@ -361,7 +361,7 @@ def _first_rows(loaded: "_Loaded", table: str, entry: dict) -> dict[str, list] |
         return None
     d = InputDecl(table, file=entry["file"], comment=entry.get("comment"))
     try:
-        return matching.head(table_file(d, loaded.decl.root, loaded.decl.options), d.comment)
+        return match_columns.head(table_file(d, loaded.decl.root, loaded.decl.options), d.comment)
     except SpecError:  # an option that is not there; the load refuses it
         return None
 
@@ -441,7 +441,7 @@ def _fits(pattern: str, names: set[str], written: dict[str, set[str]], ws: "Work
 def set_skims(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
     """The skims: {layers, times, was}: layers: [{files, small}], as `_skims` gives them; times: [[pattern, number]]. was: skims:
     as the page had it. null for the layers: as the project below has them."""
-    from .pages import _project
+    from .settings_pages import _project
 
     with ws._at_once():
         loaded = ws._loaded()
@@ -516,7 +516,9 @@ def _for_the_map(ws: "Workspace", loaded: "_Loaded") -> list[dict]:
     given, (zones, nodes) = loaded.decl.zone_map, missing_files.map_says(loaded.decl, loaded.decl.options)
     files = [(t, given.file) for t in zones] + [(t, given.nodes) for t in nodes] if given is not None else []
     return [
-        {**getting.said(ws, t), "text": f"missing: {_shown(loaded, file)}"} for t, file in files if file and t.command
+        {**fetch_files.said(ws, t), "text": f"missing: {_shown(loaded, file)}"}
+        for t, file in files
+        if file and t.command
     ]
 
 

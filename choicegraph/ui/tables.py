@@ -25,15 +25,15 @@ from ..core.packages.columns import ColumnDecl, parse_attrs
 from ..core.packages.step_dependencies import node_place
 from ..core.tables.table_formulas import one_line
 from ..errors import ChoicegraphError
-from . import entries
-from .edits import EditError
+from . import list_entries
 from .files import as_was, plain, read
 from .settings import GONE, change_of, held, row_of, schema_at, text_of, typed, value_at, with_key, without_key, write
+from .spec_edits import EditError
 from .step_edits import flow
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import PackageDecl
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 FILE = "entities.yaml"
 PARTS = ("attrs", "derived", "links", "checks")
@@ -157,10 +157,10 @@ def _with_check(text: str, root: tuple, that: str, want: Any, there: Any) -> str
         want = {"level": "none"}
     said = {} if want is GONE else _over(want, there)
     if want is GONE or there is not GONE and not said:
-        return text if k is None else entries.without_entry(text, root, k)
+        return text if k is None else list_entries.without_entry(text, root, k)
     entry = {"that": that, **{key: v for key, v in said.items() if v is not None}}
     if k is None:
-        return entries.with_entry(text, root, entry)
+        return list_entries.with_entry(text, root, entry)
     for key in ("level", "says"):
         if key in entry:
             text = with_key(text, (*root, k, key), entry[key])

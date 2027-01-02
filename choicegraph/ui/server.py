@@ -4,7 +4,7 @@
     GET /?token=T&project=P  that of another one, opened from the first page
     GET /?token=T&start=1    the first page (static/start.html), which opens and makes projects; also when the command names none
     GET /static/...          their scripts and styles
-    GET, POST /api/...       a question or an order of a page (answers.py lists them, and start.py those of the first page).
+    GET, POST /api/...       a question or an order of a page (answers.py lists them, and first_page.py those of the first page).
                              The X-Project header says which project it is about, when it is not the command's own
 
 Every /api request carries the token the command printed (the X-Token header), and its Host header must be this
@@ -32,10 +32,10 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from ..core.check.draw_graph import GRAPH_PAGE
 from ..core.reporting.colour import mark, show
 from ..errors import SpecError
-from . import running
+from . import open_apps
 from .answers import Answers, error, said
-from .start import PROJECT, Start
-from .workspace import Workspace
+from .first_page import PROJECT, Start
+from .project_view import Workspace
 
 STATIC = Path(__file__).parent / "static"
 # the drawing that the page of `choicegraph graph` has too, served as /static/graph/...
@@ -66,7 +66,7 @@ class App(ThreadingHTTPServer):
             project.root.parent if isinstance(project, Workspace) else project, self.open_project, self.bring
         )
         self._opening = threading.Lock()
-        self.noted = False  # others find it by its file (running.py)
+        self.noted = False  # others find it by its file (open_apps.py)
 
     @property
     def answers(self) -> Answers:
@@ -80,7 +80,7 @@ class App(ThreadingHTTPServer):
             if str(folder) not in self.open or not (folder / PROJECT).is_file():  # it may be gone since
                 self.open[str(folder)] = Answers(Workspace(folder))
                 if self.noted:
-                    running.note(self)
+                    open_apps.note(self)
         return f"/?token={self.token}&project={quote(str(folder), safe='')}"
 
     def bring(self, folder: Path) -> None:
@@ -247,7 +247,7 @@ def serve(project: str | Path | None, port: int = 0, open_browser: bool = True, 
     if open_browser:
         webbrowser.open(app.url)
     try:
-        with running.noted(app):
+        with open_apps.noted(app):
             app.serve_forever()
     except KeyboardInterrupt:
         print("stopped", file=sys.stderr)

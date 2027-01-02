@@ -16,8 +16,8 @@ from pathlib import Path
 from capture_find import PROJECT, command  # beside this file
 from playwright.sync_api import sync_playwright
 
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.workspace import Workspace
 
 HOUSEHOLD = 1207390  # four adults and two children
 SHOTS = {  # the picture: where it is taken, how high the window is, and the part of the page that it shows

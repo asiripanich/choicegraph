@@ -16,7 +16,7 @@ from ..core.saved import runs
 from ..errors import SpecError
 
 if TYPE_CHECKING:
-    from .workspace import Workspace
+    from .project_view import Workspace
 
 _TAKES = {
     prune.RUN: "Whole runs",

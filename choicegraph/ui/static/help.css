@@ -38,6 +38,6 @@
 @media (max-width: 900px) {  /* where the header takes two rows (app.css) */
   .help { top: auto; left: 0; width: auto; height: 62%; border-left: 0; border-top: 1px solid var(--edge); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px light-dark(rgb(23 23 28 / .16), rgba(0, 0, 0, .62)); }
 }
-/* light or dark, for a phone (look.js) */
+/* light or dark, for a phone (light-dark.js) */
 .looks.alone { display: none; }
 @media (max-width: 500px) { .looks.alone { flex: none; display: flex; flex-wrap: wrap; gap: 0 16px; border-top: 1px solid var(--line); padding-top: 4px; } }

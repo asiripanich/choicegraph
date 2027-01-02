@@ -3,7 +3,7 @@
     with_key       a YAML file's text with one key set
     without_key    the same with it taken out
     with_note      the same with another comment beside a value
-    row_of         a setting as the page shows it: its words, its control, its value and where that is from (pages.py)
+    row_of         a setting as the page shows it: its words, its control, its value and where that is from (settings_pages.py)
     set_key        the edit of the page: a key of a file of the project, by what was typed or picked for it
     set_text       a whole file: one that is new, one written as text, or one that goes
     write          changes of settings files, all of them or none
@@ -12,7 +12,7 @@ A key is named by its path in the file: `("save", "margin")`, with a whole numbe
 lines change. A mapping that is not there yet is written as a block, one key to a line, and one whose last key goes is
 taken out too, but for the comments in it, which stay. Every edit is read back: the file must hold just what was meant.
 What a file of its kind cannot hold (schema.py), or what the project does not load with, is refused, and nothing is
-written. A step's own files are changed by edits.py and step_edits.py, which copy a starter's or go to `steps:`.
+written. A step's own files are changed by spec_edits.py and step_edits.py, which copy a starter's or go to `steps:`.
 """
 
 from __future__ import annotations
@@ -34,8 +34,9 @@ from ..core.packages.declarations import DEFAULT_CHUNK_MB
 from ..core.reporting.progress import HEARTBEAT
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines, locate
-from .edits import Change, EditError, NotRead, _reads as is_yaml, change, still_shown
 from .files import SKIP, as_was, header_at, plain, read, write as write_file
+from .plain_names import plain_name
+from .spec_edits import Change, EditError, NotRead, _reads as is_yaml, change, still_shown
 from .step_edits import (
     _added,
     _children,
@@ -48,10 +49,9 @@ from .step_edits import (
     ready_for_a_key,
     with_comments,
 )
-from .words import plain_name
 
 if TYPE_CHECKING:
-    from .workspace import Workspace
+    from .project_view import Workspace
 
 GONE = object()  # in place of a value: the key is taken out
 REPLACED = ("save", "skims")  # the mappings of project.yaml that a project writes whole, over its parent's
@@ -592,7 +592,7 @@ def write(ws: "Workspace", changes: Sequence[Change], page: object = None, whole
     that breaks the schema of its kind where it did not before, and one that the project, or its own reader, does not
     load with. page: a page of settings to answer with too, as it now reads. whole: the files were written as text, so
     a refusal keeps the line that the load says."""
-    from .pages import page as page_of
+    from .settings_pages import page as page_of
 
     changes = [c for c in changes if c.before != c.after]
     with ws._at_once():
@@ -736,7 +736,7 @@ def _reads_too(ws: "Workspace", changes: Sequence[Change]) -> Callable[[], None]
 
 def _why_not(ws: "Workspace", reader: Callable[["Workspace", Path], None], path: Path) -> str:
     """Why a file does not read; "" when it does."""
-    from .workspace import shorter
+    from .project_view import shorter
 
     try:
         reader(ws, path)

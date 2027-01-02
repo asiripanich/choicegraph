@@ -17,12 +17,12 @@ import pytest
 
 import choicegraph
 import day_project
-from choicegraph.ui.dashboard import Dashboard
-from choicegraph.ui.day import DayInWords, asks, clock, look, look_of, number
+from choicegraph.ui.compare_results import Dashboard
+from choicegraph.ui.household_day import DayInWords, asks, clock, look, look_of, number
 from choicegraph.ui.households import Households
+from choicegraph.ui.plain_names import Words, words_for
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.words import Words, words_for
-from choicegraph.ui.workspace import Workspace
 from day_project import AT_HOME, FAMILY, MADE_UP, NO_HOUR, NO_ZONE, ONE_HOUR, TWO_TOURS
 
 

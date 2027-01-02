@@ -13,7 +13,7 @@ from choicegraph.cli import main
 from choicegraph.core.explain import why_group_differs
 from choicegraph.errors import SpecError
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 
 
 @pytest.fixture(scope="module")

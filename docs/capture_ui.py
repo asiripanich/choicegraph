@@ -28,9 +28,9 @@ from pathlib import Path
 import polars as pl
 from playwright.sync_api import Page, sync_playwright
 
-from choicegraph.ui import own_folder
+from choicegraph.ui import open_folder
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.workspace import Workspace
 
 LOOP = Path(__file__).parent.parent / "examples" / "mtc" / "loop"
 MODELS = LOOP.parents[2] / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
@@ -658,7 +658,7 @@ def study(camera: Camera, project: Path) -> None:
 
 def main(data: Path, out: Path, chromium: str | None = None) -> None:
     folder = Path(tempfile.mkdtemp())
-    own_folder._why_not = lambda: ""  # as on a computer with a desktop
+    open_folder._why_not = lambda: ""  # as on a computer with a desktop
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chromium)
         page = browser.new_context(device_scale_factor=2).new_page()

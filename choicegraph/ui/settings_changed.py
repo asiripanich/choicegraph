@@ -7,7 +7,7 @@
     a scenario that the app made or took away    one change, and so is any file of `WHOLE`
     a CSV that one of `WHOLE` reads         one change, "changed"; it goes with its file when that one is new or taken away
 
-`steps:`, `run:` and `coefficients:` of project.yaml are compared in history.py, loops.py and numbers.py. A list is one
+`steps:`, `run:` and `coefficients:` of project.yaml are compared in change_history.py, loop_settings.py and model_numbers.py. A list is one
 thing, but for the keys of its items while there are as many of them. The comment beside a value is a change of its own
 only where the value is as it was. A key goes back as its lines stood before the app, comments and all, when they still
 say the same, and else by its value.
@@ -26,14 +26,14 @@ import yaml
 from ..core.settings.scenarios import EXTENDS
 from ..core.tables import constants
 from . import tables
-from .changes import _entries, _entry_without, _Unlike
-from .edits import EditError
+from .file_changes import _entries, _entry_without, _Unlike
 from .files import as_was, plain, read
 from .settings import GONE, REPLACED, STANDARD, changed, held, is_whole, kind_of, value_at, with_key, without_key
+from .spec_edits import EditError
 from .step_edits import _comments, flow
 
 if TYPE_CHECKING:
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 PROJECT = "project.yaml"
 ELSEWHERE = ("steps", "run", "coefficients")  # of project.yaml
@@ -94,7 +94,7 @@ def group_of(rel: str, at: tuple) -> str:
 
 def files(ws: "Workspace", loaded: "_Loaded") -> list[Path]:
     """The settings files that can hold changes: those that the app wrote, and constants.yaml over a parent's. Those that
-    a step reads are compared with a starter's in history.py."""
+    a step reads are compared with a starter's in change_history.py."""
     of_steps, out = loaded.files(ws), []
     tables_ = [ws.root / "packages" / name / tables.FILE for name in loaded.declarations.packages]
     for path in (ws.root / constants.FILE, *tables_, *ws.session.files):

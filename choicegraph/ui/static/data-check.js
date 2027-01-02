@@ -1,4 +1,4 @@
-// The check of the input data (ui/checking.py), at the top of Input tables and Skims: `choicegraph check --data`, which loads the
+// The check of the input data (ui/data_check.py), at the top of Input tables and Skims: `choicegraph check --data`, which loads the
 // data as a run does and runs no model. Its problems, warnings and notes show here.
 import { html, useContext, useEffect, useState } from "./vendor/preact-htm.js";
 import { plural, api, Stopped } from "./common.js";

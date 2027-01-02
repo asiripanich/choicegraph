@@ -61,7 +61,7 @@ benchmarks/                                          # activitysim and aequilibr
 benchmarks/release/sandag/                           # the release benchmark's San Diego project: ActivitySim's SANDAG example with every household
 changes/                                             # what each pull request since the last release changed, one file each; scripts/changes.py joins them at a release (README.md says how)
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
-choicegraph/chat/                                    # `choicegraph mcp`: a project for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html and map.html are what a chat app shows, and page.py puts the parts of the app that draw a map into the second
+choicegraph/chat/                                    # `choicegraph mcp`: a project for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html and map.html are what a chat app shows, and map_page.py puts the parts of the app that draw a map into the second
 choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.
 choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
 choicegraph/core/check/                              # The model system as a graph, without its data: its problems (`choicegraph check`), its drawings and its traces.

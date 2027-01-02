@@ -1,4 +1,4 @@
-"""Which page of the app the person looks at, and taking them to another: for an AI chat on this computer (chat/guide.py).
+"""Which page of the app the person looks at, and taking them to another: for an AI chat on this computer (chat/open_page.py).
 
 Each tab says which page it shows as it gets there, and again every second while it can be seen, which is when it hears where to go.
 Nothing of this is written down.

@@ -5,9 +5,9 @@ import yaml
 
 from choicegraph.core.settings.coefficient_rows import cells
 from choicegraph.core.settings.project_settings import ProjectDecl
-from choicegraph.ui import swapped
-from choicegraph.ui.edits import EditError
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui import swap_with_project
+from choicegraph.ui.project_view import Workspace
+from choicegraph.ui.spec_edits import EditError
 from citydata import copy_city
 
 SPEC, CSV = "travel/models/tour_mode.yaml", "travel/models/tour_mode.csv"
@@ -85,4 +85,4 @@ def test_one_of_a_project_that_this_one_extends_is_copied_whole(city, tmp_path):
 
 def test_it_does_not_become_the_project(city):
     with pytest.raises(EditError, match="fewer has models of its own .travel/models/tour_mode.yaml.: put those files"):
-        swapped.swap(swapped.Files(city), city, "fewer")
+        swap_with_project.swap(swap_with_project.Files(city), city, "fewer")
