@@ -87,6 +87,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | See why one group chose differently from everyone | ○ | ○ | ✅ Explain | ○ |
 | See the shares if only income changed | ○ | ✕ needs a screen | ✅ Explain | ○ |
 | Pick the distance bands of a location choice | ○ | ○ | ✅ Results | ○ |
+| Open a chart or a map large, and save it as a picture | ○ | ✕ needs a screen | ✅ every chart | ○ |
 | See what people could choose | ✅ `ModelCall` | ○ | ✅ Results | ○ |
 | Compute one model without a run | ✅ `Project.model`, `ModelCall` | ○ | ○ | ○ |
 | See the time and memory of a run | ✅ `cg.compare`, `RunResult` | ✅ `compare`, `list` | ✅ Results › Run details | ○ |

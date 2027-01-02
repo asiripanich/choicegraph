@@ -31,7 +31,7 @@ In a folder without a project, it opens on [a page that opens or makes one](ui-s
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](ui-summaries.md), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and [a whole model](ui-whole-model.md): why people chose what they did |
 
-**Not sure what to press?** Click [**? Help**](ui-help.md), or press `?`. Dark at night? [Pick a look](ui-look.md).
+**Not sure what to press?** Click [**? Help**](ui-help.md), or press `?`. Dark at night? [Pick a look](ui-look.md). A chart too small? [Open it large, or save it](ui-pictures.md).
 
 On other pages:
 
@@ -325,6 +325,7 @@ ui-whole-model
 ui-summaries
 ui-location
 ui-map
+ui-pictures
 ui-roads
 ui-base-map
 ```

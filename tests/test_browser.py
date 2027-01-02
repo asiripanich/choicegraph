@@ -5176,6 +5176,7 @@ def test_explain_brings_the_shapes_that_its_map_lacks(unshaped, page, tmp_path):
     page.get_by_role("button", name="Run it").click()
     page.locator(".hh-map").wait_for()  # with no reload
 
+
 def test_a_chart_is_opened_large_and_saved_as_a_picture(shaped, page):
     """What was picked stays as it was, the keyboard goes round in it, and the picture says what it is of by itself."""
     go(page, shaped, "results?base=base&runs=small&open=tour_mode_choice&view=values")
