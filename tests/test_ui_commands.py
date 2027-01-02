@@ -130,6 +130,8 @@ def test_a_scenario_that_starts_from_another_is_read_against_that_ones_run(city)
         ({"things": ["scenario/dear"]}, "no scenarios/dear.yaml; closest: dearer"),
         ({"things": ["scenario/--out"]}, "'scenario/--out' is nothing that can be run"),
         ({"things": ["other/x"]}, "'other/x' is nothing that can be run"),
+        ({"things": ["scenario/scenarios/dearer.yaml"]}, "scenarios/dearer.yaml is a file: name a scenario"),
+        ({"things": ["base", "scenario/../other/toll.yaml"]}, "../other/toll.yaml is a file: name a scenario"),
         ({"things": ["study/how"]}, "no studies/how.yaml"),
         ({"name": "../x"}, "'../x' is not a run name"),
         ({"name": "-x"}, "'-x' is not a run name"),
