@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/aadcc76e218571b886caeadf07a6e844298059cc">aadcc76</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1704f7f398ca6cb54eac3a92655b73a0411f5aad">1704f7f</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -558,6 +558,45 @@ column and its table.</p>
 <li><p><strong>Only names are told.</strong> Nothing that you type is read, and the numbers the AI asks for as ever. On a map it hears only that you point at something.</p></li>
 </ul>
 </section>
+<section id="it-knows-what-you-did-meanwhile">
+<h2>It knows what you did meanwhile<a class="headerlink" href="#it-knows-what-you-did-meanwhile" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/since-you-asked.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/04b4bea86806bb5e0ce4e92c40a7b4a9d8d6b4dc/videos/since-you-asked.mp4" aria-label="Video: Your AI knows what you did meanwhile, 0:49"></video>
+<figcaption><strong>Video, 0:49.</strong> Save a change or start a run yourself, then ask: the AI hears what happened since, and says which results are older than it. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>You and the AI work on one project at the same time. You change a number in the app, a run ends, and then you ask: and now? Each answer of
+choicegraph begins with what the AI has missed since it last asked, so you don't tell it.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>It hears</p></th>
+<th class="head"><p>For example</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>the settings that you changed, in the app or in a file</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">b_cost:</span> <span class="pre">from</span> <span class="pre">-0.35</span> <span class="pre">to</span> <span class="pre">-0.5</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>a run that you started, and any that ended, failed or was deleted</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">The</span> <span class="pre">run</span> <span class="pre">base,</span> <span class="pre">which</span> <span class="pre">the</span> <span class="pre">person</span> <span class="pre">started,</span> <span class="pre">finished</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>what became of an edit that it proposed</p></td>
+<td><p>you saved, tried or discarded it</p></td>
+</tr>
+<tr class="row-odd"><td><p>which of your runs are out of date by now</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">base,</span> <span class="pre">half_fares</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>Old results are marked as old.</strong> When the AI reads the results of a run from before your change, the answer says so, and what changed.</p></li>
+<li><p><strong>Each thing is told once</strong>, without names of people. For the whole story it reads the <a class="reference internal" href="#what-changed-and-when">change log</a>.</p></li>
+<li><p><strong>It hears when it asks.</strong> Nothing is sent to the AI on its own, and it can't hear what you changed in a cell and did not save.</p></li>
+</ul>
+</section>
 <section id="what-it-can-move-for-you">
 <h2>What it can move for you<a class="headerlink" href="#what-it-can-move-for-you" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
@@ -730,7 +769,9 @@ choicegraph takes it from there; before that, the time so far.</p></li>
 </section>
 <section id="pages-it-can-open">
 <h2>Pages it can open<a class="headerlink" href="#pages-it-can-open" title="Link to this heading">¶</a></h2>
-<p>Every tab of the app, by what you call it. You don't need the exact name:</p>
+<p>Every tab of the app, by what you call it. You don't need the exact name. The chat says so when your project has no such page, and why.</p>
+<details>
+<summary>Each tab, with examples</summary>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -760,7 +801,7 @@ choicegraph takes it from there; before that, the time so far.</p></li>
 </tbody>
 </table>
 </div>
-<p>The chat says so when your project has no such page, and why.</p>
+</details>
 </section>
 <section id="the-household-on-your-screen">
 <span id="id1"></span><h2>The household on your screen<a class="headerlink" href="#the-household-on-your-screen" title="Link to this heading">¶</a></h2>
@@ -796,10 +837,13 @@ confidential. Where yours may be told of, turn on <strong>Share simulated househ
 </tbody>
 </table>
 </div>
+<details>
+<summary>Who can turn it on, and when not to</summary>
 <p><strong>Who can turn it on?</strong> You, in the app or in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>. The tools of the chat can't write that file, a scenario can't hold the switch, and a project that
 <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> this one doesn't get it. An AI that may edit your files, such as a coding assistant, can read your runs without it too.</p>
 <p><strong>Is it a survey?</strong> Leave the switch out where the households are people who answered one. It doesn't count in a project that a calibration, an
 estimation or a validation uses as its survey. choicegraph can't know of any other.</p>
+</details>
 </section>
 <section id="what-the-ai-sees-of-a-page">
 <h2>What the AI sees of a page<a class="headerlink" href="#what-the-ai-sees-of-a-page" title="Link to this heading">¶</a></h2>
@@ -830,7 +874,10 @@ estimation or a validation uses as its survey. choicegraph can't know of any oth
 <tr class="row-odd"><td><p>what choicegraph found wrong there</p></td>
 <td><p>the numbers on the page. For those it asks, with the <a class="reference internal" href="ai-chat.html#when-the-chat-says-no"><span class="std std-ref">usual limits</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>whether something is not saved yet</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#it-knows-what-you-did-meanwhile">what happened in the project</a> since it last asked</p></td>
+<td><p>who did it</p></td>
+</tr>
+<tr class="row-odd"><td><p>whether something is not saved yet</p></td>
 <td><p>the address of the app, which would open it</p></td>
 </tr>
 </tbody>
@@ -898,6 +945,7 @@ estimation or a validation uses as its survey. choicegraph can't know of any oth
 <li><a class="reference internal" href="#how-it-works">How it works</a></li>
 <li><a class="reference internal" href="#the-page-shows-what-it-says">The page shows what it says</a></li>
 <li><a class="reference internal" href="#say-this-and-it-knows">Say &quot;this&quot;, and it knows</a></li>
+<li><a class="reference internal" href="#it-knows-what-you-did-meanwhile">It knows what you did meanwhile</a></li>
 <li><a class="reference internal" href="#what-it-can-move-for-you">What it can move for you</a></li>
 <li><a class="reference internal" href="#what-changed-and-when">What changed, and when</a></li>
 <li><a class="reference internal" href="#where-the-answer-is">Where the answer is</a></li>
