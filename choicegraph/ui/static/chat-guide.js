@@ -6,9 +6,11 @@ import { showNote } from "./chat-note.js";
 import { press } from "./chat-view.js";
 import { mapTo } from "./map-places.js";
 import { pointAt } from "./chat-pointer.js";
+import { drawn } from "./page-drawn.js";
 
 const TAB = Math.random().toString(36).slice(2);
 const SHOWN = 1000, HIDDEN = 30000;  // milliseconds between two reports
+const DRAWS = 3500;  // milliseconds that a page has to be drawn before the chat hears that it still loads; GOES_IN of open_tabs.py is longer
 
 // at: the screen (placeOf in help.js); visit(address): goes there
 export function useGuide(at, visit) {
@@ -28,9 +30,13 @@ export function useGuide(at, visit) {
       try {
         const { go } = await api("here", { ...state(), ...more });
         if (go) {
-          const did = go.zoom ? await mapTo(go.zoom) : go.press ? await press(go.press) : null, name = did ? did.name : go.point ? await pointAt(go.point, go.note) : "";
-          const why = did ? did.why : go.point ? name ? "" : "missing" : go.place && busy() ? "writes" : "";
-          if (go.place && !why) now.current.visit(go.place);
+          const did = go.zoom ? await mapTo(go.zoom) : go.press ? await press(go.press) : null, rings = go.point ? await pointAt(go.point, go.note) : null;
+          const missing = rings && !rings.names.some(Boolean), name = did ? did.name : rings ? (missing ? rings.near : rings.names).join("\n") : "";
+          let why = did ? did.why : missing ? "missing" : go.place && busy() ? "writes" : "";
+          if (go.place && !why) {
+            now.current.visit(go.place);
+            if (!await drawn(DRAWS)) why = "loading";
+          }
           if (!go.place && !go.point && !did) showNote(go.question, go.note);
           setTimeout(() => report({ did: go.number, why, name }), 50);  // once the page has the new address
           return;

@@ -57,11 +57,13 @@ class Opened:
         return page if page.get("open") else None
 
     def move(self, place: str) -> str:
-        """Take the open tab to a place: "" once it is there, else why not, as open_tabs.OpenTabs.go says it."""
+        """Take the open tab to a place: "" once it is there, loading while it is not drawn yet, else why not, as
+        open_tabs.OpenTabs.go says it."""
         return self._order({"place": place})[0]
 
     def point(self, at: str, note: str) -> tuple[str, str]:
-        """Put a ring around something on the open page, and a note beside it: the same answer, and the name of what has the ring."""
+        """Put rings around things on the open page, with "; " between their names, and a note beside them: why not, and a line for each with
+        its name there, empty where the page has it not. missing: it has none of them, and the lines are names like the first."""
         return self._order({"point": at, "note": note})
 
     def zoom(self, place: str) -> tuple[str, str]:

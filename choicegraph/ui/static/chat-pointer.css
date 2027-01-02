@@ -2,3 +2,4 @@
 .chat-points { position: fixed; z-index: 40; box-sizing: border-box; border: 3px solid var(--acc); border-radius: 10px; box-shadow: 0 0 0 4px var(--acc-bg); pointer-events: none; }
 .chat-points p { position: absolute; box-sizing: border-box; width: max-content; max-width: min(300px, calc(100vw - 16px)); margin: 0; padding: 8px 12px; border-radius: 9px; background: var(--acc); color: var(--page); line-height: 1.4; overflow-wrap: anywhere; }
 .chat-points small { display: block; font-size: var(--t-small); font-weight: 600; }
+.chat-points.of-row { border-radius: 8px; box-shadow: none; }

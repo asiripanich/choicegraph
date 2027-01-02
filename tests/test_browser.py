@@ -6769,6 +6769,7 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         expect(ring).to_have_count(0)
         page.wait_for_timeout(50)
         assert "nothing called 'zebra'" in asked(chat.point_at, "zebra")
+        assert "Names like it there: walk_limit" in asked(chat.point_at, "walk_limt")
         assert "shows the note" in asked(chat.note_in_app, "Two <b>runs</b>.\nNo change.", "What is here?")
         says, face = page.locator(".cn-says"), page.locator(".cn-face")
         expect(says).to_contain_text(
@@ -6784,6 +6785,19 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         face.click()
         expect(says).to_be_visible()
         face.click()
+        assert "still loading" not in asked(chat.open_app, page="results", run="base", named="tour_mode", part="table")
+        rows = page.locator("main tbody tr")
+        expect(rows.nth(1)).to_be_visible()  # as open_app says, it is drawn
+        both = [rows.nth(n).locator("th").inner_text() for n in (0, 1)]
+        told = asked(chat.point_at, f"{both[0]}; {both[1]}; zebra", "These two")
+        assert "nothing called 'zebra'" in told and all(name.split()[0] in told for name in both)
+        expect(ring.filter(has_text="These two")).to_have_count(1)
+        row, around = rows.nth(0).bounding_box(), ring.first.bounding_box()
+        assert around["width"] >= row["width"] - 1 and around["height"] > 1.8 * row["height"], (
+            "one ring for two rows that touch"
+        )
+        page.keyboard.press("Escape")
+        expect(ring).to_have_count(0)
         asked(chat.open_app, run="base", show="roads")
         whole_map = page.get_by_role("button", name="Show it all")
         expect(page.locator(".zm-items")).to_be_visible()
