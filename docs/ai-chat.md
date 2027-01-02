@@ -168,10 +168,15 @@ Open each in choicegraph. There is nothing more to connect, and nothing to start
 | Try the same in both | runs one after the other, and compares the changes |
 | What if transit cost half as much? | asks which project you mean, as it writes and runs something |
 
+<details>
+<summary>What it reaches, and names</summary>
+
 - **It reaches what is open, and only that.** A project that you open later is there at once. Once you stop choicegraph, the AI can't reach its projects any more.
 - **Every answer and every chart has the name of its project**, the one that the app shows.
 - **What the AI may read beyond totals** is a setting of [each project](ai-chat-guide.md#the-household-on-your-screen).
 - **Runs share the memory of your computer**, so the AI is told to run one project at a time.
+
+</details>
 
 ## What to ask
 
