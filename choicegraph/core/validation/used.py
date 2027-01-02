@@ -4,7 +4,8 @@ Read from every calibrations/*/calibration.yaml and estimations/*/estimation.yam
 extends, whether or not it was ever run, and whether or not what it found was accepted. A measure is `used` when
 
     - its CSV is the target file of a calibrated target (the same file, or the same rows),
-    - its survey project is one that a calibration works a calibrated target out from, or that an estimation fits to, or
+    - its survey project is one that a calibration works a calibrated target out from, or that an estimation fits to,
+      and it keeps no homes aside; or one of them ran before the homes that it keeps aside now were kept aside, or
     - a count of it is on a link and period that is also a calibrated count.
 
 A target with `objective: false` is only reported, so it uses nothing. What this cannot see is the same data in another
@@ -14,6 +15,7 @@ file with other rows, or a model that was fitted outside choicegraph: `used: tru
 from __future__ import annotations
 
 import hashlib
+import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,12 +25,14 @@ import polars as pl
 from ..._yaml import read_yaml
 from ...errors import DataError, SpecError
 from ...yaml_lines import at_file
-from ..settings import calibration
+from ..settings import calibration, local
 from ..settings.project_decl import ProjectDecl
 from ..tables import road_counts, targets
 
 ESTIMATIONS = "estimations"
 ESTIMATION_FILE = "estimation.yaml"
+CALIBRATED = ("*/calibration/about.json",)  # in the runs folder, what says how a calibration ran
+ESTIMATED = ("*/estimation/fit.json", "*/specifications/*/fit.json")
 DAY = "day"
 UNREAD = (SpecError, DataError, OSError, UnicodeDecodeError)
 
@@ -40,6 +44,7 @@ class Uses:
     files: dict[Path, set[str]] = field(default_factory=lambda: defaultdict(set))
     rows: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))  # `digest` of a CSV's rows
     surveys: dict[Path, set[str]] = field(default_factory=lambda: defaultdict(set))
+    saw_all: dict[Path, set[str]] = field(default_factory=lambda: defaultdict(set))  # ran before homes were kept aside
     counts: list[tuple[int, str, str]] = field(default_factory=list)  # link, period ("day": all of it), file
     unread: list[str] = field(default_factory=list)  # files that could not be read, and why
 
@@ -95,7 +100,7 @@ def find(decl: ProjectDecl) -> Uses:
                 out.unread.append(f"{label} could not be read, so data that it used is not marked: {exc}")
                 continue
             if cal.survey is not None and any(g.surveyed and g.objective for g in cal.targets):
-                out.surveys[cal.survey.project].add(label)
+                _of_survey(out, decl, cal.survey.project, label, CALIBRATED, "name", path.parent.name)
             for goal in cal.targets:  # one at a time, so that one that cannot be read leaves the others
                 if not goal.objective:
                     continue
@@ -110,10 +115,42 @@ def find(decl: ProjectDecl) -> Uses:
                     raw = read_yaml(path, kind="estimation")
                 survey = raw.get("survey") if isinstance(raw, dict) else None
                 if isinstance(survey, str):  # as core.estimation reads it
-                    out.surveys[(path.parent / Path(survey).expanduser()).resolve()].add(label)
+                    there = (path.parent / Path(survey).expanduser()).resolve()
+                    _of_survey(out, decl, there, label, ESTIMATED, "estimation", path.parent.name)
             except UNREAD as exc:
                 out.unread.append(f"{label} could not be read, so data that it used is not marked: {exc}")
     return out
+
+
+def _of_survey(
+    out: Uses, decl: ProjectDecl, survey: Path, label: str, results: tuple[str, ...], key: str, name: str
+) -> None:
+    """A calibration or estimation that reads a survey project. Without homes kept aside, it used all of it. With them,
+    it used none of those, unless a result of it shows that it ran when they were not kept aside."""
+    part = kept_by(survey)
+    if part is None:
+        out.surveys[survey].add(label)
+    elif any(_saw_all(file, key, name, part) for at in results for file in local.runs_folder(decl.root).glob(at)):
+        out.saw_all[survey].add(label)
+
+
+def kept_by(survey: Path) -> float | None:
+    """The share of its homes that the survey project keeps aside; None for none, or where it does not read."""
+    try:
+        return ProjectDecl.load(survey).keep_aside
+    except (SpecError, DataError, OSError):
+        return None
+
+
+def _saw_all(file: Path, key: str, name: str, part: float) -> bool:
+    """Whether a result is one of `name` that ran without these homes kept aside."""
+    try:
+        says = json.loads(file.read_text(encoding="utf-8"))
+        who = str(says[key])
+        kept = says.get("kept_aside")
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError):
+        return False
+    return (who == name or who.startswith(f"{name}.")) and (kept is None or abs(kept - part) > 1e-9)
 
 
 def _homes(decl: ProjectDecl, folder: Path) -> list[ProjectDecl]:
@@ -169,6 +206,9 @@ def why(uses: Uses, file: Path | None, survey: Path | None, counts: pl.DataFrame
             out.append(f"its file holds the same rows as a target file of {_names(other)}")
     if survey is not None and (same := uses.surveys.get(survey.resolve())):
         out.append(f"{_names(same)} used the survey project {survey.name}")
+    if survey is not None and (old := uses.saw_all.get(survey.resolve())):
+        them = "it" if len(old) == 1 else "them"
+        out.append(f"{_names(old)} last ran before these homes of {survey.name} were kept aside: run {them} again")
     if counts is not None and uses.counts:
         out += _overlap(uses, counts)
     return out

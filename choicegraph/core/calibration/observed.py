@@ -23,6 +23,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
@@ -35,6 +36,7 @@ from ..check import surveys
 from ..check.graph import describe
 from ..check.ready import missing_inputs
 from ..packages import depends
+from ..packages.decl import HOUSEHOLDS
 from ..project import Project
 from ..reporting.colour import mark, show
 from ..settings import calibration
@@ -43,6 +45,8 @@ from ..settings.project_decl import ProjectDecl
 from ..tables import expr as cexpr, summaries
 from ..tables.summaries import Summary
 from ..tables.targets import COUNT, EXTRA, Target, one_target
+from ..world import aside
+from ..world.links import link_path
 
 if TYPE_CHECKING:
     from ..packages.decl import PackageDecl
@@ -88,11 +92,13 @@ def of_survey(
     label: str,
     run_id: str,
     say: Callable[[str], None] = show,
+    part: str = aside.REST,
 ) -> dict[str, Goal]:
     """Each of these goals with the CSV that the survey gives its target: written to `folder`, and named as its file:.
-    label: the file that asks, for messages. run_id: what the survey's steps are called as they run."""
+    label: the file that asks, for messages. run_id: what the survey's steps are called as they run. part: which homes,
+    of a survey that keeps some aside."""
     csvs: dict[Path, bytes] = {}
-    with opened(project, goals, asked_of, folder, label, run_id) as (survey, asked):
+    with opened(project, goals, asked_of, folder, label, run_id, part) as (survey, asked):
         made = {}
         for a in asked:
             try:
@@ -111,11 +117,19 @@ def of_survey(
 
 @contextmanager
 def opened(
-    project: ProjectDecl, goals: list[Goal], asked_of: calibration.Survey, folder: Path, label: str, run_id: str
+    project: ProjectDecl,
+    goals: list[Goal],
+    asked_of: calibration.Survey,
+    folder: Path,
+    label: str,
+    run_id: str,
+    part: str = aside.REST,
 ) -> Iterator[tuple[Project, list[_Asked]]]:
     """The survey project with its tables read, and the steps run that make a column the goals' summaries read."""
     where = f"{label}: survey"
     decl = read_survey(project, asked_of, where)
+    if decl.keep_aside is not None:
+        decl = replace(decl, survey_part=part)
     graph = describe(decl.root, decl=decl)
     used = surveys.inputs_used(decl, surveys.own_layers(decl, project), graph)
     lacking = set(decl.inputs) - set(used)
@@ -311,6 +325,15 @@ def _made(survey: Project, a: _Asked, asked: calibration.Survey, say: Callable[[
         raise DataError(f"{a.goal.where}: the survey has no rows that this summary counts, so it gives no target")
     what = "" if s.kind == "python" else f"{seen:,} {s.table} of "
     source = f"{what}the survey project {asked.project.name}"
+    decl = survey.decl
+    if decl.survey_part == aside.ASIDE:
+        source = f"{what}homes kept aside ({_said_share(decl.keep_aside)}) in the survey project {asked.project.name}"
+    elif decl.survey_part == aside.REST:
+        source += f", without the homes it keeps aside ({_said_share(decl.keep_aside)})"
+    tables = s.tables() if s.kind == "python" else [str(s.table)]
+    if survey.world.homes_in_part != 1.0 and value in ("count", "sum"):  # those of every home of the survey
+        if any(t == HOUSEHOLDS or link_path(survey.declarations, t, HOUSEHOLDS) is not None for t in tables):
+            rows = rows.with_columns(target=pl.col("target") * survey.world.homes_in_part)
     weight = None if s.kind == "python" else asked.weights.get(str(s.table))
     if weight is not None:
         source += f", weighted by {weight}"
@@ -326,6 +349,12 @@ def _made(survey: Project, a: _Asked, asked: calibration.Survey, say: Callable[[
     )
     goal = replace(a.goal, file=str(a.target.file), source=a.goal.source or source)
     return goal, (text + rows.write_csv()).encode()
+
+
+def _said_share(part: float | None) -> str:
+    assert part is not None
+    simple = Fraction(part).limit_denominator(20)
+    return f"{simple.numerator}/{simple.denominator}" if abs(float(simple) - part) < 1e-9 else f"{part:.0%}"
 
 
 def weighted(survey: Project, s: Summary, name: str, weight: str | float | None, where: str) -> pl.DataFrame:

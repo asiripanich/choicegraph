@@ -39,6 +39,7 @@ The other keys are there when you need them. `choicegraph new` writes the most c
 | --- | --- |
 | to run on some of the households | [`sample: 10%`](inputs.md#run-on-a-sample) |
 | other random draws | `seed: 7` (0 when left out) |
+| of a survey, to keep a share of its homes for checking the model | [`keep_aside: 1/3`](https://cg.amarin.dev/stable/validation.html#keep-some-survey-homes-aside) |
 | draws as ActivitySim makes them | [`method: monte_carlo`](#how-choices-are-drawn) |
 | demand and supply to repeat until they settle | [`loop:` in `run:`](#the-order-of-the-run) |
 | to change one step, and leave its file as it is | [`steps:`](changing-a-project.md#changing-one-step) |

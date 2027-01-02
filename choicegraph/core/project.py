@@ -271,9 +271,16 @@ class Project:
                 self.world.skim_catalog.refresh()
             whole = set(self.packages) == set(decl.packages)
             left = LeftOut()
+            if decl.survey_part is not None and decl.keep_aside is not None and HOUSEHOLDS not in decl.inputs:
+                raise SpecError("keep_aside: picks homes of the survey, and inputs: names no file for households")
             if decl.inputs:
                 repeated = None if found is None else found.errors
-                left = load_inputs(self.world, decl.inputs, decl.root, self.options, whole, decl.folders, repeated)
+                homes = (
+                    None if decl.survey_part is None or decl.keep_aside is None else (decl.keep_aside, decl.survey_part)
+                )
+                left = load_inputs(
+                    self.world, decl.inputs, decl.root, self.options, whole, decl.folders, repeated, homes
+                )
             # the tables the models' specs name under files: (alternatives files)
             files = model_files(self._specs())
             self._files = saved_resume.hashes(files)

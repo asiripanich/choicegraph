@@ -946,6 +946,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "validate-aside",
+        "Keep survey homes aside to check your model",
+        "0:47",
+        "validation",
+        "With only one survey, keep a third of its homes out of estimation and calibration, and compare the base with them.",
+        recorded="Recorded with the development version, January 2027",
+        commit="4864e0d340a580c55960eb082f6bc3ff75d3d1d7",
+        section="#keep-some-survey-homes-aside",
+        group="videos-app",
+    ),
+    Video(
         "app-results",
         "Read your results in the browser",
         "1:38",

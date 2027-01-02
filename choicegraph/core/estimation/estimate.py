@@ -952,10 +952,17 @@ def finish(
     _write_tables(
         folder, est.name, lots, made, began, {m.model: m.package for m in found.models}, at.home, at.only_here
     )
+    keep_kept_aside(folder / FIT, found.decl.keep_aside)
     first = _report(found, lots, at, made, folder)
     report = folder / "report.md"
     report.write_text(first + "\n" + report.read_text(encoding="utf-8"), encoding="utf-8")
     return made
+
+
+def keep_kept_aside(file: Path, part: float | None) -> None:
+    """Say in fit.json which homes the fit did not see, so that validate knows whether they are still unseen."""
+    says = json.loads(file.read_text(encoding="utf-8"))
+    write_whole(file, json.dumps({**says, "kept_aside": part}, indent=2) + "\n")
 
 
 def new_rows(lot: Lot, folder: Path) -> dict[str, Path]:

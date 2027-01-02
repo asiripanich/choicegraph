@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
+from fractions import Fraction
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -102,7 +103,7 @@ def _compared(root: Path, val: "Validation") -> dict | None:
     about = _about(runs.run_folder(root, val.run))
     if about is None:
         return None
-    own_ones = [m for m in about.get("measures", ()) if m["group"] == "independent"]
+    own_ones = [m for m in about.get("measures", ()) if m["group"] != "used"]
     return {
         "inside": sum(m["inside"] for m in own_ones),
         "total": len(own_ones),
@@ -337,11 +338,12 @@ def setup(ws: "Workspace", loaded: "_Loaded", board: "Board") -> dict:
     project = light(ws, loaded)
     roads = project._road_volumes() is not None
     run = _run(board, [], out["run"])[1] if out["has_run"] else ""
-    out |= {"roads": roads, "cards": [], "run_used": run, "surveys": surveys(ws)}
+    out |= {"roads": roads, "cards": [], "run_used": run, "surveys": surveys(ws), "aside": []}
     if val is None:
         return out
     uses = _uses(loaded)
     out["cards"] = [_card(ws, loaded, board, run, val, m, uses) for m in val.measures]
+    out["aside"] = _aside(ws, val)
     return out
 
 
@@ -571,6 +573,23 @@ def _through(loaded: "_Loaded", table: str) -> list[tuple[str, str]]:
     return out
 
 
+def _aside(ws: "Workspace", val: "Validation") -> list[dict]:
+    """The surveys that measures are worked out from, each with the share of its homes that it keeps aside."""
+    from ..core.validation import used
+
+    here = Path(ws.root).resolve() / validation.FOLDER
+    out = []
+    for folder in dict.fromkeys(m.survey.project for m in val.measures if m.survey is not None):
+        part = used.kept_by(folder)
+        value = None
+        if part is not None:
+            simple = Fraction(part).limit_denominator(20)
+            exact = abs(float(simple) - part) < 1e-9
+            value = f"{simple.numerator}/{simple.denominator}" if exact else f"{part:.0%}"
+        out.append({"path": _way(folder, here), "said": folder.name, "value": value})
+    return out
+
+
 def surveys(ws: "Workspace") -> list[dict]:
     """The projects beside or inside this one: {path, said}, path as the validation file writes it."""
     root = Path(ws.root).resolve()
@@ -719,7 +738,7 @@ def _areas_of_zones(
     return {"keys": keys, "names": names, "zones": places.ids, "area": [index.get(v, -1) for v in values]}
 
 
-_NUMBERS = ("model", "observed", "gap", "tolerance", "geh", "ratio")
+_NUMBERS = ("model", "observed", "gap", "tolerance", "geh", "ratio", "rest")
 
 
 def _number(text: str | None) -> float | None:
@@ -745,7 +764,7 @@ def _found(
             {
                 "key": key,
                 "said": _said(loaded, table, keys, kind == "bins", key, codes),
-                **{c: _number(r[c]) for c in _NUMBERS},
+                **{c: _number(r.get(c)) for c in _NUMBERS},
                 "inside": None if r["inside"] in (None, "") else r["inside"] == "true",
                 "use": r["use"] == "true",
             }
@@ -763,6 +782,7 @@ def _found(
     out = {
         **{k: m[k] for k in ("name", "group", "inside", "gap_in_limits", "source", "used_because", "rows_inside")},
         "chip": used_chip(m["used_because"]),
+        "apart": m.get("apart_in_limits"),  # of homes kept aside: how far the rest of the survey is from them
         "heads": [h[0].upper() + h[1:] if h else h for h in heads],
         "said": plain_name(name),
         "kind": "counts" if counts else "shares" if share else "totals",

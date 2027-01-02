@@ -81,6 +81,7 @@ IN_THE_APP = [
     ),
     ("estimation", r".*", "#estimation/NAME"),
     ("study", r".*", "#scenarios"),
+    ("project", r"keep_aside", "#validation"),
     ("summaries", r"summaries(\.(?!python|reads|summaries).*)?", "#summary/NAME"),
     ("segments", r".*", "Results, a saved segment"),
     (

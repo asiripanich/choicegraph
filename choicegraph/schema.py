@@ -254,6 +254,12 @@ PROJECT = obj(
             "every other key replaces the parent's",
             "Starts from",
         ),
+        "keep_aside": {
+            "type": ["string", "number", "null"],
+            "title": "Homes kept aside",
+            "description": "of a survey: the share of its households, such as 1/3, that estimate and calibrate don't see, "
+            "and that validate reads alone",
+        },
         "seed": described(
             INT,
             "where the random draws start: the same seed makes the same choices again, another one shows how much of a result is random variation",
