@@ -179,6 +179,9 @@ def _local(ws: "Workspace", loaded: "_Loaded") -> _File:
 
 
 # ---------------------------------------------------------------------- a setting with several forms
+METHODS = {"eet": "Explicit error terms", "monte_carlo": "Monte Carlo draws"}
+
+
 def _ways(value: object, choices: list[Any], read_it: Callable[[Any], tuple[str, object, dict | None]]) -> dict:
     """The control of a setting with several forms. choices: [name, word, its first value] of each, and in place of a
     first value null and the box that asks for one. read_it: a value -> its form, what its box says, and the box."""
@@ -311,7 +314,7 @@ def _passes(value: object) -> dict:
 # ---------------------------------------------------------------------- Choice simulation, and the project's own options
 def _simulation(ws: "Workspace", loaded: "_Loaded") -> dict:
     project = _project(ws, loaded)
-    methods = [["eet", "Explicit error terms"], ["monte_carlo", "Monte Carlo draws"]]
+    methods = [list(way) for way in METHODS.items()]
     luck = (
         "Each person keeps the same random draws from pass to pass, so a loop settles in fewer passes."
         if project.holds("method") == "eet"

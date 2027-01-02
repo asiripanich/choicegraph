@@ -54,6 +54,7 @@ from .core.check.graph import describe
 from .core.check.problems import Problem
 from .core.choices.models import overlay_coefficients, overlay_constants
 from .core.data_check import REPORT, check_data
+from .core.editing import change_log
 from .core.estimation import estimate, estimation_file
 from .core.packages.block_phases import BLOCKS, PHASES
 from .core.packages.columns import to_markdown
@@ -629,7 +630,8 @@ def add_copy(commands: argparse._SubParsersAction) -> None:
 
 def cmd_copy(args) -> int:
     for name in args.steps:
-        got = copy_step_files.copy(args.project, name)
+        with change_log.written(args.project, change_log.COPIED, name):
+            got = copy_step_files.copy(args.project, name)
         for path in got.made:
             others = got.shared.get(path)
             show(f"{mark('good', 'copied')} {path}" + mark("quiet", f" (also read by {few(others)})" if others else ""))

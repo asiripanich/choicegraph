@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from ..core.editing import change_log
 from ..core.editing.file_changes import changes_between
 from ..core.editing.files import plain, read
 from ..core.editing.spec_edits import Change
@@ -330,7 +331,7 @@ def replace(ws: "Workspace", name: str, one: str) -> dict:
         ws.session.write(changes)
         it.right()
 
-    with ws.session.edit_of(_page(name)):
+    with change_log.written(ws.root, change_log.ESTIMATED, one), ws.session.edit_of(_page(name)):
         ws._write_if_it_loads(texts.changes, write)
     it.copy_results()
     return {"name": name, "done": it.lines, "after": it.after, "kept": it.kept, "changes": ws.changes()}
@@ -349,7 +350,8 @@ def keep(ws: "Workspace", name: str, one: str, scenario: str, description: str =
         ws.session.write(changes)
         ProjectDecl.load(ws.root, scenario=scenario).declarations()
 
-    with ws.session.edit_of(_page(name)):
+    kept = f"kept as the scenario {scenario}"
+    with change_log.written(ws.root, change_log.ESTIMATED, kept), ws.session.edit_of(_page(name)):
         ws._write_if_it_loads(texts.changes, write)
     done = [f"{scenarios.FOLDER}/{rel}" for rel in files]
     return {

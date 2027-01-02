@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
+from ..core.editing import change_log
 from ..core.editing.spec_edits import EditError
 from ..core.editing.step_edits import set_value
 from ..core.reporting.colour import mark
@@ -95,9 +96,13 @@ class Promoted:
 def promote(root: Path, name: str, keep: str, follow: Collection[str] = ()) -> Promoted:
     """Make a scenario the project. keep: the scenario that the project is from then on. follow: those that start from the
     project, and go on from it. All of it is written, or nothing."""
+    with change_log.written(root, change_log.PROMOTED, name):
+        return _promoted(Path(root).resolve(), name, keep, follow)
+
+
+def _promoted(root: Path, name: str, keep: str, follow: Collection[str]) -> Promoted:
     from . import promote_runs
 
-    root = Path(root).resolve()
     turn = _turn(root, name, keep, follow)
     was, files = every(root, root, scenarios.names(extends.resolve(root).chain)), Files(root)
     were = {c.name: files_of(c) for c in columns_of(root) if c.name in turn.path}

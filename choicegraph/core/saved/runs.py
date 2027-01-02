@@ -55,6 +55,7 @@ from ...machine import interrupt
 from ...machine.files import insist
 from ...machine.start_process import alive, began_at
 from ...spec_files import named_file, names_in_spec, with_named_specs
+from ..editing import change_log
 from ..packages import entity_files
 from ..packages.declarations import PackageDecl
 from ..packages.run_order import DEFAULT_FLOW
@@ -351,9 +352,11 @@ def is_run(folder: str | Path) -> bool:
 
 
 def write(folder: Path, meta: dict) -> None:
-    """Write run.json, with the key that the run in the folder has (`Record.start`), and with this process while the
-    status is running."""
-    _dump(folder, {**meta, "key": read(folder).get("key") if is_run(folder) else None})
+    """Write run.json, with the key that the run in the folder has and its place in the change log (`Record.start`), and with
+    this process while the status is running."""
+    had = read(folder) if is_run(folder) else {}
+    kept = {CHANGE_LOG: had[CHANGE_LOG]} if CHANGE_LOG in had else {}
+    _dump(folder, {**meta, "key": had.get("key"), **kept})
 
 
 def _dump(folder: Path, meta: dict) -> None:
@@ -493,6 +496,7 @@ def identity(root: str | Path, folder: Path, name: str, seed: object, started: s
 
 
 _KEYS: set[str] = set()  # of the runs this process began or saved
+CHANGE_LOG = "change_log"  # in run.json: the last entry of the project's change log as the run began
 
 
 class Record:
@@ -514,8 +518,12 @@ class Record:
         """Say that a run is being written to `folder` from here on, under a key of its own. git: False leaves out the
         project's commit, for a save, which writes it at its end. more: what else run.json says from the start on."""
         folder.mkdir(parents=True, exist_ok=True)
+        had = read(folder) if is_run(folder) else {}
+        began = had.get(CHANGE_LOG) if had.get("key") in _KEYS else None  # the run that is saved here now began here
+        began = began or more.pop(CHANGE_LOG, None) or change_log.of(root).look()
         meta = {
             **identity(root, folder, name, seed, now(), git),
+            **({CHANGE_LOG: began} if began else {}),
             **more,
             "status": "running",
             "key": secrets.token_hex(8),

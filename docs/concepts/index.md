@@ -11,7 +11,8 @@ Read them when a page uses a word you want to understand better. You don't need 
 
 How a project is put together (`project.yaml`, packages and extensions) is on
 [Projects and packages](packages.md), and how to change one without editing its models on
-[its own page](changing-a-project.md). Why the design makes runs faster is on
+[its own page](changing-a-project.md). What was changed, when and by whom is in
+[the change log](change-log.md). Why the design makes runs faster is on
 [Why choicegraph is faster](../why-faster.md).
 
 ```{toctree}

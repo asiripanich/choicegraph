@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..core.editing.files import _hunks, plain, read
+from ..core.editing.files import hunks, plain, read
 from ..core.editing.spec_edits import EditError
 from ..core.packages.run_order import package_of
 from ..errors import SpecError
@@ -158,7 +158,7 @@ def _differing(s: _Seen) -> list[tuple[int, int, list[str]]]:
     last = 0
     while last < min(len(was), len(now)) - first and was[-1 - last] == now[-1 - last]:
         last += 1
-    found = _hunks(was[first : len(was) - last], now[first : len(now) - last])
+    found = hunks(was[first : len(was) - last], now[first : len(now) - last])
     return [(a + first, b + first, new) for a, b, new in found]
 
 

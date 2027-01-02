@@ -43,7 +43,7 @@ def copy_city(dest: Path, *packages: str) -> Path:
     """A copy of the city in dest to edit, with only these packages (default: travel) and run order."""
     keep = packages or ("travel",)
     others = [p for p in PACKAGES if p not in keep]
-    shutil.copytree(CITY, dest, ignore=shutil.ignore_patterns("__pycache__", "runs", *others))
+    shutil.copytree(CITY, dest, ignore=shutil.ignore_patterns("__pycache__", "runs", "history", *others))
     project = dest / "project.yaml"
     text, run = project.read_text(encoding="utf-8"), f"run: [{', '.join(PACKAGES)}]"
     assert run in text
