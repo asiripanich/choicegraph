@@ -60,6 +60,7 @@ from ...errors import BlocksError, DataError, SpecError
 from ..packages.decl import HOUSEHOLDS, PERSONS
 from ..packages.own_code import load_file
 from ..packages.step_changes import merge, null_paths
+from .aside import ASIDE, kept_aside
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
 from .links import household_links, of_households, partitioned_entities
 
@@ -286,11 +287,14 @@ def load_inputs(
     whole: bool = True,
     folders: Sequence[Path] | None = None,
     repeated: list[str] | None = None,
+    homes: tuple[float, str] | None = None,
 ) -> LeftOut:
     """Read every table inputs: names into the world, with its links, and say what it left out. A run of some of the
     project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
     the inputs folder of the project at `root`; the adapters named by python: from `folders` (default root): the
-    project's config, a saved run's config/, and the projects it extends."""
+    project's config, a saved run's config/, and the projects it extends. homes: (share, part) of a survey that keeps
+    homes aside (core.world.aside): the households are the part's alone, and world.homes_in_part says how many of the
+    survey's each of them stands for."""
     places = {"project": root, INPUTS_OPTION: inputs_folder(root, options), SKIMS_OPTION: skims_folder(root, options)}
     # the households, the tables with python: and those that link to them, whose rows may be fewer than the file's: the
     # keys the file has, and those kept. Rows that belong to a dropped one go with it; a row that names a key the file
@@ -335,6 +339,13 @@ def load_inputs(
             df = _first_of_each(table, df, entity.key, repeated)
         had = df[entity.key]
         if table == HOUSEHOLDS:
+            if homes is not None:
+                part, which = homes
+                chosen = kept_aside(df[entity.key], part)
+                everyone, df = df.height, df.filter(chosen if which == ASIDE else ~chosen)
+                if not df.height:
+                    raise DataError(f"keep_aside: none of the {everyone:,} households of the survey is left ({which})")
+                world.homes_in_part = everyone / df.height
             df = world._sampled(table, df, read_sample(options, root, entity.key))  # whole: `_mine` takes the share
             left.unsampled[table] = had.filter(~had.is_in(df[entity.key].implode()))
         links = {link: _ids(df[column], at) for link, column in _links(world, table, d, df, at).items()}

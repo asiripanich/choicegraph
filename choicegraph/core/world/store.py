@@ -242,6 +242,8 @@ class World:
         self._reads: dict[tuple[str, str], Names] = {}  # (entity, column) -> all it is worked out from
         self._wanted: frozenset[tuple[str, str]] | None = None  # None: keep every derived column
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
+        # of a survey that keeps homes aside (core.world.aside): how many of its homes each one that was loaded stands for
+        self.homes_in_part = 1.0
         self._slice: tuple[int, int] | None = None  # (block, blocks): this world holds one share of the households
         # when loaded as one: of each save it is loaded from, table -> the keys of its rows in that share
         self._shares: list[dict[str, np.ndarray]] = []

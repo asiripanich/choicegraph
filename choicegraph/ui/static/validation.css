@@ -10,6 +10,8 @@
 .va-p em { position: absolute; top: 0; bottom: 0; left: 0; width: 58%; background: var(--good-bg); border-right: 2px solid var(--good); }
 .va-p i { position: absolute; left: 0; top: 50%; height: 10px; margin-top: -5px; min-width: 2px; border-radius: 0 3px 3px 0; background: var(--good); }
 .va-p i.bad { background: var(--bad); }
+.va-rest { display: block; color: var(--mut); font-size: var(--t-small); white-space: nowrap; }
+.va-p b { position: absolute; top: 50%; height: 20px; margin: -10px 0 0 -1px; width: 2px; background: currentColor; }
 .va-word { font-size: var(--t-body); }
 .va-open { padding: 4px 0 16px 18px; }
 .va-open table { border-collapse: collapse; font-size: var(--t-body); }
@@ -59,6 +61,8 @@
 .va-kinds b { display: block; }
 .va-kinds span { color: var(--mut); font-size: var(--t-small); }
 .va-for { margin-top: 10px; }
+.va-for.va-aside { margin-top: 0; }
+.va-for.va-aside > label:first-child { border-top: 0; }
 .va-for > label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; padding: 6px 0; border-top: 1px solid var(--thin); font-size: var(--t-body); }
 .va-for > p { margin: 0; }
 .va-typed table { max-width: 420px; }

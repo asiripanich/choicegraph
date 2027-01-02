@@ -167,3 +167,20 @@ def test_a_row_of_counts_says_which_links_it_is_of(tmp_path):
     one = [{"key": ["7", "AM"]}]
     validation_setup._links_of_rows(val, "one_by_one", ["link_id", "period"], one)
     assert one[0]["links"] == [7]
+
+
+def test_homes_of_a_survey_are_kept_aside_from_the_page_that_sets_it_up(app, city):
+    survey = city.parent / "survey"
+    survey.mkdir()
+    (survey / "project.yaml").write_text("name: survey\nextends: ../city\n")
+    (city / "validation").mkdir()
+    (city / "validation" / "validation.yaml").write_text(
+        "measures:\n  modes: {summary: {from: tours, share_of: period}, survey: ../../survey, tolerance: 0.1}\n"
+    )
+    assert app.ask("setup")["aside"] == [{"path": "../../survey", "said": "survey", "value": None}]
+    app.do("aside", survey="../../survey", value="1/3")
+    assert "keep_aside: 1/3" in (survey / "project.yaml").read_text()
+    assert app.ask("setup")["aside"][0]["value"] == "1/3"
+    assert "no survey of a measure" in app.do("aside", survey="../../elsewhere", value="1/3")
+    app.do("aside", survey="../../survey", value="")
+    assert "keep_aside" not in (survey / "project.yaml").read_text()

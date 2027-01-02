@@ -293,6 +293,8 @@ class Survey:
         if (sample := self.decl.options.get(SAMPLE_OPTION)) is not None:
             source = self.decl.option_sources.get(SAMPLE_OPTION)
             out.append(f"  sample: {sample} in its {source}: only these households are used")
+        if self.decl.survey_part is not None and self.decl.keep_aside is not None:
+            out.append(f"  keep_aside: {self.decl.keep_aside:.0%} of its households are left out, for validate to read")
         if self.draws:
             out.append(f"  drawn, not observed: what {', '.join(self.draws)} choose")
         width = max((len(m.model) for m in self.models), default=0)

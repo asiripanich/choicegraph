@@ -12,6 +12,7 @@ import pytest
 import choicegraph as cg
 from choicegraph.cli import main
 from choicegraph.core import validate
+from choicegraph.core.estimation import estimation
 from choicegraph.core.saved import runs
 from choicegraph.core.saved.results import Results
 from choicegraph.core.settings import validation
@@ -19,6 +20,7 @@ from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.steps.steps import MatricesStep
 from choicegraph.core.validation import used
 from choicegraph.core.validation.measure import Saved, compare
+from choicegraph.core.world import aside
 from choicegraph.errors import DataError, SpecError
 from citydata import copy_city
 from roads_city import needs_aequilibrae, project
@@ -272,6 +274,72 @@ def test_the_command_writes_what_it_found_and_moves_nothing(city, capsys):
     said = capsys.readouterr().out
     assert "1 of 2 independent measures inside" in said
     assert "warning: the run is out of date" in said and "used in calibration or estimation" in said
+
+
+@pytest.mark.slow
+def test_homes_that_a_survey_keeps_aside_are_read_by_validate_alone(city, capsys):
+    # a survey has its homes in files, not made by the project's data: function
+    survey = city.parent / "survey"
+    project = cg.Project(ProjectDecl.load(city))
+    project.run_package("travel")
+    for name in ("zones", "households", "persons"):
+        project.view(name, derived=set()).write_parquet(survey / "inputs" / f"{name}.parquet")
+    (survey / "project.yaml").write_text(
+        "name: survey\nextends: ../city\ndata: null\nkeep_aside: 1/3\ninputs:\n"
+        "  zones: {file: zones.parquet}\n"
+        "  households: {file: households.parquet}\n"
+        "  persons: {file: persons.parquet, links: {household: household}}\n"
+        "  tours: {file: tours.parquet, links: {person: person}}\n"
+    )
+    write(city, {"estimations/mode/estimation.yaml": "survey: ../../../survey\nmodels:\n  tour_mode:\n"})
+    assert main(["run", str(city)]) == 0
+    capsys.readouterr()
+
+    main(["validate", str(city)])
+    said = capsys.readouterr().out
+    assert "homes of the survey kept aside" in said and "the two parts of the survey" in said
+    assert "homes kept aside (1/3) in the survey project survey" in said
+    out = city / "runs/base/validation"
+    measures = pl.read_csv(out / "measures.csv")
+    modes = measures.filter(pl.col("measure") == "modes").row(0, named=True)
+    assert modes["group"] == "kept aside" and modes["apart_in_limits"] >= 0
+    rows = pl.read_csv(out / "rows.csv").filter(pl.col("measure") == "modes")
+    assert rows["rest"].null_count() == 0 and rows["rest"].sum() == pytest.approx(1)
+    assert "Homes kept aside" in (out / "report.html").read_text()
+    aside_n = pl.read_csv(city / "validation/survey/modes.csv", comment_prefix="#")["n"].max()
+    rest_n = pl.read_csv(city / "validation/survey/rest/modes.csv", comment_prefix="#")["n"].max()
+    assert aside_n < rest_n and aside_n + rest_n == 100  # every tour of the survey is in one of the two
+
+    # estimate reads the rest alone
+    found = estimation.survey(city, "mode")
+    assert "keep_aside: 33% of its households are left out" in "\n".join(found.lines())
+    read = cg.Project(found.decl, build=True).view("households", derived=set())
+    everyone = pl.read_parquet(survey / "inputs/households.parquet")
+    assert not aside.kept_aside(read[read.columns[0]], 1 / 3).any()
+    assert 0.6 < read.height / everyone.height < 0.73
+
+    # a result of the estimation from when it saw every home: these are no longer unseen
+    write(city, {"runs/mode/estimation/fit.json": '{"estimation": "mode", "settled": true}'})
+    main(["validate", str(city)])
+    assert "last ran before these homes of survey were kept aside" in (out / "report.html").read_text()
+    write(city, {"runs/mode/estimation/fit.json": f'{{"estimation": "mode", "kept_aside": {1 / 3}}}'})
+    main(["validate", str(city)])
+    assert pl.read_csv(out / "measures.csv").filter(pl.col("measure") == "modes")["group"].item() == "kept aside"
+
+
+def test_which_homes_are_kept_aside_depends_on_their_ids_alone():
+    ids = pl.Series("household_id", range(1, 30_001))
+    one = aside.kept_aside(ids, 1 / 3)
+    assert abs(one.mean() - 1 / 3) < 0.01
+    assert aside.kept_aside(ids.reverse(), 1 / 3).reverse().equals(one)
+    assert aside.kept_aside(ids[:10], 1 / 3).equals(one[:10])
+    assert (one & ~aside.kept_aside(ids, 0.5)).sum() == 0  # a bigger share keeps the smaller one's homes
+    # ids with one remainder, as a survey that numbers its homes by three, spread as any do
+    assert abs(aside.kept_aside(pl.Series(range(3, 90_000, 3)), 1 / 3).mean() - 1 / 3) < 0.01
+    assert [aside.share(v) for v in (None, "1/3", "25%", 0.2)] == [None, 1 / 3, 0.25, 0.2]
+    for wrong in ("a third", "1/0", "3/3", 2, 1.5, -0.1, True):
+        with pytest.raises(SpecError, match="not a share of the households"):
+            aside.share(wrong)
 
 
 def test_check_reads_the_file_alone(city, capsys):

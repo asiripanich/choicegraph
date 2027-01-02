@@ -18,6 +18,7 @@ from ..packages.step_changes import Place
 from ..steps.package_files import load_package, step_names
 from ..tables import constants as constants_file
 from ..tables.constants import Constants
+from ..world import aside
 from ..world.catalog import Entry, Scaling, parse_catalog, take_scaling
 from ..world.inputs import SAMPLE_OPTION, InputDecl, change_to, changed, parse_inputs
 from . import coefficient_rows, extends, groups, local, options as project_options, scenario_specs, scenarios
@@ -63,6 +64,8 @@ class ProjectDecl:
     origins: dict[str, str] = field(default_factory=dict)  # "seed", "options.links" -> the project.yaml that set it
     flow: str = DEFAULT_FLOW  # the flow of run: this project runs (--flow; default: the first one written)
     flows: dict = field(default_factory=dict)  # every flow of run: by name, in order (None entries: left out)
+    keep_aside: float | None = None  # keep_aside: of a survey, the share of its homes that only validate reads
+    survey_part: str | None = None  # which homes are read (core.world.aside), None: all of them, as a run does
     # local.yaml's memory:, cores:, max_workers:, chunk_mb: and heartbeat:, how a run is done on this machine (core.settings.local)
     memory_gb: float | None = None  # the run's own memory in GB (core.parallel.budget), None: available memory less 10%
     cores: int | None = None  # the cores the run may use, threads and processes (machine.cores), None: every core
@@ -228,6 +231,7 @@ class ProjectDecl:
                     raw.get(FETCH), resolved.origins, {layer.label: layer.folder for layer in resolved.chain}
                 ),
                 zone_map=parse_map(raw.get(MAP), [root, *(layer.folder for layer in resolved.chain[1:])], options),
+                keep_aside=aside.share(raw.get("keep_aside"), "project.yaml: keep_aside"),
             )
         for layer in chosen.layers if chosen is not None and chosen.options else ():
             base = replace(decl, options={k: v for k, v in options.items() if k in declared})

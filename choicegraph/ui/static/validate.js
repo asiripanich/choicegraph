@@ -38,7 +38,7 @@ export function ValidateNext({ state, job, setUp, runBase, results }) {
   const measures = state.measures, its = state.compared;
   const change = (label) => setUp ? html`<button class="btn strong" onClick=${setUp}>${label}</button>` : html`<${Where} at=${state.error ? ".cs-refused, .va-setup .fit.bad" : ".va-setup .va-kinds button, .va-setup .cs-pick"} />`;
   const compare = html`<button class="btn strong" disabled=${job.going} onClick=${job.start}>Compare</button>`;
-  const read = its && `"${its.inside} of ${its.total} ${its.total === 1 ? "measure" : "measures"} inside"`;
+  const read = its && (its.total ? `"${its.inside} of ${its.total} ${its.total === 1 ? "measure" : "measures"} inside"` : "the model has seen all of these data");
   return state.error ? html`<${Next} way=${VALIDATE} at=${0} says="repair the observed data" more=${state.error}>${change("Change the data")}</${Next}>` :
     !measures.length ? html`<${Next} way=${VALIDATE} at=${0} says="set up the observed data" more="Say what was counted or surveyed, and how close the model has to be.">${change("Set up")}</${Next}>` :
     !state.has_run ? html`<${Next} way=${VALIDATE} at=${1} says="run the base" more=${state.run_problem || "The comparison reads a saved run of the project as it is."}><button class="btn strong" onClick=${runBase}>Run the base</button></${Next}>` :

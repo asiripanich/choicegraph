@@ -14,6 +14,7 @@ from ..packages.depends import table_id
 from ..packages.runplan import Ref
 from ..settings import local
 from ..settings.project_decl import ProjectDecl
+from ..world import aside
 from ..world.inputs import SAMPLE_OPTION, InputDecl, file_columns, table_file
 from .graph import SystemGraph
 from .ready import missing_inputs
@@ -29,13 +30,14 @@ def own_layers(decl: ProjectDecl, project: ProjectDecl) -> list[Layer]:
 
 def as_survey(decl: ProjectDecl, own: list[Layer]) -> ProjectDecl:
     """The survey project without what only our runs need of the project it extends: `sample:`, and the stages and loops
-    of `run:`, of which it keeps the packages. Of those it runs the ones whose package.yaml is the survey's own."""
+    of `run:`, of which it keeps the packages. Of those it runs the ones whose package.yaml is the survey's own.
+    Without the homes that keep_aside: keeps for validate."""
     labels = {layer.label for layer in own}
     if own and decl.option_sources.get(SAMPLE_OPTION) not in {None, local.FILE, *labels}:
         decl = replace(decl, options={k: v for k, v in decl.options.items() if k != SAMPLE_OPTION})
     if own and decl.origins.get("run") not in labels:
         decl = replace(decl, run=[Ref(p) for p in decl.packages if package_file(own, p).is_file()])
-    return decl
+    return replace(decl, survey_part=aside.REST) if decl.keep_aside is not None else decl
 
 
 def package_file(own: list[Layer], package: str) -> Path:

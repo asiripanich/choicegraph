@@ -10,7 +10,7 @@ import polars as pl
 
 from ..calibration.report import STYLE, html_table
 from ..tables import road_counts
-from .measure import ROAD_KIND
+from .measure import CLOSE, ROAD_KIND
 
 if TYPE_CHECKING:
     from ..validate import Validated
@@ -21,6 +21,12 @@ PERIOD_COLOURS = ("#2f6db5", "#b4541a", "#1a7f4b", "#7a4fa3", "#8a6d1d", "#c0437
 REACH = 5.0  # the longest bar, in limits
 GROUPS = (
     ("independent", "Independent", "Data that no calibration or estimation of the project used."),
+    (
+        "kept aside",
+        "Homes kept aside",
+        "Homes of the survey that calibration and estimation did not see. The tick on a bar is the rest of the survey, held "
+        "against these homes: past the limit, the limit is tighter than the survey itself can tell.",
+    ),
     (
         "used",
         "Used in calibration or estimation",
@@ -88,7 +94,14 @@ def _bars(compared: list["Compared"]) -> str:
         out.append(f'<a href="#m-{name}"><text x="{left - 8}" y="{y + 13}" text-anchor="end">{name}</text></a>')
         out.append(f'<rect x="{left}" y="{y + 3}" width="{x(c.ratio) - left:.1f}" height="14" fill="{colour}"/>')
         said = "no value" if math.isinf(c.ratio) else f"{c.ratio:.2f} × limit"
-        out.append(f'<text x="{x(c.ratio) + 6:.1f}" y="{y + 14}">{said}</text>')
+        if c.apart is not None and math.isfinite(c.apart):
+            at = x(c.apart)
+            out.append(
+                f'<line x1="{at:.1f}" x2="{at:.1f}" y1="{y}" y2="{y + 20}" stroke="currentColor" stroke-width="2">'
+                f"<title>the rest of the survey: {c.apart:.2f} × limit</title></line>"
+            )
+        end = max(x(c.ratio), x(c.apart) if c.apart is not None and math.isfinite(c.apart) else 0)
+        out.append(f'<text x="{end + 6:.1f}" y="{y + 14}">{said}</text>')
     out.append("</svg>")
     return "".join(out)
 
@@ -104,6 +117,11 @@ def _measure(c: "Compared") -> str:
         + (f" RMSE is {c.rmse:.0%} of the mean count." if c.rmse is not None and math.isfinite(c.rmse) else "")
         + f" Source: {html.escape(c.source)}.</p>",
     ]
+    if c.apart is not None and math.isfinite(c.apart):
+        parts.append(
+            f'<p class="note">The rest of the survey, held against the homes kept aside, is {c.apart:.2f} × the limit.'
+            + (" So this limit is tighter than the survey itself can tell.</p>" if c.apart > 1 + CLOSE else "</p>")
+        )
     if c.why_used:
         parts.append(f'<p class="warn">Used: {html.escape("; ".join(c.why_used))}.</p>')
     if c.pairs is not None:
@@ -126,6 +144,7 @@ def _shown(c: "Compared") -> pl.DataFrame:
         "model",
         "observed",
         "gap",
+        pl.col("rest").alias("rest_of_survey"),
         pl.col("tolerance").alias("limit"),
         pl.col("geh").alias("GEH"),
         inside.alias("inside"),
