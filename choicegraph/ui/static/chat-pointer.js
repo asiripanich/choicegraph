@@ -3,14 +3,14 @@
 import { drawn } from "./page-drawn.js";
 
 export const CONTROLS = "button, a[href], summary, input, select, textarea, [role=tab], [role=button]";
-const NAMED = `${CONTROLS}, h1, h2, h3, h4, th, label, [role=rowheader], [aria-label], [title]`;
+const NAMED = `${CONTROLS}, h1, h2, h3, h4, th, label, [role=rowheader], [role=columnheader], [aria-label], [title]`;
 export const WAITS = 3500;
 const LOOKS = 150;  // milliseconds that a page has to draw it, and between two looks
 export const ROWS = "[role=row], tr";
 const MOST = 4, NEAR = 3;  // rings at once, and names that are told where the page has none of them
 
 const LONG = 120;  // letters: a text that is longer is no name, but what a part of the page holds
-const TEXTS = `${CONTROLS}, h1, h2, h3, h4, th, label, [role=rowheader], span[title]`;
+const TEXTS = `${CONTROLS}, h1, h2, h3, h4, th, label, [role=rowheader], [role=columnheader], span[title]`;
 
 const clean = (s) => (s || "").replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
 const plain = (s) => clean(s).replace(/[_\s]+/g, " ").toLowerCase();

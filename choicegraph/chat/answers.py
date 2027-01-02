@@ -554,7 +554,7 @@ class Chat:
 
     def point_at(self, what: str, note: str = "") -> str:
         """Put rings around buttons, cells or rows of the page that is open, with a note of the AI beside them."""
-        asked = [name.strip() for name in what.split(";") if name.strip()]
+        asked = [name.strip().removeprefix("column ") for name in what.split(";") if name.strip()]
         if not asked:
             raise SpecError("say what to point at, by the name that the page has for it")
         if len(asked) > open_page.RINGS:

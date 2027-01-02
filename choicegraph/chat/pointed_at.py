@@ -13,19 +13,19 @@ from typing import Any
 LONG = 120  # characters of a name
 HELD = ("results/map", "results/roads", "results/shadow", "results/validation")  # by zones, roads and stations
 A_PLACE = re.compile(r"(zone|taz|maz)?\s*\d+", re.IGNORECASE)
-WHAT = {"clicked": "They clicked", "rests": "Their pointer rests on"}
+WHAT = {"clicked": "They clicked", "rests": "Their pointer rests on", "was": "Their pointer was last on"}
 
 
 def told(this: Mapping[str, Any], at: str, simulated: bool) -> list[str]:
     """this: as OpenTabs.front has it. simulated: whether the household that is open is shared."""
-    out, same = [], {k: v for k, v in (this.get("clicked") or {}).items() if k != "ago"}
-    for key, says in WHAT.items():
+    out, before = [], None
+    for key in ("clicked", "rests"):
         its = this.get(key) or {}
-        if key == "rests" and same == {k: v for k, v in its.items() if k != "ago"}:
-            continue
+        says = WHAT["was" if key == "rests" and its.get("here") is False else key]
         name, column, of = (_plain(its.get(part)) for part in ("name", "column", "of"))
-        if not (name or column):
+        if not (name or column) or (name, column, of) == before:
             continue
+        before = name, column, of
         ago = float(its.get("ago") or 0)
         when = f" ({ago:.0f} seconds ago)" if ago >= 5 else ""
         if at in HELD or at == "explain" and not simulated or A_PLACE.fullmatch(name):

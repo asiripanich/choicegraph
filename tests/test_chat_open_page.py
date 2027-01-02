@@ -381,6 +381,9 @@ def test_what_the_person_clicked_or_points_at_is_told_first(made):
         chat, "models", "models/table", this={"clicked": None, "rests": {"name": "Cost\n" + "x" * 500}}
     ).current_page()
     assert told.startswith("Their pointer rests on: Cost xxx") and len(told.splitlines()[0]) < 160
+    left = {"name": "Cost", "ago": 6.2, "here": False}
+    told = on(chat, "models", "models/table", this={"rests": left}).current_page()
+    assert told.startswith("Their pointer was last on: Cost (6 seconds ago)")
     for at, name in (("results/map", "Albion"), ("explain", "Person 1"), ("results", "Zone 12"), ("results", "1454")):
         told = on(chat, at, at, this={"clicked": {"name": name}, "rests": None}).current_page()
         assert name not in told and told.startswith("They clicked something on this page whose name is not told")

@@ -49,8 +49,8 @@ to another one, moves its map, and points at the button that you need. Whatever 
 Click a row, a term or a cell, or only rest the pointer on it, and ask: why does this one go down? What is this? The AI hears its name, as the page writes it, with its
 column and its table.
 
-- **What you clicked has an amber line around it** while you talk with an AI. Click it again, or press Esc, to take the line away.
-- **Resting for half a second is enough.** What the pointer left counts for half a minute more.
+- **What you clicked is marked in amber** while you talk with an AI. Click it again, or press Esc, to take the mark away.
+- **Resting for half a second is enough.** What the pointer left counts for ten seconds more.
 - **Only names are told.** Nothing that you type is read, and the numbers the AI asks for as ever. On a map it hears only that you point at something.
 
 ## What it can move for you

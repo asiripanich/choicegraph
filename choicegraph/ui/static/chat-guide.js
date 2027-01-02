@@ -21,12 +21,13 @@ export function useGuide(at, visit) {
   const say = useRef(null);
   useEffect(() => {
     if (!OTHERS) return;  // the app in a web page has no chat beside it
-    let used = Date.now(), timer = null, over = false;
+    let used = Date.now(), timer = null, over = false, acts = false, last = 0;  // acts: it does what the chat asked, whose number is last: a report meanwhile would be told of it once more
     const points = listen(() => report());
     const front = () => { if (document.hasFocus()) used = Date.now(); };
     const busy = () => writes() || Boolean(document.querySelector("dialog[open]"));
     const state = () => ({ tab: TAB, place: location.hash.slice(1), at: now.current.at, shown: !document.hidden, writes: busy(), away: (Date.now() - used) / 1000, this: points.says() });
     const report = async (more = {}) => {
+      if (acts && !("did" in more)) return;
       clearTimeout(timer);
       if (over) return;  // a page that closes may still be told that it is hidden
       front();
@@ -34,6 +35,9 @@ export function useGuide(at, visit) {
         const { go, asks } = await api("here", { ...state(), ...more });
         points.heeds(Boolean(asks));
         if (go) {
+          if (go.number === last) return;
+          acts = true;
+          last = go.number;
           const did = go.zoom ? await mapTo(go.zoom) : go.press ? await press(go.press) : null, rings = go.point ? await pointAt(go.point, go.note) : null;
           const missing = rings && !rings.some((r) => r.name), name = did ? did.name : rings ? JSON.stringify(rings) : "";
           let why = did ? did.why : missing ? "missing" : go.place && busy() ? "writes" : "";
@@ -43,10 +47,10 @@ export function useGuide(at, visit) {
             if (!await drawn(DRAWS)) why = "loading";
           }
           if (!go.place && !go.point && !did) showNote(go.question, go.note, go.figure);
-          setTimeout(() => report({ did: go.number, why, name }), 50);  // once the page has the new address
+          setTimeout(() => { report({ did: go.number, why, name }); acts = false; }, 50);  // once the page has the new address
           return;
         }
-      } catch (e) { /* the app says so itself (app.js) */ }
+      } catch (e) { acts = false; /* the app says so itself (app.js) */ }
       clearTimeout(timer);
       if (!over) timer = setTimeout(report, document.hidden ? HIDDEN : SHOWN);
     };
