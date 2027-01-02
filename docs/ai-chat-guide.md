@@ -33,6 +33,10 @@ to another one, moves its map, and points at the button that you need. Whatever 
 
 ## What it can move for you
 
+```{raw} html
+:file: _generated/showcase/video-chat-moves-app.html
+```
+
 **In the app the AI changes only what is shown.** It can't type a number, start or stop a run, delete or save there. For those it points at the button.
 
 | Say | What moves |
