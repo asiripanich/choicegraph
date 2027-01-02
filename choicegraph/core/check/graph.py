@@ -32,7 +32,7 @@ from ..._yaml import NOT_YAML
 from ...errors import DataError, SpecError
 from ...machine.memory import no_garbage_collection
 from ...schema import NO_FORM, check
-from ...skimstore import ALL as EVERY_PERIOD
+from ...skimstore import ALL as EVERY_PERIOD, is_store
 from ...spec_files import reuse_loaded_specs
 from ...spec_tree import SKIM_NS
 from ...yaml_lines import located, shown
@@ -637,7 +637,7 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[Step
     for sid in (node_id(*step) for step in g.plan.steps) if pdecl.scaling is not None else ():
         out += [Problem(p, step=sid) for p in pdecl.scaling.written(written.get(sid, ()), g.nodes[sid].label)]
     stores = store_folders(pdecl.skims, pdecl.root, options)
-    if not stores or not all((s / "manifest.json").exists() for s in stores):
+    if not stores or not all(map(is_store, stores)):
         return out
     have = held_skims(stores).union(*written.values())
     of_groups = [] if pdecl.scenario is None else [group.scaling for group in pdecl.scenario.groups.values()]
@@ -676,7 +676,7 @@ def _derived_skim_problems(
 ) -> list[Problem]:
     """The derived columns of entities.yaml that read a skim, or a period of one, that no store holds."""
     stores = store_folders(pdecl.skims, pdecl.root, options)
-    if not stores or not all((s / "manifest.json").exists() for s in stores):
+    if not stores or not all(map(is_store, stores)):
         return []
     written = {name for c in checks for where, name in c.touched.writes if where == "skims"}
     periods = held_periods(stores)

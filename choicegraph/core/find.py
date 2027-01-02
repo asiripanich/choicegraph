@@ -27,6 +27,7 @@ from pathlib import Path
 import yaml
 
 from ..errors import SpecError
+from ..skimstore import is_store
 from . import find_ask, find_search
 from .batch import Asked, Batch, asked
 from .check.graph import describe
@@ -281,7 +282,7 @@ def check(decl: ProjectDecl, knob: Knob, x: float) -> None:
 def skims_of(decl: ProjectDecl) -> list[str]:
     """The skims in the project's stores; none while they are not made."""
     folders = store_folders(decl.skims, decl.root, decl.options)
-    if not folders or not all((f / "manifest.json").is_file() for f in folders):
+    if not folders or not all(map(is_store, folders)):
         return []
     return sorted(held_skims(folders))
 

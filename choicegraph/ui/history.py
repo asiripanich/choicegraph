@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import load_yaml, parsed, with_names
+from ..core.packages.runplan import label_in, name_in_list, package_of
 from ..core.packages.step_changes import KINDS, PLACES, PRICES, afresh, merge
 from ..errors import SpecError
 from ..schema import STEP_SETTINGS
@@ -136,7 +137,7 @@ def files_of(ws: "Workspace", loaded: "_Loaded") -> dict[Path, list[str]]:
         if listed is not None:
             out[listed.resolve()] = [ORDER]
     for path, steps in out.items():
-        steps.sort(key=lambda sid: not path.stem.startswith(sid.rpartition(".")[2]))
+        steps.sort(key=lambda sid: not path.stem.startswith(name_in_list(sid)))
     return out
 
 
@@ -181,7 +182,7 @@ def _bases(ws: "Workspace", loaded: "_Loaded") -> dict[Path, tuple[str, list[str
             continue
         starter = None  # a package.yaml of the project's own is the package itself, not a changed copy of a starter's
         if steps[0] != ORDER:
-            starter = starter_of(ws, loaded.declarations.packages[steps[0].partition(".")[0]], path)
+            starter = starter_of(ws, loaded.declarations.packages[package_of(steps[0])], path)
         base = read(starter) if starter is not None else ws.session.original(path)
         if base is not None:
             out[path] = (plain(base), steps, starter is not None)
@@ -357,8 +358,8 @@ def _name(c: Difference, shares: bool) -> str:
 
 def _step_of(loaded: "_Loaded", package: str, name: str) -> str:
     """The step that a package.yaml lists by this name (label_of)."""
-    its = (sid for sid in loaded.ids if sid.partition(".")[0] == package)
-    return next((sid for sid in its if sid.rpartition(".")[2] == name), f"{package}.{name}")
+    its = (sid for sid in loaded.ids if package_of(sid) == package)
+    return next((sid for sid in its if name_in_list(sid) == name), f"{package}.{name}")
 
 
 def _id(*words: str) -> str:
@@ -416,7 +417,7 @@ def _group(sid: str) -> tuple[str, str]:
         return name.format(sid.removeprefix(page)), kind
     if sid.startswith(loops.GROUP):
         return f"Loop {sid.removeprefix(loops.GROUP)}", "loop"
-    return (sid.partition(".")[2], "model") if sid.partition(".")[2] else ("Run order", "order")
+    return (label_in(sid), "model") if label_in(sid) else ("Run order", "order")
 
 
 # ---------------------------------------------------------------------- steps: of project.yaml
@@ -530,13 +531,13 @@ def _moved_by_order(
     late = [sid for sid in moved_since(list(other), mine, list(entries))[0] if sid in held]
     turn = iter([sid for sid in other if sid in held])
     before = {sid: entries[sid] for sid in (next(turn) if sid in held else sid for sid in entries)}
-    for package in {sid.partition(".")[0] for sid in late}:
+    for package in {package_of(sid) for sid in late}:
         run = ws._arranged(loaded, package, entries)
         if run is None or run == ws._arranged(loaded, package, before):
             continue
         labels = [label for label, _ in run]
         for sid in (sid for sid in late if sid.startswith(f"{package}.")):
-            k = labels.index(sid.partition(".")[2])
+            k = labels.index(label_in(sid))
             if "before" in entries[sid]:
                 out[sid] = f"after {labels[k - 1]}" if k else "first"
             else:
@@ -792,7 +793,7 @@ def _out_of_the_run(ws: "Workspace", loaded: "_Loaded", path: Path) -> list[Chan
     original = ws.session.original(path)
     if original is None or not path.exists() or ws.session.mine(path) != read(path):
         return []
-    package = loaded.declarations.packages.get(ws.session.steps_of[path][0].partition(".")[0])
+    package = loaded.declarations.packages.get(package_of(ws.session.steps_of[path][0]))
     starter = None if package is None else starter_of(ws, package, path)
     gone = starter is not None and same(plain(read(starter)), plain(original), path.suffix)
     return [Change(path, read(path), None if gone else original)] if gone or original != read(path) else []

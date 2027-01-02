@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.packages.runplan import label_in
 from ..errors import SpecError
 from .calibration import _bins_of, _few, _key_said, _shift_said
 
@@ -121,7 +122,7 @@ def plan(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     words = loaded.words
     ids = {place: sid for sid, place in loaded.ids.items()}
     order = [ids[place] for place in loaded.graph.plan.steps]
-    models = {sid.partition(".")[2]: sid for sid in order}
+    models = {label_in(sid): sid for sid in order}
     targets = []
     aims: list[calibrate.Matched | calibrate.Reported] = [*at.matched, *at.reported]
     for m in aims:

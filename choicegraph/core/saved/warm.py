@@ -82,10 +82,10 @@ class WarmStart:
         stay when the base goes, or copies where the disk cannot link. What a step put beside the skims for its own next
         pass stays behind: a scenario starts from the base's times, not from what the base's steps remember. The version is
         checked against the digest the base recorded, so a base run again since then is not read half way."""
-        from ...skimstore import FILES, store_digest
+        from ...skimstore import FILES, is_store, store_digest
 
         assert self.folder is not None, "a run that is only read back runs no loop"
-        if not (self.folder / "manifest.json").exists() or store_digest(self.folder) != self.digest:
+        if not is_store(self.folder) or store_digest(self.folder) != self.digest:
             raise SpecError(
                 f"{self.base}: its final road times ({self.folder}) changed or went since it finished; "
                 "run the base again, or this run with --cold"

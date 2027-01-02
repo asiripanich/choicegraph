@@ -1,7 +1,7 @@
 """Draw the benchmark charts in docs/_static/performance.
 
 Usage: python benchmark_charts.py OUT_DIR. choicegraph's figures are those of the release benchmark, as docs/_figures.yaml
-holds them (benchmarks/release/figures.py). Those on GitHub's runners are from the benchmark workflow. ActivitySim's figures are the best that its developers have published for the whole region, in
+holds them (benchmarks/release/figures.py): measured on the Mac, and on GitHub's runner by the benchmark workflow. ActivitySim's figures are the best that its developers have published for the whole region, in
 https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12: the time of a run on 24 processes (30 April 2024) and the
 peak memory of a run on one process (27 June 2024).
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
 from _look import FONT, alone, token
-from figures import amount, forms, ours, runs_of
+from figures import amount, ours
 
 CG, ASIM, SOFT = token("focus"), token("rest"), token("rest-soft")
 TEXT, LINE, PAPER = token("mid"), token("line"), token("paper")
@@ -58,25 +58,23 @@ def region_vs():
     """The two whole regions: choicegraph on a laptop and on GitHub's runner, beside ActivitySim's published time and
     memory. Returns the SVG.
 
-    choicegraph's figures are those of docs/_figures.yaml: the laptop's are measured by the release benchmark, GitHub's by
-    the benchmark workflow (.github/workflows/benchmark.yml).
+    choicegraph's figures are those of docs/_figures.yaml that the release benchmark's two sets measured: `laptop`, and
+    `four_cores` on GitHub's runner.
     """
     left, plot = 250, 290
 
-    def cg(key):  # (bar, what it says), and the run
-        written, run = ours(f"laptop.{key}")
+    def cg(key, of="laptop"):  # (bar, what it says), and the run
+        written, run = ours(f"{of}.{key}")
         said = next((form for form in written if form.endswith(" minutes")), written[0])
         return (amount(said), said), run
 
+    def gh(key):
+        return cg(key, "four_cores")[0]
+
     bay_time, bay = cg("bay_area.seconds")
     sd_time, sd = cg("san_diego.seconds")
-    github = runs_of(Path(__file__).resolve().parents[3])["release-github"]
-    on_github = {figure["measure"]: forms(figure["value"])[0] for figure in github["figures"]}
-
-    def gh(measure):
-        return amount(on_github[measure]), on_github[measure]
-
-    low, high = (float(x) for x in re.findall(r"[\d.]+", on_github["Bay Area time, lowest and highest, on GitHub"]))
+    github = cg("bay_area.seconds", "four_cores")[1]
+    low, high = (float(x) for x in re.findall(r"[\d.]+", ours("four_cores.bay_area.seconds.range")[0][0]))
     release = bay["release"]
     date = f"{bay['date'].day} {bay['date']:%B %Y}"
 
@@ -95,7 +93,7 @@ def region_vs():
                     "Bay Area",
                     rows(
                         bay_time,
-                        (*gh("Bay Area time on GitHub"), (low, high)),
+                        (*gh("bay_area.seconds"), (low, high)),
                         (110, "110 minutes"),
                         ("", f"{low:g} to {high:g} on three runners", "24 processes"),
                     ),
@@ -104,7 +102,7 @@ def region_vs():
                     "San Diego",
                     rows(
                         sd_time,
-                        (*gh("San Diego time on GitHub"), None),
+                        (*gh("san_diego.seconds"), None),
                         (141.1, "141.1 minutes"),
                         ("", "", "40 processes, 64 cores"),
                     ),
@@ -118,7 +116,7 @@ def region_vs():
                     "Bay Area",
                     rows(
                         cg("bay_area.own_gb")[0],
-                        (*gh("Bay Area peak memory without the skims on GitHub"), None),
+                        (*gh("bay_area.own_gb"), None),
                         (145, "about 145 GB"),
                         ("", "", "one process"),
                     ),
@@ -127,7 +125,7 @@ def region_vs():
                     "San Diego",
                     rows(
                         cg("san_diego.own_gb")[0],
-                        (*gh("San Diego peak memory without the skims on GitHub"), None),
+                        (*gh("san_diego.own_gb"), None),
                         (540, "about 540 GB"),
                         ("", "", "one process"),
                     ),

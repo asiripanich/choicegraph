@@ -66,12 +66,14 @@ from typing import TYPE_CHECKING, NamedTuple
 from ... import coef_edit
 from ..._yaml import read_yaml
 from ...errors import SpecError
+from ...skimstore import is_store
 from ...spec_tree import CONSTANT_PREFIX
 from ..choices.capacity import EntityShadowPrice
 from ..choices.skip import OPTION as SKIP_OPTION
 from ..packages import runplan
 from ..packages.decl import StepDecl
 from ..packages.depends import ALL, Touched, node_id, stored
+from ..packages.runplan import label_in, package_of
 from ..packages.step_changes import PRICES
 from ..reporting.words import and_
 from ..settings import scenario_specs
@@ -173,7 +175,7 @@ def times_of(decl: ProjectDecl, options: dict) -> dict[str, str | None]:
     if decl.scaling is None:
         return {}
     folders = store_folders(decl.skims, decl.root, options)
-    if not all((folder / "manifest.json").is_file() for folder in folders):
+    if not all(map(is_store, folders)):
         return {TIMES: None}
     said = decl.scaling.said(held_skims(folders))
     return {TIMES: said} if said else {}
@@ -462,7 +464,7 @@ def _own_settings(project: Project, made: Mapping[str, Made]) -> dict[str, str]:
     scenario, out = project.decl.scenario, {}
     for key in scenario.steps if scenario is not None else ():
         if key in made:
-            package, _, label = key.partition(".")
+            package, label = package_of(key), label_in(key)
             own = next(s for s in project.decl.without_scenario().load_package(package).steps if s.label == label)
             out[key] = "\n".join([own.settings(), *made[key].settings.split("\n")[1:]])
     return out
@@ -542,7 +544,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
     tables = {} if problems else file_tables_changed(saved, [packages[p].steps[i] for p, i in project.plan.steps])
     for step_key in saved["reads"] if not problems else ():
         # (only when the files are as they were: a changed file may no longer compile)
-        package, _, label = step_key.partition(".")
+        package, label = package_of(step_key), label_in(step_key)
         pkg = project.declarations.packages.get(package)
         step = next((s for s in pkg.steps if s.label == label), None) if pkg is not None else None
         if step is None:
