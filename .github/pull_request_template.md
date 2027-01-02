@@ -2,7 +2,8 @@
 Keep this order. Delete these comments, and any part with nothing to say.
 
 Show what there is to show:
-- a new feature: a short video, its cover picture here at the very top, opening and playing it
+- a new feature: a short video, its cover picture here at the very top, opening and playing it. Write it in HTML, as Markdown
+  can arrive on GitHub as raw text: <a href="VIDEO.mp4"><img src="COVER.jpg" alt="Title, 0:40" width="640"></a>
 - a small repair that users can see: before and after pictures, under "What changes"
 - a change inside the code or to tests only: a short text is enough
 
