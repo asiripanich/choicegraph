@@ -28,6 +28,18 @@ to another one, and points at the button that you need. You press it: the AI can
 - **A ring goes away** when you click anywhere or press Esc. The note in it is the AI's own words.
 - **No page open, or the app is behind another window?** Then the chat opens the page in a new tab, in front.
 
+## Its answer inside the app
+
+The gist of an answer can stand in a corner of the app, beside the choicegraph logo with eyes, so that you needn't go back to the chat for it.
+
+```{raw} html
+:file: _generated/showcase/video-ai-note.html
+```
+
+- **The AI wrote it**, and the note says so. The numbers on the page are choicegraph's own.
+- **It makes room.** Scroll the page or press Esc, and it folds into the logo. Press the logo to read it again.
+- **Only the latest note is kept**, until you load the page again. The whole answer stays in your chat.
+
 ## Pages it can open
 
 Every tab of the app, by what you call it. You don't need the exact name:
