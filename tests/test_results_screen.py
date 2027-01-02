@@ -450,7 +450,8 @@ def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
     assert now["columns"] == [] and "keeps no tables (save: {state: false})" in now["cannot"]["short_walks"]
     assert rows(now, "tour_mode")["walk"]["values"][""] > 0  # the base is there all the same
     back = board.view("short_walks", ["base"], LOW)
-    assert back["tabs"]["tour_mode"] == dict.fromkeys(("could", "map"), "the run keeps no tables")
+    gone = dict.fromkeys(("could", "map"), "the run keeps no tables")
+    assert back["tabs"]["tour_mode"] == {**gone, "shadow": "no run has shadow prices of it"}
     assert back["levels"] == [] and "the rows of each table are not known" in back["warned"]["short_walks"]
     reached = {p["name"]: p["not_narrowed_by"] == [] for p in back["heads"] + back["panels"]}
     assert [name for name, narrowed in reached.items() if not narrowed] == ["oldest"]

@@ -7013,3 +7013,52 @@ def test_the_change_log_shows_who_changed_what_and_goes_back(app, page, city):
     page.get_by_role("status").get_by_role("button", name="Undo").click()
     sees(page, "You are back where you were.")
     assert "seed: 7" in (city / "project.yaml").read_text(encoding="utf-8")
+
+
+def test_the_shadow_pricing_of_each_run_stands_side_by_side(app, page, city):
+    """Any number of runs: a card for each, one chart of their rounds, and a table with a column for each (made up here, as no model of the
+    city has shadow prices; tests/test_shadow_side_by_side.py has the numbers of real ones)."""
+    told = {
+        "base": ("simulation", [30.0, 2.0], [0.0, -999.0], [2, 1]),
+        "short_walks": ("expected", [16.0, 16.0], [0.4, -0.2], [2, 2, 0]),
+    }
+    for run, (method, chose, price, off) in told.items():
+        state, n = city / "runs" / run / "state", len(off)
+        both = {"method": method, "balance": "match", "iterations": n, "converged": off[-1] == 0}
+        prices = pl.DataFrame(
+            {"segment": "*", "zone": [1, 2], "target": [16.0, 16.0], "modelled": chose, "value": price}
+        )
+        (state / "shadow_prices").mkdir(exist_ok=True)
+        prices.with_columns(**{k: pl.lit(x) for k, x in both.items()}).write_parquet(
+            state / "shadow_prices" / "tour_mode.parquet"
+        )
+        rounds = {
+            "run": run,
+            "model": "tour_mode",
+            "method": method,
+            "iteration": 0,
+            "round": range(1, n + 1),
+            "zones_off": off,
+        }
+        pl.DataFrame({**rounds, "worst_gap": 0.1, "converged": [False] * (n - 1) + [off[-1] == 0]}).write_parquet(
+            state / "log" / "shadow_rounds.parquet"
+        )
+    go(page, app, "results?base=base&runs=short_walks&open=tour_mode&f.households=cars>0")
+    page.get_by_role("button", name="Shadow pricing", exact=True).click()
+    page.get_by_role("heading", name="Did not settle in 2 rounds").wait_for()
+    page.get_by_role("heading", name="Settled after 3 rounds").wait_for()
+    assert "1 of 2 zones off" in page.get_by_role("article", name="Shadow pricing of base").inner_text()
+    page.get_by_text("no filter reaches the shadow prices").wait_for()
+    page.get_by_role("img", name="base: 50% after 2 rounds, short_walks: 0% after 3 rounds").wait_for()
+    row = page.get_by_role("article", name="Zones furthest from their target").get_by_role("row").nth(1)
+    assert re.split(r"\s+", row.inner_text().strip()) == ["1", "16", "30", "open", "16", "+0.40"]
+    row.hover()  # the zone is shown in the chart of every run
+    page.get_by_text("Zone 1: 30 chose it, target 16, open").wait_for()
+    page.get_by_text("Zone 1: 16 chose it, target 16, price +0.40").wait_for()
+    assert page.locator(".cshadow .ring").count() == 2
+    assert "Settled after 3 rounds" in shown_alone(
+        page, page.get_by_role("article", name="Shadow pricing of short_walks")
+    )
+
+    pick(page, "tour_periods", "Summaries")  # nothing has shadow prices of it
+    page.get_by_role("button", name="Shadow pricing", exact=True).wait_for(state="detached")

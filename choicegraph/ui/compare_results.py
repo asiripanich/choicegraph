@@ -188,6 +188,16 @@ class Dashboard:
             out["names"] = [area_said(words, *area, out["by"]) for area in zip(out["ids"], out["names"], strict=True)]
         return out
 
+    def shadow(self, runs: Sequence[str], panel: str) -> dict:
+        """The shadow pricing of a model in these runs, as Board.shadow says it, with plain words for its segments."""
+        out, words = self.board.shadow(runs, panel), self._words()
+        column = (out["column"] or "").rpartition(".")[2]
+        for group in out["segments"]:
+            for segment in group:
+                segment["said"] = plain_value(words, segment["value"], segment["label"], column)
+        out["by"] = (words.columns.get(out["column"]) or plain_name(column)) if out["column"] else "Segment"
+        return out
+
     def runs(self) -> list[dict]:
         """The runs that have numbers, each with `apart`: whether its scenario changes several things, which `parts` tells apart.
         In a browser tab none can be: the runs that it takes need more than one process."""
@@ -629,6 +639,8 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             _count(query.get("asked") or "0"),
             _bases(query.get("bases", "")),
         )
+    if route == "shadow":
+        return dashboard.shadow(_names(query.get("runs", "")), query.get("panel", ""))
     if route == "parts":
         return dashboard.parts(query.get("base", ""), run, _filters(query.get("filters", "")))
     if route == "gains":

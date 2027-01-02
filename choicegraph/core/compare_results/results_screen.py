@@ -19,7 +19,7 @@
     left_out              model or summary -> why it has no panel
     command               the command that prints the same; None when the filters have no name yet
     tabs                  each panel -> `could` and `map` -> why the base can't show what its choosers could choose, or the panel on a
-                          map; "" where it may
+                          map, and `shadow` -> why none of the runs can show its shadow pricing; "" where it may
     network               each run beside another -> roads and transit, those that both have -> the distance driven and the boardings
                           of the whole day, [there, in the run]
 
@@ -75,7 +75,7 @@ from ..settings.project_settings import ProjectDecl
 from ..steps.package_files import own_summaries
 from ..tables.summaries import Summary
 from ..world.run_folder_layout import Layout
-from . import benefits, could_choose, network, range_over_runs, studies, where_it_changed, who_gains
+from . import benefits, could_choose, network, range_over_runs, shadow_pricing, studies, where_it_changed, who_gains
 from .row_kinds import About, ratio
 from .rows import FEW, Column, Shown, alike, each_table, keys_for, made, one_row, usable
 from .run_to_count import opened
@@ -233,7 +233,7 @@ class Board:
         whole = {n: network.in_all(b.pairs) for n, b in seen.beside.items() if b.run.kind != STUDY}
         return {
             **seen.said,
-            "tabs": self._tabs(seen.ours[0], [p["name"] for p in seen.said["panels"]]),
+            "tabs": self._tabs(seen, [p["name"] for p in seen.said["panels"]]),
             "network": whole,
         }
 
@@ -340,14 +340,23 @@ class Board:
         }
         return View(said, first, ours, beside, without, warned, shown, rows)
 
-    def _tabs(self, run: Results, panels: Sequence[str]) -> dict[str, dict[str, str]]:
-        """Each panel -> `could` and `map` -> why this run can't show the panel there; "" where it may."""
+    def _tabs(self, seen: View, panels: Sequence[str]) -> dict[str, dict[str, str]]:
+        """Each panel -> `could` and `map` -> why the base can't show the panel there, and `shadow` -> why none of the runs can; "" where it
+        may."""
+        run = seen.ours[0]
+        runs = [run, *(b.run.first for b in seen.beside.values() if b.run.kind != STUDY)]
+        none = "no run has shadow prices of it"
+        priced = {name: "" if any(shadow_pricing.has(r, name) for r in runs) else none for name in panels}
         if _stateless(run):
-            return {name: dict.fromkeys(("could", "map"), "the run keeps no tables") for name in panels}
+            gone = "the run keeps no tables"
+            return {name: {"could": gone, "map": gone, "shadow": priced[name]} for name in panels}
         with self._lock:
             asked, placed = self._ask(run, lambda index: (index.no_choice_sets(), where_it_changed.cannot(index)))
         gone = f"{run.name} does not have it"
-        return {name: {"could": asked.get(name, gone), "map": placed.get(name, gone)} for name in panels}
+        return {
+            name: {"could": asked.get(name, gone), "map": placed.get(name, gone), "shadow": priced[name]}
+            for name in panels
+        }
 
     def pair(self, base: str, name: str, anyway: bool = False) -> tuple[Run, Beside]:
         """The base, and a run beside it as `look` puts it there, without their tables."""
@@ -474,6 +483,26 @@ class Board:
             )
             still()
             return {"run": run, **found}
+
+    def shadow(self, runs: Sequence[str], panel: str) -> dict:
+        """The shadow pricing of a model in each of these runs (of several seeds, in the first), which no filter reaches
+        (core.compare_results.shadow_pricing)."""
+        kinds = {name: self._run(name) for name in dict.fromkeys(runs)}
+        without = {
+            name: "a study keeps none of its runs' shadow prices" for name, r in kinds.items() if r.kind == STUDY
+        }
+        its = {name: r.first for name, r in kinds.items() if r.kind != STUDY}
+        if not any(shadow_pricing.has(r, panel) for r in its.values()):
+            raise SpecError(f"none of these runs has shadow prices of {panel!r}")
+        out = shadow_pricing.side_by_side(panel, its, without)
+        seeded = [name for name in out["runs"] if kinds[name].kind == SEEDS]
+        kept = next((r for name, r in its.items() if name in out["runs"] and not _stateless(r)), None)
+        about, says = {"among": "zones", "column": None}, dict[str, str]()
+        if kept is not None:
+            with self._lock:
+                about, says = self._ask(kept, lambda index: shadow_pricing.about(index, panel))
+        named = [[{"value": s, "label": says.get(s, s)} for s in group] for group in out["segments"]]
+        return {**out, **about, "segments": named, "seeded": seeded}
 
     def everyone(self, run: str) -> list[tuple[Panel, Table]]:
         """Each panel of the run (of several seeds, the first) with its table under no filter: `Index.tables`."""

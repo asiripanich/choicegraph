@@ -5,6 +5,7 @@
     rows.py      a panel's rows with every run beside the base: the changes, the ranges, and which are clear
     range_over_runs.py    one row in every run behind it, each seed and each draw, and what moves it; what a study takes as uncertain
     could_choose.py     what the people of one run could choose, beside what they chose
+    shadow_pricing.py     the shadow pricing of one model in several runs: whether it settled, and each zone beside its target
     where_it_changed.py     where a run differs from its base, zone by zone or by larger areas
     network.py   what the roads and the transit lines carry in a run, and in another beside it
     where_users_live.py     where the people live who use one road or one transit line of a run
