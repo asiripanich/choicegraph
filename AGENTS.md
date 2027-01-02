@@ -125,6 +125,6 @@ These were decided by the project owner. Don't change them without being asked.
 - **Dependencies** change with `uv add`/`uv remove` (or `pyproject.toml` and `uv lock`); commit `uv.lock`.
 - **Fix a lint or type finding** rather than silencing it; a `# noqa` or `# type: ignore[code]` needs a reason after it.
   Type new functions' parameters and returns.
-- **A new feature** goes in `CHANGELOG.md`, its guide and `docs/features.md`, and updates any agent skill that speaks of it
+- **A new feature** goes in a file of its own in `changes/` (never in `CHANGELOG.md`), its guide and `docs/features.md`, and updates any agent skill that speaks of it
   (`features.md` has the rest).
 - **Only the maintainer publishes a release.**

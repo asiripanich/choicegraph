@@ -280,7 +280,7 @@ def outings(
     slots = people.days.add(
         them, (begin - there)[at], (begin + last + back)[at], begin[at], (begin + last)[at], zone[at], zone[at]
     )
-    slot = np.full(len(rows), -1)
+    slot = np.full(len(rows), -1, np.int64)  # as on_the_way has it, also where Python is 32-bit
     slot[fits] = slots[of[:-1]]
     return pl.DataFrame({"begins": begin, "lasts": last, "zone": zone, "slot": slot})
 
