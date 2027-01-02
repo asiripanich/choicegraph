@@ -5,7 +5,7 @@ from pathlib import Path
 import polars as pl
 
 import choicegraph as cg
-from choicegraph.core.estimation import estimate, estimation
+from choicegraph.core.estimation import estimate, estimation_file
 from choicegraph.core.estimation.bundle import Bundle
 from choicegraph.core.project import Project
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -98,17 +98,17 @@ def tables_of(project: Project, *names: str) -> dict[str, pl.DataFrame]:
     return {n: project.view(n, derived=set()) for n in names}
 
 
-def bundle_of(root: Path, name: str, model: str) -> tuple[Bundle, estimation.bundle.Written]:
-    found = estimation.survey(root, name)
+def bundle_of(root: Path, name: str, model: str) -> tuple[Bundle, estimation_file.bundle.Written]:
+    found = estimation_file.survey(root, name)
     assert not found.problems
-    out, done = estimation.write_bundles(found, root, say=str)
+    out, done = estimation_file.write_bundles(found, root, say=str)
     return Bundle(out / model), next(w for w in done if w.model == model)
 
 
 def fit_of(root: Path, name: str = "modes") -> estimate.Lot:
-    found = estimation.survey(root, name)
+    found = estimation_file.survey(root, name)
     assert not found.problems
-    return estimation.run(found, root, say=str).lots[0]
+    return estimation_file.run(found, root, say=str).lots[0]
 
 
 def within(root: Path, model: str, truth: dict[str, float], most: float = 3.5) -> None:

@@ -3,7 +3,7 @@ before anything runs.
 
 `make_plan` loads no data and starts no process. It finds the steps where households meet, says which steps run
 together, in the blocks, once a pass of a loop or after the blocks, and refuses what a block cannot do, naming the steps
-(`Plan.problems`). The run (core.parallel.blocks, core.parallel.passes, core.parallel.combine), the budget and `check
+(`Plan.problems`). The run (core.parallel.blocks, core.parallel.loop_passes, core.parallel.combine), the budget and `check
 --blocks` only read the plan.
 
     shared      the first steps, up to the last where households meet before any step makes tours or trips
@@ -92,7 +92,7 @@ class Plan:
     made: dict[str, str] = field(
         default_factory=dict
     )  # tables whose rows the shared phase adds, with the step that does
-    loop: PlanLoop | None = None  # the loop that runs in passes (core.parallel.passes); None: none does
+    loop: PlanLoop | None = None  # the loop that runs in passes (core.parallel.loop_passes); None: none does
     shared_alone: str = (
         ""  # why the shared phase runs in one process whatever --workers says ('' : it may run on several)
     )
@@ -106,7 +106,7 @@ class Plan:
     # why a run that nobody asked to divide stays in one piece where that fits the memory: blocks could change what it does
     whole_because: str = ""
     # the position of the first step that leaves something for the end of the run (trips to add up, a file in parts), or that
-    # is in a loop: a run in blocks makes its checkpoints, and carries on from one, up to it (core.parallel.places)
+    # is in a loop: a run in blocks makes its checkpoints, and carries on from one, up to it (core.parallel.block_checkpoints)
     left_from: int = 0
 
     def places(self) -> list[int]:
@@ -141,7 +141,7 @@ class Plan:
             return at_once
         return next(n for n in range(min(at_once, blocks), 0, -1) if blocks % n == 0)
 
-    # ---- a run with a loop in blocks (core.parallel.passes): before the loop, each pass, then after the last pass
+    # ---- a run with a loop in blocks (core.parallel.loop_passes): before the loop, each pass, then after the last pass
     def steps_in(self, phase: int, where: str) -> list[Planned]:
         """The steps of a phase `where`: "before" the loop, "in" it or "after" it (a plan with no loop: all "before")."""
         return [s for s in self.steps if s.phase == phase and self._is(where, s.position)]
@@ -339,7 +339,7 @@ def _plan(project: Project, graph: SystemGraph, apart: bool = True) -> Plan:
         for k in range(last + 1, lead):
             reasons[k] = ZONES_ONLY
         last = lead - 1
-    # a loop that reaches past the shared phase runs in passes (core.parallel.passes): what comes before it runs once,
+    # a loop that reaches past the shared phase runs in passes (core.parallel.loop_passes): what comes before it runs once,
     # in one process, and the shared phase of each pass is the loop's steps up to the last where households meet
     reaching = [lp for lp in run.loops if lp.last > last]
     if len(reaching) > 1:

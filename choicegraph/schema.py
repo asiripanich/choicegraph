@@ -26,11 +26,11 @@ from typing import NamedTuple
 
 from ._near import near
 from ._yaml import SOLVE_KEYS, STEP_KEYS, parsed, split_step
+from .benefit_units import CURRENCY, UNITS
 from .errors import SpecError
 from .shadow import BALANCES
 from .spec import LEG_KEYS, SAMPLE_METHODS, SEQUENCE_KEYS
 from .spec_tree import ALT_LEGS
-from .worth import CURRENCY, UNITS
 from .yaml_lines import hold, located
 
 NO_FORM = "is not one of the forms this key takes"
@@ -1231,7 +1231,7 @@ STUDY = obj(
 )
 
 # ---------------------------------------------------------------- estimation.yaml and <spec>.parameters.yaml
-# the keys of core.settings.parameters.parse and core.estimation.estimation.read (a test holds them equal)
+# the keys of core.settings.parameters.parse and core.estimation.estimation_file.read (a test holds them equal)
 _ROW = {
     "anyOf": [STR, obj({"re": described(STR, "a regular expression, searched for in name[key/alternative]")}, ("re",))]
 }

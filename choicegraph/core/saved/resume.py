@@ -63,11 +63,11 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from ... import coef_edit
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...skimstore import is_store
 from ...spec_tree import CONSTANT_PREFIX
+from ..choices import coefficient_changes
 from ..choices.capacity import EntityShadowPrice
 from ..choices.skip import OPTION as SKIP_OPTION
 from ..packages import runplan
@@ -106,7 +106,7 @@ def digest_of(path: Path, numbers: bool) -> str:
     their own."""
     if numbers:
         with suppress(SpecError):  # one that does not read is told by whoever loads it
-            return f"{NUMBERS}{coef_edit.digest(path)}"
+            return f"{NUMBERS}{coefficient_changes.digest(path)}"
     return sha256_of(path)
 
 

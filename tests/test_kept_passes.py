@@ -1,4 +1,4 @@
-"""save: {passes: ...}: each pass of a loop kept whole, and what changed from one to the next (core.saved.passes)."""
+"""save: {passes: ...}: each pass of a loop kept whole, and what changed from one to the next (core.saved.kept_passes)."""
 
 import polars as pl
 import pytest

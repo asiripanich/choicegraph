@@ -22,7 +22,7 @@ from ...errors import ChoicegraphError, DataError
 from ..settings import zone_files
 from ..settings.zone_files import System, ZoneFile
 from ..settings.zone_map import KEY, ZoneMap, lacks, unnamed
-from .places import A_DEGREE, METRES, Globe, Larger, Places, Way
+from .zone_names import A_DEGREE, METRES, Globe, Larger, Places, Way
 
 # How far a line may move: the width of the region over WIDE, half a pixel when all of it is in a large window, and near a small
 # zone its width over NARROW. When more than MOST points are left (1.4 MB of JSON), all lines may move further.

@@ -40,7 +40,7 @@ from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.check.graph import describe
 from choicegraph.core.check.render import to_html
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.core.project import Project
 from choicegraph.core.saved.runs import process
 from choicegraph.core.settings.project_decl import ProjectDecl

@@ -15,9 +15,9 @@ import choicegraph
 from choicegraph.core.diary import space, ways
 from choicegraph.core.diary.choices import Choice, of_household
 from choicegraph.core.diary.day import Day, read
-from choicegraph.core.diary.opened import OpenRun
 from choicegraph.core.diary.options import Options
 from choicegraph.core.diary.rarity import Rarity
+from choicegraph.core.diary.run_to_read import OpenRun
 from choicegraph.core.project import Project
 from choicegraph.skimstore import SkimStoreWriter
 from choicegraph.ui.dashboard import Dashboard

@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph import coef_edit
+from choicegraph.core.choices import coefficient_changes
 from choicegraph.engine import _normalise_coefs, compile_model, load_coefficients
 from choicegraph.errors import SpecError
 from choicegraph.evaluator import Evaluator
@@ -122,10 +122,10 @@ def test_a_row_of_several_keys_is_split_so_one_key_changes(tmp_path):
     )
     base = compiled.with_coefficients(table)
     assert base.parameter("asc", ("high", "bus")) == base.parameter("asc", ("low", "bus"))
-    new = base.with_coefficients(coef_edit.override(base, {"asc[low/bus]": 0.9}))
+    new = base.with_coefficients(coefficient_changes.override(base, {"asc[low/bus]": 0.9}))
     assert new.parameter("asc", ("low", "bus")) == 0.9
     assert new.parameter("asc", ("high", "bus")) == base.parameter("asc", ("high", "bus"))
-    added = coef_edit.override(base, {"asc[high/train]": 7.0})  # a key the CSV doesn't have, above the * rows
+    added = coefficient_changes.override(base, {"asc[high/train]": 7.0})  # a key the CSV doesn't have, above the * rows
     rows = added.filter(pl.col("name") == "asc")
     assert rows["index"].to_list().index("high") < rows["index"].to_list().index("*")
     assert base.with_coefficients(added).parameter("asc", ("high", "train")) == 7.0
@@ -139,14 +139,18 @@ def test_a_change_of_several_keys_is_one_row_over_the_rows_that_had_them():
 
     def after(index: str) -> list[tuple]:
         changes = pl.DataFrame({"name": ["a"], "index": [index], "value": [9.0]})
-        return coef_edit.override_table("m", table, {"a": (False, {1})}, [], changes).select("index", "value").rows()
+        return (
+            coefficient_changes.override_table("m", table, {"a": (False, {1})}, [], changes)
+            .select("index", "value")
+            .rows()
+        )
 
     assert after("mid | low") == [("low|mid", 9.0), ("high", 2.0), ("none", 3.0), ("*", 4.0)]  # as the file has it
     assert after("mid|high") == [("mid|high", 9.0), ("low", 1.0), ("none", 3.0), ("*", 4.0)]
     assert after("high|none") == [("low|mid", 1.0), ("high|none", 9.0), ("*", 4.0)]
     both = pl.DataFrame({"name": ["a", "a"], "index": ["mid", "low|mid"], "value": [8.0, 9.0]})
     with pytest.raises(SpecError, match=r"changed twice: a\[mid\]"):
-        coef_edit.override_table("m", table, {}, [], both)
+        coefficient_changes.override_table("m", table, {}, [], both)
 
 
 def test_a_change_of_every_row_of_a_large_csv_is_quick():
@@ -155,7 +159,7 @@ def test_a_change_of_every_row_of_a_large_csv_is_quick():
     rows = {"name": ["a"] * n + ["b"], "index": [str(i) for i in range(n)] + ["*"], "value": [1.0] * (n + 1)}
     changes = pl.DataFrame(rows).head(n).with_columns(value=pl.lit(2.0))
     table = _normalise_coefs(pl.DataFrame(rows))
-    new = coef_edit.override_table("m", table, {"a": (False, {1}), "b": (False, {1})}, [], changes)
+    new = coefficient_changes.override_table("m", table, {"a": (False, {1}), "b": (False, {1})}, [], changes)
     assert new.select("name", "index").equals(table.select("name", "index"))
     assert new["value"].to_list() == [2.0] * n + [1.0]
 
@@ -167,28 +171,28 @@ def test_a_lone_star_row_is_changed_as_the_file_has_it():
             {"name": ["a", "a", "b"], "index": ["*", "x/y", "*"], "value": [1.0, 2.0, None], "bus": [None, None, 3.0]}
         )
     )
-    reads: coef_edit.Reads = {"a": (False, {2}), "b": (True, {3})}
-    new = coef_edit.override_table("m", table, reads, ["bus"], {"a[*]": 5.0, "b[*/bus]": 6.0})
+    reads: coefficient_changes.Reads = {"a": (False, {2}), "b": (True, {3})}
+    new = coefficient_changes.override_table("m", table, reads, ["bus"], {"a[*]": 5.0, "b[*/bus]": 6.0})
     assert new.rows() == [("a", "*", 5.0, ""), ("a", "x/y", 2.0, ""), ("b", "*", 6.0, "bus")]
     with pytest.raises(SpecError, match="a is read with 2 keys, not 1"):
-        coef_edit.override_table("m", table, reads, ["bus"], {"a[x]": 5.0})
+        coefficient_changes.override_table("m", table, reads, ["bus"], {"a[x]": 5.0})
 
 
 @pytest.mark.parametrize("held, changed", [("1", "1.0"), ("1.0", "1"), ("1.0|2", "1")])
 def test_a_change_replaces_the_row_of_its_code_however_the_csv_writes_it(held, changed):
     raw = {"model": "m", "unit": "persons", "alternatives": ["car", "bus"], "utilities": ["p.t[chooser.k, alt]"]}
     csv = pl.DataFrame({"name": ["t", "t"], "index": [held, "*"], "value": [None, None], "car": [2.0, 0.5], "bus": 1.0})
-    new, table = coef_edit.edit(compile_model(parse_spec(raw), csv), {f"t[{changed}/car]": -2.0})
+    new, table = coefficient_changes.edit(compile_model(parse_spec(raw), csv), {f"t[{changed}/car]": -2.0})
     assert new.parameter("t", ("1", "car")) == -2.0 and new.parameter("t", ("1", "bus")) == 1.0
     assert new.parameter("t", ("2", "car")) == (2.0 if "|" in held else 0.5)
     assert table.height == 4 + held.count("|")  # no row beside the one it replaces
     with pytest.raises(SpecError, match="changed twice"):
-        coef_edit.edit(new, {"t[1/car]": 1, "t[1.0/car]": 2})
+        coefficient_changes.edit(new, {"t[1/car]": 1, "t[1.0/car]": 2})
 
 
 def test_the_csv_layout_reads_back_to_the_same_table(tmp_path):
     compiled = compile_model(load_spec(CITY / "packages" / "travel" / "models" / "tour_mode.yaml"))
-    path = coef_edit.write_csv(compiled.coefficients, compiled.spec.alternative_names, tmp_path / "c.csv")
+    path = coefficient_changes.write_csv(compiled.coefficients, compiled.spec.alternative_names, tmp_path / "c.csv")
     assert (
         load_coefficients(path).sort("name", "index", "alt").equals(compiled.coefficients.sort("name", "index", "alt"))
     )

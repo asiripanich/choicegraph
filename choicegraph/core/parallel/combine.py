@@ -39,7 +39,7 @@ from .merge import merge, read_skipped, read_steps, write_skipped
 from .processes import Job
 
 if TYPE_CHECKING:
-    from .passes import Looped
+    from .loop_passes import Looped
 
 
 def blockwise(s: Summary, decl: Declarations, partitioned: frozenset[str]) -> bool:
@@ -133,8 +133,8 @@ def finish(job: Job, before: list[list[Path]], parts: Parts, tell: Tell, looped:
     """Put the saves together in the run's folder, unless the run is not saved, then do what blocks left for the whole.
     before: the saves of each phase before the parts (the shared one's), whose choices are in none of theirs. The last part
     has the households' tables as the run leaves them; with no part, what is before it has. tell: called
-    with the steps run here as they go (core.reporting.board). looped: what a loop that ran in passes left
-    (core.parallel.passes)."""
+    with the steps run here as they go (core.reporting.run_status). looped: what a loop that ran in passes left
+    (core.parallel.loop_passes)."""
     with runlog.phase("combine phase", job.log, tell):
         _finish(job, before, parts, looped)
 

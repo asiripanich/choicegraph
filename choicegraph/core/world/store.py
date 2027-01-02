@@ -41,8 +41,8 @@ from ...rng import RandomStreams
 from ..packages.decl import HOUSEHOLDS, Declarations, EntityDecl
 from ..packages.depends import ALL, Names, stored
 from ..tables.stack import is_empty, mixes, sort_of, stack_scan
+from .block_rows import overlap, share_keys
 from .catalog import SkimCatalog, SkimSource
-from .share import overlap, share_keys
 from .snapshot import Snapshot
 
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
@@ -767,7 +767,7 @@ class World:
         """A saved world. slice=(rank, blocks): only that block's households and what belongs to them, and in the first
         block what belongs to no household; the other tables whole. saves: the folders of the worlds that hold a share of
         the households each, when there are several, to read in place of `folder`: those that hold some of the block's
-        (core.world.share), and without a slice every one. households: only the households with these keys and what
+        (core.world.block_rows), and without a slice every one. households: only the households with these keys and what
         belongs to them (to look at one: core.diary). only: the tables
         to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
         are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is

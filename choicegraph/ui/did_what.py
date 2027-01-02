@@ -28,7 +28,7 @@ from ..core.split import Split, look, out_of_reach
 from ..errors import ChoicegraphError
 
 if TYPE_CHECKING:
-    from ..core.dashboard.board import Board
+    from ..core.dashboard.results_screen import Board
     from .dashboard import Dashboard
 
 

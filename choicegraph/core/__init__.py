@@ -30,7 +30,7 @@ The modules beside project.py are the commands. They may use every layer, and ea
 - runs beside a base: compare.py, compare_runs.py (which runs, and `choicegraph.compare`), compare_many.py,
   compare_table.py (what is printed), compare_benefits.py (who gains), split.py and split_table.py (what each part did)
 - the value that meets a goal: find.py, find_ask.py (the question), find_search.py (what to try next)
-- against data: calibrating.py (`choicegraph.Calibration`), estimating.py (`choicegraph.Estimation`), validate.py
+- against data: calibration_run.py (`choicegraph.Calibration`), estimation_run.py (`choicegraph.Estimation`), validate.py
 - a project's folder: new.py, examples.py, own_files.py (`copy`), prune.py, agent_skills.py (`skills`)
 - the computer: benchmark.py
 

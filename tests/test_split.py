@@ -7,7 +7,7 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.core import side_by_side
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.errors import SpecError
 from choicegraph.ui.commands import asked
 from choicegraph.ui.dashboard import Dashboard, ask

@@ -455,7 +455,7 @@ class SkimCatalog:
 
     def set_versions(self, records: list[dict]) -> None:
         """Make the versions exactly these records (version_records of another process: a run in blocks keeps the
-        list, core.parallel.passes), every one borrowed so that this catalog deletes none of them."""
+        list, core.parallel.loop_passes), every one borrowed so that this catalog deletes none of them."""
         self._versions = []
         self._stack = None
         problems = self.reopen(records)

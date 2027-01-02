@@ -13,7 +13,7 @@ from choicegraph import SkimStore
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
 from choicegraph.core.compare_many import region
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.core.project import Project
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status

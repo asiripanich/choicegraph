@@ -15,7 +15,7 @@ import polars as pl
 
 from ...errors import SpecError
 from ..calibration import calibrate
-from ..dashboard.board import Board
+from ..dashboard.results_screen import Board
 from ..saved import runs
 from ..saved.results import Results
 from ..settings.calibration import Calibration, Goal

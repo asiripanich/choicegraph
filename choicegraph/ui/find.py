@@ -27,7 +27,7 @@ from .settings import change_of
 from .words import plain_name
 
 if TYPE_CHECKING:
-    from ..core.dashboard.board import Board
+    from ..core.dashboard.results_screen import Board
     from ..core.panels.panels import Panel
     from .words import Words
     from .workspace import Workspace

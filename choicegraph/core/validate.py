@@ -27,7 +27,7 @@ from .. import __version__
 from ..errors import DataError, SpecError
 from .calibration import observed
 from .check.graph import describe
-from .dashboard.board import Board
+from .dashboard.results_screen import Board
 from .packages.decl import Declarations
 from .project import Project
 from .reporting.colour import mark, show

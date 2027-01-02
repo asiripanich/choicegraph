@@ -1,7 +1,7 @@
 """The work of each phase of a run in blocks (core.parallel.blocks): what a process does from the moment it starts to
 the save it leaves.
 
-    shared        every household, from the inputs up to where the blocks start, or up to the loop (core.parallel.passes)
+    shared        every household, from the inputs up to where the blocks start, or up to the loop (core.parallel.loop_passes)
     SharedPass    every household, the steps of a pass of the loop up to the last where households meet
     Rest          one block's share of the households, or every one of them, from the saves of the phase before on
     OncePass      the steps of a pass that run once for the whole region, on what its blocks add up
@@ -29,9 +29,9 @@ from ..project import Project
 from ..saved import runs
 from ..saved.resume import Made
 from ..steps.team import Carried, Team
+from ..world.block_rows import overlap
 from ..world.layout import Layout, block_saves, shared_saves
 from ..world.links import partitioned_entities
-from ..world.share import overlap
 from .block_plan import Plan
 from .combine import write_sums
 from .processes import Job
@@ -202,7 +202,7 @@ class Rest:
     of the households, or on every household together."""
 
     # what its households are loaded from: the saves of the phase before, each with a share of them (of a process, or of a
-    # block), whatever their number (core.world.share)
+    # block), whatever their number (core.world.block_rows)
     saves: list[Path]
     stop: int  # the position in the plan to stop before
     together: bool = False  # every household, or a keyed share of them on each of several processes that add up

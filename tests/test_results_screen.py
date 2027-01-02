@@ -1,4 +1,4 @@
-"""What stands beside what on the Results screen: core.dashboard.board, and the rows of a panel (core.dashboard.rows)."""
+"""What stands beside what on the Results screen: core.dashboard.results_screen, and the rows of a panel (core.dashboard.rows)."""
 
 import json
 import math
@@ -12,9 +12,9 @@ import polars as pl
 import pytest
 
 import network_runs
-from choicegraph.core.dashboard import board as boards, network, spread
+from choicegraph.core.dashboard import network, results_screen as boards, spread
 from choicegraph.core.dashboard.about import About
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.core.dashboard.rows import MOST, Column, Shown, keys_for, made
 from choicegraph.core.panels.arrays import folder_of
 from choicegraph.core.panels.index import Table

@@ -1,4 +1,4 @@
-"""The `benefits:` block of a spec (choicegraph/worth.py): check asks made-up choosers what one more dollar and one more minute take from
+"""The `benefits:` block of a spec (choicegraph/benefit_units.py): check asks made-up choosers what one more dollar and one more minute take from
 their utility, and says where the block says another amount."""
 
 import pytest

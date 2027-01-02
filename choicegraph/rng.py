@@ -25,7 +25,7 @@ from collections.abc import Iterable, Sequence
 import numpy as np
 import polars as pl
 
-from .kernels.worth import pays
+from .kernels.when_to_use import pays
 
 _GOLDEN = np.uint64(0x9E3779B97F4A7C15)
 _M1 = np.uint64(0xBF58476D1CE4E5B9)

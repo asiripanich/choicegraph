@@ -445,7 +445,7 @@ def read(
 ) -> None:
     """Put the state that run.json and the files beside it hold back into a loaded project.
     saves: the folders the project was loaded from, each with the state of its run.json, when there are several, this one
-    first (World.load). keep: of each, the keys of the rows a block of households holds, by table (core.world.share): the
+    first (World.load). keep: of each, the keys of the rows a block of households holds, by table (core.world.block_rows): the
     state of other rows is left out.
     versions: the skim versions to lay over the skims, every one of which has to be there, instead of the ones the save
     lists, of which those that are gone are a warning (a run in blocks keeps its own list, which moves on after a save)."""

@@ -21,8 +21,8 @@ from ..saved.asked import SAME, Asked
 from ..saved.why import CANNOT
 from ..steps.call import ModelCall
 from ..tables import expr as cexpr
-from .opened import OpenRun
 from .options import Options
+from .run_to_read import OpenRun
 
 ORIGIN = "orig"  # what a spec calls the zone that its choosers start from
 

@@ -21,7 +21,7 @@ from ..steps.step_context import StepContext
 from ..steps.steps import MatricesStep, ShippedStep
 from ..world.layout import Layout
 from .nodes import Nodes
-from .opened import OpenRun
+from .run_to_read import OpenRun
 
 Line = list[tuple[float, float]]  # points of the map, without the two zones at the ends
 

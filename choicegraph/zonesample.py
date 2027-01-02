@@ -40,7 +40,7 @@ from .data import factorise
 from .errors import DataError
 from .evaluator import Evaluator
 from .kernels.report import computed
-from .kernels.worth import pays
+from .kernels.when_to_use import pays
 from .no_alternative import BlankUtilities, NoAlternative, blank_availability
 from .rng import PARALLEL_PICK_MIN, StepStream, alt_keys, sample_rows, tally
 from .shadow import ShadowPrices

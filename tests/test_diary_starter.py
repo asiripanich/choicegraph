@@ -13,7 +13,7 @@ from choicegraph.cli import main as cli
 from choicegraph.core.diary import space
 from choicegraph.core.diary.day import read
 from choicegraph.core.diary.finding import Finder
-from choicegraph.core.diary.opened import OpenRun
+from choicegraph.core.diary.run_to_read import OpenRun
 from choicegraph.ui.dashboard import Dashboard
 from choicegraph.ui.households import Households, ask
 from choicegraph.ui.workspace import Workspace

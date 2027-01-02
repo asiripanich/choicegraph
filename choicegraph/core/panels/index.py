@@ -1,6 +1,6 @@
 """A run's rows, ready to be counted under any filter.
 
-index = opened(folder)                                   # of a saved run (core.dashboard.opened)
+index = opened(folder)                                   # of a saved run (core.dashboard.run_to_count)
 masks = index.masks({"households": "income < 50000"})    # which rows of each table the filters keep
 index.tables(masks)["tour_mode_choice"].frame            # as models/summaries.yaml's tables are, of those rows
 
@@ -130,7 +130,7 @@ class Index:
     @classmethod
     def of_saved(cls, project: Project, folder: Path, meta: Mapping[str, Any]) -> Index:
         """Of the saved run in this folder, whose run.json is `meta` and whose project was loaded without its tables
-        (core.dashboard.opened): read from the folder, and made there the first time."""
+        (core.dashboard.run_to_count): read from the folder, and made there the first time."""
         skims = source.SkimsOfRun.given_to(project, meta.get("state") or {})
         index = cls(project)
         index._read_skims = skims

@@ -23,7 +23,7 @@ from ...errors import ChoicegraphError, DataError
 from ..settings.project_decl import ProjectDecl
 from ..settings.zone_files import System, to_degrees
 from ..world.inputs import read_input, table_file
-from .opened import OpenRun
+from .run_to_read import OpenRun
 
 FLAT = (("x", "y"), ("x_coord", "y_coord"), ("centroid_x", "centroid_y"), ("easting", "northing"))
 ROUND = (("lon", "lat"), ("longitude", "latitude"), ("lng", "lat"))

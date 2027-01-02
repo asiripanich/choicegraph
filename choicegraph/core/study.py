@@ -40,7 +40,7 @@ from ..machine import cores as _cores, interrupt
 from ..machine.files import insist
 from . import side_by_side, study_results
 from .compare import edited_since
-from .dashboard.opened import opened
+from .dashboard.run_to_count import opened
 from .dashboard.studies import FOLDER as PANELS, segments_of
 from .launch import NotRun, option_pairs
 from .panels.kept import filters_of

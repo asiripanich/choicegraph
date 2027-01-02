@@ -22,8 +22,8 @@ from ..panels.source import rows_of
 from ..tables import expr as cexpr
 from . import lines, space
 from .lines import Lines
-from .opened import OpenRun
 from .options import Options
+from .run_to_read import OpenRun
 
 SHOWN = 6  # the columns whose groups differ most
 RANKED = 50_000  # the choosers, evenly picked, by which those are found

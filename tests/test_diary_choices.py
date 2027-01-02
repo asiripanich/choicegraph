@@ -18,9 +18,9 @@ from choicegraph.core.diary import finding, rarity
 from choicegraph.core.diary.choices import HOW, WHAT, WHEN, WHERE, Choice, behind
 from choicegraph.core.diary.day import Day, Trip
 from choicegraph.core.diary.finding import NUMBER, RARE, TRIPS, Finder
-from choicegraph.core.diary.opened import OpenRun
 from choicegraph.core.diary.options import Option, Options
 from choicegraph.core.diary.rarity import Rarity
+from choicegraph.core.diary.run_to_read import OpenRun
 from day_project import (
     AT_HOME,
     FAMILY,

@@ -18,7 +18,7 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core.estimation import estimation
+from choicegraph.core.estimation import estimation_file
 from choicegraph.core.settings import studies
 from choicegraph.core.settings.drawn import Changes
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -106,7 +106,7 @@ def test_the_small_one_of_the_browser_tab_has_no_problems(tmp_path, monkeypatch,
     assert main(["check", str(made)]) == 0
     assert "brisbane: no problems" in capsys.readouterr().out
     for name, says in page.ESTIMATIONS.items():
-        its = estimation.read(ProjectDecl.load(made).chain, name)
+        its = estimation_file.read(ProjectDecl.load(made).chain, name)
         assert its.description == says and its.survey == made / "survey"
 
 

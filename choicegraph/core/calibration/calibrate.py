@@ -53,12 +53,12 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from ... import coef_edit
 from ...engine import SCALE, CompiledModel, index_patterns
 from ...errors import DataError, SpecError
 from ...machine.files import insist
 from ...spec import ChoiceModel
 from ..check.graph import SystemGraph, columns_missing
+from ..choices import coefficient_changes
 from ..packages import depends
 from ..packages.extensions import find_kind
 from ..project import Project, with_rows
@@ -2100,7 +2100,11 @@ class Pass:
                 rows = self.plan.rows_by_file(moved, every=True)
                 new = _with_rows(self.project, call.compiled, rows)
                 together = isinstance(call, _Together)  # its compiled model is computed afresh whole
-                changed = set() if together else coef_edit.changed_names(call.compiled.coefficients, new.coefficients)
+                changed = (
+                    set()
+                    if together
+                    else coefficient_changes.changed_names(call.compiled.coefficients, new.coefficients)
+                )
                 kept[key] = _bound(call._again(new, changed)).probabilities()
                 self.evaluations += 1
                 while len(kept) > KEPT:
@@ -2399,7 +2403,7 @@ def run(
         insist(lambda: shutil.rmtree(work), work)
     work.mkdir(parents=True)
     keep_state = Project(decl, packages, options, build=False)._save_state  # as the user set it, not as a pass runs
-    # a calibration runs a loop many times over, and keeps the passes of none (core.saved.passes)
+    # a calibration runs a loop many times over, and keeps the passes of none (core.saved.kept_passes)
     project = Project(
         decl, packages, {**options, STATE_OPTION: True, PASSES_OPTION: "none"}, run_id=run_name, run_dir=work / "pass1"
     )

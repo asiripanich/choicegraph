@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from ..core.estimation import comparison, estimate, estimation, overview, specifications, writing
+from ..core.estimation import comparison, estimate, estimation_file, overview, specifications, writing
 from ..core.estimation.comparison import Compared
 from ..core.estimation.overview import Listed
 from ..core.estimation.specifications import PROJECT, Specification
@@ -51,7 +51,7 @@ def listed(ws: "Workspace", loaded: "_Loaded", name: str, with_: str = "") -> di
     fitted = [x for x in all_ if x.side is not None]
     first = next((x for x in fitted if x.name == with_), None)
     first = first or next((x for x in fitted if x.in_project), None) or next(iter(fitted), None)
-    est = estimation.read(loaded.decl.chain, name)
+    est = estimation_file.read(loaded.decl.chain, name)
     tests: dict[str, dict] = {}
     if first is not None:
         others = [x for x in fitted if x is not first]
@@ -95,7 +95,7 @@ def _listing(ws: "Workspace", name: str) -> list[Listed]:
         return at is None or path.parts[at + 3] == one
 
     def known(one: str, look: Callable[[], Listed]) -> Listed:
-        fit = estimation.results(ws.root, name, None if one == PROJECT else one) / estimate.FIT
+        fit = estimation_file.results(ws.root, name, None if one == PROJECT else one) / estimate.FIT
         now = (*((p, s) for p, s in files.items() if its(p, one)), _stamp(fit))
         before = ws.compared.get((name, one))
         if before is None or before[0] != now:
@@ -174,7 +174,7 @@ def _in_words(c: Compared) -> dict:
 # ---------------------------------------------------------------------------- two of them
 def pair(ws: "Workspace", loaded: "_Loaded", name: str, first: str, second: str) -> dict:
     """Two specifications: what the second says otherwise, and once both are fitted how they compare."""
-    est, all_ = estimation.read(loaded.decl.chain, name), _listing(ws, name)
+    est, all_ = estimation_file.read(loaded.decl.chain, name), _listing(ws, name)
     one, two = (_one(all_, n) for n in (first, second))
     out: dict = {
         "first": one.name,

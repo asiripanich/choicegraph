@@ -10,7 +10,7 @@ from polars.testing import assert_frame_equal
 from choicegraph.cli import main
 from choicegraph.core import batch, side_by_side
 from choicegraph.core.batch import Batch, asked, board_of, standing
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.core.launch import NotRun
 from choicegraph.core.saved import batches, runs
 from choicegraph.core.settings import scenarios

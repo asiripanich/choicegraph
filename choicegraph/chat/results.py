@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..core.dashboard.board import RUN, SEEDS
+from ..core.dashboard.results_screen import RUN, SEEDS
 from ..core.saved import review, runs
 from ..core.settings import segments
 from ..errors import SpecError

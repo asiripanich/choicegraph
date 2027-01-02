@@ -22,7 +22,7 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from ..coef_edit import nearest, numbers_of
+from ..core.choices.coefficient_changes import nearest, numbers_of
 from ..core.settings import coefficient_rows, scenarios
 from ..core.settings.coefficient_rows import FILE, edited
 from ..core.settings.project_decl import ProjectDecl

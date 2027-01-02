@@ -9,7 +9,7 @@ import pytest
 
 import choicegraph as cg
 from choicegraph.cli import main
-from choicegraph.core.estimation import bundle, estimation
+from choicegraph.core.estimation import bundle, estimation_file
 from choicegraph.core.estimation.bundle import Bundle, positions
 from choicegraph.core.reporting.colour import bare
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -44,7 +44,9 @@ def written(ran, tours):
     at, project = ran
     make_survey(at / "survey", project, tours.rename({"tour_mode": "said"}), ", said")
     ask(project.decl.root, "survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n")
-    out, done = estimation.write_bundles(estimation.survey(project.decl.root, "modes"), project.decl.root, say=str)
+    out, done = estimation_file.write_bundles(
+        estimation_file.survey(project.decl.root, "modes"), project.decl.root, say=str
+    )
     return Bundle(out / "tour_mode"), done[0]
 
 
@@ -125,9 +127,9 @@ def test_a_bundle_says_what_it_is(written):
 def test_small_chunks_write_the_same_bundle(ran, written, tmp_path):
     at, project = ran
     b, _ = written
-    found = estimation.survey(project.decl.root, "modes")
+    found = estimation_file.survey(project.decl.root, "modes")
     found.decl.__dict__["chunk_mb"] = 0.05
-    out, _ = estimation.write_bundles(found, tmp_path, say=str)
+    out, _ = estimation_file.write_bundles(found, tmp_path, say=str)
     small = Bundle(out / "tour_mode")
     assert len(list(small.parts())) > 1
     assert small.utilities().equals(b.utilities())
@@ -442,7 +444,7 @@ def test_the_sample_of_our_runs_is_not_the_surveys(check, tmp_path):
     body = BODY + "  tour_mode: {observed: tours.purpose}\n"
     said, code = check(body, change=sample)
     assert code == 0 and "sample:" not in said, said
-    assert "sample" not in estimation.survey(tmp_path / "city", "modes").decl.options
+    assert "sample" not in estimation_file.survey(tmp_path / "city", "modes").decl.options
     project = tmp_path / "survey/project.yaml"
     project.write_text(project.read_text() + "sample: 20\n")
     said, code = check(body)
@@ -561,25 +563,25 @@ def test_reading_an_estimation(tmp_path):
     city = copy_city(tmp_path / "city")
     chain = ProjectDecl.load(city).chain
     with pytest.raises(SpecError, match="has no estimations"):
-        estimation.read(chain, "modes")
+        estimation_file.read(chain, "modes")
     ask(city, "survey: ../..\nmodels: {tour_mode: }\n")
-    est = estimation.read(chain, "modes")
-    assert est.survey == city.resolve() and est.models == (estimation.Wanted("tour_mode"),)
+    est = estimation_file.read(chain, "modes")
+    assert est.survey == city.resolve() and est.models == (estimation_file.Wanted("tour_mode"),)
     with pytest.raises(SpecError, match="did you mean 'modes'"):
-        estimation.read(chain, "mode")
+        estimation_file.read(chain, "mode")
     ask(city, "survey: ../nowhere\nmodels: {tour_mode: }\n")
     with pytest.raises(SpecError, match="is no project folder"):
-        estimation.read(chain, "modes")
+        estimation_file.read(chain, "modes")
     with pytest.raises(SpecError, match="name a folder"):
-        estimation.read(chain, "../modes")
+        estimation_file.read(chain, "../modes")
 
 
 def test_a_saved_run_is_not_written_over(ran, written, tmp_path):
-    found = estimation.survey(ran[1].decl.root, "modes")
+    found = estimation_file.survey(ran[1].decl.root, "modes")
     (tmp_path / "runs/modes").mkdir(parents=True)
     (tmp_path / "runs/modes/run.json").write_text("{}")
     with pytest.raises(SpecError, match="is a saved run"):
-        estimation.write_bundles(found, tmp_path, say=str)
+        estimation_file.write_bundles(found, tmp_path, say=str)
 
 
 # ---------------------------------------------------------------- the MTC models

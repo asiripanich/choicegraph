@@ -1,4 +1,4 @@
-"""What a run in blocks says on the console (core.reporting.board): short, the rest in its log."""
+"""What a run in blocks says on the console (core.reporting.run_status): short, the rest in its log."""
 
 import io
 import re
@@ -11,9 +11,9 @@ from blockdata import city_project
 from choicegraph.cli import main
 from choicegraph.core.packages.decl import PackageDecl
 from choicegraph.core.parallel.processes import _left
-from choicegraph.core.reporting import board as boards, runlog
-from choicegraph.core.reporting.board import Board, Lines
+from choicegraph.core.reporting import run_status as boards, runlog
 from choicegraph.core.reporting.progress import At
+from choicegraph.core.reporting.run_status import Board, Lines
 from choicegraph.core.steps.steps import PythonStep
 from choicegraph.ui.runner import summarise
 from citydata import copy_loop

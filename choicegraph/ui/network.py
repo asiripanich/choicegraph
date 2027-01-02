@@ -268,7 +268,7 @@ class Roads:
     def _nodes(self, run: str) -> Nodes:
         """The nodes on the map of the run's zones; a run that keeps no tables has no zones, and a map of the network alone."""
         from ..core.diary import nodes
-        from ..core.diary.places import Places
+        from ..core.diary.zone_names import Places
 
         try:
             places, given = self.households.ground(run)
@@ -279,7 +279,7 @@ class Roads:
 
     def _file(self, table: str, key: str) -> pl.DataFrame | None:
         """The file that fills this table, as the project is now."""
-        from ..core.diary.places import input_rows
+        from ..core.diary.zone_names import input_rows
 
         now = self.dashboard.workspace.state().loaded
         return None if now is None else input_rows(now.decl, now.decl.options, table, key)

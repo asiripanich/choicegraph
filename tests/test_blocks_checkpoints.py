@@ -1,4 +1,4 @@
-"""Checkpoints that a run in blocks makes, and runs that carry on from one in any number of blocks (core.parallel.places).
+"""Checkpoints that a run in blocks makes, and runs that carry on from one in any number of blocks (core.parallel.block_checkpoints).
 What such a run saves is what the whole run saves."""
 
 import json

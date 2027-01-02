@@ -23,9 +23,9 @@ from typing import TYPE_CHECKING, Any
 
 from .. import schema
 from .._yaml import SOLVE_KEYS, load_yaml
+from ..benefit_units import UNITS
 from ..core.packages.extensions import installed
 from ..errors import SpecError
-from ..worth import UNITS
 from .edits import EditError, change, own_change
 from .files import plain, read
 from .settings import GONE, row_of, text_of, typed, value_at

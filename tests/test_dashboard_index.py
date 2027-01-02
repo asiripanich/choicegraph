@@ -15,7 +15,7 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import dashboard_project
-from choicegraph.core.dashboard.opened import opened
+from choicegraph.core.dashboard.run_to_count import opened
 from choicegraph.core.panels import arrays, coded, columns, counting, offered, source
 from choicegraph.core.panels.index import Index
 from choicegraph.core.panels.panels import panels

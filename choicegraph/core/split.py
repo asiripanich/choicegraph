@@ -1,7 +1,7 @@
 """What did what: how much of a scenario's change each of its parts did (`choicegraph compare SCENARIO --parts`).
 
 The parts are what the scenario's file changes (core.settings.parts), and the runs that tell them apart, with what each run counts for in
-the share of a part, are those of core.dashboard.shares. They are a batch of runs beside the scenario's base run (core.batch), in
+the share of a part, are those of core.dashboard.effect_of_each_change. They are a batch of runs beside the scenario's base run (core.batch), in
 runs/<scenario>-parts: `only_X` has one part alone, `without_X` all the others. The scenario's own run is the one with all of them, and
 is taken as it is where it is there.
 
@@ -27,10 +27,10 @@ from ..errors import SpecError
 from . import compare_table
 from .batch import Asked, Batch, base_of, standing
 from .compare_many import Compared, named, not_reached, region
-from .dashboard import shares
-from .dashboard.board import Board, View
+from .dashboard import effect_of_each_change
+from .dashboard.effect_of_each_change import Those, Weights
+from .dashboard.results_screen import Board, View
 from .dashboard.rows import BASE_SIDE
-from .dashboard.shares import Those, Weights
 from .launch import NotRun
 from .panels import kept
 from .reporting.words import and_
@@ -81,19 +81,22 @@ class Split:
         every = range(len(self.names))
         slugs = _slugs(self.names)
         out: dict[str, Those] = {}
-        for those in shares.runs(len(self.names))[1:]:
+        for those in effect_of_each_change.runs(len(self.names))[1:]:
             if len(those) == 1:
                 out[f"{ONLY}_{slugs[next(iter(those))]}"] = those
             elif len(those) == len(self.names):
                 out[WHOLE] = those
-            else:  # of three parts and more, those without one: `shares.runs` has no others
+            else:  # of three parts and more, those without one: `effect_of_each_change.runs` has no others
                 out[f"{WITHOUT}_{slugs[next(i for i in every if i not in those)]}"] = those
         return out
 
     @cached_property
     def asked(self) -> list[Asked]:
         """The runs, as a batch makes them."""
-        return [Asked(run, self.parts.files(run, shares.named(self.names, those))) for run, those in self.runs.items()]
+        return [
+            Asked(run, self.parts.files(run, effect_of_each_change.named(self.names, those)))
+            for run, those in self.runs.items()
+        ]
 
     def refused(self, base: str | Path | None = None) -> str:
         """Why no run can stand beside this base: it is not there, or the project was edited since. Empty when one can."""
@@ -147,14 +150,14 @@ def columns(names: Sequence[str], detail: bool = False) -> dict[str, Weights]:
     alone and as the last, `alone:NAME` and `last:NAME`, and the sum of all alone, `alone:`."""
     k = len(names)
     whole = frozenset(range(k))
-    out: dict[str, Weights] = {WHOLE: {whole: 1.0}, **dict(zip(names, shares.weights(k), strict=True))}
-    if (rest := shares.rest(k)) is not None:
+    out: dict[str, Weights] = {WHOLE: {whole: 1.0}, **dict(zip(names, effect_of_each_change.weights(k), strict=True))}
+    if (rest := effect_of_each_change.rest(k)) is not None:
         out[TOGETHER] = rest
     if detail:
         for i, name in enumerate(names):
             out[f"{ALONE}:{name}"] = {frozenset([i]): 1.0}
             out[f"{LAST}:{name}"] = {whole: 1.0, whole - {i}: -1.0}
-        out[ONE_BY_ONE] = shares.alone(k)
+        out[ONE_BY_ONE] = effect_of_each_change.alone(k)
     return out
 
 

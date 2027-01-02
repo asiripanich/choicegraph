@@ -20,7 +20,7 @@ Some derived columns of `trips` say what no model of a project chooses, so a pro
 
     minutes      how long the trip takes, with the mode that was chosen; without it every trip is drawn ten minutes long
     uses_car     true for a trip that takes one of the household's cars away for certain; without it no car is counted
-    clock        the hour at which its period begins, where the periods are not the hours of the day (core.diary.opened)
+    clock        the hour at which its period begins, where the periods are not the hours of the day (core.diary.run_to_read)
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from ..dashboard.about import CLOCK, DEPART
 from ..packages.decl import HOUSEHOLDS
 from ..project import Project
 from .minutes import Leg, Placed, placed
-from .opened import OpenRun
+from .run_to_read import OpenRun
 
 OUTBOUND, NUMBER, MODE, PURPOSE = "outbound", "trip_num", "trip_mode", "purpose"
 RIDERS = "escort_participants"

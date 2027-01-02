@@ -14,7 +14,7 @@ from choicegraph.cli import main
 from choicegraph.core import compare_table
 from choicegraph.core.compare import Comparison
 from choicegraph.core.compare_many import Compared, compare_many
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.core.reporting.colour import bare
 from choicegraph.core.saved.beside import edited_between, mean_of, side_by_side, types_in_all
 from choicegraph.core.saved.results import Results, key_columns

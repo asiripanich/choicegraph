@@ -17,7 +17,7 @@ from choicegraph.cli import main as cli
 from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.capacity import EntityShadowPrice, Solve
 from choicegraph.core.choices.models import load_model
-from choicegraph.core.estimation import estimate, estimation
+from choicegraph.core.estimation import estimate, estimation_file
 from choicegraph.core.settings import calibration, local, parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.steps.package_files import load_package
@@ -148,8 +148,8 @@ def test_the_schemas_of_an_estimation_take_the_keys_its_reader_takes():
     entries, one, none = PARAMETERS["properties"]["parameters"]["anyOf"]
     models = ESTIMATION["properties"]["models"]["additionalProperties"]["anyOf"][0]
     assert set(one["properties"]) == set(parameters.PARAMETER_KEYS) and entries["items"] is one
-    assert set(ESTIMATION["properties"]) == set(estimation.KEYS)
-    assert set(models["properties"]) == set(estimation.MODEL_KEYS)
+    assert set(ESTIMATION["properties"]) == set(estimation_file.KEYS)
+    assert set(models["properties"]) == set(estimation_file.MODEL_KEYS)
     assert all(ESTIMATION["properties"][k] is v for k, v in PARAMETERS["properties"].items())
 
 
@@ -169,13 +169,13 @@ def test_a_misspelt_key_of_an_estimation_is_refused_by_its_schema_and_its_reader
     (tmp_path / "survey/project.yaml").write_text("name: survey\n")
     file = folder / "estimation.yaml"
     chain = [SimpleNamespace(folder=tmp_path)]
-    assert check(file, "estimation") == [] and estimation.read(chain, "modes").min_choosers == 20
+    assert check(file, "estimation") == [] and estimation_file.read(chain, "modes").min_choosers == 20
     file.write_text(file.read_text().replace(good, bad, 1))
     line = file.read_text().split(bad)[0].count("\n") + 1
     said = [p for p in check(file, "estimation") if f"{where}: unknown key" in p]
     assert len(said) == 1 and f"estimation.yaml:{line}:" in said[0] and f"did you mean '{meant}'?" in said[0]
     with pytest.raises(SpecError, match=f"{bad[:-1]}|needs rows:"):
-        estimation.read(chain, "modes")
+        estimation_file.read(chain, "modes")
 
 
 def _of(schema: dict, *path) -> dict:
@@ -223,7 +223,7 @@ def test_a_mistake_in_a_settings_file_names_its_line(tmp_path, monkeypatch, file
     path.write_text(text)
     with pytest.raises(SpecError, match=f"^{path.parent.relative_to(root).as_posix()}/".removeprefix("^./") + said):
         chain = ProjectDecl.load(root).chain
-        {"calibration": calibration.read, "estimation": estimation.read}[kind](chain, "mine")
+        {"calibration": calibration.read, "estimation": estimation_file.read}[kind](chain, "mine")
 
 
 def test_a_parameters_file_is_no_model_spec():

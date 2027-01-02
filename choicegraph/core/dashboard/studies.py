@@ -38,7 +38,7 @@ from ..settings import segments
 from ..settings.project_decl import ProjectDecl
 from ..settings.studies import BASE
 from ..world.layout import Layout
-from .opened import opened
+from .run_to_count import opened
 
 FOLDER = "panels"  # in a study's folder: the sides worked out so far, a file for each set of filters
 FORM = 4  # of these files: one written in another form is worked out again

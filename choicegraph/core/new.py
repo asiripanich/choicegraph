@@ -22,7 +22,7 @@ import yaml
 from .. import __version__
 from .._yaml import load_yaml
 from ..errors import SpecError
-from .estimation import estimation
+from .estimation import estimation_file
 from .examples import Example, copy_into, examples
 from .packages import extensions
 from .saved.runs import CONFIG, relative_to, write_config
@@ -33,7 +33,7 @@ from .world.catalog import parse_catalog
 GITIGNORE = "inputs/\nruns/\nbenchmarks/\nlocal.yaml\n.choicegraph/\n__pycache__/\n"
 OFTEN = "new.yaml"  # a starter's own part of what people change most: what a project that extends it would write
 # what a project may hold beside its models, looked up along `extends:` file by file: a copy has these too
-_FOLDERS = [Path(part) for part in (scenarios.FOLDER, studies.FOLDER, calibration.FOLDER, estimation.FOLDER)]
+_FOLDERS = [Path(part) for part in (scenarios.FOLDER, studies.FOLDER, calibration.FOLDER, estimation_file.FOLDER)]
 # the part that any project may write
 _OFTEN = """\
 sample: 10%                      # run on some of the households: a percent, or how many

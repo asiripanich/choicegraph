@@ -15,7 +15,7 @@ from choicegraph.cli import main as cli
 from choicegraph.core.diary.choices import WHEN
 from choicegraph.core.diary.day import Day, Stay, read
 from choicegraph.core.diary.minutes import STAY, Leg, Placed, placed
-from choicegraph.core.diary.opened import OpenRun
+from choicegraph.core.diary.run_to_read import OpenRun
 from choicegraph.core.panels.day_tables import Tables
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError

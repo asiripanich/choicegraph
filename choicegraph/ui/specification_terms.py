@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..core.estimation import estimation, specifications
+from ..core.estimation import estimation_file, specifications
 from ..errors import SpecError
 from . import formulas
 from .edits import LINE_OPS, ROW_OPS, TERM_OPS, Change, EditError
@@ -34,11 +34,11 @@ class Specified(Workspace):
 
     @property
     def folder(self) -> Path:
-        return self.root / estimation.FOLDER / self.name / specifications.FOLDER / self.one
+        return self.root / estimation_file.FOLDER / self.name / specifications.FOLDER / self.one
 
     def _decl(self) -> "ProjectDecl":
         decl = super()._decl()
-        return specifications.read(estimation.read(decl.chain, self.name), self.one).over(decl)
+        return specifications.read(estimation_file.read(decl.chain, self.name), self.one).over(decl)
 
     def _page(self, step_id: str, file: str | None) -> tuple[str, str]:
         step, spec = super()._page(step_id, file)

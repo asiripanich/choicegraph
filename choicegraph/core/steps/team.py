@@ -174,5 +174,5 @@ class Carried:
     skipped: dict[int, float]  # the households skipped so far with their weights, which a save made before still holds
     versions: list[dict]  # the skim versions (SkimCatalog.version_records)
     loop: LoopState | None = (
-        None  # the loop that runs in passes (core.parallel.passes), begun on this pass; None outside it
+        None  # the loop that runs in passes (core.parallel.loop_passes), begun on this pass; None outside it
     )
