@@ -21,6 +21,12 @@ self-hosted one, because a PR from a fork runs them. The kernel cache comes from
 Python lacks there (threads, Parquet), `page.js` and `worker.js` join them, and `build.py` makes the page of the docs, with `agencies.py` for ActivitySim's examples in it and `roads.py` for the one with road traffic, whose AequilibraE `aequilibrae_wasm/compile.py` compiles (Linux only; a new version of Pyodide or AequilibraE needs new addresses there). `packed_skims.py` holds the travel times of Brisbane with all its zones in a tenth of the room. `tests/test_ui_tab.py` tests it without a browser and
 `tests/test_browser_tab.py` in one (it downloads Python, or takes it from the folder in `PYODIDE`, and keeps the compiled AequilibraE in the one in `CHOICEGRAPH_TAB_CACHE`). A new option of `write_parquet` or `read_parquet` in the core goes in `browser_replacements.py` too. Pyodide has an older Polars (1.33.1) than `pyproject.toml` asks for: code that the tab runs uses nothing that is new in 2.x. Python is 32-bit in a tab, so a whole-number NumPy array that meets an Int64 column needs `dtype=np.int64`.
 
+`docs.yml` also builds the site, with the app in a tab, for a pull request that changes `docs/`, `choicegraph/ui/` or `scripts/ui_tab/`,
+and `preview.yml` uploads it to Cloudflare Pages and puts the links at the end of the description (`scripts/preview_link.py`). Only the
+owner's pull requests from this repository get one, and nothing is committed. `preview.yml` holds the key to Cloudflare, so it runs
+main's copy alone and no file of the pull request; the key is in the environment `preview`, which only main may use. A preview is
+public, search engines leave it out, and Cloudflare deletes an old one after 30 days unless it is among the newest 100.
+
 `nightly.yml` fits the 24 models of `examples/mtc/estimate` at night when code changed: `tests/test_example_mtc_estimation.py` has the log-likelihoods it expects and the command.
 
 Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, split over several machines (`--part`), main and a run started by hand on 3.11 to 3.14 (Windows: 3.11 and 3.14). macOS has one job, on 3.14, on main and in a run started by hand but not on a PR, as GitHub is short of Macs: start one by hand on the branch of a change that is about macOS, and look at main's run after a merge. On a PR the first job that fails cancels the others of its workflow: a cancelled check is not green. Locally, run only the quick relevant tests.
