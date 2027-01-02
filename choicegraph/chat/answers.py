@@ -41,6 +41,7 @@ from . import (
     proposal_in_words,
     results,
     shared_surveys,
+    since_asked,
     validation_in_words,
     who_gains,
     who_is_shown,
@@ -90,6 +91,9 @@ class Chat:
         self.explore = before_fitting.Explore(self.workspace, self.shares)
         self._listed: dict[str, list[str]] = {}  # the terms of a model as the chat was told of them
         self._chart: dict | None = None  # of the last answer that has one, for a note in the app
+        self.since = since_asked.Since(
+            self.workspace, self.app.proposal, lambda: {n for j in self.workspace.runner.jobs for n in j.command.makes}
+        )
         self._over: set[str] = set()  # the runs of this chat whose end the app was told
         self._failed: set[int] = set()  # the jobs of what did what whose failure the chat has heard of
 
@@ -108,16 +112,34 @@ class Chat:
             if yes
             else f"No single household, simulated or not, is told of. {why_not}".strip()
         )
-        return "\n".join(
-            [
-                project_summary.project(self.workspace),
-                "",
-                *self.fits.listed(),
-                *validation_in_words.listed(self.dashboard),
-                "",
-                shared,
-            ]
-        )
+        fits = [*self.fits.listed(), *validation_in_words.listed(self.dashboard)]
+        said = [project_summary.project(self.workspace), *self.out_of_date(), "", *fits, "", shared]
+        return "\n".join(said)
+
+    def out_of_date(self, *names: str) -> list[str]:
+        """Which of these runs, or of all, an edit put out of date since. What is not known in a moment is left out, and told later."""
+        its = self.since.dates.of(names or self.since.finished(), since_asked.WAITS)
+        old = {name: why for name, why in its.items() if why}
+        self.since.heard(old)
+        if not old:
+            return []
+        said = "; ".join(f"{name} ({change_log_in_words._short(why)})" for name, why in old.items())
+        apart = (
+            len(names) > 1 and its.get(names[0]) == "" and bool(its.get(names[1]))
+        )  # only the one it stands beside is old
+        return [
+            f"OUT OF DATE, as the project changed after the run: {said}. Such a run tells of the settings before. The person makes one again on "
+            "the app's page run."
+            + (
+                " So these two runs differ by more than the scenario: say so with any change between them."
+                if apart
+                else ""
+            )
+        ]
+
+    def dated(self, run: str, against: str = "") -> str:
+        """Whether an answer about a run, beside the one that it is read against, is of settings that changed since."""
+        return "".join(self.out_of_date(*dict.fromkeys((run, results.base_of(self.dashboard, run, against)))))
 
     def validation(self, measure: str = "") -> str:
         """How near the base run is to data that nothing was fitted to."""
@@ -251,6 +273,7 @@ class Chat:
         said = self.app.propose({**edit, "step": step, "listed": self._listed.get(model, now), "assistant": assistant})
         if said.get("refused"):
             raise SpecError(f"Nothing was proposed, and what waited before is as it was. {said['refused']}")
+        self.since.proposed()
         try:
             self.open_app(page=app_pages.MODEL, named=model, part="table")
             where = f"It is on the page of {model} in the app, under Utility"

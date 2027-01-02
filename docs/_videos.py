@@ -1235,6 +1235,17 @@ VIDEOS = (
         section="#say-this-and-it-knows",
     ),
     Video(
+        "since-you-asked",
+        "Your AI knows what you did meanwhile",
+        "0:49",
+        "ai-chat-guide",
+        "Save a change or start a run yourself, then ask: the AI hears what happened since, and says which results are older than it.",
+        "Recorded with the development version, January 2027",
+        commit="04b4bea86806bb5e0ce4e92c40a7b4a9d8d6b4dc",
+        group="videos-app",
+        section="#it-knows-what-you-did-meanwhile",
+    ),
+    Video(
         "chat-moves-app",
         "Let your AI move the app for you",
         "0:56",

@@ -57,6 +57,26 @@ column and its table.
 - **Resting for half a second is enough.** What the pointer left counts for ten seconds more.
 - **Only names are told.** Nothing that you type is read, and the numbers the AI asks for as ever. On a map it hears only that you point at something.
 
+## It knows what you did meanwhile
+
+```{raw} html
+:file: _generated/showcase/video-since-you-asked.html
+```
+
+You and the AI work on one project at the same time. You change a number in the app, a run ends, and then you ask: and now? Each answer of
+choicegraph begins with what the AI has missed since it last asked, so you don't tell it.
+
+| It hears | For example |
+| --- | --- |
+| the settings that you changed, in the app or in a file | `b_cost: from -0.35 to -0.5` |
+| a run that you started, and any that ended, failed or was deleted | `The run base, which the person started, finished` |
+| what became of an edit that it proposed | you saved, tried or discarded it |
+| which of your runs are out of date by now | `base, half_fares` |
+
+- **Old results are marked as old.** When the AI reads the results of a run from before your change, the answer says so, and what changed.
+- **Each thing is told once**, without names of people. For the whole story it reads the [change log](#what-changed-and-when).
+- **It hears when it asks.** Nothing is sent to the AI on its own, and it can't hear what you changed in a cell and did not save.
+
 ## What it can move for you
 
 ```{raw} html
@@ -161,7 +181,10 @@ More about the mascot:
 
 ## Pages it can open
 
-Every tab of the app, by what you call it. You don't need the exact name:
+Every tab of the app, by what you call it. You don't need the exact name. The chat says so when your project has no such page, and why.
+
+<details>
+<summary>Each tab, with examples</summary>
 
 | Tab | For example |
 | --- | --- |
@@ -172,7 +195,7 @@ Every tab of the app, by what you call it. You don't need the exact name:
 | Results | a run or one of its tables, as values or as a table, its [maps](ai-chat.md#straight-to-a-map), the alternatives, shadow pricing, a validation or one of its measures, a calibration, who gains, the effect of each change |
 | Explain | a whole model, or the household whose number you give |
 
-The chat says so when your project has no such page, and why.
+</details>
 
 (the-household-on-your-screen)=
 ## The household on your screen
@@ -194,11 +217,16 @@ It counts at once, in every AI program that you connect. Then ask *"Why did this
 | Every other household | nothing | nothing, until you open it |
 | Records of a survey | nothing | nothing: they have [a switch of their own](ai-chat-fit.md#records-of-a-survey) |
 
+<details>
+<summary>Who can turn it on, and when not to</summary>
+
 **Who can turn it on?** You, in the app or in `project.yaml`. The tools of the chat can't write that file, a scenario can't hold the switch, and a project that
 [extends](concepts/changing-a-project.md#extending-another-project) this one doesn't get it. An AI that may edit your files, such as a coding assistant, can read your runs without it too.
 
 **Is it a survey?** Leave the switch out where the households are people who answered one. It doesn't count in a project that a calibration, an
 estimation or a validation uses as its survey. choicegraph can't know of any other.
+
+</details>
 
 ## What the AI sees of a page
 
@@ -212,4 +240,5 @@ What the AI reads goes to the company behind it, as [in any chat](ai-chat.md#wha
 | the name of a place that you ask for, a tab or a button that it pressed, a row that it pointed at | the other names on the page or on your map, except a few that are like the one you asked for |
 | the name of [what you clicked or point at](#say-this-and-it-knows), such as a row and its column | the same on a map, or in a household that you don't share |
 | what choicegraph found wrong there | the numbers on the page. For those it asks, with the [usual limits](ai-chat.md#when-the-chat-says-no) |
+| [what happened in the project](#it-knows-what-you-did-meanwhile) since it last asked | who did it |
 | whether something is not saved yet | the address of the app, which would open it |
