@@ -62,6 +62,7 @@ def _without(folder: PurePath, called: str, message: str) -> str:
 
 UNSAVED = "the page that is open has something that is not saved yet, so it stays as it is. Ask the person to save or close it, then ask again"
 ON_THE_PAGE = "The person looks at the app, not at this chat: say the answer in one or two sentences, and let the page show the numbers."
+BACK = ("back", "go back")  # what switch_view takes for the page before (static/chat-moves.js)
 # what a map can do that is no place -> what it shows then
 WHOLE_MAP = {"all": "all of it", "in": "a part of it from nearer", "out": "more of it"}
 
@@ -527,6 +528,10 @@ class Chat:
             raise SpecError(
                 f"{button!r} does more than show something, so the person presses it: point_at it, and say what it does"
             )
+        if button.strip().casefold() in BACK:
+            if why:
+                raise SpecError("there is nothing to go back to: the app shows the first page that it opened")
+            return f"The app went back to {name}. current_page says which page that is."
         if page["at"] == "explain" and not self._household_shared()[0] and (why == "missing" or not (why or name)):
             return f"The app has switched to {button!r} if the page has it. Whether it does is not told, to protect privacy."
         if why:
