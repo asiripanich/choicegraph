@@ -46,6 +46,10 @@ to another one, moves its map, and points at the button that you need. Whatever 
 
 ## Say "this", and it knows
 
+```{raw} html
+:file: _generated/showcase/video-say-this.html
+```
+
 Click a row, a term or a cell, or only rest the pointer on it, and ask: why does this one go down? What is this? The AI hears its name, as the page writes it, with its
 column and its table.
 

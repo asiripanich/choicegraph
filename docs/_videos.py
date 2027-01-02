@@ -1193,6 +1193,17 @@ VIDEOS = (
         section="#the-page-shows-what-it-says",
     ),
     Video(
+        "say-this",
+        "Say “this”, and your AI knows",
+        "0:44",
+        "ai-chat-guide",
+        "Click a row, or only rest the pointer on it, and ask why it changed: the AI hears which one you mean.",
+        "Recorded with the development version, January 2027",
+        commit="cbf28a72d7ce61e85def4bb1015b3684245fe240",
+        group="videos-app",
+        section="#say-this-and-it-knows",
+    ),
+    Video(
         "chat-moves-app",
         "Let your AI move the app for you",
         "0:56",
