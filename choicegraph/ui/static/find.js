@@ -5,6 +5,7 @@ import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/pre
 import { api, plural, soft, useKept } from "./common.js";
 import { axis } from "./compare-numbers.js";
 import { useStart, useWould } from "./run-preview.js";
+import { tall, Visual } from "./visual.js";
 
 const EMPTY = { what: "", table: "", picked: [], value: "", is: "", low: "", high: "", within: "", runs: "", more: false, again: false };
 const FIRST = 3;  // runs that go at the same time at the start
@@ -208,7 +209,7 @@ function Search({ name, reads, post, run, go }) {
         ${end && end.how === "met" ? html`<${Keep} it=${it} post=${post} run=${run} go=${go} done=${() => setAsks(asks + 1)} />` : null}
         ${!end ? html`<button class="btn strong" onClick=${again}>Go on</button>` : null}
         <button class=${end && end.how === "met" ? "link" : "btn"} onClick=${other}>Ask for something else</button>`}</div></section>
-    <section class="fnd-right"><${Curve} it=${it} end=${end} />${it.points.length > 1 ? html`<${Runs} it=${it} end=${end} />` : null}</section></div>`;
+    <section class="fnd-right" data-visual="fill"><${Visual} name=${`${nameOf(it.knob)} against ${it.until}`} side /><${Curve} it=${it} end=${end} />${it.points.length > 1 ? html`<${Runs} it=${it} end=${end} />` : null}</section></div>`;
 }
 
 const and = (all) => all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}` : all[0];
@@ -262,11 +263,11 @@ const HIGH = 280, LEFT = 62, RIGHT = 14, TOP = 26, FOOT = 44;
 // The results over the values that were run, the goal as a dashed line, and the range of the answer as a band
 function Curve({ it, end }) {
   const box = useRef(null);
-  const [width, setWidth] = useState(0);
+  const [width, setWidth] = useState(0), deep = box.current ? tall(box.current, HIGH) : HIGH;
   useLayoutEffect(() => {
-    const see = () => setWidth(box.current.clientWidth);
+    const see = () => { if (box.current) setWidth(box.current.clientWidth); };
     see();
-    const eye = new ResizeObserver(see);
+    const eye = new ResizeObserver(() => requestAnimationFrame(see));  // the next picture: the chart changes the height of its own box
     eye.observe(box.current);
     return () => eye.disconnect();
   }, []);
@@ -277,20 +278,20 @@ function Curve({ it, end }) {
   const xs = [...points.map((p) => p.x), ...it.between];
   const pad = (Math.max(...ys) - Math.min(...ys) || 1) * 0.06;
   const vy = axis(Math.min(...ys) - pad, Math.max(...ys) + pad, 5), vx = axis(Math.min(...xs), Math.max(...xs), Math.max(3, Math.min(7, Math.floor(width / 80))));
-  const X = (x) => LEFT + (x - vx.a) / (vx.b - vx.a) * (width - LEFT - RIGHT), Y = (y) => TOP + (vy.b - of(y)) / (vy.b - vy.a) * (HIGH - TOP - FOOT);
-  const flat = (v) => TOP + (vy.b - v) / (vy.b - vy.a) * (HIGH - TOP - FOOT);
+  const X = (x) => LEFT + (x - vx.a) / (vx.b - vx.a) * (width - LEFT - RIGHT), Y = (y) => TOP + (vy.b - of(y)) / (vy.b - vy.a) * (deep - TOP - FOOT);
+  const flat = (v) => TOP + (vy.b - v) / (vy.b - vy.a) * (deep - TOP - FOOT);
   const made = it.points.filter((p) => !p.own), number = (p) => made.indexOf(p) + 1;
   const inside = (x) => Math.min(width - RIGHT, Math.max(LEFT, x));
   const best = end && end.how === "met" ? end.best : null, isBest = (p) => best && !p.own && p.x === best.x;
   const goalRight = X(vx.b) - 4, crowded = points.some((p) => X(p.x) > goalRight - 60 && Math.abs(Y(p.y) - Y(it.goal)) < 22);
   const says = `${nameOf(it.knob)} against ${it.until}: ${points.map((p) => `${figures(p.x)} gives ${shown(p.y, it.value)}`).join(", ")}. The goal is ${shown(it.goal, it.value)}.`;
-  return html`<div class="fnd-curve" ref=${box}>${width ? html`<svg width=${width} height=${HIGH} role="img" aria-label=${says}>
+  return html`<div class="fnd-curve" ref=${box}>${width ? html`<svg width=${width} height=${deep} role="img" aria-label=${says}>
     <text class="ax" x="0" y="11"><tspan class="mono">${it.until.length > width / 9 ? `${it.until.slice(0, Math.floor(width / 9))}…` : it.until}</tspan>${percent && width > 420 ? ", beside now" : ""}</text>
     ${vy.ticks.map((t) => html`<line class="grid" x1=${LEFT} x2=${width - RIGHT} y1=${flat(t)} y2=${flat(t)} /><text class="ax" x=${LEFT - 8} y=${flat(t) + 4} text-anchor="end">${percent ? `${signed(t, digits(Math.abs(t), vy.digits))}%` : share ? `${digits(t, vy.digits)}%` : digits(t, vy.digits)}</text>`)}
-    ${vx.ticks.map((t) => html`<text class="ax" x=${X(t)} y=${HIGH - FOOT + 20} text-anchor="middle">${digits(t, vx.digits)}</text>`)}
-    <text class="ax mono" x=${(LEFT + width - RIGHT) / 2} y=${HIGH - 6} text-anchor="middle">${nameOf(it.knob)}</text>
-    ${end && best && end.low !== null ? html`<rect class="range" x=${inside(X(end.low))} width=${Math.max(2, inside(X(end.high)) - inside(X(end.low)))} y=${TOP} height=${HIGH - TOP - FOOT} />` : null}
-    ${going.map((x) => html`<line class="going" x1=${X(x)} x2=${X(x)} y1=${TOP} y2=${HIGH - FOOT} />`)}
+    ${vx.ticks.map((t) => html`<text class="ax" x=${X(t)} y=${deep - FOOT + 20} text-anchor="middle">${digits(t, vx.digits)}</text>`)}
+    <text class="ax mono" x=${(LEFT + width - RIGHT) / 2} y=${deep - 6} text-anchor="middle">${nameOf(it.knob)}</text>
+    ${end && best && end.low !== null ? html`<rect class="range" x=${inside(X(end.low))} width=${Math.max(2, inside(X(end.high)) - inside(X(end.low)))} y=${TOP} height=${deep - TOP - FOOT} />` : null}
+    ${going.map((x) => html`<line class="going" x1=${X(x)} x2=${X(x)} y1=${TOP} y2=${deep - FOOT} />`)}
     <line class="goal" x1=${LEFT} x2=${width - RIGHT} y1=${Y(it.goal)} y2=${Y(it.goal)} /><text class="goal" x=${crowded ? LEFT + 5 : goalRight} y=${Y(it.goal) - 7} text-anchor=${crowded ? "start" : "end"}>the goal</text>
     <polyline class="line" points=${points.map((p) => `${X(p.x)},${Y(p.y)}`).join(" ")} />
     ${[...points].sort((a, b) => Boolean(isBest(a)) - Boolean(isBest(b))).map((p) => html`<g class=${`pt${p.own ? " own" : ""}${isBest(p) ? " best" : ""}`}>${p.low === null || p.own ? null : html`<line x1=${X(p.x)} x2=${X(p.x)} y1=${Y(p.low)} y2=${Y(p.high)} />`}

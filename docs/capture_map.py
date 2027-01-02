@@ -1,5 +1,5 @@
 """Take the pictures of where a scenario changes something, and of the map under it, that docs/ui-map.md and docs/ui-base-map.md show
-(docs/ui-map.png, docs/ui-base-map*.png).
+(docs/ui-map.png, docs/ui-base-map*.png), and the one that the app saves of it (docs/ui-chart-saved.png).
 
     uv run --group browser --with pillow python docs/capture_map.py PROJECT RUN OUT_DIR [CHROMIUM]
 
@@ -12,6 +12,7 @@ and with this file as scenarios/electric_bikes.yaml:
 Nothing in the project changes.
 """
 
+import re
 import sys
 import threading
 from pathlib import Path
@@ -55,6 +56,11 @@ def main(project: Path, run: str, out: Path, chromium: str | None = None) -> Non
         path = out / "ui-map.png"
         page.locator("main").screenshot(path=path)
         smaller(path)
+        with page.expect_download() as saved:
+            page.get_by_role("button", name=re.compile("^Save map of .* as a picture$")).click()
+        saved.value.save_as(out / "ui-chart-saved.png")
+        smaller(out / "ui-chart-saved.png")
+        page.evaluate("document.activeElement.blur()")
         card = page.locator(".cmap-both")
         page.get_by_role("button", name="Map layers").click()
         card.screenshot(path=out / "ui-base-map.png")

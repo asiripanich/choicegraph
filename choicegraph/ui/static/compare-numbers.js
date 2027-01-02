@@ -255,6 +255,9 @@ export function chipText(chip, says, unit = "") {
   return from ? `${from.same ? "" : "over "}${n(from.value)}${from.same ? " or more" : ""}` : `${to.same ? "" : "under "}${n(to.value)}${to.same ? " or less" : ""}`;
 }
 
+// the filters of a picture, which stands without the boxes they are written in
+export const filtersSaid = (filters) => Object.entries(filters || {}).filter(([, text]) => text).map(([table, text]) => `${levelName(table)}: ${text}`).join("; ");
+
 export const sameFilters = (a, b) => {
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);

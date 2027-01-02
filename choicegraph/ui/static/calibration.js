@@ -5,6 +5,7 @@ import { api, first, labelOf, plural } from "./common.js";
 import { BASE } from "./compare-numbers.js";
 import { CALIBRATE, Next, point } from "./next-steps.js";
 import { Table } from "./runs.js";
+import { Visual } from "./visual.js";
 
 const LONG = 12;  // a target with more rows than this shows those that were or are off
 const OFF = 5;  // the rows still off that the top of the page names
@@ -39,13 +40,13 @@ export function Calibration({ c, open, compare, accepted }) {
       <button class="link" onClick=${() => point(".vnext .btn.strong")}>Where do I accept?</button>${compare ? html`<button class="btn strong" onClick=${compare}>Compare the runs</button>` : null}</${Next}>` :
       is === "accepted" ? html`<${Next} way=${CALIBRATE} at=${5} says="go on with your project" more="Every new run and scenario uses these coefficients now." />` : null}
     <${Verdict} c=${c} targets=${calibrated} compare=${compare} accepted=${accepted} />
-    <section class="card wide" aria-label="Targets">
-      <h2>Before and after</h2>
+    <section class="card wide" data-visual aria-label="Targets">
+      <${Visual} name="targets before and after" side /><h2>Before and after</h2>
       <${Key} few=${Math.max(0, ...calibrated.flatMap((t) => t.rows.map((r) => r.few)))} />
       ${calibrated.map((t) => html`<${TargetRows} key=${t.name} t=${t} shifts=${c.shifts} />`)}
     </section>
     <${Changed} shifts=${c.shifts} warned=${[...c.few, ...c.loose]} open=${open} />
-    ${only.length ? html`<section class="card wide" aria-label="Only reported"><h2>Only reported</h2>
+    ${only.length ? html`<section class="card wide" data-visual aria-label="Only reported"><${Visual} name="only reported" side /><h2>Only reported</h2>
       <p class="mut sm">The calibration did not aim at these (<span class="mono">objective: false</span>). They are as the runs drew them: the project as it was, and this run.</p>
       ${only.map((t) => html`<${TargetRows} key=${t.name} t=${t} shifts=${[]} />`)}</section>` : null}
     ${c.watched.length ? html`<section class="card wide"><h2>Watched</h2>${c.watched.map((t) => html`<details class="summary">
@@ -104,7 +105,7 @@ export const Sample = ({ r }) => r.few ? html`<b class=${`vfew${r.few > 1 ? " fa
 
 const Key = ({ few }) => html`<div class="clegend"><span><${Dot} before=${true} />before</span><span><${Dot} met=${true} />after, met</span><span><${Dot} met=${false} />after, still off</span>
   <span><i class="vband"></i>inside the tolerance</span>${few ? html`<span><b class="vfew">123</b>a small sample: the target itself is unsure</span>` : null}${few > 1 ? html`<span><b class="vfew far">123</b>far too small</span>` : null}
-  <span class="mut">Click a row to see what moved it.</span></div>`;
+  <span class="mut" data-no-picture>Click a row to see what moved it.</span></div>`;
 
 function TargetRows({ t, shifts }) {
   const [all, setAll] = useState(false);
@@ -189,9 +190,9 @@ function Changed({ shifts, warned, open }) {
   const cells = shifts.reduce((n, s) => n + s.cells.length, 0);
   const top = Math.max(...shifts.map((s) => Math.abs(s.value)), 1e-12);
   const off = shifts.some((s) => s.could_be_off !== null);
-  return html`<section class="card wide" aria-label="What it changed">
-    <h2>What it changed</h2>
-    <p class="mut sm">${plural(shifts.length, "shift")} on ${plural(cells, "coefficient")}. A shift is one coefficient added to every coefficient it holds. Click one to see them.</p>
+  return html`<section class="card wide" data-visual aria-label="What it changed">
+    <${Visual} name="what it changed" side /><h2>What it changed</h2>
+    <p class="mut sm">${plural(shifts.length, "shift")} on ${plural(cells, "coefficient")}. A shift is one coefficient added to every coefficient it holds. <span data-no-picture>Click one to see them.</span></p>
     <table class="vshifts"><thead><tr><th>shift</th><th></th><th class="r">added</th><th class="r">may move</th>${off ? html`<th class="r" title="How far from its value the shift could be, the others following, before the targets came out one tolerance further off">could be off</th>` : null}<th class="r">coefficients</th></tr></thead>
       <tbody>${shifts.map((s) => {
         const on = picked === s.name;

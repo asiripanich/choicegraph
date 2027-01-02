@@ -30,7 +30,7 @@ In a folder without a project, it opens on [a page that opens or makes one](ui-s
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](https://cg.amarin.dev/stable/ui-summaries.html), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and [a whole model](ui-whole-model.md): why people chose what they did |
 
-**Not sure what to press?** Click [**? Help**](https://cg.amarin.dev/stable/ui-help.html), or press `?`. Dark at night? [Pick a look](https://cg.amarin.dev/stable/ui-look.html).
+**Not sure what to press?** Click [**? Help**](https://cg.amarin.dev/stable/ui-help.html), or press `?`. Dark at night? [Pick a look](https://cg.amarin.dev/stable/ui-look.html). A chart too small? [Open it large, or save it](ui-pictures.md).
 
 On other pages:
 

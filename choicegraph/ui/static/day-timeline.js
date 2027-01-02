@@ -326,7 +326,7 @@ function Cars({ cars, at, room: [before, after], faded, children }) {
 
 function Play({ clock }) {
   const on = useClock(clock, (c) => c.playing);
-  return html`<button class="hh-play" aria-label=${on ? "Pause" : "Play the day"} title=${on ? "Pause" : "Play the day"} onClick=${() => on ? clock.stop() : clock.play()}><${Icon} is=${on ? "pause" : "play"} /></button><span class="mut" aria-hidden="true">${on ? "Playing" : "Play the day"}</span>`;
+  return html`<button class="hh-play" data-no-picture aria-label=${on ? "Pause" : "Play the day"} title=${on ? "Pause" : "Play the day"} onClick=${() => on ? clock.stop() : clock.play()}><${Icon} is=${on ? "pause" : "play"} /></button><span class="mut" aria-hidden="true" data-no-picture>${on ? "Playing" : "Play the day"}</span>`;
 }
 
 const KEYS = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -HOUR, PageUp: HOUR };

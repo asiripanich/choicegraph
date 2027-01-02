@@ -1,5 +1,5 @@
 """Take the pictures of saved runs in the app that docs/ui-results.md shows: docs/ui-results.png, docs/ui-results-how.png,
-docs/ui-distance-bands.png and docs/ui-compare*.png.
+docs/ui-distance-bands.png, docs/ui-chart-large.png and docs/ui-compare*.png.
 
     uv run --group browser python docs/capture_compare.py DATA OUT_DIR PROJECT [CHROMIUM]
 
@@ -91,6 +91,10 @@ def pictures(page: Page, address: str, out: Path) -> None:
     go("results?base=base&runs=dearer_driving&open=workplace_location&view=values&d.workplace_location=0,60,10")
     page.get_by_text("50 to 60").wait_for()
     shoot("ui-distance-bands")
+    page.get_by_role("button", name="Open large: workplace_location").click()
+    page.wait_for_function("() => document.querySelector('[data-large]')")
+    shoot("ui-chart-large")
+    page.keyboard.press("Escape")
     go(f'{both}&open=trip_mode_choice&view=values&row=nest:["TRANSIT"]')
     page.locator("section.cevery-run").wait_for()
     row = page.locator(".cvalues .crow.copens", has_text=re.compile("^Transit")).first

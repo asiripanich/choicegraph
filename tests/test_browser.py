@@ -237,6 +237,30 @@ def sees(page, text: str, within: str = "body") -> None:
     page.locator(within).get_by_text(text).first.wait_for()
 
 
+def shown_alone(page, part) -> str:
+    """Open a chart or a map large, close it with Esc, and save it as a picture of at least its own size; the words of the picture."""
+    part.locator(".visual-tools").first.wait_for()
+    large, save = part.locator(".visual-tools button").element_handles()[:2]
+    large.click()
+    page.locator("[data-large]").wait_for()
+    assert large.evaluate("(e) => !!e.closest('[data-large]')")
+    page.keyboard.press("Escape")
+    page.locator("[data-large]").wait_for(state="detached")
+    assert large.evaluate("(e) => e === document.activeElement")
+    with page.expect_download() as saved:
+        save.click()
+    picture = Path(saved.value.path()).read_bytes()
+    assert saved.value.suggested_filename.endswith(".png") and picture[:8] == b"\x89PNG\r\n\x1a\n"
+    wide, high = struct.unpack(">II", picture[16:24])
+    own = large.evaluate("(e) => { const c = e.closest('[data-visual]'); return [c.offsetWidth, c.offsetHeight]; }")
+    assert wide >= 2 * own[0] and high >= 1.5 * own[1]  # a picture has no buttons, so it can be a little lower
+    return large.evaluate("""async (e) => {
+        const { drawn } = await import("/static/visual-picture.js");
+        const svg = new DOMParser().parseFromString(drawn(e.closest("[data-visual]")).svg, "image/svg+xml");
+        return svg.documentElement.textContent.replace(/\\u200b/g, "").replace(/\\s+/g, " ");
+    }""")
+
+
 def pick(page, name: str, of: str = "Whole run") -> None:
     """Click a row of the list on the left of Results, which a phone has folded away; of: its part."""
     page.locator(".cwhole").wait_for(state="attached")
@@ -2426,6 +2450,7 @@ def test_what_each_change_of_a_scenario_did(app, page, city):
 
     page.get_by_label("The result to show").select_option(label="Walk")
     page.locator(".cparts p", has_text="Walk: ").wait_for()
+    assert "pricing" in shown_alone(page, page.locator(".cparts"))
     walk = [
         dashboard_city.tours(city / "runs" / name).filter(pl.col("mode") == "walk").height
         for name in ("base", "pricing")
@@ -2717,6 +2742,9 @@ def test_a_choice_of_a_household_has_its_own_curve(app, page):
     page.locator(".hh-panel button", has_text="Tour mode").first.click()
     page.get_by_role("heading", name="If only ").wait_for()
     sees(page, "as it is, ")
+    for heading in ("What was available", "Why this and not ", "If only "):
+        section = page.locator(".hh-panel section", has=page.get_by_role("heading", name=heading))
+        assert heading in shown_alone(page, section)
     page.get_by_role("link", name="Who else chose ").click()
     page.get_by_role("heading", name="Who chose ").wait_for()
 
@@ -3623,6 +3651,7 @@ def test_a_value_is_found_and_kept_as_a_scenario(app, page, city):
     assert yaml.safe_load((city / "scenarios/fewer_walks.yaml").read_text(encoding="utf-8"))["constants"] == {
         "walk_limit": found
     }
+    assert "walk_limit" in shown_alone(page, page.locator(".fnd-right"))
     assert page.locator(".fnd-curve .pt").count() == page.locator(".fnd-runs tbody tr").count() >= 4
     page.get_by_role("button", name="See it in the sheet").click()
     sees(page, "From the search find-walk_limit")
@@ -4521,6 +4550,8 @@ def test_an_estimation_is_set_up_fitted_and_accepted_with_no_file_opened(surveye
     page.get_by_role("button", name="Start the fit").click()
     page.get_by_text("The model explains their choices better than before").wait_for(timeout=60 * SECONDS)
     page.get_by_role("row", name="B cost").wait_for()
+    assert "B cost" in shown_alone(page, page.get_by_role("region", name="The coefficients"))
+    assert "in the survey" in shown_alone(page, page.get_by_role("region", name=re.compile("^Shares of ")).first)
     step.get_by_text("Next: see what the new coefficients do").wait_for()
     step.get_by_role("button", name="Where do I accept?").click()
     page.wait_for_function("() => document.activeElement.textContent === 'Accept these coefficients'")
@@ -5153,6 +5184,40 @@ def test_explain_brings_the_shapes_that_its_map_lacks(unshaped, page, tmp_path):
     page.get_by_role("button", name="Get it").click()
     page.get_by_role("button", name="Run it").click()
     page.locator(".hh-map").wait_for()  # with no reload
+
+
+def test_a_chart_is_opened_large_and_saved_as_a_picture(shaped, page):
+    """What was picked stays as it was, the keyboard goes round in it, and the picture says what it is of by itself."""
+    go(page, shaped, "results?base=base&runs=small&open=tour_mode_choice&view=values")
+    card = page.locator(".cpanel")
+    says = shown_alone(page, card)
+    assert "tour_mode_choice" in says and "small" in says  # the runs, which the page says above the chart
+    card.get_by_role("button", name="Open large: tour_mode_choice").click()
+    for _ in range(2 + page.locator("[data-large] :is(a, button, select, input)").count()):
+        page.keyboard.press("Tab")
+        assert page.evaluate("!!document.activeElement.closest('[data-large]')")
+    page.mouse.click(2, 2)  # beside it
+    page.locator("[data-large]").wait_for(state="detached")
+    card.get_by_role("button", name="Open large: tour_mode_choice").click()
+    page.go_back()  # closes it, and leaves the page where it is
+    page.locator("[data-large]").wait_for(state="detached")
+    assert page.url.endswith("view=values")
+
+    page.get_by_role("button", name="Map", exact=True).click()
+    says = shown_alone(page, page.locator(".cmap"))
+    assert CREDIT in says and "Zoom" not in says and "Show all" not in says
+    go(page, shaped, "explain")
+    assert CREDIT in shown_alone(page, page.locator(".hh-left"))
+
+
+def test_a_picture_is_refused_in_words_when_a_map_is_of_a_site_that_allows_none(shaped, page):
+    go(page, shaped, "results?base=base&open=tour_mode_choice&show=map")
+    page.locator(".cmap canvas").first.wait_for()
+    page.evaluate(
+        "() => { HTMLCanvasElement.prototype.toDataURL = () => { throw new DOMException('no', 'SecurityError'); }; }"
+    )
+    page.get_by_role("button", name="Save as a picture: map of tour_mode_choice").click()
+    sees(page, "Pick another one under Base map")
 
 
 def test_car_trips_go_along_the_roads_when_asked(lived, serve, page, tmp_path, monkeypatch):

@@ -5,7 +5,8 @@ import { html, useMemo } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
 import { Places, placesOf, ZONES } from "./compare-map.js";
-import { levelName, whole } from "./compare-numbers.js";
+import { filtersSaid, levelName, whole } from "./compare-numbers.js";
+import { Visual } from "./visual.js";
 
 const MINUS = "\u2212", GUIDE = "https://cg.amarin.dev/dev/who-gains.html";
 
@@ -57,7 +58,7 @@ export function Gains({ base, runs, run, asks, found, go, some, clear }) {
     ${wait ? html`<${Working}>Asking the people of both runs what the other one is worth to them. The first time for two runs, this can take a minute; then it is kept.<//>` : null}
     ${view && !wrong ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2>Who gains can't be told</h2><p>${sentence(view.why)}${/[.!?]$/.test(view.why) ? "" : "."}</p>
         <p class="mut"><a class="link" href=${GUIDE} target="_blank" rel="noreferrer">What it needs</a></p></section>`
-      : map !== !!view.map || map && !ground.view ? null : html`<${Card} view=${view} ground=${ground.view} go=${go} />`}</div>` : null}`;
+      : map !== !!view.map || map && !ground.view ? null : html`<${Card} view=${view} ground=${ground.view} go=${go} filters=${asks.filters} />`}</div>` : null}`;
 }
 
 function GroupBy({ view, pick }) {
@@ -68,16 +69,16 @@ function GroupBy({ view, pick }) {
     ${tables.map((t) => html`<optgroup label=${levelName(t)}>${view.can_by.filter((c) => c.table === t).map((c) => html`<option value=${`${t}.${c.column}`}>${c.column}${c.says ? `: ${c.says}` : ""}</option>`)}</optgroup>`)}</select></label>`;
 }
 
-function Card({ view, ground, go }) {
+function Card({ view, ground, go, filters }) {
   const { total } = view, unit = people(view), main = view.in_money ? "money" : "minutes", all = total[main];
   const per = main === "money" ? "" : " minutes";
   const [least, most] = [all.low, all.high].map((x) => html`<span class="cgain-one">${amount(view, main, x, "+")}</span>`);
   const says = !/[1-9]/.test(amount(view, main, all.value)) ? `${first(unit)} neither gain nor lose` : `${first(unit)} ${all.value < 0 ? "lose" : "gain"} ${amount(view, main, Math.abs(all.value))}${per} a day on average`;
   const minutes = main === "money" && total.minutes.value !== null;
-  return html`<article class="ccard cgain" aria-label="Who gains">
+  return html`<article class="ccard cgain" data-visual aria-label="Who gains">
     <div class="cpanel-head"><div><h2>${says}</h2>
       <p class="mut sm"><span class="mono">${view.run}</span> beside <span class="mono">${view.base}</span>${view.prices && view.in_money ? `, in ${view.prices}` : ""}.${all.low === null ? "" : all.clear ? html` The average of many runs lies between ${least} and ${most}${per}.` : html` It could be chance: it lies between ${least} and ${most}${per}.`}</p></div>
-      ${minutes ? html`<p class="cmap-total"><strong>${amount(view, "minutes", total.minutes.value, "+")}</strong><span class="mut sm">minutes a day</span></p>` : null}</div>
+      ${minutes ? html`<p class="cmap-total"><strong>${amount(view, "minutes", total.minutes.value, "+")}</strong><span class="mut sm">minutes a day</span></p>` : null}<${Visual} name="who gains">${filtersSaid(filters) ? html`<p class="mut sm">${filtersSaid(filters)}</p>` : null}<//></div>
     ${view.uncounted ? html`<p class="cwarn sm">${sentence(view.uncounted)}. <a class="link" href=${`${GUIDE}#what-only-another-choice-reads`} target="_blank" rel="noreferrer">Why</a></p>` : null}
     ${view.map ? html`<${OnGround} view=${view} ground=${ground} main=${main} go=${go} />` : view.groups.length ? html`<${Table} view=${view} main=${main} />` : null}
     <${Note} view=${view} main=${main} per=${per} />

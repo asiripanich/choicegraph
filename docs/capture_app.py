@@ -146,7 +146,7 @@ GROUPS = {
     ),
     "compare": Group(
         (("capture_compare.py", "DATA", "OUT", "WORK/compare/my_region"),),
-        """ui-compare ui-compare-filter ui-compare-panels ui-compare-runs ui-compare-study ui-compare-uncertain ui-distance-bands ui-results ui-results-how""",
+        """ui-compare ui-compare-filter ui-compare-panels ui-compare-runs ui-compare-study ui-compare-uncertain ui-chart-large ui-distance-bands ui-results ui-results-how""",
     ),
     "gains": Group((("capture_gains.py", "DATA", "OUT", "WORK/gains/bay_area"),), "ui-gains ui-gains-map"),
     "parts": Group((("capture_parts.py", "DATA", "OUT", "WORK/parts/bay_area"),), "ui-parts ui-parts-names"),
@@ -172,7 +172,7 @@ GROUPS = {
             ("capture_could.py", "WORK/brisbane/calibrated", "base", "OUT"),
             ("capture_map.py", "WORK/brisbane/calibrated", "electric_bikes", "OUT"),
         ),
-        "ui-base-map ui-base-map-dark ui-could ui-could-likely ui-map",
+        "ui-base-map ui-base-map-dark ui-chart-saved ui-could ui-could-likely ui-map",
         brisbane,
     ),
     "specifications": Group(
