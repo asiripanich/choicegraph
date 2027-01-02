@@ -59,6 +59,10 @@ column and its table.
 
 ## It knows what you did meanwhile
 
+```{raw} html
+:file: _generated/showcase/video-since-you-asked.html
+```
+
 You and the AI work on one project at the same time. You change a number in the app, a run ends, and then you ask: and now? Each answer of
 choicegraph begins with what the AI has missed since it last asked, so you don't tell it.
 
