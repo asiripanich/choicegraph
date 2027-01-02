@@ -1,4 +1,4 @@
-"""Take the picture of the map in an AI chat that docs/ai-chat.md shows: how the riders of the transit lines change if fares are halved
+"""Take the picture of the map in an AI chat that docs/ai-chat-map.md shows: how the riders of the transit lines change if fares are halved
 (docs/_static/chat-map.png).
 
     uv run --extra mcp --extra aequilibrae --group browser python docs/capture_chat_map.py PROJECT OUT_DIR [CHROMIUM]

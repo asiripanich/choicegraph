@@ -5,4 +5,4 @@ Your AI moves the app while you talk. To have what you were looking at again, pr
 ```{clips} go-back
 ```
 
-**Try it:** [One press takes you back](../ai-chat-guide.md#one-press-takes-you-back).
+**Try it:** [One press takes you back](../ai-chat-moves.md#one-press-takes-you-back).

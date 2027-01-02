@@ -8,4 +8,4 @@ watches a run until it is done. Its hill is a real Gumbel distribution: narrow f
 ```{clips} gumbel
 ```
 
-**Try it:** [What Gumbel tells you](../ai-chat-guide.md#what-gumbel-tells-you).
+**Try it:** [What Gumbel tells you](../ai-chat-gumbel.md#what-gumbel-tells-you).

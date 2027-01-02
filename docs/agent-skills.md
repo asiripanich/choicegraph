@@ -9,7 +9,7 @@ $ choicegraph skills install myregion
 
 Then open the agent in that folder and ask in your own words. You don't have to name a skill.
 
-To ask questions of a project from a chat, with no files to edit, see [Ask from an AI chat](ai-chat.md).
+To ask questions of a project from a chat, with no files to edit, see [Ask what a change would do](ai-chat.md).
 
 ![Six questions, the skill that the agent reads for each, and what came back: two bad rows in new files, a scenario with 1.7% fewer vehicle miles, a calibration after which 69% of homes have no car in place of 63%, a new term that takes the bike tours of people over 65 from 63 to 7, a new column in the households table, and an imported project where 24 of 25 models choose what ActivitySim chose](_static/agent-skills.svg)
 
@@ -216,19 +216,11 @@ warning: the agent skills in .claude/skills are from choicegraph 0.6.0, this is 
 
 Installing again replaces the six and leaves your other skills alone.
 
-## Skills or the AI chat?
-
-| | Agent skills | [AI chat](ai-chat.md) |
-| --- | --- | --- |
-| For | changing a project, and all that the command line does | asking questions of a project that runs |
-| Works in | an agent that opens files and runs commands, such as Claude Code | a chat app too, such as the Claude desktop app |
-| People's records | the agent **can open every file** of the project. The skills ask it to read only the columns it needs and to show no rows, and can't stop it | never shown: choicegraph leaves them out |
-
-What an agent reads goes to the company behind it. Take names, phone numbers and addresses out of a survey first, and use the AI chat when an AI may not
-read your data. You can have both.
-
 ## What to check yourself
 
 An agent can be wrong. The skills tell it to run `check` after every change, to try it on a small run, never to make up a coefficient, and to
 say what it did not check. Read the files that it changed before you use the results: they are plain YAML and CSV, so
 `git diff` shows every edit.
+
+(skills-or-the-ai-chat)=
+**[Skills or the AI chat?](ai-models.md#skills-or-the-ai-chat)** says what each is for, and who can open people's records.

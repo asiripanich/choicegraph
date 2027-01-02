@@ -6,4 +6,4 @@ Stop is a button beside it.
 ```{clips} gumbel-says
 ```
 
-**Try it:** [What Gumbel tells you](../ai-chat-guide.md#what-gumbel-tells-you).
+**Try it:** [What Gumbel tells you](../ai-chat-gumbel.md#what-gumbel-tells-you).

@@ -31,7 +31,7 @@ AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: fi
 $ pip install "choicegraph[mcp]"
 ```
 
-[Ask from an AI chat](ai-chat.md) says how to connect a program.
+[Connect your AI assistant](ai-chat-connect.md) has the steps.
 
 ## Make a project
 

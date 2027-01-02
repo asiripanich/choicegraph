@@ -6,4 +6,4 @@ beside Gumbel, the choicegraph mascot. Open it large, or scroll, and it folds in
 ```{clips} ai-note
 ```
 
-**Try it:** [More from the AI inside the app](../ai-chat-guide.md#more-from-the-ai-inside-the-app).
+**Try it:** [More from the AI inside the app](../ai-chat-gumbel.md#more-from-the-ai-inside-the-app).

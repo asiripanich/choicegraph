@@ -162,13 +162,13 @@ The same from a terminal: [`choicegraph prune`](https://cg.amarin.dev/stable/cli
 
 
 Connects an AI assistant on this computer to the project, so that you can [ask from a chat](https://cg.amarin.dev/stable/ai-chat.html). Pick the one that you use and do its three
-steps. The page ticks each by itself. How it works, and for whom: [Connect it](https://cg.amarin.dev/stable/ai-chat.html#connect-it).
+steps. The page ticks each by itself. How it works, and for whom: [Connect it](https://cg.amarin.dev/stable/ai-chat-connect.html#connect-it).
 
 ![The page Connect to AI, with the steps of the Claude desktop app and, under them, what the AI may read](https://cg.amarin.dev/stable/_images/ui-connect-to-ai.png)
 
 Under the steps stands **what the AI may read**. Totals and settings always go to it. **Share simulated households** lets it read
-[the household on your screen](https://cg.amarin.dev/stable/ai-chat-guide.html#the-household-on-your-screen). **Share records of surveys** is there where the project has a
-survey: [what goes to the AI then](https://cg.amarin.dev/stable/ai-chat-fit.html#records-of-a-survey).
+[the household on your screen](https://cg.amarin.dev/stable/ai-chat-sees.html#the-household-on-your-screen). **Share records of surveys** is there where the project has a
+survey: [what goes to the AI then](https://cg.amarin.dev/stable/ai-chat-sees.html#records-of-a-survey).
 
 ## Settings files
 
