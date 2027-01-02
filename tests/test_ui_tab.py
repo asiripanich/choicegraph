@@ -360,7 +360,9 @@ def test_the_project_has_the_shapes_that_its_map_names(tmp_path):
     for name in (*build.INPUTS, *build.SHAPEFILE):
         (tmp_path / "inputs" / name).write_text("", encoding="utf-8")
     build.make_project(tmp_path / "project", tmp_path / "inputs")
-    named = ProjectDecl.load(tmp_path / "project").zone_map.file
+    decl = ProjectDecl.load(tmp_path / "project")
+    assert len(decl.chain) == 1 and list((tmp_path / "project").rglob("trip_mode_choice.csv"))  # the download has MTC's
+    named = decl.zone_map.file
     assert named == tmp_path / "project" / "inputs" / build.SHAPEFILE[0] and all(p.is_file() for p in parts(named))
 
 
@@ -413,9 +415,14 @@ def with_roads(tmp_path, monkeypatch):
 
 def test_the_example_with_roads_has_no_transit_lines_and_its_network_as_csv(with_roads):
     project = with_roads
+    assert len(ProjectDecl.load(project).chain) == 1  # it has the starter's files too, which the download needs
     assert sorted(f.name for f in (project / "inputs" / "network").iterdir()) == ["links.csv", "nodes.csv"]
     assert (project / "inputs" / "network" / "links.csv").read_text() == "link_id,distance\n1,0.33333333\n"
-    settings = [f for f in project.rglob("*.yaml") if f.name != "entities.yaml"]
+    own = [
+        project / "project.yaml",
+        *(project / "packages" / "aequilibrae").rglob("*.yaml"),
+    ]  # the starter's say transit_ too
+    settings = [f for f in own if f.name != "entities.yaml"]
     assert not [f for f in settings if "transit_" in f.read_text(encoding="utf-8")]
     assert "transit_segments" not in (project / "packages" / "aequilibrae" / "entities.yaml").read_text(
         encoding="utf-8"

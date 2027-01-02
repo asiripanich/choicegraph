@@ -172,8 +172,9 @@ def copy_pages(app: str, out: Path, title: str, ours: Sequence[Path]) -> None:
 
 
 def make_project(folder: Path, inputs: Path | None) -> None:
-    """The project with its inputs. inputs: a folder that has some of the files already."""
-    shutil.copytree(HERE / "project", folder)
+    """The project with its inputs. inputs: a folder that has some of the files already. project/ says only what it changes in
+    the starter, and the project made here has every file of both (roads.whole)."""
+    roads.whole(HERE / "project", folder)
     into = folder / "inputs"
     into.mkdir()
     for at, names in ((DATA, INPUTS), (SHAPES, SHAPEFILE)):

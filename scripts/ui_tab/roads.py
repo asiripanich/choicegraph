@@ -6,9 +6,12 @@ from __future__ import annotations
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import polars as pl
+
+from choicegraph.core import new
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks" / "aequilibrae"))
 import network
@@ -34,12 +37,25 @@ AequilibraE (https://www.aequilibrae.com).
 """
 
 
+def whole(start: Path, folder: Path) -> None:
+    """The project `start` with every file of what it extends, as `choicegraph new --from` copies it: what a visitor downloads
+    then has the whole model."""
+    new.copy_whole(start, folder)
+    settings = folder / "project.yaml"
+    said = settings.read_text(encoding="utf-8")  # its first line speaks of the extends: that is gone
+    settings.write_text(re.sub(r"\A# the project's project.yaml .*\n", "", said), encoding="utf-8")
+
+
 def make(folder: Path, bay_area: Path, cache: Path) -> None:
-    """The project, ready to run. bay_area: the first example, whose zones, homes, skims and shapes it has too."""
-    shutil.copytree(LOOP, folder, ignore=shutil.ignore_patterns("inputs", "runs", "studies", "transit_*.yaml", ".*"))
+    """The project, ready to run, with every file of the starter that the loop extends. bay_area: the first example, whose
+    zones, homes, skims and shapes it has too."""
+    with tempfile.TemporaryDirectory() as tmp:
+        cut = Path(tmp) / NAME
+        shutil.copytree(LOOP, cut, ignore=shutil.ignore_patterns("inputs", "runs", "studies", "transit_*.yaml", ".*"))
+        _without_transit(cut)
+        whole(cut, folder)
     (folder / "README.md").write_text(README, encoding="utf-8")
     shutil.copytree(bay_area / "inputs", folder / "inputs")
-    _without_transit(folder)
     network.write(network.fetch(cache, network.SOURCE, network.SHA256), folder / "inputs" / "network" / "links.parquet")
     for file in (folder / "inputs" / "network").glob("*.parquet"):
         table = pl.read_parquet(file)
