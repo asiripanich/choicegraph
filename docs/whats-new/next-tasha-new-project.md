@@ -1,8 +1,3 @@
-# What's new in 0.9
-
-Version 0.9 is not released yet: all of this is on the main branch, and the [roadmap](../roadmap.md) says what else comes with it. [Every change](changelog.md) says which results can
-differ.
-
 ## A Brisbane where each home plans its day
 
 To learn how a model in the style of TASHA works, pick **Brisbane, the TASHA way** under New project. Each home plans its day together and shares the car.
