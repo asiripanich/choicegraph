@@ -1,5 +1,6 @@
 // Tells the server of the app which page this tab shows, and goes where an AI chat on this computer sends it, or puts a ring around
-// what the chat points at, moves the map, presses a button that only shows something else, or shows a note of it, when the person asks the chat to (ui/open_tabs.py). Nothing else leaves the page: what is typed here does not, only whether something is not saved yet.
+// what the chat points at, moves the map, presses a button that only shows something else, or shows a note of it, when the person asks the chat to (ui/open_tabs.py).
+// It says also the name of what the person clicked or rests the pointer on (chat-this.js). Nothing else leaves the page: what is typed here does not, only whether something is not saved yet.
 import { useEffect, useRef } from "./vendor/preact-htm.js";
 import { api, OTHERS, writes } from "./common.js";
 import { showNote } from "./chat-note.js";
@@ -7,6 +8,7 @@ import { press } from "./chat-view.js";
 import { mapTo } from "./map-places.js";
 import { clearRings, pointAt } from "./chat-pointer.js";
 import { drawn } from "./page-drawn.js";
+import { listen } from "./chat-this.js";
 
 const TAB = Math.random().toString(36).slice(2);
 const SHOWN = 1000, HIDDEN = 30000;  // milliseconds between two reports
@@ -20,15 +22,17 @@ export function useGuide(at, visit) {
   useEffect(() => {
     if (!OTHERS) return;  // the app in a web page has no chat beside it
     let used = Date.now(), timer = null, over = false;
+    const points = listen(() => report());
     const front = () => { if (document.hasFocus()) used = Date.now(); };
     const busy = () => writes() || Boolean(document.querySelector("dialog[open]"));
-    const state = () => ({ tab: TAB, place: location.hash.slice(1), at: now.current.at, shown: !document.hidden, writes: busy(), away: (Date.now() - used) / 1000 });
+    const state = () => ({ tab: TAB, place: location.hash.slice(1), at: now.current.at, shown: !document.hidden, writes: busy(), away: (Date.now() - used) / 1000, this: points.says() });
     const report = async (more = {}) => {
       clearTimeout(timer);
       if (over) return;  // a page that closes may still be told that it is hidden
       front();
       try {
-        const { go } = await api("here", { ...state(), ...more });
+        const { go, asks } = await api("here", { ...state(), ...more });
+        points.heeds(Boolean(asks));
         if (go) {
           const did = go.zoom ? await mapTo(go.zoom) : go.press ? await press(go.press) : null, rings = go.point ? await pointAt(go.point, go.note) : null;
           const missing = rings && !rings.some((r) => r.name), name = did ? did.name : rings ? JSON.stringify(rings) : "";
@@ -53,7 +57,7 @@ export function useGuide(at, visit) {
     const heard = [[document, "visibilitychange", say.current], [window, "focus", say.current], [window, "blur", leaves], [window, "pagehide", closed], [window, "pageshow", back]];
     for (const [of, name, on] of heard) of.addEventListener(name, on);
     report();
-    return () => { over = true; clearTimeout(timer); for (const [of, name, on] of heard) of.removeEventListener(name, on); };
+    return () => { over = true; clearTimeout(timer); points.stop(); for (const [of, name, on] of heard) of.removeEventListener(name, on); };
   }, []);
   useEffect(() => { if (say.current) say.current(); }, [at]);
 }

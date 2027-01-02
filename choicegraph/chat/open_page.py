@@ -1,7 +1,8 @@
 """The page of the app that the person looks at, for an AI chat that guides them: what it is, what is picked on it, what choicegraph
 found wrong there, and what the app's Help says of it.
 
-The tab says its address to the app's server, which is on the same computer (ui/open_tabs.py). `told` turns that into words, and says
+The tab says its address to the app's server, which is on the same computer (ui/open_tabs.py), and what the person clicked or points at
+(pointed_at.py). `told` turns that into words, and says
 nothing that the limits of a chat hold back: a household, a zone or a place on a map is open, never which. The one household on the
 screen is another matter where the person shares it (household_in_words.py).
 """
@@ -19,7 +20,7 @@ from urllib.parse import parse_qsl, unquote
 from .. import ui
 from ..core.settings import scenarios
 from ..core.settings.ai_chat import SHARED
-from . import app_pages, project_summary, who_is_shown
+from . import app_pages, pointed_at, project_summary, who_is_shown
 
 if TYPE_CHECKING:
     from ..ui.households import Households
@@ -74,6 +75,7 @@ def told(households: "Households", page: dict, home: str = "", why_not: str = ""
         out[0] += " (behind another window now)"
     if page["writes"]:
         out.append("Something that they write there is not saved yet.")
+    out[:0] = [*this, ""] if (this := pointed_at.told(page.get("this") or {}, at, bool(home))) else []
     out += picks.picked(at)
     if home:
         out += ["", home]

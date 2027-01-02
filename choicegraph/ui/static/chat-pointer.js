@@ -2,11 +2,11 @@
 // and take no click, so what is under them is pressed as ever. Any click, or Esc, puts them away.
 import { drawn } from "./page-drawn.js";
 
-const CONTROLS = "button, a[href], summary, input, select, textarea, [role=tab], [role=button]";
+export const CONTROLS = "button, a[href], summary, input, select, textarea, [role=tab], [role=button]";
 const NAMED = `${CONTROLS}, h1, h2, h3, h4, th, label, [role=rowheader], [aria-label], [title]`;
 export const WAITS = 3500;
 const LOOKS = 150;  // milliseconds that a page has to draw it, and between two looks
-const ROWS = "[role=row], tr";
+export const ROWS = "[role=row], tr";
 const MOST = 4, NEAR = 3;  // rings at once, and names that are told where the page has none of them
 
 const LONG = 120;  // letters: a text that is longer is no name, but what a part of the page holds
@@ -16,7 +16,7 @@ const clean = (s) => (s || "").replace(/\u200b/g, "").replace(/\s+/g, " ").trim(
 const plain = (s) => clean(s).replace(/[_\s]+/g, " ").toLowerCase();
 const text = (e) => { const its = e.matches(TEXTS) && !e.matches("select, textarea") ? clean(e.innerText) : ""; return its.length > LONG ? "" : its; };
 const names = (e) => [e.getAttribute("aria-label"), e.matches("button") ? "" : e.title, e.placeholder, text(e)].map(plain).filter(Boolean);
-const called = (e) => (clean(e.getAttribute("aria-label")) || text(e) || clean(e.title) || clean(e.placeholder)).slice(0, LONG);
+export const called = (e) => (clean(e.getAttribute("aria-label")) || text(e) || clean(e.title) || clean(e.placeholder)).slice(0, LONG);
 export const seen = (e) => { const box = e.getBoundingClientRect(); return e.checkVisibility({ visibilityProperty: true }) && box.width > 3 && box.height > 3; };
 
 // the thing that a name means: the one called just that, else the one with the fewest other words beside those that were said

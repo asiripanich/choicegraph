@@ -1,6 +1,9 @@
 /* what an AI chat points at (chat-pointer.js) */
 .chat-points { position: fixed; z-index: 40; box-sizing: border-box; border: 3px solid var(--acc); border-radius: 10px; box-shadow: 0 0 0 4px var(--acc-bg); pointer-events: none; }
 .chat-points.of-row { border-radius: 8px; box-shadow: none; }
+/* what the person clicked, which the chat then knows as "this" (chat-this.js): not in the colour of its rings */
+[data-meant] { outline: 2px solid light-dark(#c77700, #f2b134); outline-offset: -2px; border-radius: 6px; }
+.crow[data-meant] { outline-offset: 2px; }
 .chat-points[hidden], .chat-points-says[hidden] { display: none; }
 .chat-points-says { position: fixed; z-index: 41; box-sizing: border-box; width: max-content; max-width: min(300px, calc(100vw - 16px)); margin: 0; padding: 8px 12px; border-radius: 9px; background: var(--acc); color: var(--page); line-height: 1.4; overflow-wrap: anywhere; pointer-events: none; }
 .chat-points-says small { display: block; font-size: var(--t-small); font-weight: 600; }
