@@ -20,10 +20,10 @@ def told(this: Mapping[str, Any], at: str, simulated: bool) -> list[str]:
     """this: as OpenTabs.front has it. simulated: whether the household that is open is shared."""
     out, same = [], {k: v for k, v in (this.get("clicked") or {}).items() if k != "ago"}
     for key, says in WHAT.items():
-        its = this.get(key)
-        if key == "rests" and its and same == {k: v for k, v in its.items() if k != "ago"}:
+        its = this.get(key) or {}
+        if key == "rests" and same == {k: v for k, v in its.items() if k != "ago"}:
             continue
-        name, column, of = (_plain(its.get(part)) for part in ("name", "column", "of")) if its else ("", "", "")
+        name, column, of = (_plain(its.get(part)) for part in ("name", "column", "of"))
         if not (name or column):
             continue
         ago = float(its.get("ago") or 0)
