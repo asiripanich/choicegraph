@@ -5,8 +5,13 @@ import { api } from "./common.js";
 
 const onRun = () => location.hash.split("?")[0].startsWith("#run");
 const results = (run, base) => `#results?${new URLSearchParams(base ? { base, runs: run } : { base: run })}`;
+// whether the page shows the results of a run already, where the AI took the person
+const onResults = (run) => {
+  const [page, asks] = location.hash.split("?"), its = new URLSearchParams(asks || "");
+  return page === "#results" && [its.get("base"), ...(its.get("runs") || "").split(",")].includes(run);
+};
 let seen = "";  // the run whose end was opened
-export const shows = (line) => line && !(line.run && (onRun() || line.see && line.run === seen)) ? line : null;
+export const shows = (line) => line && !(line.run && (onRun() || line.see && (line.run === seen || onResults(line.run)))) ? line : null;
 
 // again(): draws it anew, without the end that was opened
 export function Doing({ line, again }) {
