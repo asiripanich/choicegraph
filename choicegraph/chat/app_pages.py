@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from urllib.parse import quote, urlencode
 
-from ..core.estimation import estimation
+from ..core.estimation import estimation_file
 from ..core.saved import seeds
 from ..core.settings import calibration
 from ..errors import SpecError
@@ -52,7 +52,7 @@ def _calibrations(ws: "Workspace") -> Sequence[str]:
 
 
 def _estimations(ws: "Workspace") -> Sequence[str]:
-    return estimation.names(ws._loaded().decl.chain)
+    return estimation_file.names(ws._loaded().decl.chain)
 
 
 def _goals(ws: "Workspace") -> Sequence[str]:
