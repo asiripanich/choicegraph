@@ -6968,7 +6968,28 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         page.keyboard.type("bus")
         assert "not saved" in asked(chat.open_app, page="scenarios")
         assert page.url.endswith("travel.tour_mode")
+        expect(face).to_have_attribute("title", "Gumbel waits for your Save")
         page.keyboard.press("Escape")
+        expect(face).to_have_attribute("title", "Gumbel rests")
+        pupil = face.locator(".gu-pupil").first
+        chat.app.at_work("thinks")
+        expect(face).to_have_attribute("title", "Gumbel thinks")
+        before = pupil.get_attribute("cx")
+        expect(pupil).not_to_have_attribute("cx", before)
+        # it steps aside from what can be pressed, and can be sent away until the next note
+        page.set_viewport_size({"width": 1280, "height": 800})
+        go(page, app, "run")
+        face.click(trial=True)
+        page.wait_for_function(
+            """() => { const a = document.querySelector(".cn-face").getBoundingClientRect();
+            return [...document.querySelectorAll("input, main button")].every((e) => { const b = e.getBoundingClientRect();
+              return !b.width || b.right < a.left || b.left > a.right || b.bottom < a.top || b.top > a.bottom; }); }"""
+        )
+        face.click()
+        page.get_by_role("button", name="Hide Gumbel").click()
+        expect(face).to_have_count(0)
+        assert "shows the note" in asked(chat.note_in_app, "It is back.")
+        expect(says).to_contain_text("It is back.")
 
 
 HELPED = {  # places of the app (their hash), and the topic that Help opens there

@@ -14,6 +14,7 @@ from ..ui import open_apps
 from ..ui.open_tabs import GOES_IN
 from ..ui.project_view import Workspace
 from ..ui.server import App
+from .at_work import Teller
 
 BY_HAND = "The person can type `choicegraph ui .` in the project's folder."
 CHECKS_IN = 60.0  # seconds that the app has to check an edit: of a large project on a slow disk it reads every spec
@@ -31,6 +32,7 @@ class Opened:
         self._lock = threading.Lock()
         self._app: App | None = None
         self._serves: threading.Thread | None = None
+        self._teller = Teller(self._tell)
 
     def address(self) -> tuple[str, bool]:
         """Its address, and whether it is one that runs in here, which ends with the AI assistant."""
@@ -80,6 +82,14 @@ class Opened:
     def note(self, question: str, text: str, figure: dict | None = None) -> str:
         """Show a note of the AI in a corner of the open app, with a chart (note_figure.py) or none: "" once it is there, else why not."""
         return self._order({"note": text, "question": question, "figure": figure})[0]
+
+    def at_work(self, word: str) -> None:
+        """Say what the AI does now, for the mascot of the app. It does not wait for the app."""
+        self._teller.say(word)
+
+    def _tell(self, word: str) -> None:
+        if there := open_apps.find(self.root, self.flow):
+            there.ask("at_work", {"does": word})
 
     def propose(self, edit: dict[str, object]) -> dict:
         """Put an edit of a model on its page of the app, where the person decides (ui/proposed_edits.py): the proposal, or `refused`."""
