@@ -163,7 +163,7 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
   }, [it, shown, compared, time, kinds, theirs]);
   // the row of the list that the picked link is a piece of, with others
   const row = useMemo(() => { const i = known && kind === "link" ? it.at.get(id) : -1; return i < 0 ? null : rowsOf({ words, it, picture, theirs }).rows.slice(0, MOST).find((r) => r.links.length > 1 && r.links.includes(i)) || null; }, [picture, asks.pick]);
-  const lines = useMemo(() => drawing(it.its, { look: picture.look, marked, around: row ? row.links : [], says: picture.says, go: (i) => pick(`${onLines ? "piece" : "link"}:${it.id[i]}`) }), [picture, marked, row]);
+  const lines = useMemo(() => ({ names: () => onLines ? [] : roadNames(it), ...drawing(it.its, { look: picture.look, marked, around: row ? row.links : [], says: picture.says, go: (i) => pick(`${onLines ? "piece" : "link"}:${it.id[i]}`) }) }), [picture, marked, row]);
 
   // the road or line alone, dark on the zones
   const alone = useMemo(() => live ? drawing(it.its, { look: (i) => marked.includes(i) ? { size: 0.35, colour: "#17171c", over: 0 } : null, marked, says: picture.says, go: () => go({ live: "" }) }) : null, [live, it, marked, picture]);
@@ -204,6 +204,17 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
 
 // what a road, or the lines between two stops, are called
 const nameOf = (it, onLines) => (i) => onLines ? it.types[it.type[i]] : it.name.length && it.name[i] >= 0 ? it.names[it.name[i]] : `Road ${it.id[i]}`;
+
+// the roads by their names, with the ends of their links: [{name, points}]
+function roadNames(it) {
+  const out = new Map();
+  for (let i = 0; i < it.name.length; i++) {
+    if (it.name[i] < 0) continue;
+    if (!out.has(it.name[i])) out.set(it.name[i], []);
+    out.get(it.name[i]).push([it.its.ax[i], it.its.ay[i]], [it.its.bx[i], it.its.by[i]]);
+  }
+  return [...out].map(([k, points]) => ({ name: it.names[k], points }));
+}
 
 // ---------------------------------------------------------------------- what lies over and under the map
 // the periods as bars, as tall as what they carry

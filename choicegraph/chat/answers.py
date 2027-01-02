@@ -6,12 +6,14 @@ import re
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePath
+from urllib.parse import quote
 
 from ..core.change_by_part import Split
 from ..core.editing import change_log
 from ..core.saved import runs, seeds
 from ..core.saved.seeds import FEWEST
 from ..core.settings import scenarios
+from ..core.settings.ai_chat import SHARED
 from ..core.settings.project_settings import ProjectDecl
 from ..errors import ChoicegraphError, SpecError
 from ..ui.commands import BASE, free_name
@@ -50,6 +52,11 @@ def _without(folder: PurePath, called: str, message: str) -> str:
         return message
     path = r"[\\/]+".join(re.escape(part.strip("\\/")) for part in folder.parts)
     return re.sub(rf"{path}(?![\w-])", called, message, flags=re.IGNORECASE)
+
+
+UNSAVED = "the page that is open has something that is not saved yet, so it stays as it is. Ask the person to save or close it, then ask again"
+# what a map can do that is no place -> what it shows then
+WHOLE_MAP = {"all": "all of it", "in": "a part of it from nearer", "out": "more of it"}
 
 
 class Chat:
@@ -336,17 +343,22 @@ class Chat:
         """Open the app on this computer: on a page (app_pages), or with a run alone on its results, or on its progress while it has
         none. show, time and change: on one of the maps of its results (maps.Asked)."""
         place = where = ""
-        if (time or change or named and not page) and not show:
+        if (time or change or named and not (page or part)) and not show:
             raise SpecError(
                 "named is for a page or a map, and time and change are for a map: say in page or show which one"
             )
-        if part and not page:
-            raise SpecError(f"part is of a model: give page {app_pages.MODEL} and its name in named")
         if page and show:
             raise SpecError("page and show are two places: give one of them")
-        if show and not run:
-            raise SpecError("a map is of a run: say which one")
-        if page and not (page == "results" and run and not named):  # which is also the page of a run that has none yet
+        page, there = app_pages.plain(page), self.app.front()
+        if part and not page:  # the table of a model, or of the results that are open now
+            of_results = (
+                app_pages.part_of(part) in app_pages.LOOKS and there and there["at"].partition("/")[0] == "results"
+            )
+            page = app_pages.RESULTS if of_results else app_pages.MODEL
+        run = run or (self._run_meant(there) if show or page in app_pages.VIEWS else "")
+        if page and not (
+            page == app_pages.RESULTS and run and not named and not part
+        ):  # which is also the page of a run that has none yet
             place, where = app_pages.find(self.dashboard, page, named, run, part)
         elif run:
             meta = project_summary.run_of(self.workspace, run)
@@ -366,22 +378,153 @@ class Chat:
                 raise SpecError(f"{run} has no results yet, so it has no map: ask run_status")
             else:
                 where, place = f", on the Run screen of {run}, which has no results", open_app.run_page(run)
-        there = self.app.front()
         if there and there["shown"]:
             why = self.app.move(place) if place else ""
             if why == "writes":
-                raise SpecError(
-                    "the page that is open has something that is not saved yet, so it stays as it is. Ask the person to save or "
-                    "close it, then ask again"
-                )
+                raise SpecError(UNSAVED)
             if not why:
                 went = f"Took the app's open tab there{where}" if place else "The app is open already, in front of them"
-                return f"{went}. Back in the browser returns to where they were. current_page says what they see."
+                return f"{went}."
         address, own = self.app.address()
         if not open_app.in_browser(address + place):
             raise SpecError(f"no browser could be opened from here. {open_app.BY_HAND}")
         ends = " It runs until this AI assistant is closed." if own else ""
         return f"Opened the choicegraph app in the person's browser{where}.{ends} current_page says which page they are on."
+
+    def _run_meant(self, page: dict | None) -> str:
+        """The run of a page that needs one, where the chat names none: that of the page that is open, else the newest with results."""
+        have = [
+            name for name, meta in project_summary.saved(self.workspace).items() if project_summary.has_results(meta)
+        ]
+        seen = open_page.run_of(page) if page else ""
+        if seen.partition("/")[0] in have:
+            return seen
+        if not have:
+            raise SpecError("that is of a run, and the project has no finished run yet: run_scenario makes one")
+        return have[0]
+
+    def zoom_map(self, place: str = "") -> str:
+        """Take the map of the page that is open to a place by its name."""
+        page, place = self.app.front(), place.strip() or "all"
+        if page is None:
+            raise SpecError(f"{open_page.NOTHING} A map is opened first, with show")
+        why, name = self.app.zoom(place.casefold() if place.casefold() in WHOLE_MAP else place)
+        if why == "none":
+            raise SpecError("the app is behind another window: ask the person to bring it to the front, then ask again")
+        if why == "no map":
+            raise SpecError(
+                "the page that is open has no map, or it is still being drawn. open_app opens one, with show: roads, transit, or a "
+                "table that results lists. Then ask again"
+            )
+        if why == "several":
+            raise SpecError(f"{place!r} could be: {name}. Ask the person which, or ask again with one of them")
+        if why == "missing":
+            raise SpecError(
+                f"the map has no place called {place!r}. "
+                + (f"Names like it: {name}. " if name else "")
+                + "It knows its zones, the suburbs and towns that are written on it, and roads that have a name. A transit line: open_app, "
+                "with show transit and its name in named. Say so to the person if none of these is it"
+            )
+        if why:
+            raise SpecError("the app did not say that its map moved: ask the person what they see")
+        return f"The map shows {WHOLE_MAP.get(name, name)} now."
+
+    def switch_view(self, button: str) -> str:
+        """Press a button of the open page that only changes what is shown."""
+        if not button.strip():
+            raise SpecError("say which button or tab, by the name that the page has for it")
+        page = self.app.front()
+        if page is None:
+            raise SpecError(f"{open_page.NOTHING} Nothing was switched.")
+        why, name = self.app.press(button)
+        if why == "none":
+            raise SpecError("the app is behind another window: ask the person to bring it to the front, then ask again")
+        if why == "writes":
+            raise SpecError(UNSAVED)
+        if why == "edits":
+            raise SpecError(
+                f"{button!r} does more than show something, so the person presses it: point_at it, and say what it does"
+            )
+        if page["at"] == "explain" and not self._household_shared()[0] and (why == "missing" or not (why or name)):
+            return f"The app has switched to {button!r} if the page has it. Whether it does is not told, to protect privacy."
+        if why:
+            raise SpecError(
+                f"the page that is open has no tab or view called {button!r}. Names are as the page writes them, and current_page tells of "
+                "the page. open_app goes to another one"
+            )
+        return f"Done: pressed {name or button!r}."
+
+    def best_shown(self, drawn: bool) -> str:
+        """Where the person sees numbers best: for the AI, with each answer that could be drawn. drawn: the chat draws it itself."""
+        page = self.app.front()
+        if page and page["shown"]:
+            return (
+                "WHERE TO SHOW: the person looks at the app, not at this chat. Say the answer in one or two sentences. More than a few "
+                "numbers, a chart or a map: open_app at that page first."
+            )
+        if drawn:
+            return "WHERE TO SHOW: the chat shows it already. Do not open the same in the app, unless they ask."
+        return "WHERE TO SHOW: here, as no page of the app is open. Offer to open it there, and do so when they ask."
+
+    def household_in_app(self, random: bool = False, choice: str = "") -> str:
+        """Open another household in the app, one at random, or a choice of the one that is open. Which one it is, is told where the person
+        shares it alone."""
+        page = self.app.front()
+        opened = open_page.household(page) if page else None
+        run = (open_page.run_of(page) if page else "") or self.households.newest
+        yes, why_not = self._household_shared()
+        if random:
+            key: int = self.households.any_of(run, opened[1] if opened else None)["id"]
+            person = 0
+        elif opened is None:
+            raise SpecError(
+                "no household is open in Explain: ask with random for one, or open_app opens the page explain_household"
+            )
+        else:
+            key, person = opened[1], open_page.person(page or {})
+        home = self.households.household(run, key)
+        found = household_in_words.meant(home, choice, person) if choice.strip() else []
+        place = f"#explain/{quote(run, safe='')}/{key}"
+        if found:
+            its = found[0]
+            place += f"/{its['who'][0] if len(its['who']) == 1 else person if person in its['who'] else 0}/{quote(its['id'], safe='')}"
+        elif choice.strip() and yes:
+            raise SpecError(
+                f"this household made no choice like {choice!r}. Its choices: "
+                + "; ".join(dict.fromkeys(f"{c['model']}: {c['took']}" for c in home["choices"]))
+            )
+        if found or random:
+            self._take(place)
+        if not yes:
+            said = ["The app shows another household, picked at random." if random else ""]
+            if choice.strip():
+                said.append(
+                    "If the household on the screen made a choice like that, the app has it open now: each alternative with what adds to its "
+                    "utility. If not, the person clicks the choice in the list."
+                )
+            said.append(
+                "What this household is and did is not told here, to protect privacy. "
+                + (
+                    why_not
+                    or f"The person can share simulated households with {SHARED} in project.yaml, or on the page connect_to_ai. That is theirs to decide."
+                )
+            )
+            return " ".join(filter(None, said))
+        told = household_in_words.told(self.households, run, home, found[0]["id"] if found else "", 0, brief=True)
+        others = [f"{c['model']}: {c['took']}" for c in found[1:]]
+        more = f"\n\nThe words also fit {'; '.join(others)}." if others else ""
+        return f"The app shows it now.\n\n{told}{more}"
+
+    def _take(self, place: str) -> None:
+        """Take the open tab to a place, or open the app there where none is in front."""
+        there = self.app.front()
+        why = self.app.move(place) if there and there["shown"] else "none"
+        if why == "writes":
+            raise SpecError(UNSAVED)
+        if why:
+            address, _ = self.app.address()
+            if not open_app.in_browser(address + place):
+                raise SpecError(f"no browser could be opened from here. {open_app.BY_HAND}")
 
     def point_at(self, what: str, note: str = "") -> str:
         """Put a ring around a button, a cell or a row of the page that is open, with a note of the AI beside it."""

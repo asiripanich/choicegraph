@@ -40,7 +40,12 @@ export async function api(path, body, more = {}) {
 
 // what is being written and not saved yet: leaving it asks first, unless it can be saved on the way
 const draft = { text: null, what: "", save: null };
-export const writes = () => draft.text !== null;
+// a cell saves as it is left, so a number that is half typed would be saved too: field is the one with the keyboard, was: what it held then
+let field = null, was = "";
+const FIELDS = "textarea, input:not([type=search], [type=checkbox], [type=radio], [type=range], [type=button], [type=file])";
+addEventListener("focusin", ({ target }) => { field = target.matches(FIELDS) ? target : null; was = field ? field.value : ""; });
+addEventListener("change", ({ target }) => { if (target === field) was = field.value; });
+export const writes = () => draft.text !== null || field !== null && field === document.activeElement && field.value !== was;
 export function leave() {
   if (draft.text !== null && !(draft.save && draft.save()) && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
   draft.text = null;

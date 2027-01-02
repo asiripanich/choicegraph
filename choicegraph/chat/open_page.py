@@ -38,8 +38,6 @@ SCREENS = {
     "models/loop": "Models › a loop of the run",
     "results/map": "Results › Map, where the runs differ by where people live",
     "results/roads": "Results › the map of the roads, or of the transit lines",
-    "results/validation": "Results › Validation, the base run beside what was observed",
-    "results/calibration": "Results › Calibration, how near a calibration came to its targets",
     "estimation/terms": "the terms of a model as a specification of an estimation has them",
     "against": "the comparison with an ActivitySim run",
 }
@@ -102,6 +100,25 @@ def of_few(page: dict, simulated: bool) -> bool:
     return page["at"] in ("results/map", "results/roads") or page["at"] == "explain" and not simulated
 
 
+def run_of(page: dict) -> str:
+    """The run that the page is of, "" where it is of none: of several the one that stands beside the base."""
+    head, _, rest = page["place"].partition("?")
+    first, run, *_ = [*(unquote(part) for part in head.split("/")), "", ""]
+    if first == "explain":
+        return "" if run == "-" else run
+    query = dict(parse_qsl(rest))
+    beside = [name for name in query.get("runs", "").split(",") if name]
+    return (
+        (beside or [query.get("base", "")])[0] if first == "results" else query.get("of", "") if first == "run" else ""
+    )
+
+
+def person(page: dict) -> int:
+    """Whose day is open of the household, by the number of the person; 0: everyone's."""
+    parts = [*page["place"].partition("?")[0].split("/"), "", "", ""]
+    return int(parts[3]) if parts[0] == "explain" and parts[3].isdecimal() else 0
+
+
 def household(page: dict) -> tuple[str, int, str] | None:
     """The run, the number and the open choice of the household that is on the screen; None on any other page."""
     parts = [*(unquote(part) for part in page["place"].partition("?")[0].split("/")), "", "", "", ""]
@@ -144,7 +161,9 @@ class _Picks:
 
     def _table(self) -> str:
         table = self.query.get("open", "")
-        return f"Results › {table} (results)" if re.fullmatch(r"\w{1,80}", table) else "Results › Overview (results)"
+        look = app_pages.LOOKS.get(self.query.get("view", ""), "")
+        its = table if re.fullmatch(r"\w{1,80}", table) else "Overview"
+        return f"Results › {its}{f', as {look}' if look else ''} (results)"
 
     def picked(self, at: str) -> list[str]:
         first, parts, query, out = at.partition("/")[0], self.parts, self.query, []

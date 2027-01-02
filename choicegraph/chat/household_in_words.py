@@ -8,6 +8,7 @@ survey holds people who answered, so nothing is told there whatever its project.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
@@ -22,23 +23,36 @@ if TYPE_CHECKING:
     from ..ui.households import Households
 
 OPTIONS = 12  # of one choice that are told, the likeliest first
+SMALL = {
+    *"a an and at by did do does for from go goes going he her his household in is it of on or person she the their them they to was went why with".split()
+}
 PARTS = 8  # of the utility of an option, those that weigh most
 
 
-def told(households: "Households", run: str, home: Mapping, choice: str, number: int) -> str:
-    """home: as Households.household has it. choice: the one that is open on the page, by its id; number: another one, by its place in the list of this answer."""
+def told(households: "Households", run: str, home: Mapping, choice: str, number: int, brief: bool = False) -> str:
+    """home: as Households.household has it. choice: the one that is open on the page, by its id; number: another one, by its place in the list of this answer.
+    brief: for one that the chat has just opened: who they are and their trips, or the one choice and why."""
     key, chosen = home["id"], home["choices"]
     picked = picked_of(home, choice, number)
     places = home["places"]
     out = [
         f"The household on the screen, number {key} of the run {run}, one of {home['of']:,} simulated ones: {home['title']}"
     ]
+    if brief and picked is not None:
+        who = [
+            f"{p['name']}{f' ({about})' if (about := p['about']) else ''}"
+            for p in home["people"]
+            if p["n"] in picked["who"]
+        ]
+        return "\n".join([*out, *who, "", *_why(picked, households.choice(run, key, picked["id"])), *home["notes"]])
     out += _facts(home["facts"])
     trips = {trip["id"]: trip for trip in home["trips"]}
     for person in home["people"]:
         about = f" ({person['about']})" if person["about"] else ""
         out += ["", f"Person {person['n']}: {person['name']}{about}", *_facts(person["facts"])]
         out += [_trip(trips[t], places) for t in person["trips"] if t in trips] or ["- makes no trips"]
+    if brief:
+        return "\n".join([*out, *home["notes"]])
     out += ["", "What the model chose for them, in the order of the run (probability of what was chosen):"]
     out += [f"{n}. {_choice(c)}" for n, c in enumerate(chosen, 1)]
     if picked is not None:
@@ -46,6 +60,33 @@ def told(households: "Households", run: str, home: Mapping, choice: str, number:
     else:
         out += ["", "Ask again with the number of a choice for why it came out so."]
     return "\n".join([*out, *home["notes"]])
+
+
+def meant(home: Mapping, asked: str, person: int = 0) -> list[Mapping]:
+    """The choices of a household that a person means by words such as `work at Main Beach`: those with most of the words in what was
+    chosen, for what and by whom, a rare word before one that many have. person: whose day is open, who goes first."""
+    words = {w for w in _words(asked) if w not in SMALL}
+    names = {p["n"]: f"person {p['n']} {p['name']} {p['about']}" for p in home["people"]}
+    have = [
+        set(_words(" ".join([c["model"], c["title"], c["took"], *(names.get(n, "") for n in c["who"])])))
+        for c in home["choices"]
+    ]
+    fits = [{w for w in words if any(_same(w, h) for h in its)} for its in have]
+    rare = {w: 1 / sum(w in f for f in fits) for w in set().union(*fits)} if fits else {}
+    worth = [
+        round(sum(rare[w] for w in f) + (0.001 if person in c["who"] else 0), 6) for f, c in zip(fits, home["choices"])
+    ]
+    most = max(worth, default=0)
+    return [c for c, its in zip(home["choices"], worth) if its == most] if most >= 0.01 else []
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text.casefold())
+
+
+def _same(said: str, has: str) -> bool:
+    """work and workplace, drives and drive."""
+    return said == has or min(len(said), len(has)) > 3 and (has.startswith(said) or said.startswith(has))
 
 
 def picked_of(home: Mapping, choice: str, number: int) -> Mapping | None:
