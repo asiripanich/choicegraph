@@ -78,6 +78,7 @@ NOT_SHARED = (
     "They can share them by writing ai_chat: {{share_surveys: [{name}]}} in project.yaml; the survey's agreement may forbid it, and it "
     "is theirs to decide: never write it for them unasked"
 )
+OF_THE_RUN = "The model's shares are of the people of the run. The result of an estimation has them for the people of the survey, so the two differ"
 NEXT = (
     "Nothing ran, and nothing of the project changed. Talk it over with the person before the next step: what would they like "
     "to look at or to change?"
@@ -175,13 +176,19 @@ class Explore:
             out += _shares(whole, bool(shared))
             if by:
                 out += ["", f"By {by}", *_shares(at.at(by), bool(shared))]
-                whole = at.at(by)
             elif at.run is not None:
                 out += ["", *_misses(at.misses(lambda one: _nameable(one, bool(shared))))]
             else:
                 out += ["", f"Columns that they can be told apart by: {', '.join(offered)}"]
+            if at.run is not None:
+                out += ["", OF_THE_RUN]
+            rows = at.at(by) if by else whole
+            named = [_nameable(its, bool(shared)) for its in (rows, whole)]
             chart = note_figure.beside(
-                _nameable(whole, bool(shared)), f"{plain_name(step.label)}: the model beside the survey"
+                named[0],
+                f"{plain_name(step.label)}: the model beside the survey",
+                everyone=named[1] if by else None,
+                left=any(told.height < _of_run(its).height for told, its in zip(named, (rows, whole), strict=True)),
             )
         return "\n".join([*out, "", SHARED.format(why=shared) if shared else WHY, NEXT]), chart
 
@@ -501,7 +508,8 @@ class Explore:
             )
         out += [
             "",
-            "One that was tried stays until the person deletes its folder: no tool here does. To run the model with one, the person types "
+            "One that was tried stays until the person deletes its folder: no tool here does. To run the model with one, the person presses "
+            "Try it in a run beside it in the app (open_app at set_up_estimation, part specifications; point_at), or types "
             f"`choicegraph estimate {name} --specification NAME --keep-as SCENARIO`, and run_scenario runs that scenario.",
         ]
         return "\n".join(out)

@@ -470,6 +470,8 @@ class Chat:
             )
         if page["at"] == "explain" and not self._household_shared()[0] and (why == "missing" or not (why or name)):
             return f"The app has switched to {button!r} if the page has it. Whether it does is not told, to protect privacy."
+        if why == "already":
+            return f"{name!r} is open or picked already, so nothing was pressed. To close a part that is open: close {name}."
         if why:
             raise SpecError(
                 f"the page that is open has no tab or view called {button!r}. Names are as the page writes them, and current_page tells of "

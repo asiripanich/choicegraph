@@ -10,6 +10,7 @@ import polars as pl
 
 from ..errors import SpecError
 from ..ui.plain_names import plain_name
+from . import privacy_limits
 
 MOST = 20  # bars that an AI may give
 LABEL = 60  # characters beside one bar
@@ -27,14 +28,18 @@ def bars(given: Mapping[str, float]) -> dict:
     return {"by": "ai", "parts": [{"title": "", "kind": "bars", "rows": rows}]}
 
 
-def beside(rows: pl.DataFrame, title: str) -> dict | None:
+def beside(rows: pl.DataFrame, title: str, everyone: pl.DataFrame | None = None, left: bool = False) -> dict | None:
     """How far the model is from a survey (before_fitting.look), for each group and choice: a dot for the gap in percentage points,
-    hollow where chance could make it. Of many groups the furthest apart."""
+    hollow where chance could make it. Of many groups the furthest apart, after everyone. left: some shares are not in rows, to protect
+    privacy, which the chart then says."""
     groups = [(str(name), its) for (name,), its in rows.group_by(["group"], maintain_order=True)]
     far = sorted(groups, key=lambda g: max(map(abs, g[1]["gap"].to_list()), default=0.0), reverse=True)[:GROUPS]
+    drawn = [(name, its) for name, its in groups if any(name == other for other, _ in far)]
+    if everyone is not None and everyone.height:
+        drawn.insert(0, ("Everyone", everyone))
     parts = [
         {
-            "title": name if len(groups) > 1 else "",
+            "title": name if len(drawn) > 1 else "",
             "kind": "changes",
             "rows": [
                 {
@@ -46,11 +51,20 @@ def beside(rows: pl.DataFrame, title: str) -> dict | None:
                 for r in its.head(MOST).iter_rows(named=True)
             ],
         }
-        for name, its in groups
-        if any(name == other for other, _ in far)
+        for name, its in drawn
     ]
     about = "The model less the survey, in percentage points. Right of the line the model has more than people chose"
-    return {"title": title, "about": about, "together": True, "parts": parts} if parts else None
+    return (
+        {
+            "title": title,
+            "about": about,
+            "together": True,
+            "parts": parts,
+            "note": privacy_limits.LEFT_OUT if left else "",
+        }
+        if parts
+        else None
+    )
 
 
 def _points(x: float) -> str:

@@ -126,6 +126,8 @@ class _Told:
         out = [f"The run {found['run']} beside what was observed: {_headline(now['compared'])}."]
         if found["stale"]:
             out.append(f"The observed data or the limits changed since, so this is of before the change. {PRESS}.")
+        else:
+            out.append("It is up to date, so the app has no button to compare again.")
         for m in sorted(own, key=lambda m: (m["inside"], -_far(m["gap_in_limits"]))):
             out += ["", self._line(m)]
             if not m["inside"]:

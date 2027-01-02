@@ -6744,7 +6744,7 @@ def test_a_chat_opens_a_measure_and_a_tab_which_stay_as_they_are_when_asked_for_
     times = page.get_by_role("button", name=re.compile("^Times"))
     to("validation", named="times", run="base")
     expect(times).to_have_attribute("aria-expanded", "true")
-    assert press("times") == ""
+    assert press("times") == "already"
     expect(times).to_have_attribute("aria-expanded", "true")
     assert press("close times") == ""
     expect(times).to_have_attribute("aria-expanded", "false")
@@ -6754,6 +6754,13 @@ def test_a_chat_opens_a_measure_and_a_tab_which_stay_as_they_are_when_asked_for_
     expect(page.get_by_role("button", name="+ Another specification")).to_be_visible()
     page.get_by_role("button", name="Result", exact=True).click()
     expect(page).to_have_url(re.compile("modes\\?tab=result"))
+    page.set_viewport_size({"width": 390, "height": 400})  # so low that a note is over whatever is pointed at
+    says = page.locator(".cn-says")
+    page.evaluate("async () => (await import('/static/chat-note.js')).showNote('', 'One line.\\n'.repeat(12))")
+    expect(says).to_be_visible()
+    page.evaluate("async () => (await import('/static/chat-pointer.js')).pointAt('Specifications', 'Here')")
+    expect(page.locator(".chat-points")).to_be_visible()
+    expect(says).to_have_count(0)
 
 
 def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(app, page, city, tmp_path, monkeypatch):
@@ -6838,6 +6845,10 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         )
         page.keyboard.press("Escape")
         expect(page.locator(".cn-says[data-large]")).to_have_count(0)
+        expect(says).to_be_visible()
+        assert "pressed 'Close the note'" in asked(chat.switch_view, "close the note")
+        expect(says).to_have_count(0)
+        face.click()
         expect(says).to_be_visible()
         page.get_by_role("button", name="Results", exact=True).first.click()  # the note was of the page before
         expect(says).to_have_count(0)

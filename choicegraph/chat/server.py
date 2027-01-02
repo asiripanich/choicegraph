@@ -672,7 +672,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         button: Annotated[
             str,
             Field(
-                description="Its name as the page writes it, such as Table, Transit, Whole day, Nests, The next household; or: open large, close"
+                description="Its name as the page writes it, such as Table, Transit, Whole day, Nests, The next household; or: open large, close. close Cars closes the open part Cars"
             ),
         ],
     ) -> str:

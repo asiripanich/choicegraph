@@ -76,6 +76,8 @@ export async function pointAt(what, note) {
     said.style.top = `${beside[1] + 2}px`;
   };
   place();
+  said.dispatchEvent(new CustomEvent("points", { bubbles: true }));  // a note of the AI that is in the way folds (chat-note.js)
+  at.dispatchEvent(new CustomEvent("points", { bubbles: true }));
   const timer = setInterval(place, LOOKS), key = (k) => { if (k.key === "Escape") away(); };
   const heard = [["scroll", place], ["resize", () => { beside = null; place(); }], ["pointerdown", () => away()], ["keydown", key], ["hashchange", () => away()]];
   for (const [name, on] of heard) addEventListener(name, on, true);

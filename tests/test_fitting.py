@@ -280,7 +280,9 @@ def test_the_chat_looks_and_tells_no_handful(made):
     drawn = {r["label"]: r for r in chat._chart["parts"][0]["rows"]}
     assert drawn["Train"]["by"] == "+11.2" and drawn["Train"]["clear"]
     assert "Ferry" not in drawn and "Bike" not in drawn, "the chart holds no more than the words"
+    assert "to protect privacy" in chat._chart["note"]
     by = chat.look("tour_mode", by="period", observed="tours.said")
+    assert [part["title"] for part in chat._chart["parts"]][:2] == ["Everyone", "AM"]
     assert "- AM, " in by and "ferry" not in by
     assert str(made) not in told + by
 

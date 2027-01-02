@@ -3,7 +3,7 @@
 import { findNamed, seen, WAITS } from "./chat-pointer.js";
 import { leave, writes } from "./common.js";
 
-const VIEWS = ["nav button", ".cviews button", ".cnet-times button", ".pswitch button", ".hh-views button", ".views button", ".zm-zoom button", ".hh-step button", ".hh-chip", ".hh-lab", ".hh-mini", ".hh-reach", ".sp-name",
+const VIEWS = ["nav button", ".cviews button", ".cnet-times button", ".pswitch button", ".hh-views button", ".views button", ".zm-zoom button", ".hh-step button", ".hh-chip", ".hh-lab", ".hh-mini", ".hh-reach", ".sp-name", ".cn-x",
   "button[aria-label='Random household']", ".visual-tools button:first-of-type", "button[aria-expanded]", "summary"].join(", ");
 const OF_PEOPLE = ".hh-chip, .hh-lab, .hh-reach";  // whose names are those of people and places of a household
 const LARGE = /\b(large|larger|expand|enlarge|big|bigger|full ?screen|maximi[sz]e)\b/, SHUT = /\b(close|shut|smaller|collapse|minimi[sz]e|shrink|reduce)\b/;
@@ -45,5 +45,5 @@ export async function press(what) {
   if (!seen(e)) e.scrollIntoView({ block: "center" });
   const on = ["aria-pressed", "aria-current"].some((a) => ["true", "page"].includes(e.getAttribute(a))) || opened(e) && !SHUT.test(what.toLowerCase()) && !TOGGLES.test(nameOf(e));  // what is open already stays so
   if (!on && leave()) e.click();
-  return { why: "", name };
+  return { why: on && name ? "already" : "", name };
 }
