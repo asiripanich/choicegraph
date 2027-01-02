@@ -5,8 +5,8 @@
     "says": "I write a scenario in which every fare is 0. It stands beside your model, which stays as it is. Then I run it.",
     "does": "runs",
     "ring": [
-      0.4736,
-      0.3212,
+      0.2514,
+      0.319,
       0.2125,
       0.0449
     ]
@@ -18,9 +18,9 @@
     "does": "clear",
     "ring": [
       0.2139,
-      0.5056,
+      0.5058,
       0.7611,
-      0.0518
+      0.0522
     ]
   },
   {
@@ -30,9 +30,9 @@
     "does": "points",
     "ring": [
       0.7667,
-      0.4306,
+      0.4304,
       0.2083,
-      0.5596
+      0.5599
     ],
     "from": 0.2
   },
@@ -55,9 +55,9 @@
     "does": "waits",
     "ring": [
       0.1736,
-      0.2376,
+      0.2386,
       0.8167,
-      0.3877
+      0.3897
     ]
   }
 ]
