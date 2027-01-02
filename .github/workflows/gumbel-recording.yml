@@ -1,0 +1,41 @@
+name: gumbel recording
+
+# Temporary, on this branch alone: takes the pictures of Gumbel's demo on a machine that has a browser, and keeps them here.
+on:
+  push:
+    branches: [claude/gumbel-recording]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gumbel-recording
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --extra mcp --group browser
+      - run: uv run playwright install --with-deps chromium
+      - name: Get the example's data
+        run: |
+          mkdir -p "$RUNNER_TEMP/data" && cd "$RUNNER_TEMP/data"
+          B=https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data
+          curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx
+          curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"
+      - name: Take the pictures
+        run: uv run python recording/pictures.py "$RUNNER_TEMP/data" "$RUNNER_TEMP/work" 2>&1 | tee recording/pictures.log
+        shell: bash -eo pipefail {0}
+      - name: Keep them
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add recording scripts/ui_tab/demo docs/_static
+          git commit -m "Pictures of Gumbel's demo" && git push origin HEAD:claude/gumbel-recording
