@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e607e2307a476205470a9ed212bccc29d71aa39c">e607e23</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/9acdad06b12d61339463231a49ea0bd7bf2bfff2">9acdad0</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -212,6 +212,7 @@
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Ask from an AI chat</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat-guide.html">A guide beside the app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-edit.html">Change a utility from an AI chat</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
@@ -795,31 +796,34 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <tr class="row-even"><td><p>What if time and cost weighed 20% more when people choose how to travel?</p></td>
 <td><p>the same with a coefficient, <strong>in the scenario only</strong></p></td>
 </tr>
-<tr class="row-odd"><td><p>How does that differ by income?</p></td>
+<tr class="row-odd"><td><p>Let the young driver term run to age 21</p></td>
+<td><p><a class="reference internal" href="ai-chat-edit.html"><span class="std std-doc">proposes the new formula</span></a> in the app</p></td>
+</tr>
+<tr class="row-even"><td><p>How does that differ by income?</p></td>
 <td><p>reads another table of the same run</p></td>
 </tr>
-<tr class="row-even"><td><p>How sure is that?</p></td>
+<tr class="row-odd"><td><p>How sure is that?</p></td>
 <td><p><a class="reference internal" href="#how-sure-is-it">runs each side several times</a>, with other random numbers</p></td>
 </tr>
-<tr class="row-odd"><td><p>Who gains from that, and who loses?</p></td>
+<tr class="row-even"><td><p>Who gains from that, and who loses?</p></td>
 <td><p>says <a class="reference internal" href="#who-gains-and-which-change-did-what">what a day is worth</a> to each group, in dollars and minutes</p></td>
 </tr>
-<tr class="row-even"><td><p>Which of the changes mattered?</p></td>
+<tr class="row-odd"><td><p>Which of the changes mattered?</p></td>
 <td><p>splits the change <a class="reference internal" href="#who-gains-and-which-change-did-what">between them</a>, making the runs that it needs</p></td>
 </tr>
-<tr class="row-odd"><td><p>Calibrate to our targets. Estimate from the survey.</p></td>
+<tr class="row-even"><td><p>Calibrate to our targets. Estimate from the survey.</p></td>
 <td><p>runs <a class="reference internal" href="ai-chat-fit.html"><span class="std std-doc">what you have set up</span></a>, and tells how well it fits</p></td>
 </tr>
-<tr class="row-even"><td><p>How far is it? Stop it.</p></td>
+<tr class="row-odd"><td><p>How far is it? Stop it.</p></td>
 <td><p>follows a long run, or stops one that the chat started</p></td>
 </tr>
-<tr class="row-odd"><td><p>Open it in the app</p></td>
+<tr class="row-even"><td><p>Open it in the app</p></td>
 <td><p>starts <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a> on your computer and opens your browser on the results of that run</p></td>
 </tr>
-<tr class="row-even"><td><p>Which roads are full? Which lines gain riders?</p></td>
+<tr class="row-odd"><td><p>Which roads are full? Which lines gain riders?</p></td>
 <td><p>shows <a class="reference internal" href="#roads-and-lines-on-a-map">a map in the chat</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>What am I looking at? Where do I change that?</p></td>
+<tr class="row-even"><td><p>What am I looking at? Where do I change that?</p></td>
 <td><p><a class="reference internal" href="ai-chat-guide.html"><span class="std std-doc">guides you in the app</span></a>: explains the page that you have open, goes to another, and points at the button</p></td>
 </tr>
 </tbody>
@@ -840,7 +844,7 @@ whether it understood you.</p>
 </ul>
 <section id="straight-to-a-map">
 <h3>Straight to a map<a class="headerlink" href="#straight-to-a-map" title="Link to this heading">¶</a></h3>
-<p>Ask for a road, a transit line or a place in the app, and it opens on the map of just that.</p>
+<p>Ask for a road: its map opens.</p>
 <details>
 <summary>What to ask, and where the app then opens</summary>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -904,12 +908,11 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 <section id="what-it-can-t-do">
 <span id="what-it-cant-do"></span><h2>What it can't do<a class="headerlink" href="#what-it-can-t-do" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>It never changes your project.</strong> Every change, a coefficient's too, goes into a new file of <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>. To make one the project's own,
-use <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a> or edit the file. It can add a group of people to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, which changes no result by itself.</p></li>
+<li><p><strong>It never changes your project by itself.</strong> Every change, a coefficient's too, goes into a new file of <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>. An edit of a utility <a class="reference internal" href="ai-chat-edit.html"><span class="std std-doc">waits for you</span></a>. It can add a group of people to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, which changes no result by itself.</p></li>
 <li><p><strong>It never overwrites or deletes</strong> a scenario or a finished run, and it stops only the runs that it started.</p></li>
 <li><p><strong>It can't open the app on another computer.</strong></p></li>
 <li><p><strong>It can't accept <a class="reference internal" href="ai-chat-fit.html"><span class="std std-doc">a calibration or an estimation</span></a>.</strong></p></li>
-<li><p><strong>It can't change what belongs to one zone, road or person</strong>, such as a parking price, or a model's formulas.</p></li>
+<li><p><strong>It can't change what belongs to one zone, road or person</strong>, such as a parking price.</p></li>
 </ul>
 </section>
 <section id="what-the-ai-sees">

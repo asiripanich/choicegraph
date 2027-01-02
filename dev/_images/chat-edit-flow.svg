@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" font-family="Inter, system-ui, sans-serif" font-size="13" role="img">
+<rect width="720" height="250" rx="10" fill="#fff"/>
+<rect x="16" y="50" width="180" height="140" rx="8" fill="#f3f3f7" stroke="#8d8f9d"/>
+<rect x="276" y="50" width="160" height="140" rx="8" fill="#eef0fb" stroke="#1c5fb5"/>
+<rect x="524" y="50" width="180" height="140" rx="8" fill="#f3edfd" stroke="#6420d8"/>
+<g fill="#17171c" text-anchor="middle">
+<text x="106" y="80" font-weight="600">Your AI chat</text><text x="106" y="110">"Make people aged 65</text><text x="106" y="128">or over less likely</text><text x="106" y="146">to walk"</text>
+<text x="356" y="80" font-weight="600">choicegraph,</text><text x="356" y="98" font-weight="600">on your computer</text><text x="356" y="128">tries the formula</text><text x="356" y="146">on a copy of</text><text x="356" y="164">your project</text>
+<text x="614" y="80" font-weight="600">The app</text><text x="614" y="104">shows now and new</text>
+<text x="614" y="132" fill="#6420d8" font-weight="600">You press Save,</text><text x="614" y="150" fill="#6420d8" font-weight="600">Try in a scenario,</text><text x="614" y="168" fill="#6420d8" font-weight="600">or Discard</text>
+<text x="236" y="78">a formula</text><text x="236" y="164">wrong name:</text><text x="236" y="182">try again</text>
+<text x="480" y="98">it is right</text>
+<text x="360" y="226" fill="#5d5f6b">Your files change only when you press a button</text></g>
+<g stroke="#5d5f6b" stroke-width="1.5" fill="none">
+<path d="M200 92 L272 92m-7 -5l7 5-7 5M272 144 L200 144m7 -5l-7 5 7 5M440 112 L520 112m-7 -5l7 5-7 5"/></g>
+</svg>
