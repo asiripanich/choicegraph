@@ -36,6 +36,10 @@ others, and to say when it found one source alone. Open the links: an AI can mis
 
 Ask it of the [validation](validation.md), which holds your base run against data that nothing was fitted to:
 
+```{raw} html
+:file: _generated/showcase/video-gumbel-fits.html
+```
+
 ![The validation in the app, opened at the measure Cars. Two of its rows are outside the limit. Gumbel, the choicegraph mascot, shows a note of the AI beside them that says where to look first](_static/chat-validation.png)
 
 | You could say | The chat |
