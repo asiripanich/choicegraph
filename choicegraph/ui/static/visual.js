@@ -16,7 +16,7 @@ export const tall = (chart, usual) => chart.closest("[data-large]") ? Math.max(u
 
 const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d} /></svg>`;
 
-const stops = (card) => [...card.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex]")].filter((e) => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length);
+const stops = (card) => [...card.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex]")].filter((e) => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length && !(e.type === "radio" && !e.checked && card.querySelector(`input[name="${CSS.escape(e.name)}"]:checked`)));
 
 // How large it gets: as wide as the window, with letters that are larger by as much as its height leaves room for
 function size(card) {
@@ -61,9 +61,11 @@ export function Visual({ name, side, children }) {
     size(its);
     const keys = (e) => {
       if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); shut(); }
-      if (e.key !== "Tab") return;
-      const all = stops(its), ends = e.shiftKey ? [all[0], all.at(-1)] : [all.at(-1), all[0]];
-      if (!its.contains(document.activeElement) || document.activeElement === ends[0]) { e.preventDefault(); ends[1].focus(); }
+      if (e.key !== "Tab" || e.defaultPrevented) return;
+      // each step is taken here: Safari's own Tab may pass over buttons and links, and would leave the card
+      const all = stops(its), at = all.indexOf(document.activeElement);
+      e.preventDefault();
+      all.at(e.shiftKey ? (at < 0 ? -1 : at - 1) : (at + 1) % all.length).focus();
     };
     const beside = (e) => { if (e.isTrusted && !its.contains(e.target)) { e.preventDefault(); e.stopPropagation(); shut(); } };
     const turned = () => size(its);
