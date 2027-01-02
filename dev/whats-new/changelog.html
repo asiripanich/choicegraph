@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7f3489f2a40cb41f7b768d9f910e7fbed2800206">7f3489f</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c4863776047f1d9a28ac3410fc9b9f3923705d55">c486377</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-chat-guide.html">A guide beside the app</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
@@ -472,6 +473,14 @@ What is on the main branch and not released yet is in <a class="reference extern
 <h3>ActivitySim<a class="headerlink" href="#activitysim" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>The functions that an imported spec asks for are named in full.</strong> Under <code class="docutils literal notranslate"><span class="pre">python:</span></code>, a spec writes <code class="docutils literal notranslate"><span class="pre">time_window_overlaps.household_overlaps</span></code> and <code class="docutils literal notranslate"><span class="pre">ride_hail_waits.ride_hail_draws</span></code>, which were <code class="docutils literal notranslate"><span class="pre">windows.</span></code> and <code class="docutils literal notranslate"><span class="pre">waits.</span></code>. A project that was made with an earlier version needs the new names in its specs, or a new import (<a class="reference internal" href="../extensions/activitysim/tours.html"><span class="std std-doc">Tours</span></a>).</p></li>
+</ul>
+</section>
+<section id="ai-chat">
+<h3>AI chat<a class="headerlink" href="#ai-chat" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>The AI chat is a guide beside the app.</strong> With the app open, ask what you are looking at, where to change something or what to do next. The chat knows the page that is open and what is picked on it, takes that tab to another page, and puts a ring with a note around a button, a cell or a row. It can't press or type, and it is never told which household, zone or road is picked (<a class="reference internal" href="../ai-chat-guide.html"><span class="std std-doc">A guide beside the app</span></a>).</p></li>
+<li><p><strong>The AI chat opens nearly every page of the app</strong>: a model at its coefficients or nests, the scenarios, the constants, the page that sets up a calibration, a whole model in Explain and more, besides results and maps (<a class="reference internal" href="../ai-chat-guide.html#pages-it-can-open"><span class="std std-ref">Pages it can open</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">ai_chat:</span> <span class="pre">{share_simulated:</span> <span class="pre">true}</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></strong> lets the AI read the simulated household that you have open in Explain, and say why each choice came out so. It is off by default, and does not count in a project that is used as a survey (<a class="reference internal" href="../ai-chat-guide.html#id1"><span class="std std-ref">The household on your screen</span></a>).</p></li>
 </ul>
 </section>
 <section id="the-app">
@@ -2586,6 +2595,7 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#">Changelog</a><ul>
 <li><a class="reference internal" href="#not-released-yet">Not released yet</a><ul>
 <li><a class="reference internal" href="#activitysim">ActivitySim</a></li>
+<li><a class="reference internal" href="#ai-chat">AI chat</a></li>
 <li><a class="reference internal" href="#the-app">The app</a></li>
 <li><a class="reference internal" href="#validation">Validation</a></li>
 </ul>

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7f3489f2a40cb41f7b768d9f910e7fbed2800206">7f3489f</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c4863776047f1d9a28ac3410fc9b9f3923705d55">c486377</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-chat-guide.html">A guide beside the app</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
@@ -521,55 +522,58 @@ short:</p>
 <tr class="row-odd"><td><p>other random draws</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">seed:</span> <span class="pre">7</span></code> (0 when left out)</p></td>
 </tr>
-<tr class="row-even"><td><p>of a survey, to keep a share of its homes for checking the model</p></td>
+<tr class="row-even"><td><p>an AI chat to read the simulated household that is open in Explain</p></td>
+<td><p><a class="reference internal" href="../ai-chat-guide.html#id1"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">ai_chat:</span> <span class="pre">{share_simulated:</span> <span class="pre">true}</span></code></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>of a survey, to keep a share of its homes for checking the model</p></td>
 <td><p><a class="reference internal" href="../validation.html#keep-some-survey-homes-aside"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">keep_aside:</span> <span class="pre">1/3</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>draws as ActivitySim makes them</p></td>
+<tr class="row-even"><td><p>draws as ActivitySim makes them</p></td>
 <td><p><a class="reference internal" href="#how-choices-are-drawn"><code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code></a></p></td>
 </tr>
-<tr class="row-even"><td><p>demand and supply to repeat until they settle</p></td>
+<tr class="row-odd"><td><p>demand and supply to repeat until they settle</p></td>
 <td><p><a class="reference internal" href="#the-order-of-the-run"><code class="docutils literal notranslate"><span class="pre">loop:</span></code> in <code class="docutils literal notranslate"><span class="pre">run:</span></code></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>to change one step, and leave its file as it is</p></td>
+<tr class="row-even"><td><p>to change one step, and leave its file as it is</p></td>
 <td><p><a class="reference internal" href="changing-a-project.html#changing-one-step"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">steps:</span></code></span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>to change a few coefficients, and leave their CSV as it is</p></td>
+<tr class="row-odd"><td><p>to change a few coefficients, and leave their CSV as it is</p></td>
 <td><p><a class="reference internal" href="changing-a-project.html#changing-a-few-coefficients"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>to read what you don't change from another project</p></td>
+<tr class="row-even"><td><p>to read what you don't change from another project</p></td>
 <td><p><a class="reference internal" href="changing-a-project.html#extending-another-project"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">extends:</span></code></span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>to keep the reasons as the run goes (<a class="reference internal" href="../explain.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">explain</span></code></span></a> needs them only for a few models)</p></td>
+<tr class="row-odd"><td><p>to keep the reasons as the run goes (<a class="reference internal" href="../explain.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">explain</span></code></span></a> needs them only for a few models)</p></td>
 <td><p><a class="reference internal" href="choice-log.html#whose-reasons-are-kept"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{reasons:</span> <span class="pre">1%}</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>to carry a long run on from a step</p></td>
+<tr class="row-even"><td><p>to carry a long run on from a step</p></td>
 <td><p><a class="reference internal" href="../models/call.html#checkpoints-as-the-run-goes"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{checkpoints:</span> <span class="pre">all}</span></code></span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>to go on without a household that has no possible choice</p></td>
+<tr class="row-odd"><td><p>to go on without a household that has no possible choice</p></td>
 <td><p><a class="reference internal" href="../models/spec.html#when-a-chooser-can-t-choose"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">skip_failed_households:</span> <span class="pre">0.01%</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>to load more data with your own Python, after <code class="docutils literal notranslate"><span class="pre">inputs:</span></code></p></td>
+<tr class="row-even"><td><p>to load more data with your own Python, after <code class="docutils literal notranslate"><span class="pre">inputs:</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data:</span> <span class="pre">load.py:more</span></code>, a function <code class="docutils literal notranslate"><span class="pre">more(world,</span> <span class="pre">packages)</span></code> in a file of the project</p></td>
 </tr>
-<tr class="row-even"><td><p>a value that your own Python reads</p></td>
+<tr class="row-odd"><td><p>a value that your own Python reads</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">options:</span> <span class="pre">{limit:</span> <span class="pre">3}</span></code>, and <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">limit=5</span></code> for one run</p></td>
 </tr>
-<tr class="row-odd"><td><p>the zones with their shapes, on the maps of the app</p></td>
+<tr class="row-even"><td><p>the zones with their shapes, on the maps of the app</p></td>
 <td><p><a class="reference internal" href="../models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">map:</span> <span class="pre">{zones:</span> <span class="pre">inputs/zones.shp,</span> <span class="pre">id:</span> <span class="pre">TAZ}</span></code></span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>another skim file</p></td>
+<tr class="row-odd"><td><p>another skim file</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skims:</span></code> (<a class="reference internal" href="../skims.html"><span class="std std-doc">the skims catalog</span></a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p>to say where a missing input file comes from</p></td>
+<tr class="row-even"><td><p>to say where a missing input file comes from</p></td>
 <td><p><a class="reference internal" href="../models/inputs.html#say-where-the-files-come-from"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">fetch:</span></code></span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>another name for the project than its folder's</p></td>
+<tr class="row-odd"><td><p>another name for the project than its folder's</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">name:</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>to say what the project is, over its column of <a class="reference internal" href="../ui-scenarios.html"><span class="std std-doc">the Scenarios tab</span></a></p></td>
+<tr class="row-even"><td><p>to say what the project is, over its column of <a class="reference internal" href="../ui-scenarios.html"><span class="std std-doc">the Scenarios tab</span></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">description:</span> <span class="pre">2023,</span> <span class="pre">as</span> <span class="pre">counted</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>this machine's folders, memory and cores</p></td>
+<tr class="row-odd"><td><p>this machine's folders, memory and cores</p></td>
 <td><p><a class="reference internal" href="../cli.html#local-yaml"><span class="std std-ref">local.yaml</span></a>, not project.yaml</p></td>
 </tr>
 </tbody>

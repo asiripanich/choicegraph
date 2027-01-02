@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" font-family="Inter, system-ui, sans-serif" font-size="13" role="img">
+<rect width="720" height="250" rx="10" fill="#fff"/>
+<rect x="16" y="60" width="180" height="130" rx="8" fill="#f3f3f7" stroke="#8d8f9d"/>
+<rect x="276" y="60" width="150" height="130" rx="8" fill="#eef0fb" stroke="#1c5fb5"/>
+<rect x="524" y="60" width="180" height="130" rx="8" fill="#f3edfd" stroke="#6420d8"/>
+<g fill="#17171c" text-anchor="middle">
+<text x="106" y="90" font-weight="600">Your AI chat</text><text x="106" y="118">"Where do I change</text><text x="106" y="136">the cost of driving?"</text>
+<text x="351" y="90" font-weight="600">choicegraph,</text><text x="351" y="108" font-weight="600">on your computer</text><text x="351" y="136">knows the page,</text><text x="351" y="154">keeps back what</text><text x="351" y="172">is of one household</text>
+<text x="614" y="90" font-weight="600">The app</text><text x="614" y="118">goes to the page and</text><text x="614" y="136">rings the cell</text>
+<text x="614" y="166" fill="#6420d8" font-weight="600">You click and type</text>
+<text x="236" y="84">asks</text><text x="236" y="174">the page,</text><text x="236" y="192">its Help</text>
+<text x="475" y="84">go, point</text><text x="475" y="174">which page</text><text x="475" y="192">is open</text>
+<text x="360" y="226" fill="#5d5f6b">The AI can't press, type or see the screen</text></g>
+<g stroke="#5d5f6b" stroke-width="1.5" fill="none">
+<path d="M200 98 L272 98m-7 -5l7 5-7 5M272 152 L200 152m7 -5l-7 5 7 5M430 98 L520 98m-7 -5l7 5-7 5M520 152 L430 152m7 -5l-7 5 7 5"/></g>
+</svg>

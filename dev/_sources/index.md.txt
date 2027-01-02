@@ -89,6 +89,7 @@ activitysim-users
 videos
 agent-skills
 ai-chat
+ai-chat-guide
 ai-chat-fit
 ```
 
