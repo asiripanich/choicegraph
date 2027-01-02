@@ -3,12 +3,12 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html">
-        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/core/world/log.html">
+        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/core/world/choice_log.html">
         <link rel="prefetch" href="../../../../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../../../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../../../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>choicegraph.core.world.log - choicegraph dev</title>
+        <title>choicegraph.core.world.choice_log - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -450,7 +450,7 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <h1>Source code for choicegraph.core.world.log</h1><div class="highlight"><pre>
+          <h1>Source code for choicegraph.core.world.choice_log</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""The choice log: one record of every choice every model made.</span>
 
 <span class="sd">Each row says who chose (chooser entity and key), in which model and run,</span>
@@ -468,7 +468,7 @@
 <span class="sd">Options are stored as integers: the alternative's entity key when the</span>
 <span class="sd">alternatives are entities (buildings, zones), otherwise the position of a</span>
 <span class="sd">named alternative, decoded through the model's labels. Why each option was</span>
-<span class="sd">chosen is worked out from the saved run (core.saved.why), or kept as reasons</span>
+<span class="sd">chosen is worked out from the saved run (core.saved.explain_choices), or kept as reasons</span>
 <span class="sd">where a run asks for them: for each term of the utility, its value at the</span>
 <span class="sd">chosen option minus its probability-weighted mean over all options.</span>
 <span class="sd">"""</span>
@@ -486,19 +486,19 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">..._near</span><span class="w"> </span><span class="kn">import</span> <span class="n">near</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..._closest_name</span><span class="w"> </span><span class="kn">import</span> <span class="n">near</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpecError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...machine.files</span><span class="w"> </span><span class="kn">import</span> <span class="n">delete</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..reporting.colour</span><span class="w"> </span><span class="kn">import</span> <span class="n">bare</span><span class="p">,</span> <span class="n">mark</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..reporting.words</span><span class="w"> </span><span class="kn">import</span> <span class="n">count</span><span class="p">,</span> <span class="n">percent</span><span class="p">,</span> <span class="n">rows_of</span><span class="p">,</span> <span class="n">table</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..reporting.text_format</span><span class="w"> </span><span class="kn">import</span> <span class="n">count</span><span class="p">,</span> <span class="n">percent</span><span class="p">,</span> <span class="n">rows_of</span><span class="p">,</span> <span class="n">table</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..tables.join_parquet</span><span class="w"> </span><span class="kn">import</span> <span class="n">link_file</span><span class="p">,</span> <span class="n">stack_files</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..tables.matrices</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEMAND_SCHEMA</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..tables.stack</span><span class="w"> </span><span class="kn">import</span> <span class="n">link_file</span><span class="p">,</span> <span class="n">stack_files</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.links</span><span class="w"> </span><span class="kn">import</span> <span class="n">link_target</span><span class="p">,</span> <span class="n">linked_keys</span><span class="p">,</span> <span class="n">partitioned_entities</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">..choices.choice</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceResult</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">..tables.matrices</span><span class="w"> </span><span class="kn">import</span> <span class="n">OdMatrices</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">World</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.run_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">World</span>
 
 <span class="n">_WHOLE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-?\d+"</span><span class="p">)</span>
 
@@ -583,7 +583,7 @@
 
 
 <div class="viewcode-block" id="ChoiceLog">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.ChoiceLog">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.ChoiceLog">[docs]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ChoiceLog</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Every choice, held in memory or streamed to Parquet as the run goes.</span>
@@ -828,7 +828,7 @@
         <span class="k">return</span> <span class="n">pl</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">DEMAND_SCHEMA</span><span class="p">),</span> <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_demand</span><span class="o">.</span><span class="n">values</span><span class="p">()])</span>
 
 <div class="viewcode-block" id="ChoiceLog.skims_read">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.ChoiceLog.skims_read">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.ChoiceLog.skims_read">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">skims_read</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">run</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""What a model read as skims in a run (the record of `skims`), or None."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skims</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">run</span><span class="p">,</span> <span class="n">model</span><span class="p">))</span></div>
@@ -860,7 +860,7 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reason_frame</span>
 
 <div class="viewcode-block" id="ChoiceLog.choices">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.ChoiceLog.choices">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.ChoiceLog.choices">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">choices</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">run</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">columns</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
@@ -909,7 +909,7 @@
             <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no model called </span><span class="si">{</span><span class="n">model</span><span class="si">!r}</span><span class="s2"> has choices in the log</span><span class="si">{</span><span class="n">near</span><span class="p">(</span><span class="n">model</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">models</span><span class="p">)</span><span class="si">}</span><span class="s2">; </span><span class="si">{</span><span class="n">have</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="ChoiceLog.reasons_for">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.ChoiceLog.reasons_for">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.ChoiceLog.reasons_for">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">reasons_for</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The reasons of one model (default: all), read from only its partitions."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_known</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
@@ -930,7 +930,7 @@
         <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">scan</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">scan</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span><span class="o">.</span><span class="n">unique</span><span class="p">([</span><span class="s2">"of"</span><span class="p">,</span> <span class="s2">"alternatives"</span><span class="p">,</span> <span class="s2">"key"</span><span class="p">],</span> <span class="n">keep</span><span class="o">=</span><span class="s2">"last"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="ChoiceLog.count">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.ChoiceLog.count">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.ChoiceLog.count">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""How many choice rows the log holds, without reading them."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_before</span><span class="p">:</span>
@@ -995,7 +995,7 @@
         <span class="k">return</span> <span class="n">_files</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">model</span><span class="p">)</span>
 
 <div class="viewcode-block" id="ChoiceLog.labelled">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.ChoiceLog.labelled">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.ChoiceLog.labelled">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">labelled</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">df</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Add `label`: the alternative's name, or its entity key as text."""</span>
         <span class="n">parts</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1039,7 +1039,7 @@
         <span class="p">)</span>
 
 <div class="viewcode-block" id="ChoiceLog.view">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.ChoiceLog.view">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.ChoiceLog.view">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">run</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""A model's choices as a column: key, &lt;name&gt;, prob (and weight for fractional runs).</span>
 
@@ -1064,7 +1064,7 @@
 
 
 <div class="viewcode-block" id="ChoiceLog.where">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.ChoiceLog.where">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.ChoiceLog.where">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">where</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">filters</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"LogQuery"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Choices filtered by log columns or chosen attributes; model= reads</span>
 <span class="sd">        only its partitions of a streamed log."""</span>
@@ -1191,7 +1191,7 @@
         <span class="k">return</span> <span class="n">out</span>
 
 <div class="viewcode-block" id="ChoiceLog.load">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.ChoiceLog.load">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.ChoiceLog.load">[docs]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ChoiceLog"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""A saved log. It reads from folder as it is queried, so only the partitions a</span>
@@ -1335,7 +1335,7 @@
 
 
 <div class="viewcode-block" id="Explanation">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.Explanation">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.Explanation">[docs]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Explanation</span><span class="p">:</span>
     <span class="n">marked</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># the words, marked for colour (core.reporting.colour)</span>
@@ -1354,7 +1354,7 @@
 
 
 <div class="viewcode-block" id="LogQuery">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.LogQuery">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.LogQuery">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">LogQuery</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A filtered piece of the log. Filters on log columns (model, run,</span>
 <span class="sd">    key, option), on the option's label (option="bus"), or on an attribute of</span>
@@ -1409,7 +1409,7 @@
 
     <span class="c1"># ---------------------------------------------------------------- summaries</span>
 <div class="viewcode-block" id="LogQuery.count">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.LogQuery.count">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.LogQuery.count">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Weighted number of choices (in a fractional run, expected choices)."""</span>
         <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">frame</span><span class="p">[</span><span class="s2">"weight"</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span></div>
@@ -1425,7 +1425,7 @@
         <span class="p">)</span>
 
 <div class="viewcode-block" id="LogQuery.explain">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.LogQuery.explain">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.LogQuery.explain">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">explain</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">top</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Explanation</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""What was chosen, and the reasons the run kept for it (`save: reasons:`): each term's mean pull toward the</span>
 <span class="sd">        option taken, its value there less its expected value over all options. Project.explain says more: it computes</span>
@@ -1442,7 +1442,7 @@
 
 
 <div class="viewcode-block" id="LogQuery.how_to_keep">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.LogQuery.how_to_keep">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.LogQuery.how_to_keep">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">how_to_keep</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The run option that keeps reasons for these choices: their households when the choosers are households, else</span>
 <span class="sd">        all of them."""</span>
@@ -1453,7 +1453,7 @@
 
 
 <div class="viewcode-block" id="LogQuery.told">
-<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.log.LogQuery.told">[docs]</a>
+<a class="viewcode-back" href="../../../../api/run.html#choicegraph.core.world.choice_log.LogQuery.told">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">told</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">top</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span> <span class="n">reasons</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Explanation</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""`explain`, without a word on reasons that are not there. reasons: in place of those the run kept."""</span>
         <span class="n">df</span><span class="p">,</span> <span class="n">n</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">frame</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">count</span><span class="p">()</span>

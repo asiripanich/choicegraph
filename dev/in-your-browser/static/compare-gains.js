@@ -1,6 +1,6 @@
 // Who gains, on the Results screen: what a run is worth a day to the people of the base, in money and in minutes, for each group of them or by
 // where they live. Orange for those who lose and blue for those who gain, as on the map. The numbers are the server's
-// (core.dashboard.gains); the filters above them hold here too, those of households and persons.
+// (core.compare_results.who_gains); the filters above them hold here too, those of households and persons.
 import { html, useMemo } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";

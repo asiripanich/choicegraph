@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -485,10 +485,11 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">no_alternative</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataContext</span><span class="p">,</span> <span class="n">key_text</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.destination_sampling</span><span class="w"> </span><span class="kn">import</span> <span class="n">MOST_CORRECTION</span><span class="p">,</span> <span class="n">Drawn</span><span class="p">,</span> <span class="n">draw</span><span class="p">,</span> <span class="n">keeping_sample_rows</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoicegraphError</span><span class="p">,</span> <span class="n">DataError</span><span class="p">,</span> <span class="n">SpecError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.evaluator</span><span class="w"> </span><span class="kn">import</span> <span class="n">Evaluator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.expression_values</span><span class="w"> </span><span class="kn">import</span> <span class="n">Evaluator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.kernels.engine_used</span><span class="w"> </span><span class="kn">import</span> <span class="n">computed</span><span class="p">,</span> <span class="n">given</span><span class="p">,</span> <span class="n">refused</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.kernels.plan</span><span class="w"> </span><span class="kn">import</span> <span class="n">NotPlanned</span><span class="p">,</span> <span class="n">TextValue</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.kernels.report</span><span class="w"> </span><span class="kn">import</span> <span class="n">computed</span><span class="p">,</span> <span class="n">given</span><span class="p">,</span> <span class="n">refused</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.kernels.when_to_use</span><span class="w"> </span><span class="kn">import</span> <span class="n">pays</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.no_alternative</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">SHOWN</span><span class="p">,</span>
@@ -501,7 +502,7 @@
     <span class="n">diagnose_blank</span><span class="p">,</span>
     <span class="n">has_blank</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.rng</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.random_draws</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">NestKeys</span><span class="p">,</span>
     <span class="n">RandomStreams</span><span class="p">,</span>
     <span class="n">StepStream</span><span class="p">,</span>
@@ -511,10 +512,9 @@
     <span class="n">pick</span><span class="p">,</span>
     <span class="n">pick_with_errors</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.shadow</span><span class="w"> </span><span class="kn">import</span> <span class="n">ShadowPrices</span><span class="p">,</span> <span class="n">for_takers</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.shadow_prices</span><span class="w"> </span><span class="kn">import</span> <span class="n">ShadowPrices</span><span class="p">,</span> <span class="n">for_takers</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.spec</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceModel</span><span class="p">,</span> <span class="n">prune</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.spec_files</span><span class="w"> </span><span class="kn">import</span> <span class="n">kept</span><span class="p">,</span> <span class="n">reused</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.spec_tree</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.spec_expressions</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ALT</span><span class="p">,</span>
     <span class="n">AT</span><span class="p">,</span>
     <span class="n">CONSTANT_PREFIX</span><span class="p">,</span>
@@ -527,10 +527,10 @@
     <span class="n">of_alternative</span><span class="p">,</span>
     <span class="n">param_reads_in</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.twozone</span><span class="w"> </span><span class="kn">import</span> <span class="n">TwoZoneSkims</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.viazone</span><span class="w"> </span><span class="kn">import</span> <span class="n">VIA_KEY</span><span class="p">,</span> <span class="n">with_via</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.spec_files</span><span class="w"> </span><span class="kn">import</span> <span class="n">kept</span><span class="p">,</span> <span class="n">reused</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.two_zone_skims</span><span class="w"> </span><span class="kn">import</span> <span class="n">TwoZoneSkims</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.via_zone_logsums</span><span class="w"> </span><span class="kn">import</span> <span class="n">VIA_KEY</span><span class="p">,</span> <span class="n">with_via</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.yaml_lines</span><span class="w"> </span><span class="kn">import</span> <span class="n">at_file</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.zonesample</span><span class="w"> </span><span class="kn">import</span> <span class="n">MOST_CORRECTION</span><span class="p">,</span> <span class="n">Drawn</span><span class="p">,</span> <span class="n">draw</span><span class="p">,</span> <span class="n">keeping_sample_rows</span>
 
 <span class="c1"># where a destination model's compiled sample model (sample: spec:) sits among its sub-models</span>
 <span class="n">SAMPLE_KEY</span> <span class="o">=</span> <span class="s2">"@sample"</span>
@@ -1078,7 +1078,7 @@
 <span class="sd">        skip_stranded: choosers with no available alternative do not stop the bind; the error</span>
 <span class="sd">        that would have stopped it is kept as `stranded_error`, for the caller to drop them.</span>
 <span class="sd">        observed: the row of the alternatives table each chooser is known to have chosen, which makes the sample one</span>
-<span class="sd">        to fit coefficients to (`zonesample.draw`).</span>
+<span class="sd">        to fit coefficients to (`destination_sampling.draw`).</span>
 <span class="sd">        past_blanks: with skip_stranded and terms, a missing value in a model whose logsum this one reads does not stop</span>
 <span class="sd">        the bind either. A fit asks for it; a run never does: skip_failed_households does not reach into a logsum."""</span>
         <span class="n">check_bind</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
@@ -1301,7 +1301,7 @@
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">draws_via</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Whether this model's logsum is worked out through a zone drawn for each row (logsum_via:, viazone.py)."""</span>
+<span class="w">        </span><span class="sd">"""Whether this model's logsum is worked out through a zone drawn for each row (logsum_via:, via_zone_logsums.py)."""</span>
         <span class="k">return</span> <span class="n">VIA_KEY</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">submodels</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_pairs_via</span><span class="p">(</span>
@@ -1988,7 +1988,7 @@
             <span class="n">linear</span><span class="p">,</span> <span class="n">fixed</span><span class="p">,</span> <span class="n">avail</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_numpy_utilities</span><span class="p">()</span>
             <span class="c1"># every model chosen from counts, so that a step that computes utilities never shows a blank engine: the</span>
             <span class="c1"># bind asked for no terms (a logsum sub-model's rows are counted where it is called), and a model too</span>
-            <span class="c1"># small to be worth a kernel is plain numpy, a refused one gets its note (kernels.report.refused)</span>
+            <span class="c1"># small to be worth a kernel is plain numpy, a refused one gets its note (kernels.engine_used.refused)</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">alternatives_from</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">terms</span><span class="p">:</span>
                 <span class="n">computed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">J</span><span class="p">,</span> <span class="n">kernel</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">picks</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># sample: drawn alternatives only, with the correction</span>
@@ -2354,7 +2354,7 @@
 <a class="viewcode-back" href="../../api/engine.html#choicegraph.engine.BoundModel.pick_with_errors">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">pick_with_errors</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stream</span><span class="p">:</span> <span class="n">StepStream</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Explicit error terms: each chooser's column with the highest utility plus error,</span>
-<span class="sd">        and the margin it won by (rng.pick_with_errors). An error is keyed by the chooser</span>
+<span class="sd">        and the margin it won by (random_draws.pick_with_errors). An error is keyed by the chooser</span>
 <span class="sd">        and by the alternative: a row of a table by its id, a named one by its name.</span>
 <span class="sd">        rows: only these choosers (positions or a mask), as when a few draw again."""</span>
         <span class="n">keys</span> <span class="o">=</span> <span class="n">alt_keys</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">alt_ids</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">alternatives_from</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">alt_names</span><span class="p">)</span>

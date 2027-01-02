@@ -103,7 +103,7 @@ the spec knows each alternative's terms and the code can split by alternative.
 
 `choicegraph compile PROJECT` builds every kernel the project's models need without
 loading data (it builds the skim store first, for the types of its skims), so the first run starts warm.
-The MTC project has 29, and `compile_kernels.helpers` adds the small ones every run shares (`gather.py`, `pick.py`). The cache is
+The MTC project has 29, and `compile_kernels.helpers` adds the small ones every run shares (`skim_lookups.py`, `draw_choices.py`). The cache is
 `CHOICEGRAPH_CACHE`, or `choicegraph` in the user's cache folder, readable by the user
 alone. A lock stops two processes compiling the same kernel at once. `choicegraph run` does
 this too, unless `--no-compile`: `compile_kernels.start` plans the kernels, builds the skim stores
@@ -116,9 +116,9 @@ this too, unless `--no-compile`: `compile_kernels.start` plans the kernels, buil
 <summary>Adding a value or a model to a kernel</summary>
 
 1. Teach the plan the new value: in `plan.py` for all kernels, in `utility_plan.py` or `logsum_plan.py` for one.
-2. Write its source in `source.py`, so the kernels share it. A source compiles and runs on every core
+2. Write its source in `write_code.py`, so the kernels share it. A source compiles and runs on every core
    through `runtime.CompiledKernel`.
-3. Report which engine ran through `report.computed` or `refused`.
+3. Report which engine ran through `engine_used.computed` or `refused`.
 4. Show that no choice changed: run the MTC project with the kernel off and on, and
    compare with `benchmarks/kernels/compare_runs.py`.
 

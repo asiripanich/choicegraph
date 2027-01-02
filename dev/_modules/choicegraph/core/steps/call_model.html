@@ -3,12 +3,12 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html">
-        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/core/steps/call.html">
+        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/core/steps/call_model.html">
         <link rel="prefetch" href="../../../../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../../../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../../../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>choicegraph.core.steps.call - choicegraph dev</title>
+        <title>choicegraph.core.steps.call_model - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -450,7 +450,7 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <h1>Source code for choicegraph.core.steps.call</h1><div class="highlight"><pre>
+          <h1>Source code for choicegraph.core.steps.call_model</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""Call one model on its own: what it would compute utilities for on the tables as they stand now.</span>
 
 <span class="sd">    cg = choicegraph.open("examples/mtc/loop")</span>
@@ -484,22 +484,22 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">...blank_keys</span><span class="w"> </span><span class="kn">import</span> <span class="n">blank_keys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...compact_columns</span><span class="w"> </span><span class="kn">import</span> <span class="n">widen</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">SAMPLE_KEY</span><span class="p">,</span> <span class="n">BoundModel</span><span class="p">,</span> <span class="n">CompiledModel</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span><span class="p">,</span> <span class="n">SpecError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...narrow</span><span class="w"> </span><span class="kn">import</span> <span class="n">widen</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...shadow</span><span class="w"> </span><span class="kn">import</span> <span class="n">for_takers</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...shadow_prices</span><span class="w"> </span><span class="kn">import</span> <span class="n">for_takers</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...spec</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceModel</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..choices</span><span class="w"> </span><span class="kn">import</span> <span class="n">coefficient_changes</span><span class="p">,</span> <span class="n">entity_choice</span><span class="p">,</span> <span class="n">expected</span><span class="p">,</span> <span class="n">rounds</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.capacity</span><span class="w"> </span><span class="kn">import</span> <span class="n">Solve</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..choices</span><span class="w"> </span><span class="kn">import</span> <span class="n">choice_rounds</span><span class="p">,</span> <span class="n">coefficient_changes</span><span class="p">,</span> <span class="n">entity_choice</span><span class="p">,</span> <span class="n">expected_shadow_prices</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.available_options</span><span class="w"> </span><span class="kn">import</span> <span class="n">sets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..choices.choice</span><span class="w"> </span><span class="kn">import</span> <span class="n">choosing</span><span class="p">,</span> <span class="n">reasons_of</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.choice_rounds</span><span class="w"> </span><span class="kn">import</span> <span class="n">Windowed</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..choices.chunks</span><span class="w"> </span><span class="kn">import</span> <span class="n">chunk_rows</span><span class="p">,</span> <span class="n">chunked</span><span class="p">,</span> <span class="n">cut</span><span class="p">,</span> <span class="n">opened</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..choices.entity_choice</span><span class="w"> </span><span class="kn">import</span> <span class="n">EntityChoice</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.entity_shadow_prices</span><span class="w"> </span><span class="kn">import</span> <span class="n">Solve</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..choices.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">ExtensionModel</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.rounds</span><span class="w"> </span><span class="kn">import</span> <span class="n">Windowed</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.sets</span><span class="w"> </span><span class="kn">import</span> <span class="n">sets</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.switch</span><span class="w"> </span><span class="kn">import</span> <span class="n">Switches</span><span class="p">,</span> <span class="n">switches</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.weigh</span><span class="w"> </span><span class="kn">import</span> <span class="n">Weighed</span><span class="p">,</span> <span class="n">weigh</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..packages.decl</span><span class="w"> </span><span class="kn">import</span> <span class="n">STREAM_CHUNK_MB</span><span class="p">,</span> <span class="n">PackageDecl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.rival_options</span><span class="w"> </span><span class="kn">import</span> <span class="n">Weighed</span><span class="p">,</span> <span class="n">weigh</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.who_would_switch</span><span class="w"> </span><span class="kn">import</span> <span class="n">Switches</span><span class="p">,</span> <span class="n">switches</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..packages.declarations</span><span class="w"> </span><span class="kn">import</span> <span class="n">STREAM_CHUNK_MB</span><span class="p">,</span> <span class="n">PackageDecl</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.extensions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Kind</span><span class="p">,</span> <span class="n">find_kind</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">constants</span> <span class="k">as</span> <span class="n">constants_file</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelStep</span>
@@ -515,7 +515,7 @@
 
 
 <div class="viewcode-block" id="ModelCall">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ModelCall</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""One model step, bound to the chooser rows and tables as they stand.</span>
 
@@ -536,7 +536,7 @@
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">package</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">step</span> <span class="o">=</span> <span class="n">project</span><span class="p">,</span> <span class="n">pkg</span><span class="p">,</span> <span class="n">step</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">compiled</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">shadow</span> <span class="o">=</span> <span class="n">model</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">entity</span><span class="p">,</span> <span class="n">shadow</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">crossed</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># the rows are of another run than the settings (core.steps.under)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">crossed</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># the rows are of another run than the settings (core.steps.other_run_settings)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">survey</span> <span class="o">=</span> <span class="n">survey</span>  <span class="c1"># the tables hold what every chooser chose, not a run's</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">values</span> <span class="o">=</span> <span class="n">values</span> <span class="ow">or</span> <span class="p">{}</span>  <span class="c1"># the columns that the kind sets for this one of its runs of the model (Kind.logged)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_found</span><span class="p">:</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># the tables as the step found them (_tables_as_found)</span>
@@ -557,7 +557,7 @@
     <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_replayed</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""A model that chooses in rounds, each seeing what the rounds before chose: computed by</span>
-<span class="sd">        running its round loop on scratch state (core.steps.replay), not by one bind. On a survey, `design` binds a</span>
+<span class="sd">        running its round loop on scratch state (core.steps.call_with_rounds), not by one bind. On a survey, `design` binds a</span>
 <span class="sd">        round at a time with what people chose in the rounds before."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">sequence</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">survey</span>
 
@@ -616,7 +616,7 @@
 
             <span class="k">with</span> <span class="n">p</span><span class="o">.</span><span class="n">_scratch</span><span class="p">():</span>
                 <span class="n">ctx</span> <span class="o">=</span> <span class="n">StepContext</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">package</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="p">,</span> <span class="s2">"micro"</span><span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_back</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">rounds</span><span class="o">.</span><span class="n">unkeep</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">later</span><span class="p">))</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_back</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">choice_rounds</span><span class="o">.</span><span class="n">unkeep</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">later</span><span class="p">))</span>
                 <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_back</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">before</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_of</span><span class="p">))</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_found</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">world</span><span class="p">,</span> <span class="n">p</span><span class="o">.</span><span class="n">_held</span>
@@ -694,7 +694,7 @@
             <span class="k">yield</span>
 
 <div class="viewcode-block" id="ModelCall.note">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.note">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.note">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">note</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Warn the caller, and keep the text in `warnings`."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
@@ -704,7 +704,7 @@
     <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_place</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The place of the step among those of the project's graph."""</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">node_id</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.step_dependencies</span><span class="w"> </span><span class="kn">import</span> <span class="n">node_id</span>
 
         <span class="n">me</span> <span class="o">=</span> <span class="n">node_id</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">package</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">package</span><span class="o">.</span><span class="n">steps</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="p">))</span>
         <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">touched</span><span class="p">)</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">step</span> <span class="o">==</span> <span class="n">me</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
@@ -712,7 +712,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_written_by_itself</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""What the model reads that its own step writes once it has chosen: the link to the chosen row, or what then:</span>
 <span class="sd">        changes. A kind puts back what it writes (Kind.before), and rounds what they keep."""</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">label</span><span class="p">,</span> <span class="n">stored</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.step_dependencies</span><span class="w"> </span><span class="kn">import</span> <span class="n">label</span><span class="p">,</span> <span class="n">stored</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_place</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="o">.</span><span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">sequence</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">[]</span>
@@ -721,7 +721,7 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_written_later</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sd">"""What the model reads that steps after it write: label -&gt; the steps, by package and name."""</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">later_writes</span><span class="p">,</span> <span class="n">node_id</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.step_dependencies</span><span class="w"> </span><span class="kn">import</span> <span class="n">later_writes</span><span class="p">,</span> <span class="n">node_id</span>
 
         <span class="n">p</span><span class="p">,</span> <span class="n">at</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_place</span>
         <span class="n">g</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">graph</span>
@@ -736,11 +736,11 @@
         <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">))</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">steps</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
 
 <div class="viewcode-block" id="ModelCall.counted_over_all">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.counted_over_all">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.counted_over_all">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">counted_over_all</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""The columns that the model reads of zones and other tables of no household, and that are worked out from the rows of</span>
 <span class="sd">        all households: the rows of a few households give another number."""</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">node_id</span><span class="p">,</span> <span class="n">stored</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.step_dependencies</span><span class="w"> </span><span class="kn">import</span> <span class="n">node_id</span><span class="p">,</span> <span class="n">stored</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">..world.links</span><span class="w"> </span><span class="kn">import</span> <span class="n">partitioned_entities</span>
 
         <span class="n">decl</span><span class="p">,</span> <span class="n">mine</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">declarations</span><span class="p">,</span> <span class="n">partitioned_entities</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">declarations</span><span class="p">)</span>
@@ -764,7 +764,7 @@
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">choosers</span><span class="si">}</span><span class="s2"> rows"</span><span class="p">,</span> <span class="kc">None</span>
         <span class="p">)</span>  <span class="c1"># more rows of the chooser table: only the logged ones have their utilities computed</span>
         <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_back</span><span class="p">}</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span><span class="p">:</span>  <span class="c1"># what is put back: the windows, from the log (core.steps.replay), and the columns</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span><span class="p">:</span>  <span class="c1"># what is put back: the windows, from the log (core.steps.call_with_rounds), and the columns</span>
             <span class="n">read</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">_read_by</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">run_id</span><span class="p">)</span>
             <span class="n">back</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span> <span class="k">if</span> <span class="n">read</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">choosers</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">read</span><span class="o">.</span><span class="n">columns</span><span class="p">}</span>
             <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">k</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">" time windows"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">back</span><span class="p">}</span>
@@ -801,7 +801,9 @@
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skims_as_read</span><span class="p">():</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">entity_choice</span><span class="o">.</span><span class="n">inputs</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity</span><span class="p">,</span> <span class="n">logged</span><span class="p">)</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span><span class="p">:</span>  <span class="c1"># rounds prepare their rows a round (and a chunk) at a time (core.steps.replay)</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span>
+            <span class="p">):</span>  <span class="c1"># rounds prepare their rows a round (and a chunk) at a time (core.steps.call_with_rounds)</span>
                 <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_columns_as_read</span><span class="p">():</span>
                     <span class="n">rows</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">choosers</span><span class="p">)</span>
                     <span class="n">data</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">world</span><span class="o">.</span><span class="n">snapshot</span><span class="p">()</span><span class="o">.</span><span class="n">context</span><span class="p">(</span>
@@ -839,7 +841,7 @@
         <span class="n">kind</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="o">.</span><span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span>
         <span class="n">hook</span> <span class="o">=</span> <span class="n">find_kind</span><span class="p">(</span><span class="n">kind</span><span class="p">)</span><span class="o">.</span><span class="n">call_inputs</span> <span class="k">if</span> <span class="n">kind</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">kind</span> <span class="ow">and</span> <span class="s2">"shadow_pricing"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="o">.</span><span class="n">options</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">hook</span> <span class="o">=</span> <span class="n">expected</span><span class="o">.</span><span class="n">call_inputs</span>  <span class="c1"># the core's own shadow prices on a zone model</span>
+            <span class="n">hook</span> <span class="o">=</span> <span class="n">expected_shadow_prices</span><span class="o">.</span><span class="n">call_inputs</span>  <span class="c1"># the core's own shadow prices on a zone model</span>
         <span class="k">if</span> <span class="n">hook</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shadow</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shadow</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">shadow</span> <span class="o">==</span> <span class="s2">"run"</span><span class="p">)):</span>
                 <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: shadow= is for a step whose kind has shadow prices"</span><span class="p">)</span>
@@ -883,7 +885,7 @@
         <span class="k">return</span> <span class="n">cut</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[</span><span class="n">rows</span><span class="p">]</span>
 
 <div class="viewcode-block" id="ModelCall.blank_keys">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.blank_keys">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.blank_keys">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">blank_keys</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""`table.column` -&gt; which of these of its chooser rows have it empty, for the links, zones, periods and keys of</span>
 <span class="sd">        coefficients without which `design` stops."""</span>
@@ -898,7 +900,7 @@
 
 
 <div class="viewcode-block" id="ModelCall.design">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.design">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.design">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">design</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">observed</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">todo</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">BoundModel</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sd">"""(their places in `choosers`, the model bound to them with every term), a chunk of the choosers `todo` at a</span>
 <span class="sd">        time, for core.estimation: a chunk fits the step's chunk_mb with its design array (`BoundModel.X`) and the table</span>
@@ -906,7 +908,7 @@
 <span class="sd">        `stranded_error`).</span>
 
 <span class="sd">        observed: the place in `alternatives` of what each chooser chose, -1 when it is not known. A call with a sample</span>
-<span class="sd">        of zones has it in each chooser's sample (`zonesample._with_observed`). The sample is not the one a run draws:</span>
+<span class="sd">        of zones has it in each chooser's sample (`destination_sampling._with_observed`). The sample is not the one a run draws:</span>
 <span class="sd">        choices made in a run would be told by the same draws as the sample they are fitted to.</span>
 
 <span class="sd">        A chooser without a key the model needs does stop it: ask `blank_keys` first."""</span>
@@ -1002,9 +1004,9 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_each</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">make</span><span class="p">,</span> <span class="n">keys</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">chunks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">terms</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""make(bound) for each bound part of the call, in order: the one bound model, the chunks of</span>
 <span class="sd">        a streamed one, or each round of a model that chooses in rounds. chunks: as for `_parts`. terms: False where make</span>
-<span class="sd">        asks for no term by itself (core.steps.replay)."""</span>
+<span class="sd">        asks for no term by itself (core.steps.call_with_rounds)."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span><span class="p">:</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">.replay</span><span class="w"> </span><span class="kn">import</span> <span class="n">replay</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.call_with_rounds</span><span class="w"> </span><span class="kn">import</span> <span class="n">replay</span>
 
             <span class="k">return</span> <span class="n">replay</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">make</span><span class="p">,</span> <span class="n">keys</span> <span class="k">if</span> <span class="n">keys</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span><span class="o">.</span><span class="n">explode</span><span class="p">(),</span> <span class="n">terms</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_by_kind</span><span class="p">:</span>
@@ -1096,7 +1098,7 @@
         <span class="k">return</span> <span class="n">out</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">pl</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
 
 <div class="viewcode-block" id="ModelCall.utilities">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.utilities">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.utilities">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">utilities</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nests</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">keys</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""key, alternative, utility, available. An alternative a chooser cannot take has no</span>
 <span class="sd">        utility (null). nests=True adds a row per nest with its inclusive value.</span>
@@ -1135,7 +1137,7 @@
 
 
 <div class="viewcode-block" id="ModelCall.probabilities">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.probabilities">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.probabilities">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">probabilities</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keys</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""key, alternative, prob: the alternatives each chooser has some chance of. keys limits</span>
 <span class="sd">        it to those choosers, as for utilities()."""</span>
@@ -1154,7 +1156,7 @@
 
 
 <div class="viewcode-block" id="ModelCall.logsums">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.logsums">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.logsums">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">logsums</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shadow</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">keys</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""key, logsum. shadow=False strips shadow prices, as appraisal needs. A destination</span>
 <span class="sd">        model's logsum runs through its choosers in chunks. Under another run's settings (`under=`), the logsum of a chooser</span>
@@ -1213,7 +1215,7 @@
         <span class="k">return</span> <span class="n">groups</span><span class="p">,</span> <span class="n">out</span>
 
 <div class="viewcode-block" id="ModelCall.shares">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.shares">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.shares">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">shares</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">weight</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">"weight"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""by..., alternative, weight, share: the sum of weight x probability of each</span>
 <span class="sd">        alternative within each group of choosers, and its share of the group's total.</span>
@@ -1229,7 +1231,7 @@
 
 
 <div class="viewcode-block" id="ModelCall.check">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.check">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.check">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">weight</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">"weight"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""by..., alternative, analytic, simulated, z: the shares the model's probabilities</span>
 <span class="sd">        give (analytic) against the shares of the choices the run drew and logged (simulated),</span>
@@ -1290,7 +1292,7 @@
 
 
 <div class="viewcode-block" id="ModelCall.terms">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.terms">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.terms">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">terms</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keys</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""key, alternative, term, coefficient, beta, x, value, available, probability: each</span>
 <span class="sd">        term of the utility of these choosers, with its coefficient, its data x and</span>
@@ -1315,7 +1317,7 @@
 
 
 <div class="viewcode-block" id="ModelCall.reasons">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.reasons">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.reasons">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">reasons</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">choices</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""key, option, term, value: why these choosers (key) chose these options of the log, term by term: the</span>
 <span class="sd">        term at the option less its expected value over all options, as a run with `save: reasons:` keeps it."""</span>
@@ -1326,12 +1328,12 @@
 
 
 <div class="viewcode-block" id="ModelCall.weigh">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.weigh">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.weigh">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">weigh</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">choices</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">inside</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">rivals</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">draws</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Weighed</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""These choices of the log (key, option, prob, margin, weight), each beside its likeliest rivals</span>
-<span class="sd">        (core.choices.weigh), or beside every other option (rivals=None). inside: the options asked about, else each</span>
+<span class="sd">        (core.choices.rival_options), or beside every other option (rivals=None). inside: the options asked about, else each</span>
 <span class="sd">        chooser's own; draws: also the random draws a run with explicit error terms made."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: a choice among entities keeps its reasons only as it runs"</span><span class="p">)</span>
@@ -1342,7 +1344,7 @@
 
 
 <div class="viewcode-block" id="ModelCall.each">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.each">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.each">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">each</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keys</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">,</span> <span class="n">make</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">BoundModel</span><span class="p">],</span> <span class="n">T</span><span class="p">],</span> <span class="n">terms</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">T</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""make(bound) for each part of the model bound on the choosers with these keys, which may hold a few others too: those whose</span>
 <span class="sd">        choices theirs go by. terms: False where make asks for no term of the utility, only for what they add up to."""</span>
@@ -1350,7 +1352,7 @@
 
 
 <div class="viewcode-block" id="ModelCall.options">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.options">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.options">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">options</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">of</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""What the choice log stores for each option of the model, and the rows that say what they are, by the option in the</span>
 <span class="sd">        first column, where the model has them in a table. of: the keys of its choosers, whose first is asked where it is</span>
@@ -1372,16 +1374,16 @@
 
 
 <div class="viewcode-block" id="ModelCall.sets">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.sets">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.sets">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sets</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">choices</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">lines</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Collection</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span> <span class="n">leasts</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Which lines of options the choosers of these choices of the log (key, option) had, and which had at least each of</span>
-<span class="sd">        these chances, in percent (core.choices.sets)."""</span>
+<span class="sd">        these chances, in percent (core.choices.available_options)."""</span>
         <span class="n">some</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">b</span><span class="p">:</span> <span class="n">sets</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">choices</span><span class="p">,</span> <span class="n">lines</span><span class="p">,</span> <span class="n">leasts</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">pl</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_each</span><span class="p">(</span><span class="n">some</span><span class="p">,</span> <span class="n">choices</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span><span class="o">.</span><span class="n">implode</span><span class="p">(),</span> <span class="n">chunks</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="ModelCall.switches">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.switches">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.switches">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">switches</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">choices</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
@@ -1389,7 +1391,7 @@
         <span class="n">turns</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Switches</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""These choices of the log (key, option, prob, margin) made again with the run's own random draws and parts of the</span>
-<span class="sd">        utility that count for more or less (core.choices.switch)."""</span>
+<span class="sd">        utility that count for more or less (core.choices.who_would_switch)."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: a choice among entities cannot be made again"</span><span class="p">)</span>
         <span class="n">stream</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">streams</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
@@ -1398,7 +1400,7 @@
 
 
 <div class="viewcode-block" id="ModelCall.with_coefficients">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.with_coefficients">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.with_coefficients">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">with_coefficients</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">changes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ModelCall</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The same call with other coefficients, with utilities computed again without reading the tables or</span>
 <span class="sd">        skims again: `m.with_coefficients({"asc[work/walk]": 0.3, "b_cost": -0.2})`.</span>
@@ -1428,7 +1430,7 @@
 
 
 <div class="viewcode-block" id="ModelCall.with_constants">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.with_constants">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.with_constants">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">with_constants</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">changes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ModelCall</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The same call with other values for some of the project's constants, `m.with_constants({"costPerMile":</span>
 <span class="sd">        25})`: a number, or a table (`{1: 5.5, 2: 9.5}`) for a constant that is one. A name the project does not</span>
@@ -1480,7 +1482,7 @@
         <span class="k">return</span> <span class="mf">0.0</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_streamed</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_by_kind</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bound</span><span class="o">.</span><span class="n">kept_mb</span>
 
 <div class="viewcode-block" id="ModelCall.save_coefficients">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.save_coefficients">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.save_coefficients">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">save_coefficients</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Write the coefficients as a CSV in the layout specs read (name, index, value, one</span>
 <span class="sd">        column per alternative), so a calibration result stays a CSV, in a new folder if need be. Notes are not kept."""</span>
@@ -1489,7 +1491,7 @@
 
 
 <div class="viewcode-block" id="ModelCall.coefficients">
-<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.coefficients">[docs]</a>
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call_model.ModelCall.coefficients">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">coefficients</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">of</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""name, index, value, alt: the coefficients as the model reads them (alt is blank</span>
 <span class="sd">        for a value that applies to every alternative), with the extension's overlay.</span>

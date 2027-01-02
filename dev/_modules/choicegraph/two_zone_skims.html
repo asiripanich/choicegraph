@@ -3,12 +3,12 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html">
-        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/twozone.html">
+        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/two_zone_skims.html">
         <link rel="prefetch" href="../../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>choicegraph.twozone - choicegraph dev</title>
+        <title>choicegraph.two_zone_skims - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -450,7 +450,7 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <h1>Source code for choicegraph.twozone</h1><div class="highlight"><pre>
+          <h1>Source code for choicegraph.two_zone_skims</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""Skims for a model whose zones are smaller than the zones most skims are between.</span>
 
 <span class="sd">TwoZoneSkims stands where a SkimStore would: it takes small zones everywhere and reads</span>
@@ -484,10 +484,10 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.ahead</span><span class="w"> </span><span class="kn">import</span> <span class="n">Cells</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">PARALLEL_GATHER_MIN</span><span class="p">,</span> <span class="n">CodedMatrix</span><span class="p">,</span> <span class="n">Skims</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.kernels.when_to_use</span><span class="w"> </span><span class="kn">import</span> <span class="n">pays</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.skim_read_ahead</span><span class="w"> </span><span class="kn">import</span> <span class="n">Cells</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.skimstore</span><span class="w"> </span><span class="kn">import</span> <span class="n">ALL</span><span class="p">,</span> <span class="n">MANIFEST</span><span class="p">,</span> <span class="n">SkimStack</span><span class="p">,</span> <span class="n">SkimStore</span><span class="p">,</span> <span class="n">_digest</span><span class="p">,</span> <span class="n">_newer</span><span class="p">,</span> <span class="n">check_name</span><span class="p">,</span> <span class="n">let_go</span><span class="p">,</span> <span class="n">scaled</span><span class="p">,</span> <span class="n">unlocked</span>
 
 <span class="n">FORMAT</span> <span class="o">=</span> <span class="s2">"choicegraph-small-zones/1"</span>
@@ -514,7 +514,7 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dest</span><span class="p">):</span>
             <span class="k">return</span>
         <span class="k">if</span> <span class="n">pays</span><span class="p">(</span><span class="n">o</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">PARALLEL_GATHER_MIN</span><span class="p">):</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">.kernels.gather</span><span class="w"> </span><span class="kn">import</span> <span class="n">overlay</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.kernels.skim_lookups</span><span class="w"> </span><span class="kn">import</span> <span class="n">overlay</span>
 
             <span class="n">overlay</span><span class="p">(</span>
                 <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">start</span><span class="p">),</span>
@@ -672,7 +672,7 @@
 
 
 <div class="viewcode-block" id="SmallZonesWriter">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.SmallZonesWriter">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.SmallZonesWriter">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SmallZonesWriter</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Write a small zones folder; it becomes valid when the `with` block ends.</span>
 
@@ -708,7 +708,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_files</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
 
 <div class="viewcode-block" id="SmallZonesWriter.add_pairs">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.SmallZonesWriter.add_pairs">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.SmallZonesWriter.add_pairs">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">add_pairs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">orig</span><span class="p">,</span> <span class="n">dest</span><span class="p">,</span> <span class="n">skims</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Skims known for the same pairs of small zones, each pair listed once, in any</span>
 <span class="sd">        order. A NaN is a pair that skim lacks."""</span>
@@ -821,7 +821,7 @@
 
 
 <div class="viewcode-block" id="TwoZoneSkims">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.TwoZoneSkims">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">TwoZoneSkims</span><span class="p">(</span><span class="n">Skims</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Skims between small zones, read from skims between large zones and from pairs of</span>
 <span class="sd">    small zones. A pair's own value comes first, then the value between the two large</span>
@@ -850,7 +850,7 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">large</span>
 
 <div class="viewcode-block" id="TwoZoneSkims.unpaired">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.unpaired">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.TwoZoneSkims.unpaired">[docs]</a>
     <span class="nd">@cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">unpaired</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"TwoZoneSkims"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""These skims with no pair of small zones listed: 0 where a skim is not between large zones either."""</span>
@@ -860,14 +860,14 @@
 
 
 <div class="viewcode-block" id="TwoZoneSkims.over">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.over">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.TwoZoneSkims.over">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">over</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">version</span><span class="p">:</span> <span class="n">SkimStore</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"TwoZoneSkims"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""These skims with a version laid over the ones between large zones."""</span>
         <span class="k">return</span> <span class="n">TwoZoneSkims</span><span class="p">(</span><span class="n">SkimStack</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">large</span><span class="p">,</span> <span class="n">version</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">small</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="TwoZoneSkims.between_large">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.between_large">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.TwoZoneSkims.between_large">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">between_large</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Whether a skim is between large zones, with or without pairs of small ones."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
@@ -881,7 +881,7 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">large</span><span class="o">.</span><span class="n">periods</span><span class="p">()</span>
 
 <div class="viewcode-block" id="TwoZoneSkims.has">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.has">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.TwoZoneSkims.has">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">has</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">period</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">small</span><span class="o">.</span><span class="n">pairs</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">large</span><span class="o">.</span><span class="n">has</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">period</span><span class="p">)</span></div>
 
@@ -893,7 +893,7 @@
         <span class="p">)</span>
 
 <div class="viewcode-block" id="TwoZoneSkims.parts">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.parts">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.TwoZoneSkims.parts">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">parts</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">period</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">transposed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="s2">"np.ndarray | CodedMatrix | None"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">PairSkim</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
@@ -917,7 +917,7 @@
             <span class="k">raise</span> <span class="n">DataError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"skim </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: no such skim, between large zones or pairs of small zones"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="TwoZoneSkims.gather">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.gather">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.TwoZoneSkims.gather">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">gather</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">o</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">d</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">period</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
         <span class="n">o</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">broadcast_arrays</span><span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span>
@@ -934,7 +934,7 @@
 
 
 <div class="viewcode-block" id="TwoZoneSkims.block">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.block">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.TwoZoneSkims.block">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">block</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">period</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">orig</span><span class="p">,</span> <span class="n">dest</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
         <span class="n">origins</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">zone_ids</span><span class="p">))[</span><span class="n">orig</span><span class="p">]</span>
@@ -953,7 +953,7 @@
 
 
 <div class="viewcode-block" id="TwoZoneSkims.block_back">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.block_back">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.TwoZoneSkims.block_back">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">block_back</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">period</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">orig</span><span class="p">,</span> <span class="n">dest</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
         <span class="n">paired</span> <span class="o">=</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">small</span><span class="o">.</span><span class="n">pairs</span>
@@ -970,7 +970,7 @@
 
 
 <div class="viewcode-block" id="TwoZoneSkims.expect">
-<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.expect">[docs]</a>
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.two_zone_skims.TwoZoneSkims.expect">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">expect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reads</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Between large zones. The lists of pairs are small, and are left to the operating system."""</span>
         <span class="n">by_large</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Cells</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>

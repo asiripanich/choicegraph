@@ -12,6 +12,6 @@ A Python step or a `then:` hook receives a `StepContext`. See
 A run holds one state of every table. `World` is that state, and `Snapshot` is the view of it a step reads.
 
 ```{eval-rst}
-.. autoclass:: choicegraph.core.world.store.World()
-.. autoclass:: choicegraph.core.world.snapshot.Snapshot
+.. autoclass:: choicegraph.core.world.run_tables.World()
+.. autoclass:: choicegraph.core.world.table_views.Snapshot
 ```

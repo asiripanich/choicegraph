@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -470,19 +470,19 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">...data</span><span class="w"> </span><span class="kn">import</span> <span class="n">RowIndex</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...destination_sampling</span><span class="w"> </span><span class="kn">import</span> <span class="n">keeping_sample_rows</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundModel</span><span class="p">,</span> <span class="n">CompiledModel</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...evaluator</span><span class="w"> </span><span class="kn">import</span> <span class="n">Evaluator</span><span class="p">,</span> <span class="n">has_zone</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...gathered</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ends</span><span class="p">,</span> <span class="n">Find</span><span class="p">,</span> <span class="n">gathering</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...expression_values</span><span class="w"> </span><span class="kn">import</span> <span class="n">Evaluator</span><span class="p">,</span> <span class="n">has_zone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...kept_logsums</span><span class="w"> </span><span class="kn">import</span> <span class="n">KeptLogsums</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...large_skims</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ends</span><span class="p">,</span> <span class="n">Find</span><span class="p">,</span> <span class="n">gathering</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...no_alternative</span><span class="w"> </span><span class="kn">import</span> <span class="n">BlankUtilities</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomStreams</span><span class="p">,</span> <span class="n">pick</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...spec_tree</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ref</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...zonesample</span><span class="w"> </span><span class="kn">import</span> <span class="n">keeping_sample_rows</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...random_draws</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomStreams</span><span class="p">,</span> <span class="n">pick</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...spec_expressions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ref</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..reporting.progress</span><span class="w"> </span><span class="kn">import</span> <span class="n">counted</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.capacity</span><span class="w"> </span><span class="kn">import</span> <span class="n">CapacityResult</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.chunks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Prepare</span><span class="p">,</span> <span class="n">chunk_slices</span><span class="p">,</span> <span class="n">chunked</span><span class="p">,</span> <span class="n">opened</span><span class="p">,</span> <span class="n">skims_held</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.entity_shadow_prices</span><span class="w"> </span><span class="kn">import</span> <span class="n">CapacityResult</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reasons</span><span class="w"> </span><span class="kn">import</span> <span class="n">keep_mask</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.skip</span><span class="w"> </span><span class="kn">import</span> <span class="n">SKIPPER</span><span class="p">,</span> <span class="n">skip_choosers</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.skip_households</span><span class="w"> </span><span class="kn">import</span> <span class="n">SKIPPER</span><span class="p">,</span> <span class="n">skip_choosers</span>
 
 
 <span class="c1"># ================================================================ results</span>
@@ -525,7 +525,7 @@
     <span class="n">margin</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># method: eet: how far ahead of the runner-up each choice came</span>
     <span class="n">kept</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># run_prepared(keep=...): the key and the named chooser columns, one row per key</span>
     <span class="n">rounds</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="kc">None</span>  <span class="c1"># a model that chooses in rounds: which round each chooser was in (core.world.log.round_mark)</span>
+        <span class="kc">None</span>  <span class="c1"># a model that chooses in rounds: which round each chooser was in (core.world.choice_log.round_mark)</span>
     <span class="p">)</span>
     <span class="n">read</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># and the numbers it read that a later step writes again: the key and the columns</span>
 
@@ -722,7 +722,7 @@
 
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Tap</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""A call (core.steps.replay) looking over a model step's shoulder as it runs.</span>
+<span class="w">    </span><span class="sd">"""A call (core.steps.call_with_rounds) looking over a model step's shoulder as it runs.</span>
 
 <span class="sd">    see(bound) is given the BoundModel of every chooser group a model computes utilities for (a round, a chunk of</span>
 <span class="sd">    one), before anything is drawn; a kind that binds a model of its own hands over that one. logged, a table of key</span>
@@ -994,7 +994,7 @@
 <span class="sd">    names the chooser column they share (a joint tour's candidates: tour), with their</span>
 <span class="sd">    rows next to each other.</span>
 
-<span class="sd">    shadow: shadow prices (choicegraph.shadow.ShadowPrices) for a spec with a</span>
+<span class="sd">    shadow: shadow prices (choicegraph.shadow_prices.ShadowPrices) for a spec with a</span>
 <span class="sd">    shadow_pricing block, added to the utilities of the model and its sample model</span>
 <span class="sd">    and explained as the term shadow_price. stream: the name the draws come from,</span>
 <span class="sd">    when a kind runs the model more than once (each shadow price iteration). kept: the logsums that such a</span>

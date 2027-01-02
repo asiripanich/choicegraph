@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -469,10 +469,10 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpecError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.compare_many</span><span class="w"> </span><span class="kn">import</span> <span class="n">Compared</span><span class="p">,</span> <span class="n">compare_many</span><span class="p">,</span> <span class="n">study_tables</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.dashboard.results_screen</span><span class="w"> </span><span class="kn">import</span> <span class="n">Board</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.compare_results.results_screen</span><span class="w"> </span><span class="kn">import</span> <span class="n">Board</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.colour</span><span class="w"> </span><span class="kn">import</span> <span class="n">bare</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.saved</span><span class="w"> </span><span class="kn">import</span> <span class="n">review</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">seeds</span><span class="p">,</span> <span class="n">study_runs</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.saved.against</span><span class="w"> </span><span class="kn">import</span> <span class="n">nearest</span><span class="p">,</span> <span class="n">read_against</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.saved</span><span class="w"> </span><span class="kn">import</span> <span class="n">odd_results</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">seeds</span><span class="p">,</span> <span class="n">study_runs</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.saved.default_base_run</span><span class="w"> </span><span class="kn">import</span> <span class="n">nearest</span><span class="p">,</span> <span class="n">read_against</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.compare</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparison</span>
@@ -506,7 +506,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">choose</span><span class="p">(</span>
     <span class="n">asked</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">],</span> <span class="n">project</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">models</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Chosen</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""These runs, each beside the base, or without one beside the run that it belongs to (core.saved.against). models: whether</span>
+<span class="w">    </span><span class="sd">"""These runs, each beside the base, or without one beside the run that it belongs to (core.saved.default_base_run). models: whether</span>
 <span class="sd">    to show what every model chose; None: of several runs, and of a study."""</span>
     <span class="n">folders</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">asked</span><span class="p">:</span>
@@ -537,7 +537,7 @@
         <span class="p">[</span>
             <span class="p">(</span><span class="n">names</span><span class="p">[</span><span class="n">folder</span><span class="p">],</span> <span class="n">found</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">folder</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="n">first</span><span class="p">,</span> <span class="o">*</span><span class="n">of</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="o">*</span><span class="n">folders</span><span class="p">))</span>
-            <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">review</span><span class="o">.</span><span class="n">findings</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">odd_results</span><span class="o">.</span><span class="n">findings</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
         <span class="p">],</span>
     <span class="p">)</span>
 

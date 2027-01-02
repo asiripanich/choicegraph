@@ -3,12 +3,12 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html">
-        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/shadow.html">
+        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/shadow_prices.html">
         <link rel="prefetch" href="../../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>choicegraph.shadow - choicegraph dev</title>
+        <title>choicegraph.shadow_prices - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -450,12 +450,12 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <h1>Source code for choicegraph.shadow</h1><div class="highlight"><pre>
+          <h1>Source code for choicegraph.shadow_prices</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""Shadow prices: zone constants that make modelled attractions match targets.</span>
 
 <span class="sd">The spec says a destination model is constrained (``shadow_pricing:`` with a</span>
 <span class="sd">target column and an optional segment). This module holds the prices</span>
-<span class="sd">themselves, as a table by segment and zone; `core.choices.capacity` has the</span>
+<span class="sd">themselves, as a table by segment and zone; `core.choices.entity_shadow_prices` has the</span>
 <span class="sd">rule that moves them.</span>
 
 <span class="sd">Zones with a zero target get -inf, which makes them unavailable rather than</span>
@@ -494,7 +494,7 @@
 
 
 <div class="viewcode-block" id="ShadowPrices">
-<a class="viewcode-back" href="../../api/engine.html#choicegraph.shadow.ShadowPrices">[docs]</a>
+<a class="viewcode-back" href="../../api/engine.html#choicegraph.shadow_prices.ShadowPrices">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ShadowPrices</span><span class="p">:</span>
     <span class="n">zone_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>  <span class="c1"># zone order of the columns of `values`</span>
@@ -513,7 +513,7 @@
 
     <span class="c1"># ---- alignment -----------------------------------------------------</span>
 <div class="viewcode-block" id="ShadowPrices.segment_codes">
-<a class="viewcode-back" href="../../api/engine.html#choicegraph.shadow.ShadowPrices.segment_codes">[docs]</a>
+<a class="viewcode-back" href="../../api/engine.html#choicegraph.shadow_prices.ShadowPrices.segment_codes">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">segment_codes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Row index into `values` for each label; every label must be known."""</span>
         <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
@@ -526,7 +526,7 @@
 
 
 <div class="viewcode-block" id="ShadowPrices.aligned">
-<a class="viewcode-back" href="../../api/engine.html#choicegraph.shadow.ShadowPrices.aligned">[docs]</a>
+<a class="viewcode-back" href="../../api/engine.html#choicegraph.shadow_prices.ShadowPrices.aligned">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">aligned</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">zone_ids</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""`values` with columns in the given zone order."""</span>
         <span class="n">zone_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">zone_ids</span><span class="p">)</span>

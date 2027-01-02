@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -602,7 +602,7 @@ ActivitySim's are:</p>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">shadow=</span></code> says which prices a call on a <code class="docutils literal notranslate"><span class="pre">location</span></code> step computes utilities with: <code class="docutils literal notranslate"><span class="pre">&quot;run&quot;</span></code> (the default)
 the prices the run saved, in <code class="docutils literal notranslate"><span class="pre">result.shadow</span></code> or <code class="docutils literal notranslate"><span class="pre">state/shadow_prices/&lt;model&gt;.parquet</span></code> of a
-loaded run; <code class="docutils literal notranslate"><span class="pre">None</span></code> none; or a <code class="docutils literal notranslate"><span class="pre">choicegraph.shadow.ShadowPrices</span></code> of your own. With the ctramp
+loaded run; <code class="docutils literal notranslate"><span class="pre">None</span></code> none; or a <code class="docutils literal notranslate"><span class="pre">choicegraph.shadow_prices.ShadowPrices</span></code> of your own. With the ctramp
 and daysim methods every chooser's last choice used the final prices, so the call's
 probabilities equal the logged ones. With the simulation method the choosers who moved
 chose again on streams of their own, so the call computes utilities for each on the first sample and says

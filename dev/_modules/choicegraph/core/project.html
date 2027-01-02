@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -473,7 +473,7 @@
 <span class="sd">                       of the run (a view of the log, not a stored column)</span>
 <span class="sd">    link: building     moves the chooser to the chosen entity (a link)</span>
 <span class="sd">    then: steps.fn     calls fn(step, result) to apply anything else; the step's</span>
-<span class="sd">                       reads: and writes: say what fn may touch (core.packages.contract)</span>
+<span class="sd">                       reads: and writes: say what fn may touch (core.packages.reads_and_writes)</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -494,16 +494,16 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.._near</span><span class="w"> </span><span class="kn">import</span> <span class="n">near</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._closest_name</span><span class="w"> </span><span class="kn">import</span> <span class="n">near</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..compact_columns</span><span class="w"> </span><span class="kn">import</span> <span class="n">WEIGHT</span><span class="p">,</span> <span class="n">weighted</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">SAMPLE_KEY</span><span class="p">,</span> <span class="n">CompiledModel</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span><span class="p">,</span> <span class="n">SpecError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..kernels.report</span><span class="w"> </span><span class="kn">import</span> <span class="n">collecting</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..machine</span><span class="w"> </span><span class="kn">import</span> <span class="n">limits</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..kernels.engine_used</span><span class="w"> </span><span class="kn">import</span> <span class="n">collecting</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..machine</span><span class="w"> </span><span class="kn">import</span> <span class="n">system_limits</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..machine.files</span><span class="w"> </span><span class="kn">import</span> <span class="n">delete</span><span class="p">,</span> <span class="n">discard</span><span class="p">,</span> <span class="n">once_gone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..machine.memory</span><span class="w"> </span><span class="kn">import</span> <span class="n">memory</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..narrow</span><span class="w"> </span><span class="kn">import</span> <span class="n">WEIGHT</span><span class="p">,</span> <span class="n">weighted</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..no_alternative</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoAlternative</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomStreams</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..random_draws</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomStreams</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..spec</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceModel</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..yaml_lines</span><span class="w"> </span><span class="kn">import</span> <span class="n">at_file</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.choices.choice</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceResult</span><span class="p">,</span> <span class="n">ChoiceSummary</span>
@@ -512,17 +512,25 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.choices.entity_choice</span><span class="w"> </span><span class="kn">import</span> <span class="n">EntityChoice</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.choices.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Models</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.choices.reasons</span><span class="w"> </span><span class="kn">import</span> <span class="n">Reasons</span><span class="p">,</span> <span class="n">Scope</span><span class="p">,</span> <span class="n">parse_reasons</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.choices.skip</span><span class="w"> </span><span class="kn">import</span> <span class="n">OPTION</span> <span class="k">as</span> <span class="n">SKIP_OPTION</span><span class="p">,</span> <span class="n">Skipper</span><span class="p">,</span> <span class="n">parse_skip_limit</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.packages.contract</span><span class="w"> </span><span class="kn">import</span> <span class="n">Contract</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.packages.decl</span><span class="w"> </span><span class="kn">import</span> <span class="n">HOUSEHOLDS</span><span class="p">,</span> <span class="n">PackageDecl</span><span class="p">,</span> <span class="n">StepDecl</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.packages.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">StepReads</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.packages.runplan</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlanLoop</span><span class="p">,</span> <span class="n">Ref</span><span class="p">,</span> <span class="n">RunPlan</span><span class="p">,</span> <span class="n">make_run_plan</span><span class="p">,</span> <span class="n">step_id</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.panels</span><span class="w"> </span><span class="kn">import</span> <span class="n">kept</span> <span class="k">as</span> <span class="n">panels_kept</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.reporting</span><span class="w"> </span><span class="kn">import</span> <span class="n">runlog</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.choices.skip_households</span><span class="w"> </span><span class="kn">import</span> <span class="n">OPTION</span> <span class="k">as</span> <span class="n">SKIP_OPTION</span><span class="p">,</span> <span class="n">Skipper</span><span class="p">,</span> <span class="n">parse_skip_limit</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.packages.declarations</span><span class="w"> </span><span class="kn">import</span> <span class="n">HOUSEHOLDS</span><span class="p">,</span> <span class="n">PackageDecl</span><span class="p">,</span> <span class="n">StepDecl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.packages.reads_and_writes</span><span class="w"> </span><span class="kn">import</span> <span class="n">Contract</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.packages.run_order</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlanLoop</span><span class="p">,</span> <span class="n">Ref</span><span class="p">,</span> <span class="n">RunPlan</span><span class="p">,</span> <span class="n">make_run_plan</span><span class="p">,</span> <span class="n">step_id</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.packages.step_dependencies</span><span class="w"> </span><span class="kn">import</span> <span class="n">StepReads</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.reporting</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_log</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.progress</span><span class="w"> </span><span class="kn">import</span> <span class="n">Progress</span><span class="p">,</span> <span class="n">passed</span><span class="p">,</span> <span class="n">saved_steps</span><span class="p">,</span> <span class="n">taken_steps</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.saved</span><span class="w"> </span><span class="kn">import</span> <span class="n">checkpoints</span><span class="p">,</span> <span class="n">fingerprint</span><span class="p">,</span> <span class="n">kept_passes</span><span class="p">,</span> <span class="n">resume</span> <span class="k">as</span> <span class="n">saved_resume</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">state</span> <span class="k">as</span> <span class="n">saved_state</span><span class="p">,</span> <span class="n">warm</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.result_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">results_only_runs</span> <span class="k">as</span> <span class="n">panels_kept</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.saved</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">checkpoints</span><span class="p">,</span>
+    <span class="n">fingerprint</span><span class="p">,</span>
+    <span class="n">kept_passes</span><span class="p">,</span>
+    <span class="n">resume</span> <span class="k">as</span> <span class="n">saved_resume</span><span class="p">,</span>
+    <span class="n">run_state</span> <span class="k">as</span> <span class="n">saved_state</span><span class="p">,</span>
+    <span class="n">runs</span><span class="p">,</span>
+    <span class="n">warm_start</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.saved.checkpoints</span><span class="w"> </span><span class="kn">import</span> <span class="n">Under</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.saved.why</span><span class="w"> </span><span class="kn">import</span> <span class="n">explain</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.saved.explain_choices</span><span class="w"> </span><span class="kn">import</span> <span class="n">explain</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">coefficient_rows</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.settings.options</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">FLAGS</span><span class="p">,</span>
@@ -534,20 +542,20 @@
     <span class="n">check</span> <span class="k">as</span> <span class="n">check_options</span><span class="p">,</span>
     <span class="n">given</span> <span class="k">as</span> <span class="n">given_options</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.settings.project_decl</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProjectDecl</span><span class="p">,</span> <span class="n">parse_kernels</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.settings.project_settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProjectDecl</span><span class="p">,</span> <span class="n">parse_kernels</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.settings.save</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_checkpoints</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.steps.block_processes</span><span class="w"> </span><span class="kn">import</span> <span class="n">ALONE</span><span class="p">,</span> <span class="n">Carried</span><span class="p">,</span> <span class="n">Team</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.loop</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoopState</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.step_checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">known</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.step_context</span><span class="w"> </span><span class="kn">import</span> <span class="n">StepContext</span><span class="p">,</span> <span class="n">handed</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.steps</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelStep</span><span class="p">,</span> <span class="n">PythonStep</span><span class="p">,</span> <span class="n">ShippedStep</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.steps.team</span><span class="w"> </span><span class="kn">import</span> <span class="n">ALONE</span><span class="p">,</span> <span class="n">Carried</span><span class="p">,</span> <span class="n">Team</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.tables.join_parquet</span><span class="w"> </span><span class="kn">import</span> <span class="n">link_file</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.tables.matrices</span><span class="w"> </span><span class="kn">import</span> <span class="n">OdMatrices</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.tables.stack</span><span class="w"> </span><span class="kn">import</span> <span class="n">link_file</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.tables.summaries</span><span class="w"> </span><span class="kn">import</span> <span class="n">Summary</span><span class="p">,</span> <span class="n">compute_all</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.tables.targets</span><span class="w"> </span><span class="kn">import</span> <span class="n">against</span><span class="p">,</span> <span class="n">sample_scale</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.world.block_rows</span><span class="w"> </span><span class="kn">import</span> <span class="n">overlap</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.world.catalog</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_catalog</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.world.checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Found</span><span class="p">,</span> <span class="n">check_inputs</span><span class="p">,</span> <span class="n">check_needed</span><span class="p">,</span> <span class="n">empty_links</span><span class="p">,</span> <span class="n">needed_problems</span><span class="p">,</span> <span class="n">problems</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.world.choice_log</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceLog</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.world.input_checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Found</span><span class="p">,</span> <span class="n">check_inputs</span><span class="p">,</span> <span class="n">check_needed</span><span class="p">,</span> <span class="n">empty_links</span><span class="p">,</span> <span class="n">needed_problems</span><span class="p">,</span> <span class="n">problems</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.world.inputs</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">SAMPLE_OPTION</span><span class="p">,</span>
     <span class="n">LeftOut</span><span class="p">,</span>
@@ -558,16 +566,16 @@
     <span class="n">read_sample</span><span class="p">,</span>
     <span class="n">sample_after</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.world.layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">Layout</span><span class="p">,</span> <span class="n">phases_of</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.world.links</span><span class="w"> </span><span class="kn">import</span> <span class="n">end_others</span><span class="p">,</span> <span class="n">households_of</span><span class="p">,</span> <span class="n">link_path</span><span class="p">,</span> <span class="n">partitioned_entities</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.world.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceLog</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.world.model_files</span><span class="w"> </span><span class="kn">import</span> <span class="n">model_files</span><span class="p">,</span> <span class="n">read_model_files</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.world.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">World</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.world.run_folder_layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">Layout</span><span class="p">,</span> <span class="n">phases_of</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.world.run_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">World</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.world.skim_catalog</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_catalog</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.world.spec_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">model_files</span><span class="p">,</span> <span class="n">read_model_files</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.check.graph</span><span class="w"> </span><span class="kn">import</span> <span class="n">SystemGraph</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.call</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelCall</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.world.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Explanation</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.call_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelCall</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.world.choice_log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Explanation</span>
 
 <span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"micro"</span><span class="p">,</span> <span class="s2">"fractional"</span><span class="p">)</span>
 
@@ -633,14 +641,14 @@
             <span class="n">decl</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">data_options</span><span class="p">,</span> <span class="o">*</span><span class="p">([</span><span class="s2">"seed"</span><span class="p">]</span> <span class="k">if</span> <span class="n">decl</span><span class="o">.</span><span class="n">origins</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"seed"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"--seed"</span> <span class="k">else</span> <span class="p">[])]</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">decl</span> <span class="o">=</span> <span class="n">decl</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_team</span> <span class="o">=</span> <span class="n">team</span>  <span class="c1"># the block this run is (core.steps.team); ALONE for a run of every household in one process</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_team</span> <span class="o">=</span> <span class="n">team</span>  <span class="c1"># the block this run is (core.steps.block_processes); ALONE for a run of every household in one process</span>
         <span class="c1"># where the run writes files while it runs (skim versions, what the steps write under outputs/); of a run read</span>
         <span class="c1"># back, the folder it is in; runs/&lt;run_id&gt; by default (run_id: the run's name)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">run_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">run_dir</span><span class="p">)</span> <span class="k">if</span> <span class="n">run_dir</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">runs</span><span class="o">.</span><span class="n">run_folder</span><span class="p">(</span><span class="n">decl</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="n">run_id</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_temporary</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># run_dir is a temporary folder: what is in it goes where the project is saved</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_replaced</span><span class="p">:</span> <span class="n">runs</span><span class="o">.</span><span class="n">Replaced</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># the run that was in run_dir, until this one is saved there</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_still_there</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="k">lambda</span><span class="p">:</span> <span class="kc">None</span>  <span class="c1"># raises once run_dir is another run's (_take)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">warm</span> <span class="o">=</span> <span class="n">warm</span><span class="o">.</span><span class="n">COLD</span>  <span class="c1"># where a scenario's loop and its shadow prices start: what its base run ended on</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">warm</span> <span class="o">=</span> <span class="n">warm_start</span><span class="o">.</span><span class="n">COLD</span>  <span class="c1"># where a scenario's loop and its shadow prices start: what its base run ended on</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_clean_up</span><span class="p">:</span> <span class="n">weakref</span><span class="o">.</span><span class="n">finalize</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># removes that folder</span>
         <span class="n">named</span> <span class="o">=</span> <span class="p">[</span><span class="n">packages</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">packages</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">packages</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_packages_named</span> <span class="o">=</span> <span class="n">named</span> <span class="ow">or</span> <span class="kc">None</span>  <span class="c1"># those the command named (--packages); None: all of the project's</span>
@@ -833,7 +841,7 @@
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RunPlan</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""The steps a run runs, in order, with the loops over them (core.packages.runplan): ``run:`` over the loaded</span>
+<span class="w">        </span><span class="sd">"""The steps a run runs, in order, with the loops over them (core.packages.run_order): ``run:`` over the loaded</span>
 <span class="sd">        packages."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_plan_made</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_plan_made</span> <span class="o">=</span> <span class="n">make_run_plan</span><span class="p">(</span>
@@ -976,7 +984,7 @@
         <span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">shadow</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"run"</span><span class="p">,</span> <span class="n">under</span><span class="p">:</span> <span class="s2">"Project | None"</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ModelCall"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed</span>
-<span class="sd">        (core.steps.call): `cg.model("tour_mode").probabilities()`. Stop a run before the model with</span>
+<span class="sd">        (core.steps.call_model): `cg.model("tour_mode").probabilities()`. Stop a run before the model with</span>
 <span class="sd">        run_until, so it sees what the model saw.</span>
 
 <span class="sd">        name is the model step's name.</span>
@@ -985,15 +993,15 @@
 
 <span class="sd">        shadow is for a step whose kind has shadow prices (activitysim.location): "run" (the</span>
 <span class="sd">        default) computes utilities with the prices the run settled on, None without prices, or pass</span>
-<span class="sd">        choicegraph.shadow.ShadowPrices of your own.</span>
+<span class="sd">        choicegraph.shadow_prices.ShadowPrices of your own.</span>
 
 <span class="sd">        under is another run of the project: this run's people, as they stand, with the skims, constants and coefficients</span>
-<span class="sd">        that the other run had (core.steps.under)."""</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.call</span><span class="w"> </span><span class="kn">import</span> <span class="n">open_call</span>  <span class="c1"># here to avoid an import cycle</span>
+<span class="sd">        that the other run had (core.steps.other_run_settings)."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.call_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">open_call</span>  <span class="c1"># here to avoid an import cycle</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_still_there</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">under</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.under</span><span class="w"> </span><span class="kn">import</span> <span class="n">call_under</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.other_run_settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">call_under</span>
 
             <span class="n">under</span><span class="o">.</span><span class="n">_still_there</span><span class="p">()</span>
             <span class="k">return</span> <span class="n">call_under</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">under</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">sample</span><span class="p">,</span> <span class="n">shadow</span><span class="p">)</span>
@@ -1007,7 +1015,7 @@
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Explanation"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`,</span>
 <span class="sd">        or `key=584` for one of them. where filters as `project.log.where` does; top: how many reasons to name for</span>
-<span class="sd">        and against; detail: a table of every term instead (core.saved.why). what_if: what would have changed the choices,</span>
+<span class="sd">        and against; detail: a table of every term instead (core.saved.explain_choices). what_if: what would have changed the choices,</span>
 <span class="sd">        with the same random draws: True for every amount in the utility by itself, or how many times as much some count,</span>
 <span class="sd">        `what_if={"parking": 2}` (core.saved.what_if)."""</span>
         <span class="k">return</span> <span class="n">explain</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">top</span><span class="p">,</span> <span class="n">detail</span><span class="p">,</span> <span class="n">what_if</span><span class="p">,</span> <span class="o">**</span><span class="n">where</span><span class="p">)</span></div>
@@ -1055,7 +1063,7 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_enter</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">package</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The run reaches a package (a step of it is next): it counts as run, and the progress log heads its steps."""</span>
-        <span class="n">limits</span><span class="o">.</span><span class="n">raise_open_file_limit</span><span class="p">()</span>  <span class="c1"># run, simulate and run_until all start here</span>
+        <span class="n">system_limits</span><span class="o">.</span><span class="n">raise_open_file_limit</span><span class="p">()</span>  <span class="c1"># run, simulate and run_until all start here</span>
         <span class="k">if</span> <span class="n">mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KINDS</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"mode must be one of </span><span class="si">{</span><span class="n">KINDS</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">package</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ran</span><span class="p">:</span>
@@ -1299,7 +1307,7 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_log_windows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">step</span><span class="p">:</span> <span class="n">StepDecl</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Log the time windows that the step wrote through StepContext.timetable: a call on a finished run sets the windows</span>
-<span class="sd">        back from the log (core.choices.rounds.rewind), and these are in no model's choices."""</span>
+<span class="sd">        back from the log (core.choices.choice_rounds.rewind), and these are in no model's choices."""</span>
         <span class="n">wrote</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">alternatives</span><span class="p">),</span> <span class="n">tt</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_held</span><span class="o">.</span><span class="n">timetables</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="k">if</span> <span class="p">(</span><span class="n">changed</span> <span class="o">:=</span> <span class="n">tt</span><span class="o">.</span><span class="n">changes</span><span class="p">())</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1662,7 +1670,7 @@
 <span class="w">        </span><span class="sd">"""The summaries of each package that ran, which have a package's outputs folder to go to:</span>
 <span class="sd">        package -&gt; name -&gt; table (a package with none is left out).</span>
 <span class="sd">        merged: package -&gt; name -&gt; the summaries a run in blocks added up from its blocks' sums</span>
-<span class="sd">        (core.parallel.combine)."""</span>
+<span class="sd">        (core.parallel.combine_phase)."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_parents_summaries_checked</span><span class="p">()</span>
         <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ran</span><span class="p">:</span>
@@ -1754,11 +1762,11 @@
 <span class="sd">        reuse: what core.saved.checkpoints keeps of the checkpoint before, so tables a step did not</span>
 <span class="sd">        change are linked to its files and not written again.</span>
 <span class="sd">        final: False leaves out the summaries, which a run split across</span>
-<span class="sd">        the blocks' saves put together (core.parallel.merge).</span>
+<span class="sd">        the blocks' saves put together (core.parallel.join_block_saves).</span>
 <span class="sd">        folder: left out, the run's own folder (run_dir), or runs/&lt;name&gt; of the project when it has none. A run that is</span>
 <span class="sd">        there is replaced, once this one is written: a save that fails leaves a finished one as it was. Where none was,</span>
 <span class="sd">        what was written stays, and can be loaded when only the summaries are missing.</span>
-<span class="sd">        A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a</span>
+<span class="sd">        A finished run has the layout of core.world.run_folder_layout (outputs/ and state/); a checkpoint, and a part of a</span>
 <span class="sd">        run in blocks, keep world/, log/ and state/ at the top of their folder."""</span>
         <span class="k">if</span> <span class="n">folder</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">folder</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_own_folder</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_temporary</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">run_dir</span>
@@ -1940,7 +1948,7 @@
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sd">"""The summaries (in outputs/&lt;package&gt;/summaries/), from the run as it stands. The tables are a step's</span>
 <span class="sd">        (core.steps.outputs).</span>
-<span class="sd">        merged: the summaries a run in blocks added up from its blocks (core.parallel.combine). Returns the summaries of</span>
+<span class="sd">        merged: the summaries a run in blocks added up from its blocks (core.parallel.combine_phase). Returns the summaries of</span>
 <span class="sd">        each package."""</span>
         <span class="n">written</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_summaries_by_package</span><span class="p">(</span><span class="n">merged</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">package</span><span class="p">,</span> <span class="n">tables</span> <span class="ow">in</span> <span class="n">written</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -1993,10 +2001,10 @@
 <span class="w">        </span><span class="sd">"""load, for a run in blocks and for the dashboard.</span>
 
 <span class="sd">        only: the tables to read and the columns of each besides its key and links (None: every column); the</span>
-<span class="sd">        other tables are left out (what the summaries and tables of a run in blocks read, core.parallel.combine).</span>
+<span class="sd">        other tables are left out (what the summaries and tables of a run in blocks read, core.parallel.combine_phase).</span>
 <span class="sd">        links: False leaves out the links that are not among these columns (World.load).</span>
 <span class="sd">        run_dir: where the project writes files; the saved run's own folder by default.</span>
-<span class="sd">        carried: what the phases before this one leave besides their saves (core.steps.team)."""</span>
+<span class="sd">        carried: what the phases before this one leave besides their saves (core.steps.block_processes)."""</span>
         <span class="n">to</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">run_dir</span> <span class="ow">or</span> <span class="n">folder</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_open</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">),</span> <span class="n">to</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">project</span><span class="p">,</span> <span class="n">only</span><span class="o">=</span><span class="n">only</span><span class="p">,</span> <span class="n">links</span><span class="o">=</span><span class="n">links</span><span class="p">,</span> <span class="n">carried</span><span class="o">=</span><span class="n">carried</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
 
@@ -2051,13 +2059,13 @@
 
 <span class="sd">        cold: a scenario's loop and shadow prices start afresh, wherever the checkpoint's run started them (--cold).</span>
 
-<span class="sd">        team: a block of a run in blocks (core.steps.team.BlockTeam): the project then holds the block's share of the</span>
+<span class="sd">        team: a block of a run in blocks (core.steps.block_processes.BlockTeam): the project then holds the block's share of the</span>
 <span class="sd">        households only, and its log starts empty (the choices before the checkpoint stay in the checkpoint's log).</span>
 <span class="sd">        saves: the saves the blocks go on from, when each holds a share of the households: `folder` is then the first of</span>
 <span class="sd">        those the team's share is in (World.load).</span>
 
 <span class="sd">        shared: the same for a project that holds every household (steps that run together, core.parallel.phase_work):</span>
-<span class="sd">        its log starts empty. carried: what the phases before this one leave besides their saves (core.steps.team).</span>
+<span class="sd">        its log starts empty. carried: what the phases before this one leave besides their saves (core.steps.block_processes).</span>
 
 <span class="sd">        first: of the first phase of a run in blocks that carries on from a checkpoint, that one: its folder, which the run has</span>
 <span class="sd">        checked, and of which `folder` is a part.</span>
@@ -2111,7 +2119,7 @@
             <span class="n">checkpoints</span><span class="o">.</span><span class="n">copy_outputs</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">into</span><span class="p">)</span>
             <span class="n">own</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">under</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">under</span><span class="o">.</span><span class="n">own</span>
             <span class="n">ran</span><span class="p">,</span> <span class="n">base</span> <span class="o">=</span> <span class="p">(</span><span class="n">meta</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">own</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">own</span><span class="o">.</span><span class="n">base</span><span class="p">)</span>
-            <span class="n">project</span><span class="o">.</span><span class="n">warm</span> <span class="o">=</span> <span class="n">warm</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">project</span><span class="o">.</span><span class="n">_mode</span><span class="p">,</span> <span class="n">cold</span><span class="o">=</span><span class="n">cold</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="n">base</span><span class="p">,</span> <span class="n">into</span><span class="o">=</span><span class="n">into</span><span class="p">,</span> <span class="n">ran</span><span class="o">=</span><span class="n">ran</span><span class="p">)</span>
+            <span class="n">project</span><span class="o">.</span><span class="n">warm</span> <span class="o">=</span> <span class="n">warm_start</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">project</span><span class="o">.</span><span class="n">_mode</span><span class="p">,</span> <span class="n">cold</span><span class="o">=</span><span class="n">cold</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="n">base</span><span class="p">,</span> <span class="n">into</span><span class="o">=</span><span class="n">into</span><span class="p">,</span> <span class="n">ran</span><span class="o">=</span><span class="n">ran</span><span class="p">)</span>
             <span class="n">prices</span> <span class="o">=</span> <span class="n">Layout</span><span class="p">(</span><span class="n">into</span><span class="p">)</span><span class="o">.</span><span class="n">shadow</span>  <span class="c1"># its own copy: the checkpoint's folder may be written again as this run goes</span>
             <span class="k">if</span> <span class="n">project</span><span class="o">.</span><span class="n">_saved_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">project</span><span class="o">.</span><span class="n">_saved_from</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
                 <span class="n">shutil</span><span class="o">.</span><span class="n">copytree</span><span class="p">(</span><span class="n">project</span><span class="o">.</span><span class="n">_saved_from</span><span class="p">,</span> <span class="n">prices</span><span class="p">,</span> <span class="n">dirs_exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -2136,7 +2144,7 @@
         <span class="n">meta</span> <span class="o">=</span> <span class="n">runs</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
         <span class="k">if</span> <span class="s2">"saved_run"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">meta</span><span class="p">:</span>  <span class="c1"># written when the run is saved, at its end</span>
             <span class="n">state</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"failed"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span> <span class="s2">"running"</span><span class="p">:</span> <span class="s2">"is still going"</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">runs</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"was stopped"</span><span class="p">)</span>
-            <span class="n">log</span> <span class="o">=</span> <span class="n">folder</span> <span class="o">/</span> <span class="n">runlog</span><span class="o">.</span><span class="n">FILE</span>  <span class="c1"># which a run in Python (Project.save) has none of</span>
+            <span class="n">log</span> <span class="o">=</span> <span class="n">folder</span> <span class="o">/</span> <span class="n">run_log</span><span class="o">.</span><span class="n">FILE</span>  <span class="c1"># which a run in Python (Project.save) has none of</span>
             <span class="n">see</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" (see </span><span class="si">{</span><span class="n">log</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">log</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">": </span><span class="si">{</span><span class="n">meta</span><span class="p">[</span><span class="s1">'message'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
             <span class="k">raise</span> <span class="n">DataError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the run in </span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">state</span><span class="si">}</span><span class="s2">, so it cannot be read back</span><span class="si">{</span><span class="n">see</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"saved_run"</span><span class="p">]:</span>
@@ -2181,7 +2189,7 @@
             <span class="n">project</span><span class="o">.</span><span class="n">_option_sources</span> <span class="o">=</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"option_sources"</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">saved</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">told</span> <span class="o">=</span> <span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"project"</span><span class="p">,</span> <span class="n">project</span><span class="o">.</span><span class="n">settings</span><span class="p">)</span>
-            <span class="c1"># nothing else can differ (core.reuse); the seed is given to the project above as if the command had</span>
+            <span class="c1"># nothing else can differ (core.reused_steps); the seed is given to the project above as if the command had</span>
             <span class="n">project</span><span class="o">.</span><span class="n">settings</span> <span class="o">=</span> <span class="n">told</span> <span class="k">if</span> <span class="n">own</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="o">**</span><span class="n">project</span><span class="o">.</span><span class="n">settings</span><span class="p">,</span> <span class="s2">"seed"</span><span class="p">:</span> <span class="n">told</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"seed"</span><span class="p">)}</span>
             <span class="n">project</span><span class="o">.</span><span class="n">_mode</span><span class="p">,</span> <span class="n">project</span><span class="o">.</span><span class="n">_ran</span> <span class="o">=</span> <span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">,</span> <span class="s2">"micro"</span><span class="p">),</span> <span class="nb">list</span><span class="p">(</span><span class="n">saved</span><span class="p">[</span><span class="s2">"ran"</span><span class="p">])</span>
             <span class="n">project</span><span class="o">.</span><span class="n">_made</span><span class="p">,</span> <span class="n">project</span><span class="o">.</span><span class="n">_files</span> <span class="o">=</span> <span class="n">saved_resume</span><span class="o">.</span><span class="n">noted</span><span class="p">(</span><span class="n">saved</span><span class="p">),</span> <span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"files"</span><span class="p">,</span> <span class="p">{})</span>
@@ -2228,7 +2236,7 @@
             <span class="n">states</span> <span class="o">=</span> <span class="p">[(</span><span class="n">save</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"state"</span><span class="p">])</span> <span class="k">for</span> <span class="n">save</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">parts</span><span class="p">,</span> <span class="n">metas</span><span class="p">)]</span>
             <span class="n">saved_state</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">folder</span><span class="p">,</span> <span class="n">saved</span><span class="p">,</span> <span class="n">project</span><span class="o">.</span><span class="n">world</span><span class="o">.</span><span class="n">_shares</span><span class="p">,</span> <span class="n">only</span><span class="p">,</span> <span class="n">versions</span><span class="p">,</span> <span class="n">states</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">carried</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">project</span><span class="o">.</span><span class="n">warm</span> <span class="o">=</span> <span class="n">warm</span><span class="o">.</span><span class="n">Warm</span><span class="o">.</span><span class="n">recorded</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span>
+            <span class="n">project</span><span class="o">.</span><span class="n">warm</span> <span class="o">=</span> <span class="n">warm_start</span><span class="o">.</span><span class="n">Warm</span><span class="o">.</span><span class="n">recorded</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span>
             <span class="n">before</span> <span class="o">=</span> <span class="n">saved_steps</span><span class="p">(</span><span class="n">here</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span>
             <span class="n">project</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">before</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="n">before</span> <span class="k">if</span> <span class="n">log_to</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">taken_steps</span><span class="p">(</span><span class="n">before</span><span class="p">,</span> <span class="n">checkpoints</span><span class="o">.</span><span class="n">origin</span><span class="p">(</span><span class="n">folder</span><span class="p">)[</span><span class="s2">"run"</span><span class="p">])</span>

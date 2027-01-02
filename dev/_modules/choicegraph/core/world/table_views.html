@@ -3,12 +3,12 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html">
-        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/core/world/snapshot.html">
+        <link rel="canonical" href="https://cg.amarin.dev/dev/_modules/choicegraph/core/world/table_views.html">
         <link rel="prefetch" href="../../../../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../../../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../../../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>choicegraph.core.world.snapshot - choicegraph dev</title>
+        <title>choicegraph.core.world.table_views - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -450,7 +450,7 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <h1>Source code for choicegraph.core.world.snapshot</h1><div class="highlight"><pre>
+          <h1>Source code for choicegraph.core.world.table_views</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""The tables of a run as a step reads them: the stored rows with their links and the derived columns worked out.</span>
 
 <span class="sd">A `Snapshot` hides from its callers how a derived column comes about: which columns it needs first, the rows of other</span>
@@ -472,16 +472,16 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">...compact_columns</span><span class="w"> </span><span class="kn">import</span> <span class="n">WEIGHT</span><span class="p">,</span> <span class="n">narrow</span><span class="p">,</span> <span class="n">narrowable</span><span class="p">,</span> <span class="n">weighted</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...data</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataContext</span><span class="p">,</span> <span class="n">RowIndex</span><span class="p">,</span> <span class="n">Skims</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...narrow</span><span class="w"> </span><span class="kn">import</span> <span class="n">WEIGHT</span><span class="p">,</span> <span class="n">narrow</span><span class="p">,</span> <span class="n">narrowable</span><span class="p">,</span> <span class="n">weighted</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomStreams</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..packages.decl</span><span class="w"> </span><span class="kn">import</span> <span class="n">LinkDecl</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">expr</span> <span class="k">as</span> <span class="n">cexpr</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...random_draws</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomStreams</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..packages.declarations</span><span class="w"> </span><span class="kn">import</span> <span class="n">LinkDecl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">table_formulas</span> <span class="k">as</span> <span class="n">cexpr</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.links</span><span class="w"> </span><span class="kn">import</span> <span class="n">relations_of</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">World</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.run_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">World</span>
 
 
 <span class="c1"># Aggregates over the same related rows worked out together (bounds the transient copies).</span>
@@ -511,7 +511,7 @@
 
 
 <div class="viewcode-block" id="Snapshot">
-<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.snapshot.Snapshot">[docs]</a>
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.table_views.Snapshot">[docs]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Snapshot</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The tables as they stood when the snapshot was made. One held across a write goes on giving the rows, links and</span>
@@ -529,7 +529,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_indexes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">RowIndex</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># entity -&gt; the row of each key</span>
 
 <div class="viewcode-block" id="Snapshot.links">
-<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.snapshot.Snapshot.links">[docs]</a>
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.table_views.Snapshot.links">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">links</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Source and target of a link: from the source's column for a one-target link (rows</span>
 <span class="sd">        with no target left out), from the stored pairs for a link to many rows."""</span>
@@ -557,7 +557,7 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
 
 <div class="viewcode-block" id="Snapshot.raw">
-<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.snapshot.Snapshot.raw">[docs]</a>
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.table_views.Snapshot.raw">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">raw</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The entity's rows: its key, attributes and weight, without the link columns. A weight of 1.0</span>
 <span class="sd">        on every row is not stored; here it is made, for this call only."""</span>
@@ -565,7 +565,7 @@
 
 
 <div class="viewcode-block" id="Snapshot.table">
-<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.snapshot.Snapshot.table">[docs]</a>
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.table_views.Snapshot.table">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">table</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Attributes, one-target links as columns (the target key) and derived attributes, as stored:</span>
 <span class="sd">        narrow integers, and no weight column while every weight is 1.0 (Project.view gives both back)."""</span>
@@ -582,7 +582,7 @@
 
 
 <div class="viewcode-block" id="Snapshot.columns">
-<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.snapshot.Snapshot.columns">[docs]</a>
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.table_views.Snapshot.columns">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">columns</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">need</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Attributes and links of an entity plus the derived columns in `need` and those they read, and its weight</span>
 <span class="sd">        when that is in `need`.</span>
@@ -683,7 +683,7 @@
         <span class="k">return</span> <span class="n">df</span> <span class="k">if</span> <span class="n">order</span> <span class="o">==</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span> <span class="k">else</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">order</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Snapshot.formula">
-<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.snapshot.Snapshot.formula">[docs]</a>
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.table_views.Snapshot.formula">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">formula</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""A formula's value for every row of raw(name), working out the derived columns it reads."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">columns</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">set</span><span class="p">(</span><span class="n">cexpr</span><span class="o">.</span><span class="n">reads</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">names</span><span class="p">))</span>
@@ -724,7 +724,7 @@
         <span class="k">return</span> <span class="p">[</span><span class="n">column</span> <span class="k">for</span> <span class="n">batch</span><span class="p">,</span> <span class="n">owners</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">by_owner</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">aggs</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">aligned</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">owners</span><span class="p">)]</span>
 
 <div class="viewcode-block" id="Snapshot.by_owner">
-<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.snapshot.Snapshot.by_owner">[docs]</a>
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.table_views.Snapshot.by_owner">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">by_owner</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">aggs</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">ast</span><span class="o">.</span><span class="n">Call</span><span class="p">],</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sd">"""Aggregates over the same related rows, as (some of them, a frame of `_owner`, the keys of `name` that have</span>
 <span class="sd">        such rows, and a column named by each one's text), which `aligned` puts beside any rows of `name`. They are</span>
@@ -782,7 +782,7 @@
         <span class="p">)</span>
 
 <div class="viewcode-block" id="Snapshot.path_values">
-<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.snapshot.Snapshot.path_values">[docs]</a>
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.table_views.Snapshot.path_values">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">path_values</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">df</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">paths</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""The values at the end of link paths (parcel.zone_id), path -&gt; its values, aligned to the rows of df, which are</span>
 <span class="sd">        rows of `name`. Null where a link is null or the row it names is not there. Ask for all the paths a caller needs</span>
@@ -853,14 +853,14 @@
 
     <span class="c1"># ---------------------------------------------------------------- engine view</span>
 <div class="viewcode-block" id="Snapshot.relations">
-<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.snapshot.Snapshot.relations">[docs]</a>
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.table_views.Snapshot.relations">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">relations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chooser</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sd">"""Spec namespaces reachable from a chooser through one-target links (see `relations_of`)."""</span>
         <span class="k">return</span> <span class="n">relations_of</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">world</span><span class="o">.</span><span class="n">decl</span><span class="p">,</span> <span class="n">chooser</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Snapshot.context">
-<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.snapshot.Snapshot.context">[docs]</a>
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.world.table_views.Snapshot.context">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">context</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">chooser</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>

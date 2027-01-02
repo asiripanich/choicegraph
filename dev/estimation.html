@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1282,7 +1282,7 @@ Have the survey check for it, and the estimation stops with the tours' ids:</p>
 </div>
 <p>The utility is <code class="docutils literal notranslate"><span class="pre">fixed</span></code> plus each column times its coefficient, plus the size terms (<code class="docutils literal notranslate"><span class="pre">sizes</span></code> in <code class="docutils literal notranslate"><span class="pre">bundle.json</span></code>). In Python,
 with your own values if you like:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">choicegraph.core.estimation.bundle</span><span class="w"> </span><span class="kn">import</span> <span class="n">Bundle</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">choicegraph.core.estimation.estimation_data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Bundle</span>
 
 <span class="n">b</span> <span class="o">=</span> <span class="n">Bundle</span><span class="p">(</span><span class="s2">"my_project/runs/modes/estimation/tour_mode_choice"</span><span class="p">)</span>
 <span class="n">values</span> <span class="o">=</span> <span class="n">b</span><span class="o">.</span><span class="n">coefficients</span><span class="p">[</span><span class="s2">"value"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>  <span class="c1"># one per row of coefficients.csv</span>

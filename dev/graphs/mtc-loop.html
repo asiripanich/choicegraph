@@ -9131,7 +9131,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
 //
 // The page of `choicegraph graph -o page.html` and the Run screen of `choicegraph ui` both draw with this file.
 //   const graph = drawGraph(root, data, { picked, onPick, open, opens, marks, parts });
-//     data    render.as_dict() of a SystemGraph: its nodes, edges, depends and loops
+//     data    draw_graph.as_dict() of a SystemGraph: its nodes, edges, depends and loops
 //     picked  the id of the step or table that is picked, or null; onPick(id) is told when that changes
 //     open    open(id) opens a step to edit it (the panel has no button for it without this)
 //     opens   opens(id): whether this step has that button; every one has without it

@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -469,20 +469,20 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">..errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpecError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..machine</span><span class="w"> </span><span class="kn">import</span> <span class="n">cores</span><span class="p">,</span> <span class="n">interrupt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..machine.memory</span><span class="w"> </span><span class="kn">import</span> <span class="n">memory</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.calibration</span><span class="w"> </span><span class="kn">import</span> <span class="n">calibrate</span> <span class="k">as</span> <span class="n">passes_of</span><span class="p">,</span> <span class="n">observed</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.calibration</span><span class="w"> </span><span class="kn">import</span> <span class="n">calibrate</span> <span class="k">as</span> <span class="n">passes_of</span><span class="p">,</span> <span class="n">survey_targets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.calibration.progress</span><span class="w"> </span><span class="kn">import</span> <span class="n">GOES_ON</span><span class="p">,</span> <span class="n">Progress</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.calibration.solve</span><span class="w"> </span><span class="kn">import</span> <span class="n">reason_text</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.check.graph</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.exploring</span><span class="w"> </span><span class="kn">import</span> <span class="n">sense</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.launch</span><span class="w"> </span><span class="kn">import</span> <span class="n">NotRun</span><span class="p">,</span> <span class="n">RunRequest</span><span class="p">,</span> <span class="n">Saved</span><span class="p">,</span> <span class="n">refuse_unready</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.fit_checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">doubtful_values</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.project</span><span class="w"> </span><span class="kn">import</span> <span class="n">Project</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.colour</span><span class="w"> </span><span class="kn">import</span> <span class="n">mark</span><span class="p">,</span> <span class="n">show</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.progress</span><span class="w"> </span><span class="kn">import</span> <span class="n">FILE</span> <span class="k">as</span> <span class="n">EVENTS</span><span class="p">,</span> <span class="n">working</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.words</span><span class="w"> </span><span class="kn">import</span> <span class="n">signed</span><span class="p">,</span> <span class="n">ticked</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.text_format</span><span class="w"> </span><span class="kn">import</span> <span class="n">signed</span><span class="p">,</span> <span class="n">ticked</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.saved</span><span class="w"> </span><span class="kn">import</span> <span class="n">runs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">calibration</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.settings.options</span><span class="w"> </span><span class="kn">import</span> <span class="n">given</span> <span class="k">as</span> <span class="n">given_options</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.settings.project_decl</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProjectDecl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.settings.project_settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProjectDecl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.start_run</span><span class="w"> </span><span class="kn">import</span> <span class="n">NotRun</span><span class="p">,</span> <span class="n">RunRequest</span><span class="p">,</span> <span class="n">Saved</span><span class="p">,</span> <span class="n">refuse_unready</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">targets</span>
 
 
@@ -514,7 +514,7 @@
     <span class="n">graph</span> <span class="o">=</span> <span class="n">describe</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">options</span><span class="p">,</span> <span class="n">flow</span><span class="o">=</span><span class="n">cal</span><span class="o">.</span><span class="n">flow</span><span class="p">)</span>
     <span class="n">problems</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">problems</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">problems</span><span class="p">:</span>
-        <span class="n">cal</span> <span class="o">=</span> <span class="n">observed</span><span class="o">.</span><span class="n">worked_out</span><span class="p">(</span><span class="n">decl</span><span class="p">,</span> <span class="n">cal</span><span class="p">)</span>
+        <span class="n">cal</span> <span class="o">=</span> <span class="n">survey_targets</span><span class="o">.</span><span class="n">worked_out</span><span class="p">(</span><span class="n">decl</span><span class="p">,</span> <span class="n">cal</span><span class="p">)</span>
         <span class="n">light</span> <span class="o">=</span> <span class="n">Project</span><span class="p">(</span><span class="n">decl</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">options</span><span class="p">,</span> <span class="n">build</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="n">light</span><span class="o">.</span><span class="n">graph</span> <span class="o">=</span> <span class="n">graph</span>
         <span class="n">at</span><span class="p">,</span> <span class="n">problems</span> <span class="o">=</span> <span class="n">passes_of</span><span class="o">.</span><span class="n">problems</span><span class="p">(</span><span class="n">light</span><span class="p">,</span> <span class="n">cal</span><span class="p">)</span>
@@ -602,9 +602,9 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_sense</span><span class="p">(</span><span class="n">project</span><span class="p">:</span> <span class="n">Project</span><span class="p">,</span> <span class="n">out</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Say what to doubt in what was found, and keep it beside the rest."""</span>
-    <span class="n">found</span> <span class="o">=</span> <span class="n">sense</span><span class="o">.</span><span class="n">after_calibration</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">out</span><span class="p">)</span>
-    <span class="n">sense</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">found</span><span class="p">)</span>
-    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">sense</span><span class="o">.</span><span class="n">lines</span><span class="p">(</span><span class="n">found</span><span class="p">):</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">doubtful_values</span><span class="o">.</span><span class="n">after_calibration</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">out</span><span class="p">)</span>
+    <span class="n">doubtful_values</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">found</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">doubtful_values</span><span class="o">.</span><span class="n">lines</span><span class="p">(</span><span class="n">found</span><span class="p">):</span>
         <span class="n">show</span><span class="p">(</span><span class="n">mark</span><span class="p">(</span><span class="s2">"care"</span><span class="p">,</span> <span class="n">line</span><span class="p">)</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="n">line</span><span class="p">)</span>
 
 
@@ -693,7 +693,7 @@
     <span class="nd">@cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">warnings</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""What to doubt before it is kept, a line each: the `rule`, the `coefficients` and what it `says`. They stop nothing."""</span>
-        <span class="k">return</span> <span class="n">sense</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span> <span class="o">/</span> <span class="n">passes_of</span><span class="o">.</span><span class="n">FOLDER</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">doubtful_values</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span> <span class="o">/</span> <span class="n">passes_of</span><span class="o">.</span><span class="n">FOLDER</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="CalibrationResult.passes">

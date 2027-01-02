@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -513,13 +513,13 @@ households of a chunk live near each other, so it reads few rows of each matrix:
 <td><p>all of them once, before the first chunk, in one pass</p></td>
 </tr>
 <tr class="row-odd"><td><p>do not fit, a logsum or a mode for one destination each</p></td>
-<td><p>each matrix once for the whole step, and the values of the step's trips are kept (<code class="docutils literal notranslate"><span class="pre">choicegraph/gathered.py</span></code>)</p></td>
+<td><p>each matrix once for the whole step, and the values of the step's trips are kept (<code class="docutils literal notranslate"><span class="pre">choicegraph/large_skims.py</span></code>)</p></td>
 </tr>
 <tr class="row-even"><td><p>do not fit, a logsum for each zone of a sample</p></td>
-<td><p>each matrix once for each chunk and period, and the values of those pairs are kept until they are used (<code class="docutils literal notranslate"><span class="pre">gathered.apart</span></code>)</p></td>
+<td><p>each matrix once for each chunk and period, and the values of those pairs are kept until they are used (<code class="docutils literal notranslate"><span class="pre">large_skims.apart</span></code>)</p></td>
 </tr>
 <tr class="row-odd"><td><p>do not fit, any other model</p></td>
-<td><p>the pages that a chunk's kernel is about to read, asked for together before it starts (<code class="docutils literal notranslate"><span class="pre">choicegraph/ahead.py</span></code>)</p></td>
+<td><p>the pages that a chunk's kernel is about to read, asked for together before it starts (<code class="docutils literal notranslate"><span class="pre">choicegraph/skim_read_ahead.py</span></code>)</p></td>
 </tr>
 </tbody>
 </table>
@@ -543,7 +543,7 @@ the other processes need.</p></li>
 </section>
 <section id="two-zone-levels">
 <h2>Two zone levels<a class="headerlink" href="#two-zone-levels" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims</span></code> (<code class="docutils literal notranslate"><span class="pre">choicegraph/twozone.py</span></code>) stands where a <code class="docutils literal notranslate"><span class="pre">SkimStore</span></code> would. It turns small
+<p><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims</span></code> (<code class="docutils literal notranslate"><span class="pre">choicegraph/two_zone_skims.py</span></code>) stands where a <code class="docutils literal notranslate"><span class="pre">SkimStore</span></code> would. It turns small
 zones into positions of large ones, reads the store, and lays the pairs over the answer.
 Pairs are rows sorted by origin and destination: where each origin starts, the
 destinations, and one array per skim. A lookup is a binary search in one origin's row.</p>
@@ -558,7 +558,7 @@ zone once: the large-zone values, with the pairs written over them.</p></li>
 them as a file beside the pairs, in <code class="docutils literal notranslate"><span class="pre">transposed/&lt;digest&gt;</span></code>, under the rules of <a class="reference internal" href="#a-matrix-read-by-column">a transposed matrix</a>.</p></li>
 </ul>
 <p>A model that computes utilities for every small zone with NumPy, such as an accessibility, works out what it can between large
-zones (<code class="docutils literal notranslate"><span class="pre">_LargeZones</span></code> in <code class="docutils literal notranslate"><span class="pre">evaluator.py</span></code>). An expression that reads a zone only through skims from or to the chooser's own, such as
+zones (<code class="docutils literal notranslate"><span class="pre">_LargeZones</span></code> in <code class="docutils literal notranslate"><span class="pre">expression_values.py</span></code>). An expression that reads a zone only through skims from or to the chooser's own, such as
 <code class="docutils literal notranslate"><span class="pre">exp((od.TIME</span> <span class="pre">+</span> <span class="pre">do.TIME)</span> <span class="pre">*</span> <span class="pre">-0.05)</span></code>, is worked out for one small zone of each large one and laid out over them all, then worked out
 again at the listed pairs. The numbers are the same to the last bit. And where a model reads nothing of its origins but skims between
 large zones, <code class="docutils literal notranslate"><span class="pre">CompiledModel.like_origins</span></code> says so, and accessibility computes one origin for each large zone.</p>

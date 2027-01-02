@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -614,7 +614,7 @@ the spec knows each alternative's terms and the code can split by alternative.</
 <summary>Compiling ahead of a run</summary>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compile</span> <span class="pre">PROJECT</span></code> builds every kernel the project's models need without
 loading data (it builds the skim store first, for the types of its skims), so the first run starts warm.
-The MTC project has 29, and <code class="docutils literal notranslate"><span class="pre">compile_kernels.helpers</span></code> adds the small ones every run shares (<code class="docutils literal notranslate"><span class="pre">gather.py</span></code>, <code class="docutils literal notranslate"><span class="pre">pick.py</span></code>). The cache is
+The MTC project has 29, and <code class="docutils literal notranslate"><span class="pre">compile_kernels.helpers</span></code> adds the small ones every run shares (<code class="docutils literal notranslate"><span class="pre">skim_lookups.py</span></code>, <code class="docutils literal notranslate"><span class="pre">draw_choices.py</span></code>). The cache is
 <code class="docutils literal notranslate"><span class="pre">CHOICEGRAPH_CACHE</span></code>, or <code class="docutils literal notranslate"><span class="pre">choicegraph</span></code> in the user's cache folder, readable by the user
 alone. A lock stops two processes compiling the same kernel at once. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code> does
 this too, unless <code class="docutils literal notranslate"><span class="pre">--no-compile</span></code>: <code class="docutils literal notranslate"><span class="pre">compile_kernels.start</span></code> plans the kernels, builds the skim stores
@@ -625,9 +625,9 @@ this too, unless <code class="docutils literal notranslate"><span class="pre">--
 <summary>Adding a value or a model to a kernel</summary>
 <ol class="arabic simple">
 <li><p>Teach the plan the new value: in <code class="docutils literal notranslate"><span class="pre">plan.py</span></code> for all kernels, in <code class="docutils literal notranslate"><span class="pre">utility_plan.py</span></code> or <code class="docutils literal notranslate"><span class="pre">logsum_plan.py</span></code> for one.</p></li>
-<li><p>Write its source in <code class="docutils literal notranslate"><span class="pre">source.py</span></code>, so the kernels share it. A source compiles and runs on every core
+<li><p>Write its source in <code class="docutils literal notranslate"><span class="pre">write_code.py</span></code>, so the kernels share it. A source compiles and runs on every core
 through <code class="docutils literal notranslate"><span class="pre">runtime.CompiledKernel</span></code>.</p></li>
-<li><p>Report which engine ran through <code class="docutils literal notranslate"><span class="pre">report.computed</span></code> or <code class="docutils literal notranslate"><span class="pre">refused</span></code>.</p></li>
+<li><p>Report which engine ran through <code class="docutils literal notranslate"><span class="pre">engine_used.computed</span></code> or <code class="docutils literal notranslate"><span class="pre">refused</span></code>.</p></li>
 <li><p>Show that no choice changed: run the MTC project with the kernel off and on, and
 compare with <code class="docutils literal notranslate"><span class="pre">benchmarks/kernels/compare_runs.py</span></code>.</p></li>
 </ol>

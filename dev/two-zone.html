@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -518,7 +518,7 @@ the skims between near pairs of small zones.</p></li>
 </ul>
 <p>Specs don't change. The model's zones are the small ones, and <code class="docutils literal notranslate"><span class="pre">od.X</span></code>, <code class="docutils literal notranslate"><span class="pre">do.X</span></code> and the other
 legs take small zones whichever level X is stored at.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">choicegraph.twozone</span><span class="w"> </span><span class="kn">import</span> <span class="n">SmallZonesWriter</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">choicegraph.two_zone_skims</span><span class="w"> </span><span class="kn">import</span> <span class="n">SmallZonesWriter</span>
 
 <span class="k">with</span> <span class="n">SmallZonesWriter</span><span class="p">(</span><span class="s2">"skims/small"</span><span class="p">,</span> <span class="n">zones</span><span class="p">[</span><span class="s2">"zone_id"</span><span class="p">],</span> <span class="n">zones</span><span class="p">[</span><span class="s2">"TAZ"</span><span class="p">])</span> <span class="k">as</span> <span class="n">w</span><span class="p">:</span>
     <span class="n">w</span><span class="o">.</span><span class="n">add_pairs</span><span class="p">(</span><span class="n">walk</span><span class="p">[</span><span class="s2">"OMAZ"</span><span class="p">],</span> <span class="n">walk</span><span class="p">[</span><span class="s2">"DMAZ"</span><span class="p">],</span> <span class="p">{</span><span class="s2">"DISTWALK"</span><span class="p">:</span> <span class="n">walk</span><span class="p">[</span><span class="s2">"DISTWALK"</span><span class="p">]})</span>
@@ -530,7 +530,7 @@ in one call. It converts the OMX files with <code class="docutils literal notran
 precision check and note, and <code class="docutils literal notranslate"><span class="pre">ignore</span></code> leaves out names by pattern), keeping only the large
 zones the model has zones in, then writes the pairs of each CSV (columns OMAZ, DMAZ and
 the skims):</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">choicegraph.twozone</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_two_zone_store</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">choicegraph.two_zone_skims</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_two_zone_store</span>
 
 <span class="n">write_two_zone_store</span><span class="p">(</span>
     <span class="s2">"skims"</span><span class="p">,</span>

@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -464,30 +464,30 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">...compact_columns</span><span class="w"> </span><span class="kn">import</span> <span class="n">WEIGHT</span><span class="p">,</span> <span class="n">narrow_frame</span><span class="p">,</span> <span class="n">weighted</span><span class="p">,</span> <span class="n">widen</span><span class="p">,</span> <span class="n">without_int128</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...data</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataContext</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">CompiledModel</span><span class="p">,</span> <span class="n">compile_model</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span><span class="p">,</span> <span class="n">SpecError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...kept_logsums</span><span class="w"> </span><span class="kn">import</span> <span class="n">KeptLogsums</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...narrow</span><span class="w"> </span><span class="kn">import</span> <span class="n">WEIGHT</span><span class="p">,</span> <span class="n">narrow_frame</span><span class="p">,</span> <span class="n">weighted</span><span class="p">,</span> <span class="n">widen</span><span class="p">,</span> <span class="n">without_int128</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomStreams</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...random_draws</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomStreams</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...spec</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceModel</span><span class="p">,</span> <span class="n">Lookup</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...timetable</span><span class="w"> </span><span class="kn">import</span> <span class="n">Timetable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...time_windows</span><span class="w"> </span><span class="kn">import</span> <span class="n">Timetable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..choices.choice</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceResult</span><span class="p">,</span> <span class="n">ChoiceSummary</span><span class="p">,</span> <span class="n">run_prepared</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.choice_rounds</span><span class="w"> </span><span class="kn">import</span> <span class="n">timetable_for</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..choices.chunks</span><span class="w"> </span><span class="kn">import</span> <span class="n">all_at_once</span><span class="p">,</span> <span class="n">bound_chunks</span><span class="p">,</span> <span class="n">model_chunks</span><span class="p">,</span> <span class="n">row_chunks</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.rounds</span><span class="w"> </span><span class="kn">import</span> <span class="n">timetable_for</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..packages.contract</span><span class="w"> </span><span class="kn">import</span> <span class="n">LOG</span><span class="p">,</span> <span class="n">LOG_IS_READ</span><span class="p">,</span> <span class="n">Contract</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..packages.decl</span><span class="w"> </span><span class="kn">import</span> <span class="n">Declarations</span><span class="p">,</span> <span class="n">PackageDecl</span><span class="p">,</span> <span class="n">StepDecl</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">expr</span> <span class="k">as</span> <span class="n">cexpr</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..packages.declarations</span><span class="w"> </span><span class="kn">import</span> <span class="n">Declarations</span><span class="p">,</span> <span class="n">PackageDecl</span><span class="p">,</span> <span class="n">StepDecl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..packages.reads_and_writes</span><span class="w"> </span><span class="kn">import</span> <span class="n">LOG</span><span class="p">,</span> <span class="n">LOG_IS_READ</span><span class="p">,</span> <span class="n">Contract</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">table_formulas</span> <span class="k">as</span> <span class="n">cexpr</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..tables.matrices</span><span class="w"> </span><span class="kn">import</span> <span class="n">OdMatrices</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..world.layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">Layout</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..world.choice_log</span><span class="w"> </span><span class="kn">import</span> <span class="n">LOOP_COLUMNS</span><span class="p">,</span> <span class="n">ChoiceLog</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..world.links</span><span class="w"> </span><span class="kn">import</span> <span class="n">partitioned_entities</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..world.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">LOOP_COLUMNS</span><span class="p">,</span> <span class="n">ChoiceLog</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..world.snapshot</span><span class="w"> </span><span class="kn">import</span> <span class="n">aligned</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..world.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">World</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..world.run_folder_layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">Layout</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..world.run_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">World</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..world.table_views</span><span class="w"> </span><span class="kn">import</span> <span class="n">aligned</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.block_processes</span><span class="w"> </span><span class="kn">import</span> <span class="n">BlockTeam</span><span class="p">,</span> <span class="n">Team</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.loop</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoopState</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.step_checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">not_to_hide</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps</span><span class="w"> </span><span class="kn">import</span> <span class="n">ONE_FOR_ALL</span><span class="p">,</span> <span class="n">OWN_LAST_KEY</span><span class="p">,</span> <span class="n">ModelStep</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.team</span><span class="w"> </span><span class="kn">import</span> <span class="n">BlockTeam</span><span class="p">,</span> <span class="n">Team</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">..project</span><span class="w"> </span><span class="kn">import</span> <span class="n">Project</span>
@@ -754,7 +754,7 @@
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">DataContext</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""(the prepared choosers, the data context that holds them) of some of the rows, all of them when left out:</span>
 <span class="sd">        what a compiled model is bound to. replace: as in row_chunks(). after: adds columns to the prepared choosers</span>
-<span class="sd">        (what the rounds before left, core.choices.rounds)."""</span>
+<span class="sd">        (what the rounds before left, core.choices.choice_rounds)."""</span>
         <span class="n">choosers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prep</span><span class="o">.</span><span class="n">chunk</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rows</span> <span class="k">if</span> <span class="n">rows</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rows</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">after</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">choosers</span> <span class="o">=</span> <span class="n">after</span><span class="p">(</span><span class="n">choosers</span><span class="p">)</span>
@@ -954,7 +954,7 @@
 <span class="sd">        columns: only these of them, with the key, the links and the weight. No other derived column is worked out, so</span>
 <span class="sd">        a step that reads a large table whole and computes with a few of its columns names them here.</span>
 <span class="sd">        small=True (core's own reads, which widen the rows they compute with): as stored, narrow integers</span>
-<span class="sd">        and labels as Enum; a computation that reads it widens first (choicegraph.narrow)."""</span>
+<span class="sd">        and labels as Enum; a computation that reads it widens first (choicegraph.compact_columns)."""</span>
         <span class="n">whole</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">whole</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">contract</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">contract</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">entity</span><span class="p">)</span>
@@ -1026,7 +1026,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">new_keys</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entity</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">ordinals</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Keys for new rows of `entity`, one per parent key (a tour's person, a trip's</span>
 <span class="sd">        tour): the parent's key, this step's digit and the row's number under its parent</span>
-<span class="sd">        (core.world.store.child_keys). A row keeps its key from run to run whatever other rows</span>
+<span class="sd">        (core.world.run_tables.child_keys). A row keeps its key from run to run whatever other rows</span>
 <span class="sd">        are made, so a scenario's tours draw the random numbers the base run's did.</span>
 <span class="sd">        ordinals: each row's number under its parent, 1 to 99; left out, rows are numbered</span>
 <span class="sd">        in the order given. A key that a row of the table has stops the run, unless the step</span>

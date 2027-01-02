@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8789d3a518b85912c89505f7b59aa2e6776b738b">8789d3a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0affdbb35f6e7ec8a4e39c0d8a1c7f3f96128196">0affdbb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -511,12 +511,12 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.ahead</span><span class="w"> </span><span class="kn">import</span> <span class="n">PAGE</span><span class="p">,</span> <span class="n">Cells</span><span class="p">,</span> <span class="n">apart</span><span class="p">,</span> <span class="n">fits</span><span class="p">,</span> <span class="n">read_ahead</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">CodedMatrix</span><span class="p">,</span> <span class="n">Skims</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.machine.files</span><span class="w"> </span><span class="kn">import</span> <span class="n">delete</span><span class="p">,</span> <span class="n">insist</span><span class="p">,</span> <span class="n">note_mapped</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.machine.limits</span><span class="w"> </span><span class="kn">import</span> <span class="n">ensure_open_files</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.machine.locks</span><span class="w"> </span><span class="kn">import</span> <span class="n">lock_file</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.machine.system_limits</span><span class="w"> </span><span class="kn">import</span> <span class="n">ensure_open_files</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.skim_read_ahead</span><span class="w"> </span><span class="kn">import</span> <span class="n">PAGE</span><span class="p">,</span> <span class="n">Cells</span><span class="p">,</span> <span class="n">apart</span><span class="p">,</span> <span class="n">fits</span><span class="p">,</span> <span class="n">read_ahead</span>
 
 <span class="n">MANIFEST</span><span class="p">,</span> <span class="n">DATA</span> <span class="o">=</span> <span class="s2">"manifest.json"</span><span class="p">,</span> <span class="s2">"skims.bin"</span>  <span class="c1"># the manifest is written last: a folder with one holds a whole store</span>
 <span class="n">FILES</span> <span class="o">=</span> <span class="p">{</span><span class="n">MANIFEST</span><span class="p">,</span> <span class="s2">"zones.npy"</span><span class="p">,</span> <span class="n">DATA</span><span class="p">,</span> <span class="s2">"transposed"</span><span class="p">}</span>  <span class="c1"># a store's own; a step may keep others beside them</span>
