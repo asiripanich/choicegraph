@@ -153,6 +153,17 @@ VIDEOS = (
         section="#benchmark",
     ),
     Video(
+        "change-log",
+        "See who changed what, and go back",
+        "0:55",
+        "ui-project",
+        "The change log of a project: when, who, the value before and after, and going back on one change or on all since a day.",
+        "Recorded with the development version, January 2027",
+        commit="5dc6a0533c1b8f1d2c86ee645e59ad988436dcb1",
+        section="#change-log",
+        group="videos-app",
+    ),
+    Video(
         "free-disk-space",
         "Free the disk that your runs take",
         "0:58",
