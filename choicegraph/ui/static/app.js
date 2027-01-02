@@ -1,5 +1,5 @@
 // The choicegraph ui page. Everything it shows comes from the server's JSON; it keeps no model of the project.
-// Left: every step in the order it runs (rail.js). Right: the open step (step.js), as one table, or the open loop
+// Left: every step in the order it runs (run-order.js). Right: the open step (step.js), as one table, or the open loop
 // (loop.js), with the bar of what the project changes under it (changes.js). The Project screen, with the settings of every run,
 // is in project-screen.js, the scenarios side by side in scenarios-screen.js, the Run screen, on the graph of the model, in run-screen.js, the Results screen in results.js, the
 // Explain screen in households.js. The address says which screen is open and what is picked on it, so that Back, Forward and a
@@ -11,7 +11,7 @@ import { useGuide } from "./chat-guide.js";
 import { api, focusOn, GONE, kept, keyOf, labelOf, OTHERS, leave, plural, Stopped } from "./common.js";
 import { readHash, writeHash } from "./compare-state.js";
 import { ADD, AddPage, isAdd } from "./add.js";
-import { AgainstPage } from "./against.js";
+import { AgainstPage } from "./compare-activitysim.js";
 import { ArrangePage, isRun } from "./arrange.js";
 import { FindPage } from "./find.js";
 import { HelpPanel, placeOf, useHelp } from "./help.js";
@@ -20,19 +20,19 @@ import { isLoop, LoopPage } from "./loop.js";
 import { ProblemCount } from "./problems.js";
 import { FolderButton } from "./own-folder.js";
 import { PAGES, ProjectScreen } from "./project-screen.js";
-import { touch } from "./range.js";
-import { RunOrder } from "./rail.js";
+import { touch } from "./select-cells.js";
+import { RunOrder } from "./run-order.js";
 import { ResultsScreen } from "./results.js";
 import { EstimationPage } from "./estimate.js";
 import { SpecificationTerms } from "./estimate-terms.js";
 import { FORM } from "./run-form.js";
 import { RunScreen } from "./run-screen.js";
 import { ScenariosScreen } from "./scenarios-screen.js";
-import { Legend } from "./sheet.js";
+import { Legend } from "./model-table.js";
 import { StepPage } from "./step.js";
 import { SummaryPage } from "./summary-page.js";
-import "./typed.js";
-import { LookButton } from "./look.js";
+import "./no-spellcheck.js";
+import { LookButton } from "./light-dark.js";
 import { Version } from "./version.js";
 import { ValidationPage } from "./validation.js";
 import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
@@ -41,7 +41,7 @@ const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_ba
 
 // #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE; #scenarios (scenarios-screen.js), #scenarios/find/NAME (find.js), a new search with no name; #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate; #run/validate;
 // #validation, which sets up what the base run is compared with;
-// #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #estimation/NAME/SPECIFICATION/STEP/FILE, its terms (estimate-terms.js); #results?... (compare-state.js), #against and #against/MODEL (against.js),
+// #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #estimation/NAME/SPECIFICATION/STEP/FILE, its terms (estimate-terms.js); #results?... (compare-state.js), #against and #against/MODEL (compare-activitysim.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // #explain/RUN/model/MODEL/OPTION (whole-model.js),
 // or a step: #package.step or #package.step|its file, and with ?tab=nests on that tab of its page

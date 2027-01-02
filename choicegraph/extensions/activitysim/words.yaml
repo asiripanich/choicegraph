@@ -1,4 +1,4 @@
-# Plain words for the names in ActivitySim's models, for the app (`choicegraph ui`, ui/words.py). A name that is
+# Plain words for the names in ActivitySim's models, for the app (`choicegraph ui`, ui/plain_names.py). A name that is
 # not here shows as it is written, so nothing in a run depends on this file. In a project, a comment at the end of a
 # term's line names the term and wins over `terms:`. What differs by region is in a words.yaml in the starter's own
 # packages/activitysim: codes (school_segment) and the unit of distance, which no text here names.

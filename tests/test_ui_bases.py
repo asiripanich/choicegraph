@@ -1,5 +1,5 @@
 """What the Results screen of `choicegraph ui` asks about runs that each stand beside the run of the scenario that they start from:
-every question takes `bases`, and the answer says which households are others (ui.dashboard and ui.network)."""
+every question takes `bases`, and the answer says which households are others (ui.compare_results and ui.network)."""
 
 import json
 import shutil
@@ -9,8 +9,8 @@ import pytest
 import network_runs
 from choicegraph.chat.results import told
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.dashboard import Dashboard, do
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.compare_results import Dashboard, do
+from choicegraph.ui.project_view import Workspace
 from dashboard_city import edit_meta, make, years
 
 POLICY, OWN = "2050_walks", {"2050_walks": "2050"}

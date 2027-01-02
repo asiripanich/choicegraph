@@ -7,8 +7,8 @@ stage is `package.stage`, and a package without steps, which only brings tables 
 
 `run:` says the same in fewer words: a package by itself stands for every stage of it that no other entry names. So
 `entries_for` finds the entries that make the arrangement and stay closest to those written, and `written` moves, adds and
-takes out their lines, comments with them (entries.py). A project that takes `run:` from one it extends gets its own copy
-first, and loses it again once it says what the parent's says (loops.py).
+takes out their lines, comments with them (list_entries.py). A project that takes `run:` from one it extends gets its own copy
+first, and loses it again once it says what the parent's says (loop_settings.py).
 """
 
 from __future__ import annotations
@@ -22,15 +22,15 @@ import yaml
 from .._yaml import load_yaml
 from ..core.packages.run_order import DEFAULT_FLOW, FLOW_NAME, LoopEntry, RunEntry, label_in, package_of, parse_flows
 from ..errors import SpecError
-from . import loops
-from .edits import Change, EditError, change
-from .entries import _block, _list_at, _node, _spans, with_entry, without_entry
+from . import loop_settings
 from .files import plain, read
+from .list_entries import _block, _list_at, _node, _spans, with_entry, without_entry
+from .spec_edits import Change, EditError, change
 from .step_edits import _children, _indent, _join, _lines, flow as inline, shifted, with_comments
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import Declarations
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 PROJECT = "project.yaml"
 GROUP = "run:"  # what the list of changes files the order of a flow under: run:<flow>
@@ -401,9 +401,9 @@ def _tidy(ws: "Workspace", loaded: "_Loaded", text: str) -> str:
     path, decl = ws.root / PROJECT, loaded.declarations
     original = ws.session.original(path)
     before = plain(original if original is not None else read(path))
-    parent = loops.parent_of(loaded)
+    parent = loop_settings.parent_of(loaded)
     if _flows(before) is None:
-        return loops.without_needless_run(text, before, parent, lambda a, b: _same_run(a, b, decl))
+        return loop_settings.without_needless_run(text, before, parent, lambda a, b: _same_run(a, b, decl))
     if ws.session.mine(path) not in (None, read(path)) or not _same_run(text, before, decl):
         return text
     theirs, mine = _span(before, (), "run"), _span(text, (), "run")
@@ -424,7 +424,7 @@ def view(ws: "Workspace") -> dict:
         "error": None,
         "flow": name,
         "flows": list(loaded.decl.flows),
-        "from": loops.inherited(ws, loaded),
+        "from": loop_settings.inherited(ws, loaded),
         "run": run,
         "out": [s for s in every if s not in _flat(run)],
     }
@@ -460,7 +460,7 @@ def edited(ws: "Workspace", loaded: "_Loaded", op: str, args: dict) -> Change:
     """The change of project.yaml that one edit of the page makes."""
     decl, flows = loaded.declarations, loaded.decl.flows
     name = str(args.get("flow") or loaded.graph.flow)
-    parent = loops.parent_of(loaded)
+    parent = loop_settings.parent_of(loaded)
     if op != "add_flow" and name not in flows:
         raise EditError(f"run: has no flow {name} any more; the page has been read again")
 
@@ -469,7 +469,7 @@ def edited(ws: "Workspace", loaded: "_Loaded", op: str, args: dict) -> Change:
             return text
         if parent is None:
             raise EditError("project.yaml has no run: to change")
-        return loops.with_run(text, parent)
+        return loop_settings.with_run(text, parent)
 
     if op == "arrange":
         now = arranged(flows[name], decl)
@@ -575,7 +575,7 @@ def _base(loaded: "_Loaded", then: dict | None, theirs: dict | None) -> dict | N
 def changed(ws: "Workspace", loaded: "_Loaded") -> list[Changed]:
     """The flows that run in another order, or in other loops, than those they are compared with."""
     path, decl = ws.root / PROJECT, loaded.declarations
-    parent = loops.parent_of(loaded)
+    parent = loop_settings.parent_of(loaded)
     text = read(path)
     original, mine = ws.session.original(path), ws.session.mine(path)
     try:
@@ -605,7 +605,7 @@ def take_back(ws: "Workspace", loaded: "_Loaded", text: str, names: list[str], m
     """project.yaml's text (plain) with these flows as they were. A loop that is there still keeps its limits."""
     if not names:
         return text
-    parent = loops.parent_of(loaded)
+    parent = loop_settings.parent_of(loaded)
     original = plain(ws.session.original(ws.root / PROJECT) or text)
     then_text = original if _flows(original) is not None or parent is None else parent.text
     theirs = _flows(parent.text) if parent else None

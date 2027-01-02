@@ -20,7 +20,7 @@ from .. import ui
 from ..core.settings import scenarios, segments
 from ..core.settings.ai_chat import SHARED
 from ..errors import ChoicegraphError
-from . import about, app_pages, limits
+from . import app_pages, privacy_limits, project_summary
 
 if TYPE_CHECKING:
     from ..ui.households import Households
@@ -173,7 +173,7 @@ class _Picks:
         return [*out, *self._filters()]
 
     def _runs(self, base: str, others: str) -> list[str]:
-        have = about.saved(self.ws)
+        have = project_summary.saved(self.ws)
         beside = [run for run in others.split(",") if run.partition("/")[0] in have]
         if base.partition("/")[0] not in have:
             return [f"Runs: {', '.join(beside)}"] if beside else []
@@ -185,7 +185,7 @@ class _Picks:
         if not filters:
             return []
         try:
-            limits.columns(self.ws._loaded().declarations, "on the page", segments.Segment("page", filters))
+            privacy_limits.columns(self.ws._loaded().declarations, "on the page", segments.Segment("page", filters))
         except ChoicegraphError:
             return ["It is filtered to a group that the chat is not told of, to protect privacy."]
         return [f"It is filtered to {' and '.join(f'{t}: {v}' for t, v in filters.items())}"]

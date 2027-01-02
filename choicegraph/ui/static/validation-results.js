@@ -3,7 +3,7 @@
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { apart, value } from "./calibration.js";
 import { api, coded, first, focusNow } from "./common.js";
-import { Comparing, useValidating } from "./validating.js";
+import { Comparing, useValidating } from "./run-validation.js";
 import { AreaMap, CountsMap } from "./validation-maps.js";
 
 const OUTS = 5;  // the rows outside that the top names

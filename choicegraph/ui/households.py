@@ -1,7 +1,7 @@
 """What the Explain screen asks: one household of a saved run, its people's day, and every choice behind it.
 
 What a household is, where its people are at each minute, how unusual each choice is and what it was made from is
-core.explain's; day.py and choice.py put it in plain words. This module keeps the last few runs open, so that the next
+core.explain's; household_day.py and explain_choice.py put it in plain words. This module keeps the last few runs open, so that the next
 household is there in a tenth of a second. Two pages may ask at once: each run is read by one of them at a time.
 
     list_of     the households of a run, a page of them
@@ -30,12 +30,12 @@ import polars as pl
 from ..core.packages.declarations import HOUSEHOLDS
 from ..errors import ChoicegraphError, SpecError
 from . import whole_model
-from .choice import ChoiceInWords
-from .dashboard import Dashboard, areas_said
-from .day import DayInWords, asks, id_of, took_in_words
+from .compare_results import Dashboard, areas_said
+from .explain_choice import ChoiceInWords
+from .household_day import DayInWords, asks, id_of, took_in_words
+from .plain_names import Words
+from .project_view import shorter
 from .whole_model import WholeModel, column_of
-from .words import Words
-from .workspace import shorter
 
 if TYPE_CHECKING:
     from ..core.explain.car_routes import RoadsOfRun

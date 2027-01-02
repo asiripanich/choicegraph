@@ -16,12 +16,12 @@ from typing import TYPE_CHECKING, NoReturn
 from urllib.parse import urlencode
 
 from ..errors import SpecError
-from ..ui.words import plain_name
+from ..ui.plain_names import plain_name
 from . import results
-from .limits import Withheld
+from .privacy_limits import Withheld
 
 if TYPE_CHECKING:
-    from ..ui.dashboard import Dashboard
+    from ..ui.compare_results import Dashboard
     from ..ui.network import Roads
 
 ROADS, TRANSIT = "roads", "transit"

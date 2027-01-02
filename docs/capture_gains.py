@@ -17,8 +17,8 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.workspace import Workspace
 
 SHAPES = Path(__file__).resolve().parents[1] / "examples/mtc/loop/inputs/bayarea_rtaz1454_rev1_WGS84.shp"
 RUN = "dearer_driving"

@@ -13,8 +13,8 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.workspace import Workspace
 
 SHOTS = {"ui-could": "", "ui-could-likely": "&likely=5"}  # a picture: what its address has beside the decision
 

@@ -83,8 +83,8 @@ def pictures(project: Path, out: Path, chromium: str | None = None) -> None:
     from PIL import Image
     from playwright.sync_api import sync_playwright
 
+    from choicegraph.ui.project_view import Workspace
     from choicegraph.ui.server import App
-    from choicegraph.ui.workspace import Workspace
 
     server = App(Workspace(project), token="pictures")
     threading.Thread(target=server.serve_forever, daemon=True).start()

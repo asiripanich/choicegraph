@@ -5,7 +5,7 @@ import pytest
 import dashboard_project
 import toll_city
 from choicegraph.chat import household_in_words
-from choicegraph.chat.chat import Chat
+from choicegraph.chat.answers import Chat
 from choicegraph.chat.connect import setup
 from choicegraph.core.settings.ai_chat import SHARED
 from choicegraph.core.settings.project_settings import ProjectDecl

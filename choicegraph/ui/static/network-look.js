@@ -2,7 +2,7 @@
 // Network of the Results screen (compare-roads.js) and the map in an AI chat (chat/map.html) share it, so that a colour means the same
 // in both. It asks for nothing and knows no server.
 import { html } from "./vendor/preact-htm.js";
-import { onPage } from "./look.js";
+import { onPage } from "./light-dark.js";
 import { signed, whole } from "./numbers.js";
 
 const FULL = ["#c3c5d0", "#c4aef8", "#9a6cf0", "#4c1d95"], FULL_ENDS = [70, 90, 100];  // percent of the capacity: from which on the next colour holds

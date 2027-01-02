@@ -32,11 +32,11 @@ from ..core.settings.project_settings import ProjectDecl
 from ..errors import SpecError
 from ..machine import interrupt
 from . import scenario_sheet as sheet
-from .edits import EditError
-from .same_numbers import Read, every, settle
+from .numbers_read import Read, every, settle
 from .scenario_sheet import DESCRIPTION, OPTIONS, Column
+from .spec_edits import EditError
 from .step_edits import set_value
-from .swapped import Files, columns_of, files_of, outside, swap
+from .swap_with_project import Files, columns_of, files_of, outside, swap
 
 if TYPE_CHECKING:
     from .promote_runs import Moved

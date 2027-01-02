@@ -2,7 +2,7 @@
 // filter's expression taken apart and put together again. Nothing here touches the page or the server.
 import { html } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
-import { onPage } from "./look.js";
+import { onPage } from "./light-dark.js";
 import { group, MINUS, signed, whole } from "./numbers.js";
 
 // ---------------------------------------------------------------------- runs

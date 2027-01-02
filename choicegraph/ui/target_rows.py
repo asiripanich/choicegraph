@@ -12,8 +12,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from .edits import EditError, _line, _rows, _with_column, _written
 from .files import plain, read
+from .spec_edits import EditError, _line, _rows, _with_column, _written
 
 TARGET = "target"
 MORE = ("tolerance", "n", "count", "use", "note")  # the columns a row may have besides its groups and its target

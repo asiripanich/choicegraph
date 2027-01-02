@@ -24,7 +24,7 @@ What the form sends (POST run):
     start        what scenarios start from: a saved run (--base), or :cold (--cold); empty: the run of the project as it is
     mode         fractional: shares in place of one choice for each person
     options      {name: value} of the project's own options, for these runs alone; an empty value: as the project says
-    from, name, memory, workers, cores, checkpoint    `choicegraph run --from` instead: the saved run to carry on from (carry.py)
+    from, name, memory, workers, cores, checkpoint    `choicegraph run --from` instead: the saved run to carry on from (continue_run.py)
     calibration, name, sample, passes, cores, options, resume    `choicegraph calibrate` instead
     find         `choicegraph find` instead: {what, low, high, until, value, is, within, runs, again}
     split        {run, base, again}: `choicegraph compare RUN --parts` instead, asked for in Results
@@ -50,7 +50,7 @@ from ..core.world.run_tables import parse_sample
 from ..errors import ChoicegraphError, SpecError
 from ..machine import cores
 from ..machine.memory import parse_memory
-from .carry import kept_places
+from .continue_run import kept_places
 from .settings import text_of
 
 BASE = "base"  # the project as it is

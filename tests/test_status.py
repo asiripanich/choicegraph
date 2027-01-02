@@ -16,7 +16,7 @@ from choicegraph.core.saved import resume
 from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
-from choicegraph.ui.results import run_view
+from choicegraph.ui.one_run_results import run_view
 from citydata import CITY, add_step, copy_city
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"

@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from ..core.settings import ai_chat, validation
 from ..core.settings.project_settings import ProjectDecl
 from ..errors import ChoicegraphError, SpecError
-from ..ui.day import clock
+from ..ui.household_day import clock
 
 if TYPE_CHECKING:
     from ..ui.households import Households

@@ -2,8 +2,8 @@
 // that hold a formula, one to a row.
 import { html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { labelOf } from "./common.js";
-import { Formula, ofTokens, Pill, readerOf } from "./pills.js";
-import { Spec } from "./vocab.js";
+import { Formula, ofTokens, Pill, readerOf } from "./formula-pills.js";
+import { Spec } from "./formula-names.js";
 
 // where in a formula a click was: on which of its pieces; and whether the click only ended the marking of some text
 export const pieceAt = (e) => { const it = e.target.closest("[data-at]"); return it ? Number(it.dataset.at) : null; };
@@ -32,7 +32,7 @@ function madeAs(model, ref) {
 }
 
 // ------------------------------------------------------------------ a name's formula, where the name stands in a term
-// Such a name is dotted (pills.js). Its formula shows in a box beside it while the mouse is on it, or once it is tapped; a second tap
+// Such a name is dotted (formula-pills.js). Its formula shows in a box beside it while the mouse is on it, or once it is tapped; a second tap
 // goes on to what a click there does. It stands in the sheet, whose names it is about.
 const WAIT = 120, LINES = 6;  // ms, so that a mouse on its way opens nothing; and so many options in the box, each on its line
 export function Pointed({ model }) {

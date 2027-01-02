@@ -2,7 +2,7 @@
 // which column of the file is which column of the table; what is missing; and the skims. The rows below these are as on the other pages.
 import { html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Box, Stopped, plural, soft } from "./common.js";
-import { Got, ToGet, useGetting } from "./getting.js";
+import { Got, ToGet, useGetting } from "./fetch-files.js";
 import { Control, Rows } from "./setting.js";
 
 const FILE = "project.yaml";

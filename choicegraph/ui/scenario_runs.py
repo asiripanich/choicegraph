@@ -20,7 +20,7 @@ from ..core.settings import scenarios
 from ..errors import SpecError
 
 if TYPE_CHECKING:
-    from .workspace import Workspace
+    from .project_view import Workspace
 
 
 def stale(ws: "Workspace", name: str) -> dict[str, str | None]:

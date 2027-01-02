@@ -27,14 +27,14 @@ from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines
 from . import calibration_edit
 from .calibration_setup import MOST, _run, _said_rows, for_page, from_page, own, what_it_is
-from .edits import Change, EditError
-from .own_folders import Texts
+from .plain_names import plain_name
+from .settings_folders import Texts
+from .spec_edits import Change, EditError
 from .step_edits import _children, _lines, flow, set_value
-from .words import plain_name
 
 if TYPE_CHECKING:
     from ..core.compare_results.results_screen import Board
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 FILE = "models/summaries.yaml"
 KEYS = (

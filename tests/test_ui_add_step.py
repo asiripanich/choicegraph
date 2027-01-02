@@ -8,8 +8,8 @@ import pytest
 import choicegraph
 from choicegraph.core.packages.extensions import starters
 from choicegraph.ui import add_step
-from choicegraph.ui.edits import EditError
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
+from choicegraph.ui.spec_edits import EditError
 from citydata import copy_city
 
 BLANKS = {

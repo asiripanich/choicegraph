@@ -22,7 +22,7 @@ from pathlib import Path
 from capture_ui import Camera
 from playwright.sync_api import sync_playwright
 
-from choicegraph.chat.chat import Chat
+from choicegraph.chat.answers import Chat
 
 HALF = "half_fares"
 SAYS = "Transit costs half of what it does today; nothing else changes"

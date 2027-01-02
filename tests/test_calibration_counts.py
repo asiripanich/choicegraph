@@ -174,7 +174,7 @@ def test_a_constant_is_found_again_from_the_traffic_on_the_roads(tmp_path, capsy
 
     # the app shows the counts beside the traffic of a run, and does not type them
     from choicegraph.ui.answers import Answers
-    from choicegraph.ui.workspace import Workspace
+    from choicegraph.ui.project_view import Workspace
 
     app = Answers(Workspace(city))
     status, text = app.to_question("calibration/setup", {"name": "roads", "run": "truth"})

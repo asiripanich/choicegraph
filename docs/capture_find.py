@@ -16,8 +16,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.workspace import Workspace
 
 PROJECT = """\
 extends: activitysim/mtc

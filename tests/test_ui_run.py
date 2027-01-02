@@ -15,8 +15,8 @@ from choicegraph.core.saved.runs import process
 from choicegraph.errors import SpecError
 from choicegraph.machine import interrupt
 from choicegraph.ui.commands import Command
-from choicegraph.ui.runner import Job, Runner, _reason, summarise
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
+from choicegraph.ui.run_queue import Job, Runner, _reason, summarise
 from citydata import copy_city, copy_loop
 
 
@@ -339,7 +339,7 @@ def test_the_steps_of_a_calibration_are_told_apart_by_its_passes(tmp_path):
 @pytest.mark.parametrize("followed", [False, True], ids=["its own", "one it follows"])
 def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypatch, followed):
     # as when an interrupt lands inside a Polars query that drops it: the run goes on
-    monkeypatch.setattr("choicegraph.ui.runner.ASK_AGAIN", 0.1)
+    monkeypatch.setattr("choicegraph.ui.run_queue.ASK_AGAIN", 0.1)
     folder = tmp_path / "runs" / "one"
     folder.mkdir(parents=True)
     code = (
@@ -390,7 +390,7 @@ def test_a_run_that_ends_while_the_app_reads_it_is_told_as_ended(tmp_path, polls
 
 def test_a_run_that_heard_the_stop_and_listens_no_more_is_left_to_end(tmp_path, monkeypatch):
     # as on Windows, where a run that is ending can't be told anything: the app must not end it before it says `stopped`
-    monkeypatch.setattr("choicegraph.ui.runner.ASK_AGAIN", 0.1)
+    monkeypatch.setattr("choicegraph.ui.run_queue.ASK_AGAIN", 0.1)
     folder = tmp_path / "runs" / "one"
     folder.mkdir(parents=True)
     told = []
@@ -400,7 +400,7 @@ def test_a_run_that_heard_the_stop_and_listens_no_more_is_left_to_end(tmp_path, 
         if len(told) > 1:
             raise OSError("it does not listen")
 
-    monkeypatch.setattr("choicegraph.ui.runner.interrupt.stop", stop)
+    monkeypatch.setattr("choicegraph.ui.run_queue.interrupt.stop", stop)
     (folder / "run.json").write_text(json.dumps({"status": "running", **process(), "started": runs.now()}))
     code = 'import pathlib, sys, time; time.sleep(1); pathlib.Path(sys.argv[1]).write_text(\'{"status": "stopped"}\')'
     proc = subprocess.Popen([sys.executable, "-c", code, str(folder / "run.json")], **interrupt.apart())

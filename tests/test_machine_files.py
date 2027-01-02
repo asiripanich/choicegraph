@@ -23,7 +23,7 @@ from choicegraph.machine.start_process import alive
 from choicegraph.skimstore import SkimStore, SkimStoreWriter, sync_store
 from choicegraph.two_zone_skims import SmallZones, SmallZonesWriter
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 from citydata import copy_city, copy_loop
 
 

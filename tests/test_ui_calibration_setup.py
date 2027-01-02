@@ -11,7 +11,7 @@ import calibration_city
 from choicegraph._yaml import load_yaml
 from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 
 
 @pytest.fixture(scope="module")

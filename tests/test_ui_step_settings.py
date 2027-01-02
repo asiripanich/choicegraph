@@ -3,8 +3,8 @@
 import pytest
 
 from choicegraph.ui import step_settings
-from choicegraph.ui.edits import EditError
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
+from choicegraph.ui.spec_edits import EditError
 from citydata import add_step, copy_city
 
 pytestmark = pytest.mark.slow  # each reads the whole starter, which takes about 3 s of CPU time on GitHub

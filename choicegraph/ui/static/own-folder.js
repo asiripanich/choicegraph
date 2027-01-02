@@ -1,4 +1,4 @@
-// The button that opens the project's folder in Finder, File Explorer or the file manager of Linux (ui/own_folder.py): a small one beside
+// The button that opens the project's folder in Finder, File Explorer or the file manager of Linux (ui/open_folder.py): a small one beside
 // the project's name, and one with its words and the path on the page Settings files. Where the folder can't be opened, the path to copy.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, useAway } from "./common.js";

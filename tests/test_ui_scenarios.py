@@ -10,8 +10,8 @@ import yaml
 from choicegraph.core.settings import coefficient_rows, extends, groups
 from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError
-from choicegraph.ui import pages, scenario_sheet
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui import scenario_sheet, settings_pages
+from choicegraph.ui.project_view import Workspace
 from citydata import copy_city
 
 CONSTANTS = "fuel: 18.29    # cents a kilometre\nwait_by_area: {1: 5.5, 2: 9.5}\n"
@@ -577,7 +577,7 @@ def test_a_scenario_that_a_run_would_not_read_is_shown_with_the_reason(city):
 
 def test_the_sheet_is_read_while_an_edit_makes_its_answer(city, monkeypatch):
     """The page asks for the sheet, and an edit begins before it is made: neither waits for the other for ever."""
-    ws, page = Workspace(city), pages.page
+    ws, page = Workspace(city), settings_pages.page
     ws.state()
     asked, edits = threading.Event(), threading.Event()
 
@@ -592,7 +592,7 @@ def test_the_sheet_is_read_while_an_edit_makes_its_answer(city, monkeypatch):
             edits.set()
             scenario_sheet.sheet(ws)
 
-    monkeypatch.setattr(pages, "page", slow)
+    monkeypatch.setattr(settings_pages, "page", slow)
     reads = threading.Thread(target=scenario_sheet.sheet, args=[ws], daemon=True)
     writes = threading.Thread(target=edit, daemon=True)
     reads.start()

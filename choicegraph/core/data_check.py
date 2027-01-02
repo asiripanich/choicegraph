@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 ZONES = "zones"  # the table of the zones that skims lie between
 NAMED = 5  # columns named in a note
-# the start of the line that `check --data --report-line` ends with: what it found as JSON, for the app (ui/checking.py)
+# the start of the line that `check --data --report-line` ends with: what it found as JSON, for the app (ui/data_check.py)
 REPORT = "choicegraph-data-report: "
 
 

@@ -15,7 +15,7 @@ from choicegraph.core.reporting import run_log, run_status as boards
 from choicegraph.core.reporting.progress import At
 from choicegraph.core.reporting.run_status import Board, Lines
 from choicegraph.core.steps.steps import PythonStep
-from choicegraph.ui.runner import summarise
+from choicegraph.ui.run_queue import summarise
 from citydata import copy_loop
 
 STEPS = [PythonStep("p", f"steps.{n}") for n in ("a", "slow_one")]

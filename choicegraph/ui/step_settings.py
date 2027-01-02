@@ -11,7 +11,7 @@ A row's `at` names it: where it is written, and its key there.
     ("step", "blocks")                   a setting that every step takes, in the same places
 
 What a key takes and does is said by schema.py for the keys of a model and a step, and by words.yaml for `with:`, whose
-keys belong to the kind of model or to the step. A setting that maps names to more settings is a table (page.py).
+keys belong to the kind of model or to the step. A setting that maps names to more settings is a table (step_description.py).
 """
 
 from __future__ import annotations
@@ -26,14 +26,14 @@ from .._yaml import SOLVE_KEYS, load_yaml
 from ..benefit_units import UNITS
 from ..core.packages.extensions import installed
 from ..errors import SpecError
-from .edits import EditError, change, own_change
 from .files import plain, read
+from .plain_names import plain_name, words_for
 from .settings import GONE, row_of, text_of, typed, value_at
-from .words import plain_name, words_for
+from .spec_edits import EditError, change, own_change
 
 if TYPE_CHECKING:
     from ..core.packages.declarations import PackageDecl, StepDecl
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 PROJECT, STEPS, PRICES, WORTH = "project.yaml", "steps", "shadow_pricing", "benefits"
 OPTION = "group_option"  # of a joint choice: what all choose at once
@@ -188,7 +188,7 @@ class _Spec:
 
 def _spec(s: _Step) -> _Spec:
     from ..core.packages.extensions import spec_types
-    from .given import starter_of
+    from .project_coefficients import starter_of
 
     path = Path(s.step.target)
     raw = _held(path)
@@ -215,7 +215,7 @@ def _of_spec(s: _Step, spec: _Spec, path: tuple[str, ...], **more: Any) -> _Row:
 
 def _starter(s: _Step, path: Path) -> str:
     """The project whose file the one at path is, or stands in for."""
-    from .given import starter_of
+    from .project_coefficients import starter_of
 
     found = starter_of(s.ws, s.pkg, path) if s.ws.owned(path) else path
     return s.source(found) if found else ""
@@ -607,7 +607,7 @@ def _takes_it(s: _Step, key: str) -> bool:
 
 def _with_places(s: _Step) -> tuple[dict, dict, Any, Any]:
     """(with: as the project has it, as it has it from its starter, the file of a key, the path of a key there)."""
-    from .given import starter_of
+    from .project_coefficients import starter_of
 
     written, given, own = s.ws._with(s.loaded, s.package, s.step)
     mine = s.ws._own_file(s.loaded, s.package, s.step)
@@ -709,8 +709,8 @@ def _rest_of(s: _Step) -> str:
 
 def _tables(s: _Step) -> tuple[list[dict], list[dict], str]:
     """(the settings that are tables, those that the extension sets for its model, the file that a change goes to)."""
-    from .given import starter_of
-    from .page import file_tables, groups_of, matrix_groups
+    from .project_coefficients import starter_of
+    from .step_description import file_tables, groups_of, matrix_groups
 
     step = s.step
     file = Path(str(step.file))
@@ -813,7 +813,7 @@ def _over(below: Any, changed: dict, key: str) -> Any:
 
 def _step_values(s: _Step, key: str) -> tuple[Any, Any]:
     """(what holds of a key of the step, what the project has it from)."""
-    from .given import starter_of
+    from .project_coefficients import starter_of
 
     mine = s.loaded.decl.step_changes.get(s.package, {}).get(s.step.label) or {}
     now = _over(s.ws._item(s.loaded, s.package, s.step).get(key, GONE), mine, key)

@@ -31,14 +31,14 @@ from ..errors import ChoicegraphError, SpecError
 from . import target_rows
 from .calibration_edit import _keys, _unused, _with_target
 from .calibration_setup import from_page
-from .edits import Change, EditError
 from .files import plain, read
-from .own_folders import Texts, way
+from .settings_folders import Texts, way
+from .spec_edits import Change, EditError
 from .step_edits import set_value
 
 if TYPE_CHECKING:
     from ..core.compare_results.results_screen import Board
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 LIMITS = ("tolerance", "rmse", "at_least", "source", "used")  # in the order they are written

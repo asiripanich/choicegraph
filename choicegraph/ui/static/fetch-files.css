@@ -1,0 +1,14 @@
+/* What a run lacks, and the commands that bring it (fetch-files.js). */
+.toget p { margin: 4px 0; }
+.toget > div { margin-top: 10px; }
+.toget code { display: block; margin: 4px 0 8px; font-family: var(--mono); font-size: var(--t-code); background: var(--paper, transparent); border: 1px solid var(--edge); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
+.toget .sure { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.toget .sure p { margin-bottom: 8px; overflow-wrap: anywhere; }
+.got { margin: 8px 0; }
+.got-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.got-top .btn { flex: none; }
+.got-goes { height: 6px; margin-top: 10px; border-radius: 4px; background: var(--hover); overflow: hidden; }
+.got-goes i { display: block; width: 30%; height: 100%; border-radius: 4px; background: var(--acc); animation: got-goes 1.6s ease-in-out infinite alternate; }
+@keyframes got-goes { to { transform: translateX(233%); } }
+@media (prefers-reduced-motion: reduce) { .got-goes i { width: 100%; animation: none; opacity: .5; } }
+.fit.bad .row-gap { margin-top: 8px; }

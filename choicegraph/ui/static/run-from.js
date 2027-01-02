@@ -1,9 +1,9 @@
-// Running only what changed: the Run form when a saved run kept places to carry on from (ui/carry.py). It says what an edit made out
+// Running only what changed: the Run form when a saved run kept places to carry on from (ui/continue_run.py). It says what an edit made out
 // of date, which steps run again and which are taken from the saved run, and the graph beside it shows the same.
 import { html, useState } from "./vendor/preact-htm.js";
 import { plural } from "./common.js";
-import { CHECKPOINTS } from "./run-rare.js";
-import { useStart, useWould } from "./run-would.js";
+import { CHECKPOINTS } from "./run-more-options.js";
+import { useStart, useWould } from "./run-preview.js";
 import { said } from "./run-times.js";
 
 /** The saved runs that can be carried on, the newest first. */

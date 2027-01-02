@@ -24,7 +24,7 @@ segment's name: skims/*_FAR@over_65, constants/costPerMile@over_65 (`groups:` of
 A coefficient with several numbers is one row, coefficients/tour_mode/coef_ivt, whatever the files name of it: `numbers` of the row holds
 each of them, and what every scenario says of it (scenario_numbers.py, which has the edit set_numbers).
 
-The edits (workspace.OPS) are set_cell, and new_scenario, describe_scenario, rename_scenario and delete_scenario, which take a
+The edits (project_view.OPS) are set_cell, and new_scenario, describe_scenario, rename_scenario and delete_scenario, which take a
 study's column too, start_scenario for what a scenario starts from, name_parts for the parts of one, and set_study for what a study says
 besides its ranges. Each changes the lines that it is about, in `scenarios/NAME.yaml` or in the CSV beside it that has the coefficient, and
 settings.write refuses what a run of the scenario would not read. A scenario of a project that this one extends is copied
@@ -51,15 +51,15 @@ from ..core.world.skim_catalog import inputs_folder, stands_for
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines
 from . import scenario_files, scenario_numbers, scenario_runs, settings, study_cells
-from .edits import Change, EditError
 from .files import as_was, plain, read
 from .settings import GONE, change_of, held, note_at, text_of, typed, value_at, with_key, without_key
+from .spec_edits import Change, EditError
 from .step_settings import price_ways
 
 if TYPE_CHECKING:
     from ..core.settings.project_settings import ProjectDecl
     from ..spec_expressions import ParamRead
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 FOLDER = scenarios.FOLDER
 # in the order of the sheet: what makes a year first, and last the coefficients, which hold in most of them
@@ -328,7 +328,7 @@ class Project:
 
         No cached_property: up to Python 3.11 that holds one lock for every Project while it works, and this waits for the
         workspace's. An edit takes the two the other way round, and both would wait for ever."""
-        from .pages import page
+        from .settings_pages import page
 
         if self._constants is None:
             groups = page(self.ws, "constants")["groups"]
@@ -872,7 +872,7 @@ def set_cell(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
             return _done(ws, _priced(ws, column, row, text, args))
         now = column.cells().get(row)
         if "was" in args and (now.text if now else "") != str(args["was"] or ""):
-            from .edits import still_shown
+            from .spec_edits import still_shown
 
             still_shown(row.rpartition("/")[2], now.text if now else "", str(args["was"] or ""), text)
         if not text and now is None:
@@ -907,7 +907,7 @@ def _priced(ws: "Workspace", column: Column, row: str, method: str, args: dict) 
     now, columns = column.cells().get(row), _columns(ws)
     has = prices_said(_prices(project, column, columns)[row])[0] if now else ""
     if "was" in args and has != str(args["was"] or ""):
-        from .edits import still_shown
+        from .spec_edits import still_shown
 
         still_shown(model, has, str(args["was"] or ""), method)
     if method == has:
@@ -946,7 +946,7 @@ def _ranged(ws: "Workspace", study: str, row: str, text: str, args: dict) -> lis
     now = {} if args.get("new") else study_cells.cells(ws, file)
     has = now[row]["text"] if row in now else ""
     if "was" in args and has != str(args["was"] or ""):
-        from .edits import still_shown
+        from .spec_edits import still_shown
 
         still_shown(row.rpartition("/")[2], has, str(args["was"] or ""), text)
     return study_cells.set_cell(ws, file, row, text) if text or has else []

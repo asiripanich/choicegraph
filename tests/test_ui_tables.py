@@ -3,9 +3,9 @@
 import pytest
 import yaml
 
-from choicegraph.ui import pages
-from choicegraph.ui.edits import EditError
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui import settings_pages
+from choicegraph.ui.project_view import Workspace
+from choicegraph.ui.spec_edits import EditError
 from citydata import child_of, copy_city
 
 FILE = "packages/travel/entities.yaml"
@@ -67,7 +67,7 @@ def rows(page: dict, part: str, name: str) -> dict[str, dict]:
 
 
 def test_a_table_shows_what_each_column_holds_and_who_says_so(ws):
-    page = pages.page(ws, "tables/persons")
+    page = settings_pages.page(ws, "tables/persons")
     assert (page["page"], page["key"], page["file"]) == ("tables/persons", "person_id", FILE)
     assert {"zones", "households", "persons"} <= {t["name"] for t in page["tables"]}
     age = thing(page, "attrs", "age")
@@ -76,11 +76,11 @@ def test_a_table_shows_what_each_column_holds_and_who_says_so(ws):
     assert list(rows(page, "attrs", "worker")) == ["type", "missing", "unit", "description"]
     assert "table persons" in age["used"]  # licensed_adult reads it
     assert thing(page, "links", "household")["holds"] == "households, seen from there as members"
-    houses = pages.page(ws, "tables/households")
+    houses = settings_pages.page(ws, "tables/households")
     assert thing(houses, "attrs", "cars")["codes"] == ["0", "1", "2"]
     assert thing(houses, "checks", "income >= 0")["holds"] == "only says so"
     with pytest.raises(EditError, match="no table firms"):
-        pages.page(ws, "tables/firms")
+        settings_pages.page(ws, "tables/firms")
 
 
 def test_the_file_says_only_what_is_other_than_the_starter(ws):
@@ -196,7 +196,7 @@ def test_the_projects_own_lines_and_comments_stay(ws):
 
 def test_the_tables_keep_their_order_when_one_of_them_changes(ws):
     def names() -> list[str]:
-        return [t["name"] for t in pages.page(ws, "tables")["tables"]]
+        return [t["name"] for t in settings_pages.page(ws, "tables")["tables"]]
 
     before = names()
     put(ws, *AGE, "max", value="110")

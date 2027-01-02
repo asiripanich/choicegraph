@@ -38,7 +38,7 @@ from choicegraph.core.tables.summaries import _parse, merge_files, parse_summari
 from choicegraph.core.tables.targets import Target, against, lacking, lines_of, parse_targets, sample_scale
 from choicegraph.core.world.skim_catalog import INPUTS_OPTION
 from choicegraph.engine import load_coefficients
-from choicegraph.ui.calibration import view
+from choicegraph.ui.calibration_results import view
 
 OPT = ["--option", "households=600"]
 
@@ -945,7 +945,7 @@ def test_a_calibration_that_wants_a_nests_scale_past_its_range_stops_at_the_limi
 def test_shifts_the_targets_barely_hold_are_warned_of_everywhere(city, capsys):
     """One row, the share that walks, says nothing of how the walk constant and the bend of its distance split the work:
     the targets are met, and both shifts are named."""
-    from choicegraph.ui import calibration as shown
+    from choicegraph.ui import calibration_results as shown
 
     file = city / "calibrations" / "modes" / "calibration.yaml"
     file.write_text(file.read_text().replace("watch:", "  - {rows: {tour_mode: 'lambda_walk'}, name: bend}\nwatch:"))

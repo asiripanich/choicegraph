@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 import choicegraph
-from choicegraph.chat.chat import Chat
+from choicegraph.chat.answers import Chat
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
 from choicegraph.core.compare_results.results_screen import Board

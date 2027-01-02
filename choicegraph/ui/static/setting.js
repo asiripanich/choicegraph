@@ -1,9 +1,9 @@
 // One setting of the project as a row: its name, its control, what it does, where its value comes from, and Undo. The server
-// says which control, by what the key takes (ui/settings.py), and which rows a page has (ui/pages.py). What holds without the
+// says which control, by what the key takes (ui/settings.py), and which rows a page has (ui/settings_pages.py). What holds without the
 // key shows in grey: typing writes the key, and emptying the box takes it out again.
 import { html, useContext, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Box, Stopped, useDraft } from "./common.js";
-import { Steps } from "./shares.js";
+import { Steps } from "./probability-table.js";
 
 // the changes of this key, of those under it (not for a row that is exact), and of a whole that it is in, where this part of
 // it is another: changes is what the bar lists
@@ -173,7 +173,7 @@ function Codes({ pairs, label, save, locked }) {
     <div class="scode" key="new"><${Box} class="sbox" aria-label=${`${label}, a new code`} placeholder="a code" value="" save=${(t) => t ? save([...pairs, [t, ""]]) : false} /></div></div>`;
 }
 
-// A row to write for something new: add is what its group can get more of (ui/pages.py). names: those that are taken
+// A row to write for something new: add is what its group can get more of (ui/settings_pages.py). names: those that are taken
 export function AddRow({ add, names, page, post, shown }) {
   const [form, setForm] = useState(null);  // {name, value, note}, or null while it is closed
   const box = useRef(null), open = form !== null;

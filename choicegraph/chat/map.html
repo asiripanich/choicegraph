@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>choicegraph map</title>
 <style>
-/* data-look says to the parts of the app that their map is light, also where the chat is dark (ui/static/look.js) */
+/* data-look says to the parts of the app that their map is light, also where the chat is dark (ui/static/light-dark.js) */
 :root { --t-small: 12px; --t-body: 14px; --page: #fff; --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --edge: #cfd0d9; --edge-strong: #8d8f9d; --thin: #ededf2; --soft: #f6f6f8; --acc: #6420d8;
   --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; --out: #17171c; --out-mut: #5d5f6b; --out-line: #d9d9e0; --out-on: #17171c; --out-on-text: #fff; --ground: #fff; color-scheme: light; }
 :root[data-theme=dark] { --out: #ececf1; --out-mut: #a5a7b4; --out-line: #44454f; --out-on: #ececf1; --out-on-text: #17171c; --ground: #1f2026; color-scheme: dark; }
@@ -54,12 +54,12 @@ p { margin: 0; color: var(--out-mut); font-size: 12.5px; }
 <main id="main"></main>
 <script>
 // The map that `choicegraph mcp` sends with the answer of network_map, for chat apps that show one (the MCP Apps extension). It is the map of
-// the part Network of the Results screen, with the same code (chat/page.py puts it in). It asks the server for another time of day or
+// the part Network of the Results screen, with the same code (chat/map_page.py puts it in). It asks the server for another time of day or
 // for the app, through the chat app, and nothing else: only a map under the roads comes from elsewhere, once somebody picks one.
 "use strict";
 // THE PARTS OF THE APP
 import { html, render, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
-import { NONE, QUIET, STREETS } from "./ground.js";
+import { NONE, QUIET, STREETS } from "./base-map.js";
 import { change, coloured, Key, looks, OTHER, percent } from "./network-look.js";
 import { drawing, network } from "./network-map.js";
 import { signed, whole } from "./numbers.js";

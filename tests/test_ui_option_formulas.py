@@ -2,8 +2,8 @@
 
 from types import SimpleNamespace
 
-from choicegraph.ui.model import read_model
 from choicegraph.ui.option_formulas import option_formulas
+from choicegraph.ui.spec_reader import read_model
 
 SPEC = """\
 unit: zones

@@ -561,7 +561,7 @@ class _SpecChanges:
         return path if path in self.texts else None
 
     def add(self, model: str, terms: Sequence[str]) -> None:
-        from .ui.edits import edit_terms
+        from .ui.spec_edits import edit_terms
 
         spec = self._spec(model)
         for term in terms:
@@ -578,7 +578,7 @@ class _SpecChanges:
 
     def drop(self, names: Sequence[str]) -> None:
         from .spec_expressions import one_line
-        from .ui.edits import _terms_of, edit_terms
+        from .ui.spec_edits import _terms_of, edit_terms
 
         for name in names:
             hit = False

@@ -19,8 +19,8 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import Page, sync_playwright
 
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.workspace import Workspace
 
 ASKS = 'show=map&open=tour_mode_choice&pick=["BIKE"]&area=suburb'
 CITY = (0.51, 0.57)  # where the city is on the map of the whole region, as shares of its width and height

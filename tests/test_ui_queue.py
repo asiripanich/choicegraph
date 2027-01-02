@@ -1,4 +1,4 @@
-"""What one press of Start asks for (ui.runner): the commands go one after the other, each of their runs has a line, and Stop ends one of
+"""What one press of Start asks for (ui.run_queue): the commands go one after the other, each of their runs has a line, and Stop ends one of
 them or all."""
 
 import json
@@ -12,8 +12,8 @@ import pytest
 
 from choicegraph.core.saved import runs
 from choicegraph.errors import SpecError
-from choicegraph.ui.runner import Runner
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
+from choicegraph.ui.run_queue import Runner
 from citydata import copy_city
 
 
@@ -90,7 +90,7 @@ def queue(tmp_path, monkeypatch):
                     out.says(name, "stopped")
             job.proc.end(130)
 
-    monkeypatch.setattr("choicegraph.ui.runner.interrupt.stop", stop)
+    monkeypatch.setattr("choicegraph.ui.run_queue.interrupt.stop", stop)
     yield out
     # Nothing goes on after the test. A command that waited would begin for real, as the patches are undone by then, and the
     # CPU time of its process would be charged to the test that runs as it ends (tests/conftest.py).

@@ -4,9 +4,9 @@
 // one to a line, when asked.
 import { html, useContext, useState } from "./vendor/preact-htm.js";
 import { fmt, plural } from "./common.js";
-import { formulaOf } from "./pills.js";
+import { formulaOf } from "./formula-pills.js";
 import { pieces } from "./syntax.js";
-import { Spec } from "./vocab.js";
+import { Spec } from "./formula-names.js";
 
 const SHOWN = 3;  // so many terms of a long one, and one more is shown rather than counted
 

@@ -24,8 +24,8 @@ from capture_map import lay_under
 from PIL import Image
 from playwright.sync_api import Browser, FloatRect, Locator, Page, sync_playwright
 
+from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
-from choicegraph.ui.workspace import Workspace
 
 HERE = Path(__file__).resolve().parents[1]
 STORY = "1747146"  # the woman in San Francisco of docs/ui-results.md, whose least likely choice is of a place

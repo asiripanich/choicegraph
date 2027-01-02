@@ -19,7 +19,7 @@ from choicegraph.core.settings.zone_map import ZoneMap
 from choicegraph.errors import DataError
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.network import _named, _rounded
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 from dashboard_city import edit_meta, seeds_of
 
 # --------------------------------------------------------------------------- where the nodes are

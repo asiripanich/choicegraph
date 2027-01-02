@@ -1,12 +1,12 @@
 // The first page: the projects that were opened on this computer, and the ways to a new one: a starter or an example, a project of
-// one's own, or ActivitySim's configs. What it asks is in ui/start.py. A project opens in this window, at an address of its own.
+// one's own, or ActivitySim's configs. What it asks is in ui/first_page.py. A project opens in this window, at an address of its own.
 import { html, render, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, focusOn, plural } from "./common.js";
 import { whole } from "./compare-numbers.js";
 import { FolderBox, Folders, useAsked, Why } from "./folders.js";
 import { HelpPanel, useHelp } from "./help.js";
-import "./typed.js";
-import { LookButton } from "./look.js";
+import "./no-spellcheck.js";
+import { LookButton } from "./light-dark.js";
 import { Version } from "./version.js";
 
 const MINE = "mine";  // in place of a starter: a project of one's own to start from

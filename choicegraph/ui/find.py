@@ -3,7 +3,7 @@ answer as a scenario.
 
     start    the numbers that can change, and every table of the project's own run with its rows, for the form
     search   one search: what was asked, its points, how it ended, and the scenarios that keep its answer
-    keep_found (workspace.OPS)   write the answer as an ordinary scenario
+    keep_found (project_view.OPS)   write the answer as an ordinary scenario
 
 A search is started as a run is (commands.py), so it is the command that a person could type. What it found is in batch.json of its
 folder in runs/ (core.find), and nowhere else.
@@ -22,15 +22,15 @@ from ..core.settings.fitted_values import written_by
 from ..data import key_text
 from ..errors import ChoicegraphError, SpecError
 from . import scenario_sheet
-from .edits import EditError
+from .plain_names import plain_name
 from .settings import change_of
-from .words import plain_name
+from .spec_edits import EditError
 
 if TYPE_CHECKING:
     from ..core.compare_results.results_screen import Board
     from ..core.result_tables.tables_shown import Panel
-    from .words import Words
-    from .workspace import Workspace
+    from .plain_names import Words
+    from .project_view import Workspace
 
 MOST = 1000  # the rows of a table that the form offers
 VALUES = ("count", "share", "sum", "mean", "min", "max")
@@ -81,7 +81,7 @@ def _table(words: "Words", panel: "Panel", frame, keys: Sequence[str]) -> dict:
     """A table with the parts of its rows' names, each with the values that it takes: {name, said, says, model, values, parts:
     [{said, choices: [{key, said, nest}]}], rows: [{at: which choice of each part, of: {a value: the number}}]}. The two ends of a bin are
     one part, as the lower one names it."""
-    from .dashboard import plain_value
+    from .compare_results import plain_value
 
     s, step = panel.summary, panel.step or ""
     bins = s.kind == "bins"

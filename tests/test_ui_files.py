@@ -7,9 +7,9 @@ import pytest
 
 from choicegraph.errors import SpecError
 from choicegraph.ui import files
-from choicegraph.ui.edits import EditError, edit_rows, edit_terms
-from choicegraph.ui.model import read_rows
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
+from choicegraph.ui.spec_edits import EditError, edit_rows, edit_terms
+from choicegraph.ui.spec_reader import read_rows
 from citydata import copy_city
 
 STEP = "travel.tour_mode"

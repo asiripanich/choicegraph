@@ -110,8 +110,8 @@ TOKEN = "tab"
 @contextmanager
 def served(project: Path) -> Iterator[str]:
     """The address of the app of a project, as `choicegraph ui` serves it."""
+    from choicegraph.ui.project_view import Workspace
     from choicegraph.ui.server import App
-    from choicegraph.ui.workspace import Workspace
 
     server = App(Workspace(project), token=TOKEN)
     threading.Thread(target=server.serve_forever, daemon=True).start()

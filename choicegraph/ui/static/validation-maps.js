@@ -5,7 +5,7 @@ import { html, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
 import { CHANCE, List, Places } from "./compare-map.js";
-import { onPage } from "./look.js";
+import { onPage } from "./light-dark.js";
 import { LESS, MORE, strip } from "./network-look.js";
 import { drawing, network } from "./network-map.js";
 import { ZoneMap } from "./zone-map.js";

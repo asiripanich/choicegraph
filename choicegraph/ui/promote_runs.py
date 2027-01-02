@@ -31,11 +31,11 @@ from ..errors import SpecError
 from ..machine import interrupt
 from ..machine.files import insist
 from . import scenario_sheet as sheet
+from .numbers_read import every
 from .promote import Turn, turned
-from .same_numbers import every
 from .scenario_sheet import FOLDER
 from .settings import GONE, value_at, with_key
-from .swapped import PROJECT, Files, columns_of
+from .swap_with_project import PROJECT, Files, columns_of
 
 RUN = "run.json"
 

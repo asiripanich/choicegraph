@@ -37,15 +37,15 @@ from ..core.estimation.specifications import PROJECT, Specification
 from ..core.settings import scenarios
 from ..core.settings.project_settings import ProjectDecl
 from ..errors import ChoicegraphError, SpecError
-from .calibration import _cell_said, _number, _rows
-from .changes import changes_between
-from .edits import Change
+from .calibration_results import _cell_said, _number, _rows
+from .file_changes import changes_between
 from .files import plain, read
-from .own_folders import Texts
-from .words import Words, plain_name
+from .plain_names import Words, plain_name
+from .settings_folders import Texts
+from .spec_edits import Change
 
 if TYPE_CHECKING:
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 
 AT_ONCE = 4  # comparisons, each with the data of two fits in memory

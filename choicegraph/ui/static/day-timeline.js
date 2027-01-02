@@ -4,7 +4,7 @@
 // Here too is what the map, the timeline and the panel say alike: a person's colour, an icon, a time and a chance.
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
-import { onPage } from "./look.js";
+import { onPage } from "./light-dark.js";
 import { lineOf } from "./zone-map.js";
 
 // ---------------------------------------------------------------------- what every part of the screen shows alike

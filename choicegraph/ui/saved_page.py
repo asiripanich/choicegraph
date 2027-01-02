@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from ..errors import SpecError
 
 if TYPE_CHECKING:
-    from .workspace import Workspace
+    from .project_view import Workspace
 
 
 def page(ws: Workspace, of: str, flow: str | None = None) -> dict | None:

@@ -13,7 +13,7 @@ from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.core.saved import extra_run_files
 from choicegraph.errors import ChoicegraphError, SpecError
 from choicegraph.ui import commands, find as page, scenario_sheet
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 
 ASKED = {"what": "walk_limit", "low": "1", "high": "9", "until": "tour_mode[walk]", "is": "-30%"}
 POINT = {"x": 3.5, "y": 71.0, "low": 66.0, "high": 76.0, "own": False}

@@ -27,15 +27,15 @@ from ..core.settings.calibration import FILE, FOLDER, names
 from ..errors import ChoicegraphError
 from . import target_rows
 from .calibration_setup import from_page, light, of_goal, tables_of
-from .edits import Change, EditError
-from .entries import with_entry, without_entry
-from .own_folders import Kind, Op, Texts, main_file, raw as raw_of
+from .list_entries import with_entry, without_entry
+from .settings_folders import Kind, Op, Texts, main_file, raw as raw_of
+from .spec_edits import Change, EditError
 from .step_edits import _block, flow, set_value
 
 if TYPE_CHECKING:
     from ..core.project import Project
     from ..core.settings.calibration import Calibration
-    from .workspace import Workspace, _Loaded
+    from .project_view import Workspace, _Loaded
 
 TARGET_KEYS = ("tolerance", "value", "source", "widen", "warn", "loss", "objective", "weight")
 FILE_KEYS = ("survey", "watch", "passes", "method", "run")
@@ -234,7 +234,7 @@ def accept(ws: "Workspace", loaded: "_Loaded", name: str, run: str) -> dict:
     from ..core.calibration import calibrate
     from ..core.settings import calibration
     from ..core.settings.project_settings import ProjectDecl
-    from .results import saved_folder
+    from .one_run_results import saved_folder
 
     cal = calibration.read(loaded.decl.chain, name)
     it = calibrate.accepting(ProjectDecl.load(ws.root, flow=cal.flow), cal, saved_folder(ws.root, run))

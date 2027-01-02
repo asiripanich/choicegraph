@@ -7,12 +7,12 @@ import { first, plural } from "./common.js";
 import { CalibrateForm } from "./calibrate.js";
 import { EstimateForm } from "./estimate.js";
 import { ValidatePanel } from "./validate.js";
-import { Got, ToGet, useGetting } from "./getting.js";
+import { Got, ToGet, useGetting } from "./fetch-files.js";
 import { CheckFirst } from "./data-check.js";
 import { Problems } from "./problems.js";
-import { CHECKPOINTS, COLD, given, Rare } from "./run-rare.js";
+import { CHECKPOINTS, COLD, given, Rare } from "./run-more-options.js";
 import { OnlyChanged, StartAt, withPlaces } from "./run-from.js";
-import { useStart, useWould } from "./run-would.js";
+import { useStart, useWould } from "./run-preview.js";
 import { StudyDraws } from "./study-run.js";
 
 // what the form holds: the things that are ticked, and what its boxes say; an empty one is as the project says. as, passes: a

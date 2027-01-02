@@ -16,9 +16,9 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..errors import ChoicegraphError, SpecError
-from .dashboard import SUPERSEDED, Dashboard, area_said, areas_said, plain_value
+from .compare_results import SUPERSEDED, Dashboard, area_said, areas_said, plain_value
 from .households import Households
-from .workspace import shorter
+from .project_view import shorter
 
 if TYPE_CHECKING:
     import polars as pl

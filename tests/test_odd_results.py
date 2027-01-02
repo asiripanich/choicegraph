@@ -8,8 +8,8 @@ from choicegraph.chat import results
 from choicegraph.cli import main
 from choicegraph.core.saved import odd_results
 from choicegraph.core.world.choice_log import LOOP_SCHEMA
-from choicegraph.ui.dashboard import Dashboard
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.compare_results import Dashboard
+from choicegraph.ui.project_view import Workspace
 from citydata import copy_loop
 
 

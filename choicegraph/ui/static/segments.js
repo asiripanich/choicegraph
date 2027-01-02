@@ -1,5 +1,5 @@
 // The buttons that pick which segment a table shows: a purpose, a kind of person, a kind of day. What they pick stands in
-// front of them, and the chosen one is violet, so that they don't read as the switch of how names show (Views in pills.js).
+// front of them, and the chosen one is violet, so that they don't read as the switch of how names show (Views in formula-pills.js).
 import { html, useLayoutEffect, useRef } from "./vendor/preact-htm.js";
 
 const MOST = 12;  // more than this many are a list

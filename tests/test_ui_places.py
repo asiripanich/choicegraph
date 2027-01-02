@@ -13,11 +13,11 @@ from pathlib import Path
 import pytest
 
 from choicegraph import schema
-from choicegraph.ui import pages, settings
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui import settings, settings_pages
+from choicegraph.ui.project_view import Workspace
 from citydata import copy_city
 
-STATIC = Path(pages.__file__).parent / "static"
+STATIC = Path(settings_pages.__file__).parent / "static"
 
 # (kinds of file, pattern of the key, where the app changes it): #project/... is a page of the Project tab, the others are
 # parts of a step on Models, or a page of their own
@@ -194,7 +194,7 @@ def on_pages(tmp_path_factory) -> dict[str, list[tuple[str, tuple[str, ...]]]]:
     ws = Workspace(root)
 
     def rows(page: str) -> Iterator[tuple[str, tuple[str, ...]]]:
-        shown = pages.page(ws, page)
+        shown = settings_pages.page(ws, page)
         parts = [*shown["groups"], {"rows": shown.get("fetches", [])}, *shown.get("tables", [])]
         for row in (row for part in parts for row in part["rows"]):
             kind, path = settings.kind_of(row["file"]), tuple(row["path"])
@@ -202,7 +202,7 @@ def on_pages(tmp_path_factory) -> dict[str, list[tuple[str, tuple[str, ...]]]]:
         for key in {"data": ("inputs.file", "inputs.rename", "inputs.links"), "skims": ("skims",)}.get(page, ()):
             yield "project", tuple(key.split("."))  # by data_page.set_table and set_skims, which are no rows
 
-    return {page: list(rows(page)) for page in pages.PAGES}
+    return {page: list(rows(page)) for page in settings_pages.PAGES}
 
 
 def test_the_pages_of_the_project_tab_have_a_row_for_each_key_that_is_said_to_be_there(on_pages):
@@ -217,7 +217,7 @@ def test_the_pages_of_the_project_tab_have_a_row_for_each_key_that_is_said_to_be
 
 def test_the_app_lists_a_page_for_all_that_the_server_has_pages_of():
     listed = re.findall(r'^  \["(\w+)", "', (STATIC / "project-screen.js").read_text(encoding="utf-8"), re.MULTILINE)
-    assert sorted(listed) == sorted(["tables", *pages.PAGES, "files", "disk"])
+    assert sorted(listed) == sorted(["tables", *settings_pages.PAGES, "files", "disk"])
 
 
 def test_every_key_has_a_title_which_the_rows_and_the_list_of_changes_show():

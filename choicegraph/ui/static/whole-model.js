@@ -1,16 +1,16 @@
 // The other half of the Explain screen: every choice of one model of a saved run. How many chose each alternative, which groups chose one more
 // than others, and on the right why a group did, part by part of the utility; or how the shares would go if only one thing about everybody
-// changed (curve.js). What is picked stands in the address:
+// changed (what-if-curve.js). What is picked stands in the address:
 //
 // #explain/RUN/model/MODEL/OPTION?by=households.income&group=0&f.households=hhsize > 2      OPTION: its number in the choice log, or its name
 // #explain/RUN/model/MODEL/OPTION?curve=households.income
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { kept } from "./common.js";
-import { asks, useAnswer } from "./answer.js";
+import { asks, useAnswer } from "./keep-answer.js";
 import { Working } from "./compare-asked.js";
 import { Filters } from "./compare-filters.js";
 import { rowsOf, whole } from "./compare-numbers.js";
-import { Changed, Curve, percent, points, saidOf } from "./curve.js";
+import { Changed, Curve, percent, points, saidOf } from "./what-if-curve.js";
 import { ended } from "./day-timeline.js";
 
 export const WHOLE = "model";  // what stands in the address where a household's number would

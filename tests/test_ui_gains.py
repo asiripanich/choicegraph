@@ -1,10 +1,10 @@
 """What the members of a household gain by doing the same, in the app: a number that the model did not have is added with
-its rule (ui/formulas.py add_gain), listed with the changes, and taken back."""
+its rule (ui/formula_edits.py add_gain), listed with the changes, and taken back."""
 
 import pytest
 
-from choicegraph.ui.edits import EditError
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
+from choicegraph.ui.spec_edits import EditError
 
 pytestmark = pytest.mark.slow  # each reads the whole starter, which takes about 3 s of CPU time on GitHub
 

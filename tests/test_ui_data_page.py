@@ -1,15 +1,15 @@
 """The pages Input tables, Skims and Map layers of the Project screen: the file of each table, which of its columns is which, the skims and the maps
-(ui/data_page.py, ui/matching.py)."""
+(ui/data_page.py, ui/match_columns.py)."""
 
 import polars as pl
 import pytest
 
 import filecity
 from choicegraph.errors import SpecError
-from choicegraph.ui import matching
-from choicegraph.ui.edits import EditError
-from choicegraph.ui.pages import page
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui import match_columns
+from choicegraph.ui.project_view import Workspace
+from choicegraph.ui.settings_pages import page
+from choicegraph.ui.spec_edits import EditError
 
 GUESSED = {"hh_id": "hhno", "home_zone": "home_taz", "cars": "autos", "income": "hh_income"}
 
@@ -175,24 +175,27 @@ def test_a_function_that_makes_the_table_may_fill_what_the_file_lacks(mine):
     ],
 )  # fmt: skip
 def test_the_likely_column_goes_by_the_words_that_other_files_use(table_name, target, columns, found):
-    guess = matching.likely(table_name, {target: []}, {c: ["1"] for c in columns}, {target})
+    guess = match_columns.likely(table_name, {target: []}, {c: ["1"] for c in columns}, {target})
     assert guess.get(target) == found
 
 
 def test_a_column_of_texts_is_not_taken_for_numbers():
-    assert matching.likely("persons", {"age": []}, {"age_": ["young"]}, {"age"}) == {}
-    assert matching.likely("persons", {"age": []}, {"age_": ["young"]}, set()) == {"age": "age_"}
+    assert match_columns.likely("persons", {"age": []}, {"age_": ["young"]}, {"age"}) == {}
+    assert match_columns.likely("persons", {"age": []}, {"age_": ["young"]}, set()) == {"age": "age_"}
 
 
 def test_only_the_first_rows_of_a_file_are_read(tmp_path):
     file = tmp_path / "long.csv"
     file.write_text("a,b\n" + "1,x\n" * 5000, encoding="utf-8")
-    assert {c: len(v) for c, v in matching.head(file).items()} == {"a": matching.ROWS, "b": matching.ROWS}
+    assert {c: len(v) for c, v in match_columns.head(file).items()} == {
+        "a": match_columns.ROWS,
+        "b": match_columns.ROWS,
+    }
     broken = tmp_path / "broken.parquet"
     broken.write_bytes(b"no table")
-    assert matching.head(broken) is None and matching.head(tmp_path / "none.csv") is None
-    assert matching.some(["1", "1", None, " ", "2", "3", "4", "5"]) == "1, 2, 3, 4, ..."
-    assert matching.some(["284.0196500001", "1.50"]) == "284.0197, 1.50"
+    assert match_columns.head(broken) is None and match_columns.head(tmp_path / "none.csv") is None
+    assert match_columns.some(["1", "1", None, " ", "2", "3", "4", "5"]) == "1, 2, 3, 4, ..."
+    assert match_columns.some(["284.0196500001", "1.50"]) == "284.0197, 1.50"
 
 
 # ---------------------------------------------------------------------- the skims

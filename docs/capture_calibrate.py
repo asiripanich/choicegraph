@@ -19,7 +19,7 @@ import polars as pl
 from capture_ui import Camera, command, still
 from playwright.sync_api import Locator, Page, sync_playwright
 
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 
 PAGE = Path(__file__).parent / "calibration-targets.md"
 WORK = "work_modes"

@@ -1,4 +1,4 @@
-// A folder of the computer that the server runs on: typed, or picked among those that it sees (ui/start.py). The first page asks for
+// A folder of the computer that the server runs on: typed, or picked among those that it sees (ui/first_page.py). The first page asks for
 // one to open a project or to make one, and the page against ActivitySim for the run's output.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, first } from "./common.js";

@@ -14,7 +14,7 @@ from choicegraph.core.start_run import NotRun, RunRequest, execute
 from choicegraph.errors import SpecError
 from choicegraph.extend import ExtensionStep, Library
 from choicegraph.extensions import activitysim
-from choicegraph.ui.workspace import Workspace
+from choicegraph.ui.project_view import Workspace
 from projects import write_project
 
 ENTITIES = """
