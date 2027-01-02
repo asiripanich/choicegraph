@@ -46,7 +46,7 @@ The chat says so when your project has no such page, and why.
 (the-household-on-your-screen)=
 ## The household on your screen
 
-The chat is told that one household is open in [Explain](), and **never which one or what it did**. Households that a model made up are often not
+The chat is told that one household is open in [Explain](ui-results.md#explain), and **never which one or what it did**. Households that a model made up are often not
 confidential. Where yours may be told of, connect the chat with one more word:
 
 ```console
