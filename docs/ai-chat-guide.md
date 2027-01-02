@@ -118,6 +118,10 @@ Ask for it in your own words:
 
 ## What Gumbel tells you
 
+```{raw} html
+:file: _generated/showcase/video-gumbel.html
+```
+
 Gumbel comes as soon as an AI works in your project, and goes some minutes after it has stopped. Without an AI you never see it. One look at the
 corner says what is going on, so you need not look at the chat:
 

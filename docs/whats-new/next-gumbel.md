@@ -5,4 +5,7 @@ watches a run until it is done. Its hill is a real Gumbel distribution: narrow f
 
 ![The ten movements of Gumbel, from at rest to waiting for your Save](../_static/chat-gumbel.png)
 
+```{clips} gumbel
+```
+
 **Try it:** [What Gumbel tells you](../ai-chat-guide.md#what-gumbel-tells-you).
