@@ -18,6 +18,19 @@ function Turn({ k, of, go }) {
   return html`<span class="cn-turn" role="group" aria-label="Notes" data-no-picture>${arrow(k - 1, "The note before", "‹")}<span>${k + 1} of ${of}</span>${arrow(k + 1, "The next note", "›")}</span>`;
 }
 
+// How far from the foot of the window the face stands, so that it covers as little as can be of what can be pressed: the lowest such place
+const LOW = 58, STEP = 30, PRESSED = "button, a[href], input, select, textarea, summary, [role=button], [contenteditable=true]";
+function clearOf(face) {
+  const { left, width, height } = face.getBoundingClientRect(), at = [-.1, .2, .5, .8, 1].map((u) => left + u * width), from = innerHeight - LOW - height;
+  const covers = (x, y) => { const under = document.elementsFromPoint(x, y).find((e) => !e.closest(".chat-note")); return !under || !under.closest(PRESSED) ? 0 : under.closest("table, .scn-table") ? .1 : 1; };  // a table can be scrolled from under it
+  let best = LOW, least = Infinity;
+  for (let up = 0; from - up > innerHeight / 3 && least; up += STEP) {
+    const hides = [-.1, .2, .5, .8, 1.1].flatMap((v) => at.map((x) => covers(x, from - up + v * height))).reduce((a, b) => a + b);
+    if (hides < least) { least = hides; best = LOW + up; }
+  }
+  return best;
+}
+
 const NONE = { question: "", text: "", figure: null, at: 0 };  // the AI has asked for something, and has written no note yet
 function Note({ notes, does }) {
   const last = Math.max(0, notes.length - 1), newest = (notes[last] || NONE).at, [picked, setPicked] = useState(null);  // picked: {k, newest}, until a new note comes
@@ -49,29 +62,40 @@ function Note({ notes, does }) {
     addEventListener("hashchange", left);
     return () => { removeEventListener("hashchange", left); for (const [name, on] of Object.entries(heard)) document.removeEventListener(name, on); };
   }, [look]);
+  const [acts, setActs] = useState("rest"), [low, setLow] = useState(LOW);
+  useEffect(() => {
+    if (look !== "tucked") { if (newest) setLow(LOW); return; }  // a note needs the room above
+    let before = null;
+    const timer = setInterval(() => { const up = clearOf(face.current); if (up === before) setLow(up); before = up; }, 400);  // the same twice: the page stands still
+    return () => clearInterval(timer);
+  }, [look, newest]);
+  const hide = html`<button class="lnk cn-hide" title="Until the next note" data-no-picture onClick=${goAway}>Hide Gumbel</button>`;
   const tuck = () => { setLook("tucked"); face.current.focus(); };
-  return html`<div class=${`chat-note ${look}`} ref=${all}>
-    <button class="cn-face" ref=${face} aria-expanded=${look === "said" ? "true" : "false"} title=${`Gumbel ${SAYS[does] || SAYS.rest}`} aria-label=${newest ? "Gumbel: note from your AI assistant" : "Gumbel, the mascot: what your AI assistant does"} onClick=${() => setLook(look === "said" ? "tucked" : "said")}><${Gumbel} does=${look === "thinking" ? "thinks" : does} /></button>
+  return html`<div class=${`chat-note ${look}`} ref=${all} style=${`bottom: ${low}px`}>
+    <button class="cn-face" ref=${face} aria-expanded=${look === "said" ? "true" : "false"} title=${`Gumbel ${SAYS[acts]}`} aria-label=${newest ? "Gumbel: note from your AI assistant" : "Gumbel, the mascot: what your AI assistant does"} onClick=${() => setLook(look === "said" ? "tucked" : "said")}><${Gumbel} does=${look === "thinking" ? "thinks" : does} acts=${setActs} /></button>
     ${look === "thinking" ? html`<div class="cn-dots" aria-hidden="true"><i></i><i></i><i></i></div>` : null}
-    <div role="status">${look === "said" && !newest ? html`<section class="cn-says cn-plain" aria-label="Gumbel">Gumbel ${SAYS[does] || SAYS.rest}. Notes from your AI assistant come here.</section>` : look === "said" ? html`<section class="cn-says" data-visual aria-label="Note from your AI assistant">
+    <div role="status">${look === "said" && !newest ? html`<section class="cn-says cn-plain" aria-label="Gumbel">Gumbel ${SAYS[acts]}. Notes from your AI assistant come here. ${hide}</section>` : look === "said" ? html`<section class="cn-says" data-visual aria-label="Note from your AI assistant">
       <header><b>Gumbel, from your AI assistant, ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b><${Visual} name="Note from your AI assistant" /><button class="cn-x" data-no-picture aria-label="Close the note" onClick=${tuck}>×</button></header>
       <div class="cn-text" tabindex="0" key=${at}>${question ? html`<p class="mut cn-asked">You asked: ${question}</p>` : null}<${NoteText} text=${text} />${figure ? html`<${Figure} figure=${figure} />` : null}</div>
-      <footer><small>${!figure ? /\d/.test(text) ? "The AI wrote this, and gave its numbers." : "The AI wrote this." : figure.by === "ai" ? "The AI wrote this, and gave the numbers of the chart." : `${text ? "The AI wrote the words. " : ""}choicegraph drew the chart from its own numbers.`}</small>${last ? html`<${Turn} k=${k} of=${last + 1} go=${(to) => setPicked({ k: to, newest })} />` : null}</footer></section>` : null}</div></div>`;
+      <footer><small>${!figure ? /\d/.test(text) ? "The AI wrote this, and gave its numbers." : "The AI wrote this." : figure.by === "ai" ? "The AI wrote this, and gave the numbers of the chart." : `${text ? "The AI wrote the words. " : ""}choicegraph drew the chart from its own numbers.`}</small>${hide}${last ? html`<${Turn} k=${k} of=${last + 1} go=${(to) => setPicked({ k: to, newest })} />` : null}</footer></section>` : null}</div></div>`;
 }
 
-let box = null, notes = [], does = "";  // first in the page, so that one Tab from its top leads here
+let box = null, notes = [], does = "", away = false;  // first in the page, so that one Tab from its top leads here
 function draw() {
+  if (away || !(does || notes.length)) { if (box) render(null, box); return; }
   if (!box) { box = document.createElement("div"); document.body.prepend(box); }
   render(html`<${Note} notes=${notes} does=${does} />`, box);
 }
+function goAway() { away = true; draw(); }
 export function showNote(question, text, figure = null) {
   const at = Math.max(Date.now(), notes.length ? notes.at(-1).at + 1 : 0);  // no two at the same time
   notes = [...notes, { question, text, figure, at }].slice(-MOST);
+  away = false;
   draw();
 }
 // a word of ui/ai_at_work.py; "" while no AI is at work: then only its notes keep it here
 export function gumbelDoes(word = "") {
   if (word === does) return;
   does = word;
-  if (does || notes.length) draw(); else if (box) render(null, box);
+  draw();
 }

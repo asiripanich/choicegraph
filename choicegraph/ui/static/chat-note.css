@@ -11,6 +11,7 @@
 .cn-text { max-height: 40vh; overflow: auto; background: linear-gradient(var(--page) 30%, transparent) 0 0 / 100% 28px no-repeat local, linear-gradient(transparent, var(--page) 70%) 0 100% / 100% 28px no-repeat local,
   radial-gradient(farthest-side at 50% 0, color-mix(in srgb, var(--cn-violet) 40%, transparent), transparent) 0 0 / 100% 10px no-repeat, radial-gradient(farthest-side at 50% 100%, color-mix(in srgb, var(--cn-violet) 40%, transparent), transparent) 0 100% / 100% 10px no-repeat; }
 .cn-plain { width: auto; max-width: 260px; margin-bottom: 4px; padding: 10px 14px; border-radius: 12px; font-size: var(--t-small); }
+.cn-hide { flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: var(--mut); font-size: var(--t-small); text-decoration: underline; cursor: pointer; }
 .cn-plain::before { bottom: 14px; }
 .cn-asked { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cn-says p { margin: 6px 0 0; }
@@ -29,7 +30,7 @@
 .cn-dots i:nth-child(2) { background: var(--cn-pink); }
 .cn-dots i:nth-child(3) { background: var(--cn-sun); }
 @media (prefers-reduced-motion: no-preference) {
-  .cn-face { animation: cn-arrive .8s cubic-bezier(.3, 1.5, .5, 1); }
+  .chat-note { animation: cn-arrive .8s cubic-bezier(.3, 1.5, .5, 1); transition: bottom .6s ease-in-out; }
   .chat-note.said .cn-face { animation: cn-hop .7s ease-out; }
   .cn-says { animation: cn-pop .35s cubic-bezier(.3, 1.5, .5, 1); }
   .cn-dots { animation: cn-pop .3s .5s backwards; }

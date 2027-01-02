@@ -74,12 +74,14 @@ function draw(svg, m, t) {
   all(".gu-glad").forEach((a) => set(a, { opacity: n(Math.max(0, Math.min(1, (m.glad - .6) * 4))) }));
 }
 
-export function Gumbel({ does }) {
-  const svg = useRef(null), now = useRef(REST), moved = useRef(does);
+// acts: told of each movement as it begins
+export function Gumbel({ does, acts = () => {} }) {
+  const svg = useRef(null), now = useRef(REST), moved = useRef(does), said = useRef(acts);
+  said.current = acts;
   moved.current = does in MOVES ? does : "rest";
   useEffect(() => {
     const still = matchMedia("(prefers-reduced-motion: reduce)");
-    let asked = 0, last = 0, word = "", began = 0, from = now.current, to = null, looked = 0;
+    let asked = 0, last = 0, word = "", began = 0, from = now.current, to = null, looked = 0, acted = "";
     const step = (ms) => {
       asked = requestAnimationFrame(step);
       if (ms - last < FRAME - 2) return;
@@ -89,6 +91,7 @@ export function Gumbel({ does }) {
       const over = !MOVES[next][1] && word === `${next}, over`;  // it is acted out once, until there is another word
       if (!over && next === word && !MOVES[next][1] && (ms - began) / 1000 > MOVES[next][0]) { word = `${next}, over`; began = ms; from = now.current; } else if (!over && next !== word) { word = next; began = ms; from = now.current; }
       if (word.endsWith("over")) next = "rest";
+      if (next !== acted) { acted = next; said.current(next); }
       const [round, , pose, gives] = MOVES[next], t = still.matches ? pose : (ms - began) / 1000 % round, m = { ...REST, ...gives(t, to || [-.8, -.6]) };
       const u = still.matches ? 1 : Math.min(1, (ms - began) / 1000 / TURNS), part = u * u * (3 - 2 * u);
       now.current = Object.fromEntries(Object.entries(m).map(([k, v]) => [k, from[k] + (v - from[k]) * part]));

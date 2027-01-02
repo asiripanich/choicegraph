@@ -14,7 +14,7 @@ from typing import Any
 from ..errors import SpecError
 
 # The words that a chat may say, and for how many seconds each holds when nothing comes after it. An answer that takes long is still read for
-LASTS = {"reads": 120.0, "thinks": 12.0, "clear": 8.0, "chance": 8.0}
+LASTS = {"reads": 120.0, "thinks": 12.0, "clear": 8.0, "chance": 8.0, "runs": 30.0}
 ENDS = ("done", "failed")  # a chat may say these too, of a run that was over before the app looked
 SAME = 60.0  # seconds in which the chat and the app speak of the same end
 WAITS = 60.0  # seconds that it waits for the person to save what stood in the way

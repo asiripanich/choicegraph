@@ -60,6 +60,7 @@ corner says what is going on, so you need not look at the chat:
 - **The hill is a real Gumbel distribution**, the one that the random draws of a logit model come from. It is narrow for a sure result, and wide for one that could be chance.
 - **It waits for your Save** when the AI wants to take you to another page and something on this one is not saved yet.
 - **Point at it** to read in words what it does.
+- **It steps aside** from what you can press. To send it away until the next note, click it and press **Hide Gumbel**.
 - **Prefer less motion?** It stands still when your computer is set to reduce motion, and still changes with what is going on.
 
 ## Pages it can open
