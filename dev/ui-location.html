@@ -178,7 +178,7 @@
           <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
         </button>
       </div>
-      <label class="toc-overlay-icon toc-header-icon no-toc" for="__toc">
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
         <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
       </label>
     </div>
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ac3a73f37b2603f9de2a9f032452b71f52a712b0">ac3a73f</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ac9df6361ba5029f79fbb51899c73ec67ae063cc">ac9df63</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -461,7 +461,7 @@
               <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
             </button>
           </div>
-          <label class="toc-overlay-icon toc-content-icon no-toc" for="__toc">
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
             <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
           </label>
         </div>
@@ -469,7 +469,8 @@
           <section class="tex2jax_ignore mathjax_ignore" id="how-far-people-go">
 <h1>How far people go<a class="headerlink" href="#how-far-people-go" title="Link to this heading">¶</a></h1>
 <p><strong>A model that chooses a zone, such as a workplace, a school or a destination, is shown by how far away the zone is.</strong> Open it in
-<a class="reference internal" href="ui-results.html"><span class="std std-doc">Results</span></a> and press <strong>Even steps</strong> to pick the distances yourself.</p>
+<a class="reference internal" href="ui-results.html"><span class="std std-doc">Results</span></a> and press <strong>Even steps</strong> to pick the distances yourself. Its <a class="reference internal" href="#shadow-pricing"><strong>Shadow pricing</strong></a> tab shows whether each zone got as
+many people as it should.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/distance-bands.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/b151b94cb87c60afe56cf4f9486b56d54436f937/videos/distance-bands.mp4" aria-label="Video: See how far people go, in bands that you pick, 0:45"></video>
@@ -483,6 +484,51 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><p><strong>Standard</strong> goes back to the bands that the model's summary has. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> and <strong>Save these tables</strong> always use those.</p></li>
 </ul>
 <p>Each model keeps its own bands, and they stand in the address. They are counted from the tables of a run, so a run saved without its tables has the standard bands only.</p>
+<section id="shadow-pricing">
+<h2>Shadow pricing<a class="headerlink" href="#shadow-pricing" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">Shadow prices</span></a> keep a zone from getting more workers than it has jobs, or more pupils than school places. Click a workplace or school
+model at the left, then <strong>Shadow pricing</strong>, to see whether they did. Tick several runs to compare them: each has its own colour and card.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/shadow-pricing-tab.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/6acba5f30bbebcfd13cf3dcfdf3a5de550b1df57/videos/shadow-pricing-tab.mp4" aria-label="Video: See whether shadow prices settled, 0:53"></video>
+<figcaption><strong>Video, 0:53.</strong> The Shadow pricing tab of a workplace or school model: a card for each run, each zone beside its target, and the zones furthest off. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The Shadow pricing tab of workplace_location in two runs. Base, by simulation, did not settle and has a few zones far above the line. expected_demand settled after 24 rounds and keeps close to it. Under them, the share of zones still off after each round, and the zones furthest from their target" src="_images/ui-shadow.png" /></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Look at</p></th>
+<th class="head"><p>It says</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Settled after 24 rounds</strong></p></td>
+<td><p>every zone came near enough to its target, by the method's own test. <strong>Did not settle</strong> means that the rounds ended before that</p></td>
+</tr>
+<tr class="row-odd"><td><p>the dots</p></td>
+<td><p>a zone each. On the line, it got its target. Above it, too many chose it</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Share of zones still off</strong></p></td>
+<td><p>whether more rounds would help: a line that is still falling needs more, and a flat one has stopped getting better</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Zones furthest from their target</strong></p></td>
+<td><p>how many chose each zone in each run, and its price under that</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Point at a dot or at a row of the table: the same zone gets a ring in every run.</p>
+<ul class="simple">
+<li><p><strong>The price is added to the zone's utility.</strong> Above 0 it draws people in, and below 0 it turns them away. The <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method has no prices: it
+<strong>closes</strong> a zone that has its share.</p></li>
+<li><p><strong>A dot far above the line</strong> is a crowded zone. On a sample of the households, <code class="docutils literal notranslate"><span class="pre">simulation</span></code> sends the last people to the few zones still open
+(<a class="reference internal" href="models/shadow-pricing.html#crowded-zones-on-a-small-sample"><span class="std std-ref">why</span></a>).</p></li>
+<li><p><strong>With <code class="docutils literal notranslate"><span class="pre">expected</span></code>, dots spread a little around the line even when it settled.</strong> Its prices fit the probabilities, and the choices are drawn from those by chance.</p></li>
+<li><p><strong>Filters don't change this tab</strong>, as the prices are found for everyone at once.</p></li>
+</ul>
+<p>A model that finds no shadow prices has no such tab, and neither has a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>, which keeps none of its runs' prices.</p>
+</section>
 </section>
 
         </article>
@@ -528,8 +574,27 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
         
       </footer>
     </div>
-    <aside class="toc-drawer no-toc">
+    <aside class="toc-drawer">
       
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">How far people go</a><ul>
+<li><a class="reference internal" href="#shadow-pricing">Shadow pricing</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
       
       
     </aside>

@@ -37,7 +37,7 @@ The list at the left says what you look at, from the top:
 | **Whole run** | **Overview**, **Roads**, **Transit**, **Who gains** and **Run details**, each where a run has it |
 | **Choice models** and **Summaries** | one table at a time, with tabs for how to look at it |
 
-A choice model has the tabs that can show it: **Choices**, [**Alternatives**](#what-people-could-choose), [**Map**](ui-map.md) and [**Effect of each change**](what-did-what.md).
+A choice model has the tabs that can show it: **Choices**, [**Alternatives**](#what-people-could-choose), [**Map**](ui-map.md), [**Effect of each change**](what-did-what.md) and [**Shadow pricing**](ui-location.md#shadow-pricing).
 
 **Tick the runs that you want to see**: one for its own results, or two and more for what each changes, in its own colour.
 

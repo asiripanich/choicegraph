@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ac3a73f37b2603f9de2a9f032452b71f52a712b0">ac3a73f</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ac9df6361ba5029f79fbb51899c73ec67ae063cc">ac9df63</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -900,7 +900,8 @@ keeps each zone near its share however small the sample. It takes longer than <c
 tolerance of its target). A saved run keeps it in <code class="docutils literal notranslate"><span class="pre">state/shadow_prices/&lt;model&gt;.parquet</span></code>, and
 a later call of the model adds the saved prices as its <code class="docutils literal notranslate"><span class="pre">shadow_price</span></code> term. Each round's fit
 goes to the run log as <code class="docutils literal notranslate"><span class="pre">log.shadow_rounds</span></code> (<code class="docutils literal notranslate"><span class="pre">zones_off</span></code>, <code class="docutils literal notranslate"><span class="pre">worst_gap</span></code>, <code class="docutils literal notranslate"><span class="pre">converged</span></code> by round),
-so you can see whether the prices settled or ran out of rounds. To check the fit of segments
+so you can see whether the prices settled or ran out of rounds. <a class="reference internal" href="../ui-location.html#shadow-pricing"><span class="std std-ref">The app</span></a> draws both, for
+several runs side by side. To check the fit of segments
 that share a supply, add up their <code class="docutils literal notranslate"><span class="pre">modelled</span></code> first: one segment alone is not held to a target.</p>
 <p>The expected, ctramp and daysim methods start from prices already found: inside a
 <a class="reference internal" href="loops.html"><span class="std std-doc">loop</span></a> from the iteration before, else from an earlier run named with
