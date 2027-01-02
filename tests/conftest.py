@@ -247,6 +247,21 @@ def as_windows(monkeypatch):
 _FULL_COLLECTIONS = {"cpu": 0.0, "start": 0.0}  # CPU seconds spent in full garbage collections so far
 
 
+_SEEN: dict = {"start": 0.0, "now": {}}
+
+
+def _note_collections(phase: str, info: dict) -> None:
+    if phase == "start":
+        _SEEN["start"] = time.thread_time()
+        return
+    cost = time.thread_time() - _SEEN["start"]
+    n, total, most = _SEEN["now"].get(info["generation"], (0, 0.0, 0.0))
+    _SEEN["now"][info["generation"]] = (n + 1, total + cost, max(most, cost))
+
+
+gc.callbacks.append(_note_collections)
+
+
 def _time_full_collections(phase: str, info: dict) -> None:
     # a collection runs in the thread that set it off and holds the GIL throughout, so its thread's CPU is its cost
     if info["generation"] != 2:
@@ -283,6 +298,7 @@ def _measure_cpu(item, phase):
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_setup(item):
     # fixtures, module ones included, count against the limit
+    _SEEN["now"] = {}
     yield from _measure_cpu(item, "setup")
 
 
@@ -307,6 +323,9 @@ def pytest_runtest_makereport(item, call):
     if call.when == "call" and report.passed and _is_quick(item):
         took = getattr(item, "stash_cpu_setup", 0.0) + getattr(item, "stash_cpu_call", 0.0)
         ended = getattr(item, "stash_ended_setup", 0.0) + getattr(item, "stash_ended_call", 0.0)
+        gcs = {g: [n, round(t, 3), round(m, 3)] for g, (n, t, m) in sorted(_SEEN["now"].items())}
+        with open(f"/tmp/measure-{os.getpid()}.txt", "a", encoding="utf-8") as f:
+            f.write(f"{took:.2f} ended={ended:.2f} gc={gcs} heap={len(gc.get_objects()) if took > 2 else 0} {item.nodeid}\n")
         if took > _quick_limit(item.config):
             report.outcome = "failed"
             report.longrepr = (

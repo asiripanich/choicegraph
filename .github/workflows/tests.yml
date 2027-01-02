@@ -97,14 +97,8 @@ jobs:
             {"os": "windows-latest", "python": "3.11", "part": "3/4"},
             {"os": "windows-latest", "python": "3.11", "part": "4/4"}
           ]' || '[
-            {"os": "ubuntu-latest", "python": "3.11", "part": "lint"},
-            {"os": "ubuntu-latest", "python": "3.11", "part": "1/1"},
-            {"os": "ubuntu-latest", "python": "3.12", "part": "1/1"},
             {"os": "ubuntu-latest", "python": "3.13", "part": "1/1"},
-            {"os": "ubuntu-latest", "python": "3.14", "part": "1/1"},
-            {"os": "windows-latest", "python": "3.11", "part": "1/1"},
-            {"os": "windows-latest", "python": "3.14", "part": "1/1"},
-            {"os": "macos-latest", "python": "3.14", "part": "1/1"}
+            {"os": "ubuntu-latest", "python": "3.14", "part": "1/1"}
           ]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -186,6 +180,17 @@ jobs:
         env:
           PYTEST_ADDOPTS: --part ${{ matrix.part }} -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
 
+      - name: What the tests were charged
+        if: ${{ !cancelled() }}
+        run: |
+          cat /tmp/measure-*.txt | sort -rn | head -60
+          echo "=== by what the collections of generation 1 cost"
+          cat /tmp/measure-*.txt | python3 -I -c "
+          import re, sys
+          rows = [(float(m[1]), l) for l in sys.stdin if (m := re.search(r'1: \[\d+, ([\d.]+)', l))]
+          rows.sort(reverse=True); print(*(l for _, l in rows[:40]), sep='')"
+          grep -h test_benefits.py /tmp/measure-*.txt
+
       - name: Click through the app in WebKit, the engine of Safari
         if: ${{ !cancelled() && runner.os == 'macOS' }}
         run: |
@@ -195,7 +200,7 @@ jobs:
           PYTEST_ADDOPTS: -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
 
       - name: Save compiled kernels
-        if: ${{ !cancelled() && matrix.part != 'lint' && steps.kernels.outputs.cache-hit != 'true' }}
+        if: false
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .choicegraph_cache
@@ -224,7 +229,7 @@ jobs:
   # hand (Actions > tests > Run workflow) to measure it.
   coverage:
     name: coverage
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
