@@ -1,0 +1,42 @@
+/* The edit that an AI assistant proposes, over the table of a model's terms (proposed-edit.js) */
+.pe-card { flex: none; box-sizing: border-box; display: flex; flex-direction: column; max-height: min(64vh, 560px); margin: 4px 20px 14px; border: 2px solid var(--acc); border-radius: 12px; background: var(--page); overflow: hidden; }
+.pe-card header { padding: 12px 18px; }
+.pe-card h2 { display: inline; margin: 0 10px 0 0; font-size: var(--t-head); font-weight: 600; }
+.pe-card header p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.pe-edits { flex: 0 1 auto; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.pe-edit { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 2px 16px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.pe-what b, .pe-what span { display: block; overflow-wrap: anywhere; }
+.pe-what b { font-weight: 600; }
+.pe-edit dl { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px 10px; align-items: baseline; margin: 0; }
+.pe-edit dt { color: var(--mut); }
+.pe-edit dd { margin: 0; overflow-wrap: anywhere; }
+.pe-edit > .pe-warn { grid-column: 2; }
+.pe-gone, .pe-new { padding: 1px 4px; }
+.pe-gone { border-radius: 4px; background: var(--bad-bg); color: var(--bad); text-decoration: line-through; }
+.pe-new { border-radius: 4px; background: var(--good-bg); color: var(--good); font-weight: 600; }
+.pe-starts { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.pe-starts input, .pe-card form input { box-sizing: border-box; border: 1px solid var(--edge); border-radius: 7px; background: var(--page); color: var(--ink); padding: 5px 9px; font-size: var(--t-body); }
+.pe-starts input { width: 84px; margin-left: 6px; text-align: right; }
+.pe-card p.pe-warn { margin: 6px 0 0; }
+.pe-warn { color: var(--bad); }
+.pe-check { margin: 0; padding: 10px 18px; border-top: 1px solid var(--line); }
+.pe-check .good { color: var(--good); }
+.pe-card footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--acc-bg); }
+.pe-card footer p { flex: 0 0 100%; margin: 0; }
+.pe-card form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pe-card form input { margin-left: 6px; }
+.pe-drop { margin-left: auto; }
+.pe-done { flex: none; display: flex; gap: 14px; align-items: center; justify-content: space-between; margin: 4px 20px 14px; padding: 9px 16px; border-radius: 10px; background: var(--good-bg); }
+.pe-done p { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; }
+.pe-card input[aria-invalid="true"] { border-color: var(--bad); }
+@media (max-width: 760px) {
+  .pe-card { max-height: none; margin: 4px 12px 12px; }
+  .pe-edit { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .pe-edit > .pe-warn { grid-column: 1; }
+  .pe-edit dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .pe-edit dd { margin-bottom: 6px; }
+  .pe-card .btn, .pe-starts input, .pe-card form input { min-height: 42px; }
+  .pe-card footer > .btn { flex: 1 1 100%; margin-left: 0; }
+  .pe-done { margin: 4px 12px 12px; }
+  .pe-done .link { min-height: 40px; }
+}

@@ -1108,6 +1108,7 @@ To connect an assistant from the app in its place, by a button or an address, st
 |---|---|
 | `about_project` | the constants, skims and models that a scenario can change, the scenarios and the runs |
 | `coefficients` | the coefficients of one model, with their values and what each is of |
+| `change_log` | [what was changed](ai-chat-guide.md#what-changed-and-when) in the settings, when, and the value before |
 | `write_scenario` | writes a new file of `scenarios/`, checked first, and says each number before and after. A change can be for [one group of people](one-group.md) |
 | `name_group` | adds a group of people to `segments.yaml`, by what is known of them before a run |
 | `run_scenario` | runs it, and the project as it is first where that has no run yet; [with several seeds](ai-chat.md#how-sure-is-it) when you ask how sure it is |
@@ -1119,6 +1120,7 @@ To connect an assistant from the app in its place, by a button or an address, st
 | `switch_view` | presses a tab or a view of that page, or opens its map large: what changes only what is shown |
 | `household_in_app` | opens a household at random in Explain, or one choice of the one that is open |
 | `note_in_app` | adds a table, a chart or a few words of the AI [in a corner of that page](ai-chat-guide.md#more-from-the-ai-inside-the-app) |
+| `propose_edit` | puts an edit of a utility on the page of that model, where [you save it or not](ai-chat-edit.md) |
 | `network_map` | what the roads or the transit lines carry, or how that changes, on [a map in the chat](ai-chat.md#roads-and-lines-on-a-map) where the program can show one |
 | `results` | totals and shares beside the run without the scenario, with ranges, and a chart where the program can show one |
 | `survey_records` | at most 50 records of a [survey that you share](ai-chat-fit.md#records-of-a-survey) |

@@ -65,7 +65,7 @@ export function ProjectScreen({ name, file, visit, changes, post, undo, reads, o
     </aside>
     <main class="page">
       ${notices}
-      ${name === "files" ? html`<${ProjectFiles} file=${file} visit=${(to) => visit(fileAddress(to))} save=${post} reads=${reads} />` : name === "disk" ? html`<${DiskSpace} reads=${reads} />` : name === "log" ? html`<${ChangeLog} reads=${reads} post=${post} />` : html`${error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : null}
+      ${name === "files" ? html`<${ProjectFiles} file=${file} visit=${(to) => visit(fileAddress(to))} save=${post} reads=${reads} />` : name === "disk" ? html`<${DiskSpace} reads=${reads} />` : name === "log" ? html`<${ChangeLog} key=${file} finds=${file} reads=${reads} post=${post} />` : html`${error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : null}
       ${here ? html`<div class="head"><h1>${here.title}</h1><p class="mut say">${here.says}</p></div>
         ${top === "tables" ? html`<${TablePage} key=${here.table} page=${here} changes=${changes} post=${post} shown=${shown} undo=${undo} open=${open} visit=${(to) => visit(`project/${to}`)} said=${setError} />` : html`<div class="sheet settings">
           ${top === "data" || top === "skims" ? html`<${DataCheck} reads=${reads} />` : null}

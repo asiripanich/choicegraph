@@ -187,6 +187,7 @@ Open each in choicegraph. There is nothing more to connect:
 | What if buses were 10% faster? | the same with the [skims](scenarios.md) of bus times, for every pair of zones at once |
 | What if transit were free from age 65? | names [the group](one-group.md), and writes a scenario with a number for these people alone |
 | What if time and cost weighed 20% more when people choose how to travel? | the same with a coefficient, **in the scenario only** |
+| Let the young driver term run to age 21 | [proposes the new formula](ai-chat-edit.md) in the app |
 | How does that differ by income? | reads another table of the same run |
 | How sure is that? | [runs each side several times](#how-sure-is-it), with other random numbers |
 | Who gains from that, and who loses? | says [what a day is worth](#who-gains-and-which-change-did-what) to each group, in dollars and minutes |
@@ -212,7 +213,7 @@ The chat is quick for a question. [The app](ui.md) shows what the chat never get
 
 ### Straight to a map
 
-Ask for a road, a transit line or a place in the app, and it opens on the map of just that.
+Ask for a road: its map opens.
 
 <details>
 <summary>What to ask, and where the app then opens</summary>
@@ -250,11 +251,10 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 
 ## What it can't do
 
-- **It never changes your project.** Every change, a coefficient's too, goes into a new file of `scenarios/`. To make one the project's own,
-  use [the app](ui.md) or edit the file. It can add a group of people to `segments.yaml`, which changes no result by itself.
+- **It never changes your project by itself.** Every change, a coefficient's too, goes into a new file of `scenarios/`. An edit of a utility [waits for you](ai-chat-edit.md). It can add a group of people to `segments.yaml`, which changes no result by itself.
 - **It never overwrites or deletes** a scenario or a finished run, and it stops only the runs that it started.
 - **It can't accept [a calibration or an estimation](ai-chat-fit.md).**
-- **It can't change what belongs to one zone, road or person**, such as a parking price, or a model's formulas.
+- **It can't change what belongs to one zone, road or person**, such as a parking price.
 
 (what-the-ai-sees)=
 ## What the AI sees
@@ -287,7 +287,7 @@ can't make it.
 <summary>What else goes along, and what the limits don't do</summary>
 
 **What goes along.** The AI also reads what you wrote or named in your project: the descriptions of constants, scenarios, segments and summaries, the comments
-beside constants, the words of coefficients and steps, the labels and codes of your input columns, the formulas of segments, and the names
+beside constants, the notes of the change log, the words of coefficients and steps, the labels and codes of your input columns, the formulas of segments, and the names
 of places on a map. Ask your organisation first if any of this is confidential. The AI also hears the name of each project that you have open.
 
 **What the limits don't do.** They keep answers to totals. They are **not a guarantee of privacy**:

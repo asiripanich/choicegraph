@@ -78,6 +78,8 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
   sentences, name the button or the cell for what they want to do, and offer one next step. When they ask where something is, open_app
   takes them to its page and point_at puts a ring around it. You can change what it shows: another page, tab or view (switch_view), a place on
   the map (zoom_map), another household. What changes the project, or starts or deletes something, the person presses.
+- To change a term of a utility, call propose_edit when the person asks for it. It saves nothing: the person decides in the app. Never
+  say that it is saved before current_page says so.
 - While a page of the app is open, the person looks at it and hears you, as on a call: they don't look at this chat. So answer here in one or
   two sentences that can be said aloud, and put what they need to see in the app: its page (open_app, zoom_map, switch_view), or note_in_app
   for what no page shows, such as a table, a chart or the parts behind a number. The note adds to what you say and never repeats it. Move the
@@ -280,7 +282,8 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
 
     @said
     def coefficients(model: Annotated[str, Field(description="A model that about_project lists")]) -> str:
-        """Every coefficient of one model: its id for write_scenario, its value now, and what it is in plain words."""
+        """Every coefficient of one model: its id for write_scenario, its value now, and what it is in plain words. Then the terms of its
+        utility, by number."""
         return chat.coefficients(model)
 
     @said
@@ -296,11 +299,45 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         ],
     ) -> str:
         """Write a new scenario: the project with some of its numbers changed. It is checked first. It changes nothing of the
-        project itself, and no tool here can, or can delete a scenario. It does not run it. Answers with each number, before and after:
+        project itself, and no tool here can delete a scenario. To change a formula: propose_edit. It does not run it. Answers with each number, before and after:
         tell the person."""
         return chat.write_scenario(
             name, description, [Asked(id=c.id, value=str(c.value), group=c.group) for c in changes]
         )
+
+    @said
+    def propose_edit(
+        ctx: Context,
+        model: Annotated[str, Field(description="The model, as about_project lists it")],
+        do: Annotated[
+            Literal["change", "add", "switch_off", "switch_on"],
+            Field(description="What to do with the term. change and add need formula"),
+        ],
+        term: Annotated[int, Field(description="The term's number, as coefficients lists it. 0 for add")] = 0,
+        formula: Annotated[
+            str,
+            Field(
+                description="For change and add: the whole new term, written as coefficients writes the others, such as "
+                "p.walk_from_65[alt] * (chooser.age >= 65)"
+            ),
+        ] = "",
+        start: Annotated[
+            str,
+            Field(
+                description="Only with a coefficient that is new: the value that it starts at. With [alt] say for which alternatives: "
+                "walk=-0.5, bike=-0.2 (the others get 0). Without: -0.5"
+            ),
+        ] = "",
+        label: Annotated[str, Field(description="What the term is, in a few words: Aged 65 or over")] = "",
+        why: Annotated[str, Field(description="What the person asked for, in one line and in their words")] = "",
+    ) -> str:
+        """Propose one change of a model's utility: change a term, add one, or switch one off or on. Ask coefficients for the terms first.
+        It saves nothing: it is checked and shown in the app beside the equation, where the person saves it to the project, tries it in a
+        new scenario or discards it. Call it again for another change of the same model. The value of a coefficient that is there already
+        is changed with write_scenario."""
+        who = ctx.session.client_params
+        assistant = who.client_info.name if who is not None else ""
+        return chat.propose_edit(model, assistant, do=do, term=term, formula=formula, start=start, label=label, why=why)
 
     @said
     def name_group(
@@ -642,6 +679,20 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         return chat.current_page(choice)
 
     @said
+    def change_log(
+        about: Annotated[
+            str,
+            Field(
+                description="What the change is of, such as: mode choice, cost, seed, a scenario. Empty: all changes"
+            ),
+        ] = "",
+        days: Annotated[int, Field(description="How many days back, such as 7 for this week. 0: all")] = 0,
+    ) -> str:
+        """What was changed in the settings of this project, when, how, and the value before. Use it for "what changed", "when did we change"
+        and "what was it before". It changes nothing. To show it: open_app at the page change_log, with the same words in named."""
+        return chat.change_log(about, days)
+
+    @said
     def zoom_map(
         place: Annotated[
             str,
@@ -912,7 +963,9 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
     for fn, title, hints in (
         (about_project, "What the project is", reads),
         (coefficients, "The coefficients of a model", reads),
+        (change_log, "What was changed, and when", reads),
         (write_scenario, "Write a new scenario", adds),
+        (propose_edit, "Propose an edit of a utility", opens),
         (name_group, "Name a group of people", adds),
         (run_scenario, "Run a scenario", adds),
         (look, "Look at what was observed", reads),
@@ -932,7 +985,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         (point_at, "Point at something in the app", opens),
         (note_in_app, "Show a note in the app", opens),
     ):
-        by_name = hints in (adds, stops)  # what writes or runs something is for a project that the AI says
+        by_name = hints in (adds, stops) or fn is propose_edit  # what writes or runs something is for a project that the AI says
         server.add_tool(
             asked(fn, by_name), title=titled(title), description=whose(fn), annotations=hints, structured_output=False
         )

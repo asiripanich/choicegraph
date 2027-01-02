@@ -39,7 +39,7 @@ import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE; #scenarios (scenarios-screen.js), #scenarios/find/NAME (find.js), a new search with no name; #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate; #run/validate;
+// #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE, #project/log/WORDS to find; #scenarios (scenarios-screen.js), #scenarios/find/NAME (find.js), a new search with no name; #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate; #run/validate;
 // #validation, which sets up what the base run is compared with;
 // #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #estimation/NAME/SPECIFICATION/STEP/FILE, its terms (estimate-terms.js); #results?... (compare-state.js), #against and #against/MODEL (compare-activitysim.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
@@ -58,7 +58,7 @@ function placeFromHash() {
   } catch (e) { parts = [""]; }  // cut short
   const [head, run, part, n, choice] = parts;
   if (head === "models") return { screen: "models", id: null, file: null, tab: "" };
-  if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? part && run === "tables" ? `${run}/${part}` : run : PAGES[0][0], file: run === "files" ? parts.slice(2).join("/") : "" };
+  if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? part && run === "tables" ? `${run}/${part}` : run : PAGES[0][0], file: run === "files" || run === "log" ? parts.slice(2).join("/") : "" };
   if (head === "scenarios") return { screen: "scenarios", finds: run === "find", name: part || "" };
   if (head === "run" && run === "calibrate") return { screen: "run", calibrates: true, calibration: part || "", picked: n || "", of };
   if (head === "run" && run === "estimate") return { screen: "run", calibrates: false, estimates: true, calibration: "", picked: part || "", of };
@@ -112,6 +112,7 @@ function App() {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [signature, setSignature] = useState(null);
+  const [proposal, setProposal] = useState(0);  // changes when an AI assistant proposes an edit of a model (proposed-edit.js)
   const [reads, setReads] = useState(0);  // the times the project was read: the open step is read again with it
   const [stopped, setStopped] = useState(false);  // the server no longer answers
   const [form, setForm] = useState(FORM);  // the Run screen's
@@ -220,7 +221,8 @@ function App() {
     let missed = 0;
     const timer = setInterval(async () => {
       try {
-        const { signature: now } = await api("signature");
+        const { signature: now, proposal: turn } = await api("signature");
+        setProposal(turn || 0);
         missed = 0;
         setStopped(false);
         if (signature && now !== signature && !later.current) loadAll();
@@ -360,7 +362,7 @@ function App() {
   // what a screen reader is told as it changes
   const status = [saving ? "Saving" : changes.total ? `${plural(changes.total, "change")}` : "", project.error ? "A file does not read" :
     project.looking || (step && step.checked === false) ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "No problems found"].filter(Boolean).join(". ");
-  const skip = () => focusOn(() => { const to = document.querySelector(".page .sheet") || document.querySelector("main"); if (to) to.tabIndex = -1; return to; });
+  const skip = () => focusOn(() => { const to = document.querySelector(".page .pe-card, .page .sheet") || document.querySelector("main"); if (to) to.tabIndex = -1; return to; });
   const frame = (body) => html`<${Stopped.Provider} value=${stopped}><div class=${helps ? "app helped" : "app"}>
     <button class="skip" onClick=${skip}>Skip to the ${place.screen === "models" && isStep(where.id) ? "table" : "page"}</button>
     <${Top} project=${project} problems=${problems} screen=${place.screen} setScreen=${setScreen} open=${open} stopped=${stopped} help=${helpButton} />
@@ -412,7 +414,7 @@ function App() {
           step && step.error && unread ? null : !step ? html`<p class="loading">Reading the step…</p>` :
           step.error ? html`<div class="stopped"><h1>${step.label || step.id || "Step"}</h1><p class="error">${step.error}</p></div>` :
           html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} turn=${turn} changes=${changes} showing=${setTab} asks=${asks}
-            seeGraph=${() => visit(runAddress(step.id))} />`}
+            proposal=${proposal} post=${settingEdit} seeGraph=${() => visit(runAddress(step.id))} />`}
         ${bar(where.id, idleWords(step, tab, isLoop(where.id), isRun(where.id), isAdd(where.id)), undefined, colours)}
       </main>
     </div>`);
