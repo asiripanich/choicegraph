@@ -12,9 +12,8 @@ const changesAt = (changes, path) => changes.groups.flatMap((g) => g.items).filt
 // what a row says at its right: where its value is from, or what it was and Undo
 function From({ from, mine, name, undo, was }) {
   if (!mine.length) return html`<div class="sfrom"><span class=${from === "this project" ? "own" : ""}>${from}</span></div>`;
-  const made = mine.some((c) => c.here);
   return html`<div class="sfrom"><span class="was">${was || "changed"}</span>
-    <button class="link" aria-label=${`Undo ${name}`} onClick=${() => undo({ items: mine.map((c) => c.id), made_here: made })}>Undo</button></div>`;
+    <button class="link" aria-label=${`Undo ${name}`} onClick=${() => undo({ items: mine.map((c) => c.id) })}>Undo</button></div>`;
 }
 
 // page: as the server gives it; reads: changes with the project's files; post: sends an edit; shown(page): the page after one; again: reads it once more

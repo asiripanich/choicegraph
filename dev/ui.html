@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/4664e8226a9b598c92d0c4ca719684dcf6eb12dd">4664e82</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c34f680ab8e8e2d8972ae027944db83e0fbbddee">c34f680</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -290,6 +290,7 @@
 <li class="toctree-l2"><a class="reference internal" href="ui-start.html">Open or make a project in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-project.html">Project settings in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-changes.html">Your changes, and new defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-scenarios.html">Scenarios side by side</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-studies.html">Studies in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
@@ -557,7 +558,7 @@
 </div>
 <p><strong>Not sure what to press?</strong> Click <a class="reference internal" href="ui-help.html"><span class="std std-doc"><strong>? Help</strong></span></a>, or press <code class="docutils literal notranslate"><span class="pre">?</span></code>. Dark at night? <a class="reference internal" href="ui-look.html"><span class="std std-doc">Pick a look</span></a>.</p>
 <p>On other pages:</p>
-<p id="the-limits-of-a-loop"><span id="a-calibration"></span><span id="while-it-runs"></span><span id="before-a-run"></span><span id="running"></span><strong>Set up and run</strong>: <a class="reference internal" href="ui-project.html"><span class="std std-doc">project settings</span></a>, <a class="reference internal" href="ui-scenarios.html"><span class="std std-doc">scenarios side by side</span></a>, <a class="reference internal" href="ui-studies.html"><span class="std std-doc">studies</span></a>, <a class="reference internal" href="ui-run.html"><span class="std std-doc">a run or a calibration</span></a>, <a class="reference internal" href="ui-estimate.html"><span class="std std-doc">an estimation</span></a>.</p>
+<p id="the-limits-of-a-loop"><span id="a-calibration"></span><span id="while-it-runs"></span><span id="before-a-run"></span><span id="running"></span><strong>Set up and run</strong>: <a class="reference internal" href="ui-changes.html"><span class="std std-doc">your changes and new defaults</span></a>, <a class="reference internal" href="ui-project.html"><span class="std std-doc">project settings</span></a>, <a class="reference internal" href="ui-scenarios.html"><span class="std std-doc">scenarios side by side</span></a>, <a class="reference internal" href="ui-studies.html"><span class="std std-doc">studies</span></a>, <a class="reference internal" href="ui-run.html"><span class="std std-doc">a run or a calibration</span></a>, <a class="reference internal" href="ui-estimate.html"><span class="std std-doc">an estimation</span></a>.</p>
 <p id="what-a-run-must-have"><span id="what-a-project-can-tell-the-page"></span><span id="keys"></span><span id="find-a-household"></span><span id="one-choice"></span><span id="one-person"></span><span id="households"></span><span id="how-sure-the-numbers-are"></span><span id="the-report-of-a-calibration"></span><span id="results"></span><span id="compare"></span><span id="what-people-could-choose"></span><strong>Read the results</strong>: <a class="reference internal" href="ui-results.html"><span class="std std-doc">runs and households</span></a>, <a class="reference internal" href="ui-map.html"><span class="std std-doc">where a scenario changes something, on a map</span></a>, <a class="reference internal" href="who-gains.html"><span class="std std-doc">who gains, in dollars</span></a>,
 <a class="reference internal" href="ui-roads.html"><span class="std std-doc">what the roads and the transit lines carry</span></a>, <a class="reference internal" href="ui-summaries.html"><span class="std std-doc">your own summaries and groups</span></a>.</p>
 </section>
@@ -731,49 +732,10 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 back as meant, or that is of a read-only file is refused with the reason, and nothing is written.</p>
 <section id="undo-and-revert">
 <h3>Undo and revert<a class="headerlink" href="#undo-and-revert" title="Link to this heading">¶</a></h3>
-<p><img alt="Four coefficients changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo" src="_images/ui-edit.png" /></p>
-<p>The bar at the bottom counts what the project changes. <strong>Show changes</strong> lists each one, the old value and the new:</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Button</p></th>
-<th class="head"><p>Takes back</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><strong>Undo</strong>, in the bar</p></td>
-<td><p>your last edit of this page, whole. <strong>Redo</strong> makes it again</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>Undo</strong>, beside a change</p></td>
-<td><p>that one</p></td>
-</tr>
-<tr class="row-even"><td><p><strong>Revert this model</strong></p></td>
-<td><p>all changes of a step</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>Revert all</strong></p></td>
-<td><p>every change</p></td>
-</tr>
-<tr class="row-even"><td><p><strong>Bring my changes back</strong>, or <strong>Undo the last revert</strong></p></td>
-<td><p>the revert itself</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>In a project that <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> a starter, a change is any difference from the starter, also one made by
-hand. In a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.</p>
-<details>
-<summary>What a revert takes back, and what it leaves</summary>
-<ul class="simple">
-<li><p><strong>Changes from before the app started, or made by hand</strong>: a revert asks first. <strong>Revert only what changed since</strong> keeps them.</p></li>
-<li><p><strong>The order of the terms</strong> does not change the utility, so it is no change. <strong>Undo</strong> takes a move back, and so does <strong>Revert all</strong>.</p></li>
-<li><p><strong>The order of the steps</strong> in a package.yaml of your own is one change, under <strong>Run order</strong>. <strong>Revert the order</strong> changes only which steps run and
-where: their settings, and the steps you added by hand, stay.</p></li>
-<li><p><strong>A step that you added</strong> by hand under <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml is no change. What you then change of it in the app is one.</p></li>
-<li><p><strong>A step moved by hand</strong> in the lists of a project that owns its files is listed while a move made in the app is, and goes back too.</p></li>
-<li><p><strong>Comments</strong> on a step's lines, and right above them, go and come back with the step.</p></li>
-<li><p>A revert that cannot be done exactly, or that would leave a project that does not load, is refused with the reason.</p></li>
-</ul>
-</details>
+<p><img alt="The list of changes over the app: four coefficients of two models, each with the old value, the new one and Undo. The bar under it counts them" src="_images/ui-edit.png" /></p>
+<p>The bar at the bottom counts what the project changes. <strong>Show changes</strong> lists each one, with <strong>Undo</strong> beside it. <strong>Undo</strong> in the bar takes back your last
+edit of this page, <strong>Revert this model</strong> all changes of a step, and <strong>Revert all…</strong> every change, after a question.</p>
+<p>When your changes are how the project should be, <a class="reference internal" href="ui-changes.html#new-defaults"><span class="std std-ref">make them its defaults</span></a>: the list then starts again from there.</p>
 </section>
 </section>
 <section id="settings-and-run-order">

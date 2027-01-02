@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/4664e8226a9b598c92d0c4ca719684dcf6eb12dd">4664e82</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c34f680ab8e8e2d8972ae027944db83e0fbbddee">c34f680</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -290,6 +290,7 @@
 <li class="toctree-l2"><a class="reference internal" href="ui-start.html">Open or make a project in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-project.html">Project settings in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-changes.html">Your changes, and new defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-scenarios.html">Scenarios side by side</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-studies.html">Studies in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
@@ -637,25 +638,31 @@
 <td><p>✅ Project › Change log</p></td>
 <td><p>○</p></td>
 </tr>
-<tr class="row-odd"><td><p>Write your own step</p></td>
+<tr class="row-odd"><td><p>Make your changes the project's new defaults</p></td>
+<td><p>○</p></td>
+<td><p>○</p></td>
+<td><p>✅ Show changes</p></td>
+<td><p>○</p></td>
+</tr>
+<tr class="row-even"><td><p>Write your own step</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">StepContext</span></code>, <code class="docutils literal notranslate"><span class="pre">World</span></code>, <code class="docutils literal notranslate"><span class="pre">Snapshot</span></code>, <code class="docutils literal notranslate"><span class="pre">Project.attach</span></code></p></td>
 <td><p>✕ it is Python code</p></td>
 <td><p>✕ it is Python code</p></td>
 <td><p>✕ it is Python code</p></td>
 </tr>
-<tr class="row-even"><td><p>Write a new kind of model</p></td>
+<tr class="row-odd"><td><p>Write a new kind of model</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.extend</span></code>, <code class="docutils literal notranslate"><span class="pre">Kind</span></code>, <code class="docutils literal notranslate"><span class="pre">ExtensionStep</span></code>, <code class="docutils literal notranslate"><span class="pre">never</span></code>, <code class="docutils literal notranslate"><span class="pre">ChoiceResult</span></code></p></td>
 <td><p>✕ it is Python code</p></td>
 <td><p>✕ it is Python code</p></td>
 <td><p>✕ it is Python code</p></td>
 </tr>
-<tr class="row-odd"><td><p>Compute a spec in your own code</p></td>
+<tr class="row-even"><td><p>Compute a spec in your own code</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">parse_spec</span></code>, <code class="docutils literal notranslate"><span class="pre">ChoiceModel</span></code>, <code class="docutils literal notranslate"><span class="pre">compile_model</span></code>, <code class="docutils literal notranslate"><span class="pre">CompiledModel</span></code>, <code class="docutils literal notranslate"><span class="pre">BoundModel</span></code>, <code class="docutils literal notranslate"><span class="pre">Evaluator</span></code>, <code class="docutils literal notranslate"><span class="pre">RandomStreams</span></code>, <code class="docutils literal notranslate"><span class="pre">ShadowPrices</span></code></p></td>
 <td><p>✕ for your own code</p></td>
 <td><p>✕ for your own code</p></td>
 <td><p>✕ for your own code</p></td>
 </tr>
-<tr class="row-even"><td><p>Read and write skims</p></td>
+<tr class="row-odd"><td><p>Read and write skims</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">SkimStore</span></code>, <code class="docutils literal notranslate"><span class="pre">SkimStoreWriter</span></code>, <code class="docutils literal notranslate"><span class="pre">convert_omx</span></code>, <code class="docutils literal notranslate"><span class="pre">export_omx</span></code>, <code class="docutils literal notranslate"><span class="pre">sync_store</span></code>, <code class="docutils literal notranslate"><span class="pre">store_digest</span></code>, <code class="docutils literal notranslate"><span class="pre">TwoZoneSkims</span></code>, <code class="docutils literal notranslate"><span class="pre">SmallZonesWriter</span></code></p></td>
 <td><p>○</p></td>
 <td><p>○</p></td>

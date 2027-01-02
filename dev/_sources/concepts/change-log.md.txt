@@ -22,6 +22,9 @@ Somebody changed the seed in the app, and this line was added:
 
 To see it and to go back, open [Project › Change log](../ui-project.md#change-log) in the app.
 
+**New defaults are an entry too**, with `how: new defaults`. It changes no file. The app's list of changes [starts again from it](../ui-changes.md#new-defaults), for everyone who has
+the project.
+
 ## What is in it
 
 | Logged | Not logged |

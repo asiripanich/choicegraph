@@ -130,18 +130,19 @@ function App() {
   // ---- the address
   const last = useRef({ project: "project", models: "", scenarios: "scenarios", run: "run", results: "results", explain: "explain" });  // where each screen was
   const entry = useRef(history.state ? history.state.n : 0);  // the browser's entries are numbered, so that a Back can be refused
+  const arrived = useRef(null);  // the address that is shown: the browser says a little later that there is another
   const arrive = () => {
     const p = placeFromHash();
     if (p.tab) {  // the address is of the step alone again, as its tabs are not in it
       setAsks({ id: p.id, tab: p.tab });
       history.replaceState(history.state, "", `#${stepAddress(p.id, p.file)}`);
     }
-    last.current[p.screen] = location.hash.slice(1);
+    last.current[p.screen] = arrived.current = location.hash.slice(1);
     setPlace(p);
     if (p.screen === "models") setWhere((w) => w.id === p.id && w.file === p.file ? w : p);
   };
   const visit = (address, replace) => {
-    if (location.hash.slice(1) === address || !leave()) return;
+    if (location.hash.slice(1) === address || replace && location.hash.slice(1) !== arrived.current || !leave()) return;
     if (!replace) { location.hash = address; return; }
     history.replaceState({ n: entry.current }, "", `#${address}`);
     arrive();
@@ -385,7 +386,7 @@ function App() {
   if (place.screen === "against") return frame(html`<${AgainstPage} model=${place.model} steps=${order.steps} signature=${signature} open=${open} see=${(name) => visit(setUpAddress("against", name))} back=${() => visit("results")} />`);
   const unread = project.error;
   const notices = html`${notice ? html`<div class="notice" role="alert"><span>${notice}</span><button class="link" onClick=${() => setNotice(null)}>Close</button></div>` : null}`;
-  const bar = (group, idle, says, aside) => html`<${ChangeBar} aside=${aside} changes=${unread ? NO_CHANGES : changes} turns=${turning} step=${group} says=${says} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
+  const bar = (group, idle, says, aside) => html`<${ChangeBar} aside=${aside} changes=${unread ? NO_CHANGES : changes} turns=${turning} step=${group} says=${says} saving=${saving > 0} post=${settingEdit} reads=${reads} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
   if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} file=${place.file} visit=${visit} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
     notices=${notices} bar=${bar(`page:${place.page.split("/")[0]}`, "No changes. What you change here is saved at once.")} />`);
   const runColumn = (c) => { setForm({ ...form, things: [`${c.kind}/${c.name}`], name: "", from: "", asked: true }); visit("run"); };  // a scenario or a study

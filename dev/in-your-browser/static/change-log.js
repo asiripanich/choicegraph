@@ -25,7 +25,7 @@ export function ChangeLog({ reads, post }) {
     <div class="sheet settings logp">
       <div class="logfind"><input type="search" aria-label="Find a setting" placeholder="Find a setting or a model" value=${q} onInput=${(e) => setQ(e.target.value)} />
         ${page.people.length > 1 ? html`<select aria-label="Who" value=${who} onChange=${(e) => setWho(e.target.value)}><option value="">Everyone</option>${page.people.map((p) => html`<option value=${p}>${p}</option>`)}</select>` : null}</div>
-      ${page.rows.length ? html`<${LogRows} rows=${page.rows} ask=${back.ask} on=${back.asking && back.asking.entry.id} />` : html`<p class="mut lnone">${page.total ? "No change fits that." : "Nothing is in the log yet."}</p>`}
+      ${page.rows.length ? html`<${LogRows} rows=${page.rows} ask=${back.ask} unmake=${back.unmake} on=${back.asking && back.asking.entry.id} />` : html`<p class="mut lnone">${page.total ? "No change fits that." : "Nothing is in the log yet."}</p>`}
       ${page.older ? html`<p class="lnone"><button class="link" onClick=${() => setMost(most + STEP)}>Show older changes</button></p>` : null}
     </div>
     <${GoBack} back=${back} idle="Everything is saved, and going back is one more line in the log. What is for this computer only is not in it." />`;
