@@ -152,8 +152,10 @@ async def record(project: Path, chromium: str | None) -> None:
                 await page.locator(shows).first.wait_for()
                 await page.wait_for_timeout(1000)
                 scenes[no - 1]["ring"] = await ring_on(page, rings)
-                # the demo draws the ring and Gumbel itself, over the picture
-                hide = await page.add_style_tag(content=".chat-note, .chat-points { visibility: hidden !important }")
+                # the demo draws the ring and Gumbel itself, over the picture, which stays when the commit of today is long past
+                hide = await page.add_style_tag(
+                    content=".chat-note, .chat-points, .chat-points-says, .ver { visibility: hidden !important }"
+                )
                 await page.mouse.move(WIDE / 2, 2)
                 shot = await page.screenshot()
                 await hide.evaluate("(style) => style.remove()")
