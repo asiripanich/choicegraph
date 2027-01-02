@@ -265,8 +265,7 @@ def _edit(opened: "_Opened", asked: Mapping[str, Any]) -> Edit:
     formula = one_line(_split_comment(str(asked.get("formula") or "").strip().removeprefix("- "))[0])
     was, place = "", -1
     if do == ADD:
-        if number:
-            raise SpecError("a new term has no number yet: leave term out, or do is change to replace that term")
+        number = 0  # small models give one; a new term goes last, whatever it is
     else:
         if not 1 <= number <= len(have):
             raise SpecError(f"term is the number of one of the {len(have)} terms that coefficients lists, not {number}")
