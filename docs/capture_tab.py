@@ -31,6 +31,7 @@ class Quiet(SimpleHTTPRequestHandler):
 
 
 def opened(page: Page, address: str) -> None:
+    page.add_init_script("localStorage.setItem('choicegraph.gumbel', 'away')")  # Gumbel has a picture of its own
     page.goto(address)
     page.locator(".in-tab", has_text="Everything runs in this tab").wait_for(timeout=180_000)
     page.get_by_text("✓ No problems found").first.wait_for(
@@ -186,6 +187,18 @@ def with_roads(browser: Browser, address: str, out: Path) -> None:
     page.close()
 
 
+def gumbel(browser: Browser, address: str, out: Path) -> None:
+    """The recorded demo that Gumbel shows, at its second question."""
+    page = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=2)
+    page.goto(address)
+    page.get_by_role("button", name="See a recorded demo").click(timeout=180_000)
+    page.get_by_role("button", name="Next").click()
+    page.locator(".tg-ring").wait_for()
+    page.wait_for_timeout(1500)  # the ring and the words fade in
+    page.screenshot(path=out / "_static/in-your-browser-gumbel.png")
+    page.close()
+
+
 def versions(browser: Browser, address: str, out: Path) -> None:
     """The menu of the versions beside the name of the app, at the top left."""
     page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
@@ -215,6 +228,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         address = f"http://127.0.0.1:{server.server_port}/dev/in-your-browser/index.html"
         browser = p.chromium.launch(executable_path=chromium)
+        gumbel(browser, address, out)
         versions(browser, address, out)
         brisbane(browser, address, out)
         washington(browser, address, out)

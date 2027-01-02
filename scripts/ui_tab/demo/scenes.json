@@ -1,0 +1,63 @@
+[
+  {
+    "picture": "1.webp",
+    "asked": "What if transit were free?",
+    "says": "I write a scenario in which every fare is 0, and run it beside base. Your model stays as it is.",
+    "does": "runs",
+    "ring": [
+      0.4736,
+      0.3212,
+      0.2125,
+      0.0449
+    ]
+  },
+  {
+    "picture": "2.webp",
+    "asked": "What changes?",
+    "says": "Transit gains 9.2 points of all tours. Most of them come from walking: cars lose only 0.4.",
+    "does": "clear",
+    "ring": [
+      0.2139,
+      0.5056,
+      0.7611,
+      0.0518
+    ]
+  },
+  {
+    "picture": "3.webp",
+    "asked": "Where do those people live?",
+    "says": "I open the map for you. The darker a zone, the more it gains, and this list has the largest. I don't read the numbers of single zones.",
+    "does": "points",
+    "ring": [
+      0.7667,
+      0.4306,
+      0.2083,
+      0.0352
+    ],
+    "from": 0.2
+  },
+  {
+    "picture": "4.webp",
+    "asked": "Show me one of them.",
+    "says": "This simulated man has no car. In base he walks on his leisure tour, and with free transit he takes the bus. I read a household only if your project allows it.",
+    "does": "reads",
+    "ring": [
+      0.7389,
+      0.4966,
+      0.2562,
+      0.0425
+    ]
+  },
+  {
+    "picture": "5.webp",
+    "asked": "Let the young driver term run to age 21.",
+    "says": "Here is the equation as it is, and as I would write it. Only you can save it.",
+    "does": "waits",
+    "ring": [
+      0.1736,
+      0.2376,
+      0.8167,
+      0.3877
+    ]
+  }
+]

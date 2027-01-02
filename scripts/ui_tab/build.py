@@ -18,6 +18,7 @@ Each comes with one saved run, `base`, made here, so that there are results to l
 
     index.html, static/   the app's own page, as its server gives it
     page.js, page.css     the page's side: they take its questions to a worker
+    gumbel-in-tab.js, .css   Gumbel, the mascot, who greets and shows demo/, a recorded talk with an AI assistant
     worker.js             a Python in a worker, which is the app or a run
     code.zip              choicegraph, and app_in_tab.py and browser_replacements.py, which run it there
     NAME.tar.gz           a project, its skims made ready, and the saved run. The page fetches that of the example it shows alone
@@ -310,8 +311,12 @@ def build(
     address, or from here when they are other ones."""
     out.mkdir(parents=True, exist_ok=True)
     with served(projects[0]) as app:
-        copy_pages(app, out, "choicegraph in this tab", (HERE / "page.css", HERE / "page.js"))
-    (out / "worker.js").write_bytes((HERE / "worker.js").read_bytes())
+        copy_pages(
+            app, out, "choicegraph in this tab", (HERE / "page.css", HERE / "gumbel-in-tab.css", HERE / "page.js")
+        )
+    for name in ("worker.js", "gumbel-in-tab.js"):
+        shutil.copy(HERE / name, out / name)
+    shutil.copytree(HERE / "demo", out / "demo", dirs_exist_ok=True)
     pack_code(out / "code.zip")
     if aequilibrae is not None:
         shutil.copy(aequilibrae, out / AEQUILIBRAE)
