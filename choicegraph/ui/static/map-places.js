@@ -65,7 +65,7 @@ function mapSeen() {
   return [...mapsHere].filter((m) => m.box.checkVisibility() && size(m) && (!over || over.contains(m.box))).sort((a, b) => size(b) - size(a))[0];
 }
 
-// what: a place, or all, in or out. {why: "" where the map goes there, name: the place as the map has it}; why, and then name: no map: there is none;
+// what: a place, or all, in or out. {why: "" where the map goes there, name: the place as the map has it, back(): takes it to where it was}; why, and then name: no map: there is none;
 // several or missing: the names that fit, or that are like it
 export async function mapTo(what) {
   const until = Date.now() + WAITS;
@@ -77,10 +77,11 @@ export async function mapTo(what) {
   }
   if (!land) return { why: "no map", name: "" };
   map.box.scrollIntoView({ block: "nearest" });
+  const back = map.its.stay();
   const by = { in: 2, out: 0.5 }[what];
-  if (by || what === "all") { if (by) map.its.zoom(by); else map.its.all(); return { why: "", name: what }; }
+  if (by || what === "all") { if (by) map.its.zoom(by); else map.its.all(); return { why: "", name: what, back }; }
   const { found, several, close } = called(what, listsOf(land), land.zones.ids);
   if (!found) return { why: several ? "several" : "missing", name: (several || close).join("; ") };
   map.its.to(pointsOf(found, land));
-  return { why: "", name: found.zones && found.zones.length > 1 ? `${found.name}, ${found.zones.length} zones` : found.name };
+  return { why: "", name: found.zones && found.zones.length > 1 ? `${found.name}, ${found.zones.length} zones` : found.name, back };
 }

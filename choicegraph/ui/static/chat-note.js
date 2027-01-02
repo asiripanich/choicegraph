@@ -2,8 +2,9 @@
 // speaks. The words are the AI's own and are shown as text alone. Closing it leaves the face, which shows it again. The notes before it are
 // a button away, until the page is loaded again: nothing is written down. Between the notes the face acts out what the AI does (gumbel.js). An open note folds into the face when the person scrolls the page, goes to another one, moves the keyboard to what it covers, or the AI points at that.
 import { html, render, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { Doing, shows } from "./chat-doing.js";
+import { Doing, Moved, shows } from "./chat-doing.js";
 import { Figure } from "./chat-figure.js";
+import { goBack, lastMove, onMoves } from "./chat-moves.js";
 import { NoteText } from "./chat-note-text.js";
 import { Gumbel, SAYS } from "./gumbel.js";
 import { Visual } from "./visual.js";
@@ -33,7 +34,7 @@ function clearOf(face, most = Infinity) {  // most: px that it goes up
 }
 
 const NONE = { question: "", text: "", figure: null, at: 0 };  // the AI has asked for something, and has written no note yet
-function Note({ notes, does, line }) {
+function Note({ notes, does, line, move }) {
   const last = Math.max(0, notes.length - 1), newest = (notes[last] || NONE).at, [picked, setPicked] = useState(null);  // picked: {k, newest}, until a new note comes
   const k = picked && picked.newest === newest ? picked.k : last, { question, text, figure, at } = notes[k] || NONE;
   const [look, setLook] = useState("tucked"), face = useRef(null), all = useRef(null);  // thinking, said or tucked
@@ -68,27 +69,29 @@ function Note({ notes, does, line }) {
   useEffect(() => {
     if (look !== "tucked") { if (newest) setLow(LOW); return; }  // a note needs the room above
     let before = null;
-    const timer = setInterval(() => { const up = line ? clearOf(all.current, 2 * STEP) : clearOf(face.current); if (up === before) setLow(up); before = up; }, 400);  // the same twice: the page stands still
+    const timer = setInterval(() => { const up = line || move ? clearOf(all.current, 2 * STEP) : clearOf(face.current); if (up === before) setLow(up); before = up; }, 400);  // the same twice: the page stands still
     return () => clearInterval(timer);
-  }, [look, newest, Boolean(line)]);
+  }, [look, newest, Boolean(line || move)]);
   const hide = html`<button class="lnk cn-hide" title="Until the next note" data-no-picture onClick=${goAway}>Hide Gumbel</button>`;
   const tuck = () => { setLook("tucked"); face.current.focus(); };
-  return html`<div class=${`chat-note ${look}${line ? " busy" : ""}`} ref=${all} style=${`bottom: ${low}px`}>
+  return html`<div class=${`chat-note ${look}${line || move ? " busy" : ""}`} ref=${all} style=${`bottom: ${low}px`}>
     <button class="cn-face" ref=${face} aria-expanded=${look === "said" ? "true" : "false"} title=${`Gumbel ${SAYS[acts]}`} aria-label=${newest ? "Gumbel: note from your AI assistant" : "Gumbel, the mascot: what your AI assistant does"} onClick=${() => setLook(look === "said" ? "tucked" : "said")}><${Gumbel} does=${look === "thinking" ? "thinks" : does} acts=${setActs} /></button>
     <div class="cn-beside">${look === "thinking" ? html`<div class="cn-dots" aria-hidden="true"><i></i><i></i><i></i></div>` : null}
     <div role="status">${look === "said" && !newest ? html`<section class="cn-says cn-plain" aria-label="Gumbel">Gumbel ${SAYS[acts]}. Notes from your AI assistant come here. ${hide}</section>` : look === "said" ? html`<section class="cn-says" data-visual aria-label="Note from your AI assistant">
       <header><b>Gumbel, from your AI assistant, ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b><${Visual} name="Note from your AI assistant" /><button class="cn-x" data-no-picture aria-label="Close the note" onClick=${tuck}>×</button></header>
       <div class="cn-text" tabindex="0" key=${at}>${question ? html`<p class="mut cn-asked">You asked: ${question}</p>` : null}<${NoteText} text=${text} />${figure ? html`<${Figure} figure=${figure} />` : null}</div>
       <footer><small>${!figure ? /\d/.test(text) ? "The AI wrote this, and gave its numbers." : "The AI wrote this." : figure.by === "ai" ? "The AI wrote this, and gave the numbers of the chart." : `${text ? "The AI wrote the words. " : ""}choicegraph drew the chart from its own numbers.`}</small>${hide}${last ? html`<${Turn} k=${k} of=${last + 1} go=${(to) => setPicked({ k: to, newest })} />` : null}</footer></section>` : null}</div>
+    ${move ? html`<${Moved} what=${move} back=${goBack} />` : null}
     ${line ? html`<${Doing} line=${line} again=${draw} />` : null}</div></div>`;
 }
 
 let box = null, notes = [], does = "", line = null, away = false;  // first in the page, so that one Tab from its top leads here
 function draw() {
-  if (away || !(does || notes.length)) { if (box) render(null, box); return; }
+  if (away || !(does || notes.length || lastMove())) { if (box) render(null, box); return; }
   if (!box) { box = document.createElement("div"); document.body.prepend(box); }
-  render(html`<${Note} notes=${notes} does=${does} line=${shows(line)} />`, box);
+  render(html`<${Note} notes=${notes} does=${does} line=${shows(line)} move=${lastMove()} />`, box);
 }
+onMoves(draw);
 function goAway() { away = true; draw(); }
 export function showNote(question, text, figure = null) {
   const at = Math.max(Date.now(), notes.length ? notes.at(-1).at + 1 : 0);  // no two at the same time

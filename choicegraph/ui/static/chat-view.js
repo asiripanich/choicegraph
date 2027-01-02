@@ -31,7 +31,7 @@ function sizer(what) {
 }
 
 // {why: "" once it is pressed, name: what it is called, "" where that is of a household}; why: missing, writes (something is not saved yet),
-// or edits: there is such a button, and it does more than show something
+// back(): takes the view back, where the address does not say it; or edits: there is such a button, and it does more than show something
 export async function press(what) {
   const root = () => document.querySelector("[data-large]") || document;
   const find = () => sizer(what) || toClose(what.toLowerCase(), root()) || findNamed(what, root(), allowed, true);
@@ -46,6 +46,12 @@ export async function press(what) {
   const name = e.matches(OF_PEOPLE) ? "" : nameOf(e);
   if (!seen(e)) e.scrollIntoView({ block: "center" });
   const on = ["aria-pressed", "aria-current"].some((a) => ["true", "page"].includes(e.getAttribute(a))) || opened(e) && !SHUT.test(what.toLowerCase()) && !TOGGLES.test(nameOf(e));  // what is open already stays so
-  if (!on && leave()) e.click();
-  return { why: on && name ? "already" : "", name };
+  // the one of its group that was pressed; else it opens and shuts, and is pressed again
+  const was = e.parentElement && [...e.parentElement.children].find((b) => b !== e && ["aria-pressed", "aria-current"].some((a) => ["true", "page"].includes(b.getAttribute(a))));
+  const opens = e.matches("button[aria-expanded], summary, .visual-tools button"), isOpen = () => e.matches(".visual-tools button") ? Boolean(document.querySelector("[data-large]")) : opened(e);
+  const before = opens && isOpen();
+  const again = was || opens ? () => { const b = was || e; if (b.isConnected && (was || isOpen() !== before)) b.click(); } : null;  // not what they have closed since
+  const clicks = !on && leave();
+  if (clicks) e.click();
+  return { why: on && name ? "already" : "", name, back: clicks ? again : null };
 }

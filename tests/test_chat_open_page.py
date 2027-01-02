@@ -183,6 +183,11 @@ def test_a_button_that_shows_is_pressed_and_one_that_changes_the_project_is_not(
             on(chat, "results?base=base", "results")
     monkeypatch.setattr(chat.app, "press", lambda what: ("", "Table"))
     assert "pressed 'Table'" in chat.switch_view("table")
+    monkeypatch.setattr(chat.app, "press", lambda what: ("", "the page before"))
+    assert "went back to the page before" in chat.switch_view("Go back")
+    monkeypatch.setattr(chat.app, "press", lambda what: ("missing", ""))
+    with pytest.raises(SpecError, match="nothing to go back to"):
+        chat.switch_view("back")
 
 
 def test_an_answer_says_where_it_is_best_shown(made):

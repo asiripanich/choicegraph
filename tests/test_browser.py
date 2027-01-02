@@ -6865,6 +6865,14 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         assert "(constants)" in asked(chat.current_page)
         assert "Took the app's open tab" in asked(chat.open_app, page="scenarios")
         expect(page.locator("h1")).to_have_text("Scenarios")
+        moved = page.get_by_role("region", name="What your AI assistant moved")
+        expect(moved).to_contain_text("opened this page")
+        moved.get_by_role("button", name="Back").click()
+        expect(page.locator("h1")).to_have_text("Constants and options")
+        expect(moved).to_have_count(0)
+        asked(chat.open_app, page="scenarios")
+        page.locator("h1").click()  # from here on it is where they are
+        expect(moved).to_have_count(0)
         assert "point_at it" in asked(chat.switch_view, "New scenario")  # it writes a file
         number = cell(page, "walk_limit", "short_walks")
         was = number.input_value()
@@ -6960,12 +6968,45 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         assert "no place called 'zebra'" in asked(chat.zoom_map, "zebra")
         assert "all of it" in asked(chat.zoom_map)
         expect(whole_map).to_be_hidden()
+        page.locator("h1").click()
+        asked(chat.zoom_map, "main street east")
+        expect(moved).to_contain_text("moved the map")
+        assert "went back to what was there before" in asked(chat.switch_view, "go back")
+        expect(whole_map).to_be_hidden()
         assert "pressed 'Transit'" in asked(chat.switch_view, "transit")
         sees(page, "Lines")
         asked(chat.switch_view, "make the map large")
         expect(page.locator("[data-large]")).to_be_visible()
         asked(chat.switch_view, "close the map")
         expect(page.locator("[data-large]")).to_have_count(0)
+        page.locator("h1").click()
+        asked(chat.switch_view, "make the map large")
+        asked(chat.switch_view, "back")
+        expect(page.locator("[data-large]")).to_have_count(0)
+        page.locator("h1").click()
+        at = page.url
+        asked(chat.open_app, page="scenarios")  # two moves of one answer are one step
+        asked(chat.open_app, page="constants")
+        moved.get_by_role("button", name="Back").click()
+        expect(page).to_have_url(at)
+        asked(chat.open_app, page="results", run="base", named="tour_mode", part="table")
+        page.locator("h1").first.click()
+        at = page.url
+        page.set_viewport_size({"width": 1440, "height": 300})  # so low that the table scrolls
+        expect(page.locator("main tbody tr").nth(1)).to_be_attached()
+        scrolled = "() => document.querySelector('main').scrollTop"
+        page.evaluate("() => { document.querySelector('main').scrollTop = 120; }")
+        assert page.evaluate(scrolled) == 120
+        asked(chat.open_app, page="scenarios")
+        page.keyboard.press("Escape")  # which closes things, and changes nothing of theirs
+        moved.get_by_role("button", name="Back").click()
+        page.wait_for_function(f"() => ({scrolled})() === 120")
+        page.set_viewport_size({"width": 1440, "height": 900})
+        at = page.url
+        asked(chat.open_app, page="scenarios")
+        page.locator("h1").click()
+        assert "the page before" in asked(chat.switch_view, "back")  # nothing of the AI's is left to undo
+        expect(page).to_have_url(at)
         asked(chat.open_app, page="results", part="table", named="tour mode")
         expect(page.get_by_role("button", name="Table", exact=True)).to_have_attribute("aria-pressed", "true")
         asked(chat.household_in_app, random=True)
