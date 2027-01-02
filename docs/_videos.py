@@ -1110,6 +1110,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "connect-to-ai",
+        "Connect an AI assistant to your project",
+        "1:00",
+        "ai-chat",
+        "Press Connect for the Claude desktop app, or give another assistant an address. Then choose what the AI may read.",
+        "Recorded with the development version, January 2027",
+        commit="f18c39185974901efe9d0c7978f3e5668aa24388",
+        group="videos-app",
+    ),
+    Video(
         "chat-guide",
         "Let your AI chat guide you in the app",
         "1:08",

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from choicegraph import schema
-from choicegraph.ui import settings, settings_pages
+from choicegraph.ui import change_history, settings, settings_changed, settings_pages
 from choicegraph.ui.project_view import Workspace
 from citydata import copy_city
 
@@ -32,6 +32,7 @@ IN_THE_APP = [
     ("project", r"sample", "#project/size"),
     ("project", r"options", "#project/constants"),
     ("project", r"save.*", "#project/keep"),
+    ("project", r"ai_chat(\.share_simulated|\.share_surveys)?", "#project/ai"),
     ("local", r"sample|memory|cores|max_workers|chunk_mb|heartbeat", "#project/size"),
     ("local", r"options", "#project/constants"),
     ("local", r"inputs_dir", "#project/data"),
@@ -92,11 +93,6 @@ IN_THE_APP = [
 ]
 NOT = [
     ("project", r"name|extends", "shown on the page Settings files: another starter is another project"),
-    (
-        "project",
-        r"ai_chat(\.share_simulated|\.share_surveys)?",
-        "written by hand on the page Settings files: who may read of the households",
-    ),
     ("project", r"run\.loop\.average", "there is one way so far"),
     ("project|package", r"steps\.(use|model)", "what the step is: another model is another step, by Add a step"),
     ("model", r"use", "what the step is: another model is another step, by Add a step"),
@@ -181,7 +177,7 @@ def test_no_list_names_a_key_that_is_gone():
 
 def test_the_only_keys_that_the_app_does_not_change_are_these():
     left = Counter(kind for kind, key in KEYS for kinds, keys, _ in NOT if named(kinds, keys, kind, key))
-    assert left == {"project": 7, "package": 8, "model": 1, "local": 1, "extension_models": 9, "validation": 4}
+    assert left == {"project": 4, "package": 8, "model": 1, "local": 1, "extension_models": 9, "validation": 4}
 
 
 @pytest.fixture(scope="module")
@@ -191,6 +187,9 @@ def on_pages(tmp_path_factory) -> dict[str, list[tuple[str, tuple[str, ...]]]]:
     (root / "constants.yaml").write_text("fuel: 18.29\n", encoding="utf-8")
     with (root / "project.yaml").open("a", encoding="utf-8") as project:
         project.write(DATA)
+    survey = root.parent / "survey"
+    survey.mkdir()
+    (survey / "project.yaml").write_text("extends: ../city\n", encoding="utf-8")
     ws = Workspace(root)
 
     def rows(page: str) -> Iterator[tuple[str, tuple[str, ...]]]:
@@ -218,6 +217,10 @@ def test_the_pages_of_the_project_tab_have_a_row_for_each_key_that_is_said_to_be
 def test_the_app_lists_a_page_for_all_that_the_server_has_pages_of():
     listed = re.findall(r'^  \["(\w+)", "', (STATIC / "project-screen.js").read_text(encoding="utf-8"), re.MULTILINE)
     assert sorted(listed) == sorted(["tables", *settings_pages.PAGES, "files", "disk"])
+
+
+def test_the_list_of_changes_has_a_name_for_every_page():
+    assert {f"page:{name}" for name in settings_changed.PAGES.values()} <= set(change_history.GROUPS)
 
 
 def test_every_key_has_a_title_which_the_rows_and_the_list_of_changes_show():

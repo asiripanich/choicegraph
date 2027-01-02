@@ -26,6 +26,7 @@ is a face on it, and nothing can be done only in the app.
     list_entries.py    an entry put into a list of a settings file, or taken out, every other line as it is
     settings.py   the settings files of a project: one key set, or a whole file, and a setting as a row of the page
     settings_pages.py      the pages of settings, each a few groups of rows: Constants and options, Choice simulation, Run size and speed, Saved outputs
+    connect_to_ai.py  the page that connects an AI assistant to the project, and the address that the app serves one at
     tables.py     the tables and what each column holds, entities.yaml: rows of the page, and one edit over the starter's
     data_page.py  the page of the data: the file of each table, the skims, the maps, and what is missing
     match_columns.py   which column of a file is which column of its table, the likely ones, and how an entry of inputs: says it

@@ -28,6 +28,7 @@ from pathlib import Path
 import polars as pl
 from playwright.sync_api import Page, sync_playwright
 
+from choicegraph.chat import claude_desktop
 from choicegraph.ui import open_folder
 from choicegraph.ui.project_view import Workspace
 from choicegraph.ui.server import App
@@ -205,6 +206,17 @@ OTHER_NAMES = {
     "HHID": "hh_id", "TAZ": "home_taz", "PERSONS": "hh_size", "income": "hh_income", "workers": "n_workers", "VEHICL": "cars",
     "HHT": "hh_type",
 }  # fmt: skip
+
+
+def assistant(camera: Camera, project: Path) -> None:
+    """The page Connect to AI, with an empty folder in place of the settings of the Claude desktop app."""
+    with tempfile.TemporaryDirectory() as claude:
+        its, claude_desktop.folder = claude_desktop.folder, lambda: Path(claude)
+        camera.go("project/ai", height=800)
+        camera.page.get_by_role("button", name="Connect", exact=True).click()
+        camera.page.get_by_text("Claude is set up").wait_for()
+        camera.shoot("ui-connect-to-ai")
+        claude_desktop.folder = its
 
 
 def settings(camera: Camera, project: Path) -> None:
@@ -681,6 +693,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         term_lines(camera)
         edits(camera)
         settings(camera, project)
+        assistant(camera, project)
         saved_tables(camera, project)
         disk_space(camera, data, folder / "disk")
         only_what_changed(camera, project)

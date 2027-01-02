@@ -77,6 +77,7 @@ PROJECT = {
     "run_size": Page("Project › Run size and speed: households, memory, cores", "project/size"),
     "saved_outputs": Page("Project › Saved outputs, what a run keeps", "project/keep"),
     "disk_space": Page("Project › Disk space, what runs take", "project/disk"),
+    "connect_to_ai": Page("Project › Connect to AI: the setup of an AI assistant, and what it may read", "project/ai"),
     "settings_files": Page("Project › Settings files", "project/files"),
 }
 OTHER = {

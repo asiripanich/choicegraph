@@ -70,6 +70,7 @@ GROUPS = {
     "page:simulation": ("Choice simulation", "page"),
     "page:size": ("Run size and speed", "page"),
     "page:keep": ("Saved outputs", "page"),
+    "page:ai": ("Connect to AI", "page"),
     "page:segments": ("Segments", "page"),
     "page:files": ("Settings files", "page"),
     "page:scenarios/": ("Scenario {}", "scenario"),

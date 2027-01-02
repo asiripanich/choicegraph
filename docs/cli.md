@@ -1098,6 +1098,8 @@ $ choicegraph mcp my_city
 Typed in a terminal, it prints how to connect the Claude desktop app, Claude Code or another program, and ends. The program then starts the
 same command by itself and talks to it over standard input and output. Nothing listens on a port until the chat opens the app.
 
+To connect an assistant from the app in its place, by a button or an address, start [`choicegraph ui --mcp`](ui.md).
+
 | tool | what it answers |
 |---|---|
 | `about_project` | the constants, skims and models that a scenario can change, the scenarios and the runs |

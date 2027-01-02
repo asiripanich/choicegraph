@@ -282,12 +282,12 @@ A starter's files are never written. Each edit changes only its own lines, and e
 
 Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on [Settings files](ui-project.md#settings-files).
 
-When the app stops, the page says so. Start it again and open the new address. Everything is also on the
+When the app stops, start it again and open the new address. Everything is also on the
 [command line](cli.md), but for the maps, the day of a household and what people could choose.
 
 ## Safety
 
-Nothing of your model goes to the internet. A map asks openfreemap.org for the place that it shows, unless you pick **None** under [**Base map**](ui-base-map.md#what-is-sent).
+The app sends nothing of your model to the internet; an AI assistant that you connect sends [what it reads](ai-chat.md#what-the-ai-sees). A map asks openfreemap.org for the place that it shows, unless you pick **None** under [**Base map**](ui-base-map.md#what-is-sent).
 
 The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
 your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:
@@ -296,8 +296,6 @@ your network cannot reach it. To use it on another machine, run it there and for
 $ ssh -L 8765:127.0.0.1:8765 big-machine choicegraph ui project --port 8765 --no-open
 ```
 
-Then open the address it prints on your own machine.
-
 <details>
 <summary>Options of the command</summary>
 
@@ -305,6 +303,7 @@ Then open the address it prints on your own machine.
 |---|---|
 | `--port N` | the port (default: a free one) |
 | `--no-open` | print the address, but do not open a browser |
+| `--mcp` | let AI assistants on this computer use the project while the app runs, and open the page [that connects one](ai-chat.md#connect-it) |
 | `--flow NAME` | show another flow of `run:` (default: the first) |
 
 </details>

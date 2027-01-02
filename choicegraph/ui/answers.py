@@ -21,6 +21,7 @@ first page, which opens and makes projects, has answers of its own (first_page.p
                              found (estimation_setup.py), and going: the one that the app started (run_estimation.py)
     GET settings?page=  one page of the project's own settings: constants (settings_pages.py)
     GET disk            the runs, what they take and what of them can go (disk_page.py)
+    GET assistants      how the AI assistants of this computer stand with the project, for the page Connect to AI (connect_to_ai.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
                              scenarios/notes: what to know of what they change for one group of people;
                              scenarios/numbers?model=   the coefficients that a row can be of; scenarios/row?id=   a row that no
@@ -65,6 +66,7 @@ first page, which opens and makes projects, has answers of its own (first_page.p
     POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
     POST disk           delete what was ticked: {picks: [[kind, run], ...]}; dry: true only says what it would free
+    POST assistants     {do}: connect the Claude desktop app, or start and stop the address for the others (connect_to_ai.py)
     POST edit           one edit of a model's files: {step, file, op, ...} (spec_edits.py); answers the step again. Or of a settings
                              file of the project: {file, op: set_key, path, value, was}, {file, op: set_text, text, was}
                              (settings.py); page: answers that page of settings again
@@ -138,6 +140,7 @@ from . import (
     validation_setup,
 )
 from .background_command import refuse_beside
+from .connect_to_ai import Assistants
 from .open_tabs import OpenTabs
 from .project_view import Workspace
 
@@ -164,6 +167,7 @@ class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
         self.tabs = OpenTabs()
+        self.assistants = Assistants(workspace)
         self._read_anew()
 
     def _read_anew(self) -> None:
@@ -227,6 +231,8 @@ class Answers:
                 return settings_pages.page(ws, query.get("page", ""))
             case "disk":
                 return disk_page.shown(ws)
+            case "assistants":
+                return self.assistants.shown()
             case "scenarios":
                 return scenario_sheet.sheet(ws)
             case "scenarios/problems":
@@ -302,6 +308,8 @@ class Answers:
             case "edit":
                 args = {k: v for k, v in body.items() if k not in ("step", "file", "op")}
                 return ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
+            case "assistants":
+                return self.assistants.do(body)
             case "here":
                 return self.tabs.here(body)
             case "go":

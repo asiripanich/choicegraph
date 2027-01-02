@@ -187,7 +187,8 @@ another machine, pick a port with `--port N` and forward that port over SSH.
 ## Skills or the AI chat
 
 These skills are for an assistant that edits files and runs commands. `choicegraph mcp PROJECT` is for one that only asks: it gives an AI chat, such as the
-Claude desktop app, tools to write, run and read scenarios and to calibrate and estimate, and it prints how to connect. Beside the app it guides the person: it
+Claude desktop app, tools to write, run and read scenarios and to calibrate and estimate, and it prints how to connect. `choicegraph ui --mcp PROJECT` opens the app on the page Connect to AI,
+which connects the Claude desktop app by a button and any other assistant by an address, for as long as the app runs. Beside the app it guides the person: it
 knows the page that is open, opens another and points at a button. It never shows a household, a person or a small group, which a skill can only ask
 of you, but for the simulated household on the person's screen where `project.yaml` says `ai_chat: {share_simulated: true}`, which is the user's to decide and never yours, and never for survey records. Suggest it when the user wants to ask questions without files, or when an AI may not read
 their data. If you have both, ask about results with its tools (`about_project`, `results`) and change files with the skills.

@@ -929,13 +929,19 @@ def add_ui(commands: argparse._SubParsersAction) -> None:
     p.add_argument("--port", type=int, default=0, help="the port on 127.0.0.1 (default: a free one)")
     p.add_argument("--no-open", action="store_true", help="print the address but do not open a browser")
     p.add_argument("--flow", help="the flow of run: to show, by name (default: the first one in project.yaml)")
+    p.add_argument(
+        "--mcp",
+        action="store_true",
+        help="let AI assistants on this computer use the project at an address, until the app stops (needs choicegraph[mcp]); "
+        "the page Connect to AI shows what to do",
+    )
     p.set_defaults(fn=cmd_ui)
 
 
 def cmd_ui(args) -> int:
     from .ui.server import serve  # here: the other commands do without the server
 
-    return serve(args.project, port=args.port, open_browser=not args.no_open, flow=args.flow)
+    return serve(args.project, port=args.port, open_browser=not args.no_open, flow=args.flow, mcp=args.mcp)
 
 
 def add_mcp(commands: argparse._SubParsersAction) -> None:

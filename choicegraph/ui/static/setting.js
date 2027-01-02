@@ -95,6 +95,7 @@ function wasIn(row) {
 // a value of the file as its control says it: Monte Carlo draws, for monte_carlo. A number, and what was typed, as it is
 function inWords(c, said) {
   if (c.kind === "switch") return said === "true" ? c.on : said === "false" ? c.off : said;
+  if (c.kind === "names" && said === "[]") return "none";
   if (!["buttons", "list", "ways"].includes(c.kind) || /\d/.test(said)) return said;
   const plain = (v) => textOf(v).replace(/["\s]/g, ""), first = c.kind === "ways" ? 2 : 0;
   const found = c.choices.find((choice) => plain(choice[first]) === plain(said));
