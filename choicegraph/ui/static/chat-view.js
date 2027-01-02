@@ -1,0 +1,44 @@
+// Presses a button for an AI chat (chat-guide.js), of those alone that change what is shown and nothing else: a tab, a view, the time of day, the
+// next household, a chart opened large. What writes, starts or deletes something is not among them, and the person presses it.
+import { findNamed, seen, WAITS } from "./chat-pointer.js";
+import { leave, writes } from "./common.js";
+
+const VIEWS = ["nav button", ".cviews button", ".cnet-times button", ".pswitch button", ".hh-views button", ".views button", ".zm-zoom button", ".hh-step button", ".hh-chip", ".hh-lab", ".hh-mini", ".hh-reach",
+  "button[aria-label='Random household']", ".visual-tools button:first-of-type", "button[aria-expanded]", "summary"].join(", ");
+const OF_PEOPLE = ".hh-chip, .hh-lab, .hh-reach";  // whose names are those of people and places of a household
+const LARGE = /\b(large|larger|expand|enlarge|big|bigger|full ?screen|maximi[sz]e)\b/, SHUT = /\b(close|shut|smaller|collapse|minimi[sz]e|shrink|reduce)\b/;
+const CARDS = new Set(["open", "it", "the", "a", "this", "map", "chart", "graph", "table", "view", "make", "to"]);  // words beside the name of a card
+
+const allowed = (e) => e.matches(VIEWS) && !e.disabled;
+const inSight = (e) => { const b = e.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; };
+
+// the button that opens a chart or a map large, or closes the one that is
+function sizer(what) {
+  const now = document.querySelector("[data-large] .visual-tools button"), said = what.toLowerCase();
+  if (SHUT.test(said)) return now;
+  if (!LARGE.test(said)) return null;
+  const all = [...document.querySelectorAll("[data-visual] .visual-tools button:first-of-type")].filter((e) => e.closest("[data-visual]").checkVisibility());
+  const words = said.replace(LARGE, "").split(/[\s_]+/).filter((w) => w && !CARDS.has(w)), called = (e) => e.getAttribute("aria-label").toLowerCase().replace(/_/g, " ");
+  const named = words.length ? all.filter((e) => words.every((w) => called(e).includes(w))) : all;
+  const maps = /\bmap\b/.test(said) ? named.filter((e) => e.closest("[data-visual]").querySelector(".zm")) : [];
+  return (maps.length ? maps : named).sort((a, b) => inSight(b) - inSight(a))[0] || null;
+}
+
+// {why: "" once it is pressed, name: what it is called, "" where that is of a household}; why: missing, writes (something is not saved yet),
+// or edits: there is such a button, and it does more than show something
+export async function press(what) {
+  const until = Date.now() + WAITS, root = () => document.querySelector("[data-large]") || document;
+  const find = () => sizer(what) || findNamed(what, root(), allowed, true);
+  let e = find();
+  while (!e && Date.now() < until) {
+    await new Promise((go) => setTimeout(go, 150));
+    e = find();
+  }
+  if (!e) return { why: findNamed(what, root(), (b) => b.matches("button, a[href]"), true) ? "edits" : "missing", name: "" };
+  if (writes()) return { why: "writes", name: "" };
+  const name = e.matches(OF_PEOPLE) ? "" : (e.getAttribute("aria-label") || e.innerText).replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!seen(e)) e.scrollIntoView({ block: "center" });
+  const on = ["aria-pressed", "aria-current"].some((a) => ["true", "page"].includes(e.getAttribute(a)));
+  if (!on && leave()) e.click();
+  return { why: "", name };
+}

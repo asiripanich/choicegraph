@@ -64,6 +64,14 @@ class Opened:
         """Put a ring around something on the open page, and a note beside it: the same answer, and the name of what has the ring."""
         return self._order({"point": at, "note": note})
 
+    def zoom(self, place: str) -> tuple[str, str]:
+        """Take the map on the open page to a place, or to all, in or out (ui/static/map-places.js): why not, and the names."""
+        return self._order({"zoom": place})
+
+    def press(self, what: str) -> tuple[str, str]:
+        """Press a button that only changes what is shown (ui/static/chat-view.js): why not, and its name."""
+        return self._order({"press": what})
+
     def note(self, question: str, text: str) -> str:
         """Show a note of the AI in a corner of the open app: "" once it is there, else why not."""
         return self._order({"note": text, "question": question})[0]

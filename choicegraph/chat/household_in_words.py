@@ -8,6 +8,7 @@ survey holds people who answered, so nothing is told there whatever its project.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
@@ -22,6 +23,9 @@ if TYPE_CHECKING:
     from ..ui.households import Households
 
 OPTIONS = 12  # of one choice that are told, the likeliest first
+SMALL = {
+    *"a an and at by did do does for from go goes going he her his household in is it of on or person she the their them they to was went why with".split()
+}
 PARTS = 8  # of the utility of an option, those that weigh most
 
 
@@ -48,6 +52,33 @@ def told(households: "Households", run: str, home: Mapping, choice: str, number:
     else:
         out += ["", "Ask again with the number of a choice for why it came out so."]
     return "\n".join([*out, *home["notes"]])
+
+
+def meant(home: Mapping, asked: str, person: int = 0) -> list[Mapping]:
+    """The choices of a household that a person means by words such as `work at Main Beach`: those with most of the words in what was
+    chosen, for what and by whom, a rare word before one that many have. person: whose day is open, who goes first."""
+    words = {w for w in _words(asked) if w not in SMALL}
+    names = {p["n"]: f"person {p['n']} {p['name']} {p['about']}" for p in home["people"]}
+    have = [
+        set(_words(" ".join([c["model"], c["title"], c["took"], *(names.get(n, "") for n in c["who"])])))
+        for c in home["choices"]
+    ]
+    fits = [{w for w in words if any(_same(w, h) for h in its)} for its in have]
+    rare = {w: 1 / sum(w in f for f in fits) for w in set().union(*fits)} if fits else {}
+    worth = [
+        round(sum(rare[w] for w in f) + (0.001 if person in c["who"] else 0), 6) for f, c in zip(fits, home["choices"])
+    ]
+    most = max(worth, default=0)
+    return [c for c, its in zip(home["choices"], worth) if its == most] if most >= 0.01 else []
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text.casefold())
+
+
+def _same(said: str, has: str) -> bool:
+    """work and workplace, drives and drive."""
+    return said == has or min(len(said), len(has)) > 3 and (has.startswith(said) or said.startswith(has))
 
 
 def _facts(facts: Sequence[Mapping]) -> list[str]:

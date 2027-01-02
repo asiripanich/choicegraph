@@ -6658,7 +6658,8 @@ CHAT_OPENS = {  # a page that a chat can open -> what is picked on it, and a tex
     "set_up_validation": ({}, "h1", "Validation"),
     "new_summary": ({}, "h1", "New summary"),
     "results": ({"run": "both"}, "[aria-current=true]", "Overview"),
-    "options": ({"run": "short_walks", "named": "tour_mode"}, "[aria-current=true]", "Alternatives"),
+    "alternatives": ({"run": "short_walks", "named": "tour_mode"}, "[aria-current=true]", "Alternatives"),
+    "shadow_pricing": ({"run": "both"}, "[aria-current=true]", "Shadow pricing"),
     "who_gains": ({"run": "both"}, "[aria-current=true]", "Who gains"),
     "effect_of_each_change": ({"run": "both"}, "[aria-current=true]", "Effect of each change"),
     "run_details": ({"run": "both"}, "[aria-current=true]", "Run details"),
@@ -6674,7 +6675,7 @@ def test_each_page_that_a_chat_opens_is_there(tolled, app, page):
     from choicegraph.chat import app_pages
     from choicegraph.ui.compare_results import Dashboard
 
-    assert set(CHAT_OPENS) == set(app_pages.NAMES)
+    assert {*CHAT_OPENS, "validation", "calibration_report"} == set(app_pages.NAMES)  # those two: the next test
     boards = {its.url: Dashboard(Workspace(folder_of(its))) for its in (tolled, app)}
     for name, (picks, where, text) in CHAT_OPENS.items():
         url = app.url if picks.get("run") == "short_walks" else tolled.url  # whose tables are of models
@@ -6686,7 +6687,26 @@ def test_each_page_that_a_chat_opens_is_there(tolled, app, page):
         expect(page.locator(".error"), name).to_have_count(0)
 
 
-def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(app, page, tmp_path, monkeypatch):
+def test_a_chat_opens_what_a_calibration_and_a_validation_found(calibrated, page):
+    from choicegraph.chat import app_pages
+    from choicegraph.ui.compare_results import Dashboard
+
+    city = folder_of(calibrated)
+    (city / "validation").mkdir()
+    (city / "validation" / "periods.csv").write_text("period,target\nAM,0.5\nIP,0.5\n")
+    (city / "validation" / "validation.yaml").write_text(
+        "measures: {periods: {summary: {from: tours, share_of: period}, file: periods.csv, tolerance: 0.5, source: invented}}\n"
+    )
+    assert main(["run", str(city), "--sample", "300"]) == 0
+    assert main(["validate", str(city)]) == 0
+    page.goto(calibrated.url)
+    board = Dashboard(Workspace(city))
+    for name, run, text in (("validation", "base", "invented"), ("calibration_report", "modes", "What it changed")):
+        page.evaluate("place => { location.hash = place; }", app_pages.find(board, name, run=run)[0])
+        page.get_by_text(text).first.wait_for()
+
+
+def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(app, page, city, tmp_path, monkeypatch):
     """The whole way: the tool of the chat, the server of the app, and the tab in a browser."""
     from playwright.sync_api import expect
 
@@ -6712,6 +6732,10 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     chat = Chat(folder_of(app))
+    network_runs.assigned(city / "runs" / "base")
+    network_runs.places(city)
+    names = pl.DataFrame({"link_id": list(network_runs.NAMES), "name": list(network_runs.NAMES.values())})
+    monkeypatch.setattr(Roads, "_file", lambda self, table, key: names if table == "links" else None)
     with open_apps.noted(app):
         assert "no page" in chat.current_page()
         go(page, app, "project/constants")
@@ -6719,6 +6743,7 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         assert "(constants)" in asked(chat.current_page)
         assert "Took the app's open tab" in asked(chat.open_app, page="scenarios")
         expect(page.locator("h1")).to_have_text("Scenarios")
+        assert "point_at it" in asked(chat.switch_view, "New scenario")  # it writes a file
         assert "a ring around 'New scenario'" in asked(chat.point_at, "new scenario", "Press this")
         ring, button = page.locator(".chat-points"), page.get_by_role("button", name="New scenario")
         expect(ring).to_contain_text("Press this")
@@ -6743,6 +6768,34 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         face.click()
         expect(says).to_be_visible()
         face.click()
+        asked(chat.open_app, run="base", show="roads")
+        whole_map = page.get_by_role("button", name="Show it all")
+        expect(page.locator(".zm-items")).to_be_visible()
+        expect(whole_map).to_be_hidden()
+        assert "shows Main Street east" in asked(chat.zoom_map, "main street east")
+        expect(whole_map).to_be_visible()
+        assert "could be" in asked(chat.zoom_map, "main")
+        assert "no place called 'zebra'" in asked(chat.zoom_map, "zebra")
+        assert "all of it" in asked(chat.zoom_map)
+        expect(whole_map).to_be_hidden()
+        assert "pressed 'Transit'" in asked(chat.switch_view, "transit")
+        sees(page, "Lines")
+        asked(chat.switch_view, "make the map large")
+        expect(page.locator("[data-large]")).to_be_visible()
+        asked(chat.switch_view, "close the map")
+        expect(page.locator("[data-large]")).to_have_count(0)
+        asked(chat.open_app, page="results", part="table", named="tour mode")
+        expect(page.get_by_role("button", name="Table", exact=True)).to_have_attribute("aria-pressed", "true")
+        asked(chat.household_in_app, random=True)
+        expect(page.locator(".hh-chips button").first).to_be_visible()
+        busy = chat.households.list_of("base", "", 0, "")["rows"][0]["id"]  # one of many tours
+        go(page, app, f"explain/base/{busy}")
+        expect(page.locator(".hh-chips button").first).to_be_visible()
+        at = page.url
+        while chat.app.front()["place"] != f"explain/base/{busy}":  # it says each second where it is
+            page.wait_for_timeout(50)
+        assert "has it open" in asked(chat.household_in_app, choice="tour mode")
+        page.wait_for_function("at => location.href.startsWith(at + '/')", arg=at)
         go(page, app, "travel.tour_mode")
         page.locator(".tabs, nav").get_by_role("button", name="Alternatives").first.click()
         page.get_by_role("button", name="Add an alternative").click()

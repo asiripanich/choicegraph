@@ -1,7 +1,7 @@
 # A guide beside the app
 
 **Put your AI chat beside [the app](ui.md) and ask about the page that you have open.** The chat knows which page it is, says what it is for, takes you
-to another one, and points at the button that you need. You press it: the AI can't.
+to another one, moves its map, and points at the button that you need. Whatever changes your project, you press: the AI can't.
 
 ```{raw} html
 :file: _generated/showcase/video-chat-guide.html
@@ -16,17 +16,46 @@ to another one, and points at the button that you need. You press it: the AI can
 | What am I looking at? | says what the page is, what is picked on it, and what you can do there |
 | Where do I change the cost of driving? | takes the app to that page, and puts a ring around the cell |
 | Open the nests of tour mode choice | takes the app there |
+| Zoom to Brisbane CBD | moves the map that is open |
+| Open the table view | switches the page |
+| Show me another household | opens one at random in [Explain](ui-results.md#explain) |
 | What do I do next? | says what choicegraph found wrong on the page, and offers one next step |
 | Why did they take a taxi? | explains a choice of [the household on your screen](#the-household-on-your-screen), if you share it |
 
 ## How it works
 
-![You ask in the AI chat. It asks choicegraph which page the app shows, and choicegraph answers with the page, what is picked and the Help of that page. The chat can send the app to another page, or have it put a ring around one thing. You click and type in the app, and the AI can't](_static/chat-guide.svg)
+![You ask in the AI chat. It asks choicegraph which page the app shows, and choicegraph answers with the page, what is picked and the Help of that page. The chat can send the app to another page, or have it put a ring around one thing. It can also zoom a map and switch a view. Whatever changes the project you press yourself](_static/chat-guide.svg)
 
 - **It looks only when you ask.** The app tells choicegraph on your computer which page it shows. The AI gets that with its next question, and not before.
 - **It moves the page that you have open.** Press Back in the browser to return. Where you have typed something that is not saved, the page stays, and the chat says so.
 - **A ring goes away** when you click anywhere or press Esc. The note in it is the AI's own words.
 - **No page open, or the app is behind another window?** Then the chat opens the page in a new tab, in front.
+
+## What it can move for you
+
+**The AI changes what the app shows, and nothing else.** It can't edit a number, start or stop a run, delete or save. For those it points at the button.
+
+| Say | What moves |
+| --- | --- |
+| Zoom to Brisbane CBD. Zoom out. Show it all | the map that is open, on any page |
+| Make this map larger. Close it | a map or a chart, [opened large](ui-results.md) and closed again |
+| Show it as a table. Show the transit lines. The whole day | the tabs and views of the page |
+| Show me another household. The next one | the household in Explain |
+| Why did they go to work at Main Beach? | opens that choice, with what adds to the utility of each alternative |
+
+- **Places go by the names that your map has**: your zones, the suburbs and towns written on it, and roads with a name. *CBD*, *downtown* and *city centre* find the centre of a place.
+- **Two places of one name?** The chat asks which. A name that the map doesn't have, it says so.
+- **To say why, the chat needs the household shared.** [Without that](#the-household-on-your-screen) the app opens the choice, and you read it there.
+
+## Where the answer is
+
+| The answer is | You find it |
+| --- | --- |
+| short, or a few numbers | in the chat |
+| a map, a long table or a chart that the app has | in the app, with a line or two in the chat |
+| any of these, and no page of the app is open | in the chat |
+
+Say *"here"* or *"in the app"* to have it the other way.
 
 ## Its answer inside the app
 
@@ -50,7 +79,7 @@ Every tab of the app, by what you call it. You don't need the exact name:
 | Models | a model at its coefficients, availability, nests or settings, the run order, a new step |
 | Scenarios | all of them side by side, or [goal seek](find-a-value.md) |
 | Run | run, calibrate, estimate or validate, and the page that sets each up |
-| Results | a run or one of its tables, its [maps](ai-chat.md#straight-to-a-map), who gains, the effect of each change |
+| Results | a run or one of its tables, as values or as a table, its [maps](ai-chat.md#straight-to-a-map), the alternatives, shadow pricing, a validation or a calibration, who gains, the effect of each change |
 | Explain | a whole model, or the household whose number you give |
 
 The chat says so when your project has no such page, and why.
@@ -90,5 +119,6 @@ What the AI reads goes to the company behind it, as [in any chat](ai-chat.md#wha
 | the name of the page and its tab | what you typed, or a picture of the screen |
 | the model, run, scenario or table that is picked | a zone, a road or a household that is picked |
 | a filter by age, income and the like | a filter by a zone or an id |
+| the name of a place that you ask for, a tab or a button that it pressed | the other names on your map, except a few that are like the one you asked for |
 | what choicegraph found wrong there | the numbers on the page. For those it asks, with the [usual limits](ai-chat.md#when-the-chat-says-no) |
 | whether something is not saved yet | the address of the app, which would open it |

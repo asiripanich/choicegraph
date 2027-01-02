@@ -355,7 +355,9 @@ class Answers:
             case "here":
                 return self.tabs.here(body)
             case "go":
-                return self.tabs.go(*(str(body.get(key) or "") for key in ("place", "point", "note", "question")))
+                return self.tabs.go(
+                    *(str(body.get(key) or "") for key in ("place", "point", "note", "question", "zoom", "press"))
+                )
             case "calibration":
                 return calibration_edit.edit(ws, body)
             case "estimation":
