@@ -1172,6 +1172,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "edit-utility-from-chat",
+        "Change a utility from an AI chat",
+        "0:58",
+        "ai-chat-edit",
+        "Say how a model should change. The app shows the new formula under the old one, and you save it, try it in a scenario or discard it.",
+        "Recorded with the development version, January 2027",
+        commit="8a408ff77918c36bda8fad5be1f74b630aa236a6",
+        group="videos-app",
+    ),
+    Video(
         "chat-guide",
         "Let your AI chat guide you in the app",
         "1:08",
