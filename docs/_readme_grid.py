@@ -10,7 +10,7 @@ one for a reader who asks for less motion.
 
 The run time and the memory are the Bay Area's of `_figures.yaml`, so a new benchmark needs the grid drawn again, which
 tests/test_docs_readme_grid.py asks for. `_readme_grid.json` holds the map's streets, (c) OpenStreetMap contributors, the numbers
-of the card on it, and the steps and wires of the graph.
+of the card on it, the steps and wires of the graph, and Brisbane's centre for the AI's tile, whose `what` says where it is from.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
 import sys
 from collections.abc import Callable, Iterator
 from functools import cache
@@ -417,51 +418,129 @@ def card(c: Colours, W: float, H: float, phone: bool) -> str:
 WHY_SUB = ["Follow anyone's day,", "and see what tipped", "each choice"]
 
 
-@tile("ai-chat", 38, 312, 100, 270)
+def gumbel(x: float, y: float, size: float) -> str:
+    """The mascot: the logo's mark with two eyes, as in choicegraph/ui/static/chat-note.js."""
+    mark = (DOCS / "_static/logo/mark-light.svg").read_text(encoding="utf-8")
+    mark = re.sub(r"<title>.*?</title>|</?svg[^>]*>", "", mark).strip()
+    eyes = "".join(dot(at, 19, 5, "#fff") + dot(at + 1, 19.5, 2.5, "#2a1052") for at in (15, 28))
+    return f'<g transform="translate({x:g} {y:g})scale({size / 64:g})">{mark}<g class="blink">{eyes}</g></g>'
+
+
+def suburbs(x: float, y: float, w: float, h: float) -> str:
+    """Brisbane's centre by suburb, the darker the more tours, in a window of w x h at x, y."""
+    d, k = DATA["brisbane"], max(w / DATA["brisbane"]["size"][0], h / DATA["brisbane"]["size"][1])
+    f = lambda p: (p[0] * k, p[1] * k)
+    o = [rect(0, 0, w, h, "#eef0f4")]
+    for _, tours, rings in d["suburbs"]:
+        fill = ("#e4dcf7", "#c4b0ee", "#9a78e4", "#6431cf")[sum(tours >= n for n in (30, 40, 60))]
+        o.append(
+            f'<path fill="{fill}" stroke="#fff" stroke-width=".6" d="{"".join(poly(r, f, True) for r in rings)}"/>'
+        )
+    roads = "".join(poly(r, f) for r in d["roads"])
+    o.append(f'<path fill="none" stroke="#2a1052" stroke-opacity=".17" stroke-width="1" d="{roads}"/>')
+    o.append(f'<path fill="#c3d0dc" fill-rule="evenodd" d="{"".join(poly(r, f, True) for r in d["water"])}"/>')
+    return f'<g transform="translate({x:g} {y:g})">{"".join(o)}</g>'
+
+
+RING = 'stroke="#6d28e8" stroke-width="3"'
+WAVE = [
+    int(v) for v in "6 10 7 14 22 13 26 18 10 20 28 16 9 17 24 12 27 19 11 23 15 8 18 25 14 21 10 16 7 11 6".split()
+]
+
+
+@tile("ai-chat", 38, 312, 100, 312)
 def _chat(c: Colours, W: float, H: float, phone: bool, dark: bool) -> Body:
+    # a call with Gumbel, then what it shows. The numbers are of real runs: half the fares in docs/ai-chat.md, the bars of a bus tour in
+    # the film of the AI's note in docs/ai-chat-guide.md, and the answer of the film there of how the chat moves the app
     a, b = ("#7a35f0", "#5a1ed0") if not dark else ("#6a2be0", "#4316a8")
-    m = 22 if not phone else 18
+    m = 24 if not phone else 18
+    T = 18.0  # seconds of one round, which starts in its finished picture
+    css: list[str] = [".l,.f,.b{transform-box:fill-box;transform-origin:center}"]
+
+    def moves(cls: str, *at: tuple[float, str]) -> None:
+        """The CSS of `cls` over a round: at each second, how it looks."""
+        steps = "".join(f"{s / T * 100:.1f}%{{{look}}}" for s, look in at)
+        css.append(f"@keyframes {cls}{{{steps}}}.{cls}{{animation:{cls} {T:g}s ease-in-out -10.5s infinite}}")
+
     o = [
         f'<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient></defs>',
         rect(0, 0, W, H, "url(#g)"),
     ]
-    css = []
-    T = 13
-    fs = 13.5
-    hh = 34
-    y = m + hh / 2
-    turns = [
-        ("you", "What if transit cost half as much?", 0.5),
-        ("ai", "Vehicle miles fall by 5.9%", 3.0),
-        ("you", "How sure is that?", 5.2),
-        ("ai", "Between 2.1% and 9.6%", 7.2),
-    ]
-    for n, (who, said, at) in enumerate(turns):
-        w = wide(said, fs, "inter", 500 if who == "you" else 600) + 28
-        x = W - m - w if who == "you" else m
-        fill, ink = ("#ffffff", "#17141f") if who == "you" else ("#ffffff2b", "#ffffff")
-        fill = {"#ffffff2b": '#fff" fill-opacity=".17'}.get(fill, fill)
-        o.append(
-            f'<g class="q q{n}">{rect(x, y - hh / 2, w, hh, fill, hh / 2)}{t(x + 14, y + fs * 0.36, said, fs, ink, "inter", 500 if who == "you" else 600)}</g>'
-        )
-        p = at / T * 100
-        css.append(
-            f"@keyframes q{n}{{0%,{p:.1f}%{{opacity:0;transform:translateY(8px)}}{p + 3:.1f}%,95%{{opacity:1;transform:none}}100%{{opacity:0;transform:none}}}}.q{n}{{animation:q{n} {T}s ease-out -9.5s infinite}}"
-        )
-        y += hh + (9 if who == "you" else 13)
-    o.append(
-        words(
-            c,
-            m + 2 if not phone else m,
-            H - (26 if not phone else 20),
-            "Ask an AI chat",
-            "It runs the model and answers",
-            27,
-            15 if not phone else 13.5,
-            "#fff",
-            "#e6dcff",
-        )
+    # the voice, which rests once the cards are there
+    gap = (W - 2 * m - 6) / (len(WAVE) - 1)
+    for n, v in enumerate(WAVE):
+        fill = ("#ffffff", "#ffd9ec", "#ff9cc6", "#ffb46b", "#ffcf66")[n * 5 // len(WAVE)]
+        o.append(rect(m + 1 + n * gap, 212 - v / 2, 4, v, fill, 2, f' class="b b{n * 5 % 7}"'))
+    for n in range(7):
+        beats = [(i * 0.4, f"transform:scaleY({0.35 + 0.65 * ((i * 3 + n * 2) % 7) / 6:.2f})") for i in range(17)]
+        moves(f"b{n}", *beats, (7, "transform:none"), (18, "transform:none"))
+    # what is said
+    lines = (
+        ("Hi, I\u2019m Gumbel", 142, 15, 600, "#fff", 0.5, 2.4),
+        ("\u201cWhy does he work at Main Beach?\u201d", 142, 14, 500, "#e6dcff", 2.8, 6.4),
+        ("Mostly as there are many jobs.", 166, 15, 600, "#fff", 4.1, 6.4),
     )
+    for n, (said, y, size, weight, ink, since, until) in enumerate(lines):
+        o.append(f'<g class="s{n}" opacity="0">{t(W / 2, y, said, size, ink, "inter", weight, "middle")}</g>')
+        off, on = "opacity:0", "opacity:1"
+        moves(f"s{n}", (0, off), (since, off), (since + 0.3, on), (until, on), (until + 0.3, off), (18, off))
+    # what it shows: a map, why, a result, and where to change it
+    w, h, r = (W - 2 * m - 8) / 2, 80, 14
+    x1, y1, y2 = m + w + 8, 18, 106
+    o.append(f'<clipPath id="m"><rect x="{m}" y="{y1}" width="{w:g}" height="{h}" rx="{r}"/></clipPath>')
+    cards = [
+        [f'<g clip-path="url(#m)">{suburbs(m, y1, w, h)}'],
+        *([rect(x, y, w, h, "#fff", r)] for x, y in ((x1, y1), (m, y2), (x1, y2))),
+    ]
+    cards[0] += [
+        rect(
+            m + 5,
+            y1 + h - 17,
+            8 + wide("\u00a9 OpenStreetMap", 7.6, "inter", 500),
+            13,
+            "#fff",
+            3,
+            ' fill-opacity=".88"',
+        )
+    ]
+    cards[0] += [t(m + 9, y1 + h - 7.6, "\u00a9 OpenStreetMap", 7.6, "#4a4656", "inter", 500), "</g>"]
+    mid = x1 + w * 0.57
+    for n, v in enumerate((-3.76, -2.91, -2.08, 3.08)):
+        long = abs(v) * w / 10.2
+        fill = "#e8641b" if v < 0 else "#6d28e8"
+        cards[1].append(rect(mid - long if v < 0 else mid, y1 + 13 + n * 15, long, 9, fill, 2))
+    cards[1].append(line(mid, y1 + 8, mid, y1 + h - 8, "#9a96a6", 1.2))
+    cards[2].append(title(m + 12, y2 + 43, "\u22125.9%", 32, "#6d28e8"))
+    cards[2].append(t(m + 13, y2 + 62, "vehicle miles", 11.5, "#5e596b", "inter", 500))
+    at = x1 + w / 2 + 8
+    cards[3].append(t(at, y2 + 22, "Fares, times", 11, "#5e596b", "inter", 500, "middle"))
+    cards[3].append(f'<g class="f">{rect(at - 38, y2 + 34, 76, 31, "#f2effa", 9, chr(32) + RING)}</g>')
+    cards[3].append(t(at, y2 + 55, "0.5", 15, "#17141f", "inter", 600, "middle"))
+    for n, card in enumerate(cards):
+        o.append(f'<g class="l l{n}">{"".join(card)}</g>')
+        gone, here = "opacity:0;transform:scale(.6)", "opacity:1;transform:none"
+        since = 6.9 + n * 0.6
+        moves(f"l{n}", (0, gone), (since, gone), (since + 0.5, here), (17.4, here), (18, gone))
+    moves(
+        "f",
+        (0, "transform:scale(1.4);opacity:0"),
+        (9.2, "transform:scale(1.4);opacity:0"),
+        (9.8, "transform:none;opacity:1"),
+    )
+    size = 56
+    gx, gy = W / 2, (y1 + y2 + h) / 2
+    big = lambda lean: f"transform:translate({gx:g}px,{gy - 26:g}px) scale(1.35) rotate({lean}deg)"
+    rest = f"transform:translate({gx:g}px,{gy:g}px)"
+    o.append(
+        f'<g class="gum" transform="translate({gx:g} {gy:g})"><g opacity=".18">{rect(-27, -24, 54, 54, "#2a1052", 14)}</g>{gumbel(-size / 2, -size / 2, size)}</g>'
+    )
+    leans = [(0.6 + i * 0.8, big((4, -4)[i % 2])) for i in range(7)]
+    moves("gum", (0, big(0)), *leans, (6.3, big(0)), (7.1, rest), (17.4, rest), (18, big(0)))
+    css.append(
+        "@keyframes blink{0%,96%,100%{transform:none}98%{transform:scaleY(.1)}}.blink{transform-box:fill-box;transform-origin:center;animation:blink 4s -1s infinite}"
+    )
+    sub = "Meet Gumbel, your AI in the app"
+    o.append(words(c, m, H - (26 if not phone else 22), "Talk to your model", sub, 27, 15, "#fff", "#e6dcff"))
     return "".join(o), "".join(css)
 
 
@@ -765,7 +844,7 @@ LINKS = [
     (
         "ai-chat",
         "ai-chat.html",
-        "Ask an AI chat: it runs the model and answers. What if transit cost half as much? Vehicle miles fall by 5.9%. How sure is that? Between 2.1% and 9.6%.",
+        "Talk to your model: meet Gumbel, your AI in the app. Ask by voice or in writing, and it zooms the map, charts why somebody chose as they did, runs the model (half the fares: 5.9% fewer vehicle miles) and points at what to change.",
     ),
     (
         "fast",
