@@ -2,6 +2,7 @@
 
 import multiprocessing
 import os
+import threading
 from pathlib import Path
 
 import pytest
@@ -193,3 +194,26 @@ def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_pat
     finally:
         path.unlink(missing_ok=True)
     assert held == [2, 0]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows replaces no file that somebody reads")
+def test_coefficients_that_are_replaced_while_they_are_read_are_the_old_ones_or_the_new_ones(tmp_path):
+    """The app reads a model for a page while an edit writes the file anew."""
+    path, done = tmp_path / "c.csv", threading.Event()
+    texts = ["name,index,value,walk\nb,,,1\n", "name,index,value,walk,e_bike\nb,,,1,2\n"]
+    path.write_text(texts[0])
+
+    def edits():
+        while not done.is_set():
+            for text in texts:
+                (tmp_path / "new").write_text(text)
+                os.replace(tmp_path / "new", path)
+
+    thread = threading.Thread(target=edits)
+    thread.start()
+    try:
+        for _ in range(200):
+            assert engine._read_coefficients(path).height in (1, 2)
+    finally:
+        done.set()
+        thread.join()
