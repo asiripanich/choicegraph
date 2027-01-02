@@ -377,7 +377,7 @@ class Chat:
                 raise SpecError(UNSAVED)
             if not why:
                 went = f"Took the app's open tab there{where}" if place else "The app is open already, in front of them"
-                return f"{went}. Back in the browser returns to where they were. current_page says what they see."
+                return f"{went}."
         address, own = self.app.address()
         if not open_app.in_browser(address + place):
             raise SpecError(f"no browser could be opened from here. {open_app.BY_HAND}")
@@ -503,7 +503,7 @@ class Chat:
                 )
             )
             return " ".join(filter(None, said))
-        told = household_in_words.told(self.households, run, home, found[0]["id"] if found else "", 0)
+        told = household_in_words.told(self.households, run, home, found[0]["id"] if found else "", 0, brief=True)
         others = [f"{c['model']}: {c['took']}" for c in found[1:]]
         more = f"\n\nThe words also fit {'; '.join(others)}." if others else ""
         return f"The app shows it now.\n\n{told}{more}"

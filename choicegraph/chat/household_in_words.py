@@ -29,8 +29,9 @@ SMALL = {
 PARTS = 8  # of the utility of an option, those that weigh most
 
 
-def told(households: "Households", run: str, home: Mapping, choice: str, number: int) -> str:
-    """home: as Households.household has it. choice: the one that is open on the page, by its id; number: another one, by its place in the list of this answer."""
+def told(households: "Households", run: str, home: Mapping, choice: str, number: int, brief: bool = False) -> str:
+    """home: as Households.household has it. choice: the one that is open on the page, by its id; number: another one, by its place in the list of this answer.
+    brief: for one that the chat has just opened: who they are and their trips, or the one choice and why."""
     key, chosen = home["id"], home["choices"]
     if number and not 1 <= number <= len(chosen):
         raise SpecError(f"the household on the screen has {len(chosen)} choices, so there is no number {number}")
@@ -39,12 +40,21 @@ def told(households: "Households", run: str, home: Mapping, choice: str, number:
     out = [
         f"The household on the screen, number {key} of the run {run}, one of {home['of']:,} simulated ones: {home['title']}"
     ]
+    if brief and picked is not None:
+        who = [
+            f"{p['name']}{f' ({about})' if (about := p['about']) else ''}"
+            for p in home["people"]
+            if p["n"] in picked["who"]
+        ]
+        return "\n".join([*out, *who, "", *_why(picked, households.choice(run, key, picked["id"])), *home["notes"]])
     out += _facts(home["facts"])
     trips = {trip["id"]: trip for trip in home["trips"]}
     for person in home["people"]:
         about = f" ({person['about']})" if person["about"] else ""
         out += ["", f"Person {person['n']}: {person['name']}{about}", *_facts(person["facts"])]
         out += [_trip(trips[t], places) for t in person["trips"] if t in trips] or ["- makes no trips"]
+    if brief:
+        return "\n".join([*out, *home["notes"]])
     out += ["", "What the model chose for them, in the order of the run (probability of what was chosen):"]
     out += [f"{n}. {_choice(c)}" for n, c in enumerate(chosen, 1)]
     if picked is not None:

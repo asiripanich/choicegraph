@@ -6744,6 +6744,12 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         assert "Took the app's open tab" in asked(chat.open_app, page="scenarios")
         expect(page.locator("h1")).to_have_text("Scenarios")
         assert "point_at it" in asked(chat.switch_view, "New scenario")  # it writes a file
+        number = cell(page, "walk_limit", "short_walks")
+        was = number.input_value()
+        number.click()
+        page.keyboard.type("7")  # it would be saved as the page is left
+        assert "not saved" in asked(chat.open_app, page="constants") and "scenarios" in page.url
+        number.fill(was)
         assert "a ring around 'New scenario'" in asked(chat.point_at, "new scenario", "Press this")
         ring, button = page.locator(".chat-points"), page.get_by_role("button", name="New scenario")
         expect(ring).to_contain_text("Press this")
