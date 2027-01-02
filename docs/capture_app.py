@@ -43,8 +43,8 @@ class Group:
 
 # What a script is run with: the bar of the app shows no version, as a picture stays when the commit of today is long past.
 PLAIN = """import runpy, sys
-from choicegraph import built
-built.said = lambda: {"version": "", "commit": None}
+from choicegraph import running_version
+running_version.said = lambda: {"version": "", "commit": None}
 del sys.argv[0]
 sys.path.insert(0, sys.argv.pop(0))
 runpy.run_path(sys.argv[0], run_name="__main__")"""
