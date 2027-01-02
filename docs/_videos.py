@@ -1162,6 +1162,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "gumbel",
+        "See what your AI is doing",
+        "1:10",
+        "ai-chat-guide",
+        "Gumbel, the mascot, reads, thinks and watches a run in a corner of the app. Its hill tells a clear change from one that could be chance.",
+        "Recorded with the development version, January 2027",
+        commit="bfe3add3ae7b85265ba85b87dced1f9e81a571e1",
+        group="videos-app",
+    ),
+    Video(
         "ai-note",
         "See more from your AI inside the app",
         "0:55",
