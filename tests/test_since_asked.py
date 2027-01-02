@@ -49,10 +49,10 @@ def test_the_person_s_changes_are_told_once_each_setting_from_what_it_was(city):
 
 def test_a_question_does_not_begin_the_log(tmp_path):
     city = copy_city(tmp_path / "city")
-    before = {p for p in city.rglob("*")}
+    before = set(city.rglob("*"))
     chat = Chat(city)
     assert chat.since.news("") == chat.since.news("") == ""
-    assert {p for p in city.rglob("*")} == before
+    assert set(city.rglob("*")) == before
 
 
 def test_runs_that_began_ended_or_went_are_told(city):
