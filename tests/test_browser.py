@@ -5193,9 +5193,19 @@ def test_a_chart_is_opened_large_and_saved_as_a_picture(shaped, page):
     says = shown_alone(page, card)
     assert "tour_mode_choice" in says and "small" in says  # the runs, which the page says above the chart
     card.get_by_role("button", name="Open large: tour_mode_choice").click()
-    for _ in range(2 + page.locator("[data-large] :is(a, button, select, input)").count()):
-        page.keyboard.press("Tab")
-        assert page.evaluate("!!document.activeElement.closest('[data-large]')")
+    stops, on = (
+        page.locator("[data-large] :is(a, button, select, input)").count(),
+        "!!document.activeElement.closest('[data-large]')",
+    )
+    for key in ["Tab"] * (2 + stops) + ["Shift+Tab"] * 3:
+        page.keyboard.press(key)
+        assert page.evaluate(on)
+    # a Tab that moves nothing by itself, as Safari's own may pass over buttons: the app takes each step
+    step = """() => { const was = document.activeElement;
+        was.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+        return was !== document.activeElement; }"""
+    for _ in range(stops):
+        assert page.evaluate(step) and page.evaluate(on)
     page.mouse.click(2, 2)  # beside it
     page.locator("[data-large]").wait_for(state="detached")
     card.get_by_role("button", name="Open large: tour_mode_choice").click()
