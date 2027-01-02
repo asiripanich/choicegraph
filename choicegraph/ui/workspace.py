@@ -24,6 +24,7 @@ import yaml
 
 from .. import built
 from .._yaml import NOT_YAML, load_yaml, with_names
+from ..core.packages.runplan import label_in, name_in_list, package_of
 from ..errors import ChoicegraphError, SpecError
 from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
@@ -476,7 +477,7 @@ class Workspace:
             where = f" ({self._shown(p.file) if Path(p.file).exists() else p.file}{line})"
         said = re.sub(r"^\w+\.steps\[\d+\](?: \S+)?: ", "", said)
         for sid in at:
-            said = said.removeprefix(f"{sid.partition('.')[2]}: ")
+            said = said.removeprefix(f"{label_in(sid)}: ")
         for layer in loaded.decl.chain[1:]:
             for folder in (str(layer.folder.resolve()), shown(layer.folder)):
                 said = _within(said, folder, f"{layer.label}: ")
@@ -545,14 +546,11 @@ class Workspace:
                 }
             )
         taken_out = [
-            {"id": name, "package": name.partition(".")[0], "label": name.partition(".")[2]}
+            {"id": name, "package": package_of(name), "label": label_in(name)}
             for name, change in self._own_changes(loaded).items()
             if change is None
         ]
-        taken_out += [
-            {"id": sid, "package": sid.partition(".")[0], "label": sid.partition(".")[2]}
-            for sid in left_out(self, loaded)
-        ]
+        taken_out += [{"id": sid, "package": package_of(sid), "label": label_in(sid)} for sid in left_out(self, loaded)]
         copied = loops.inherited(self, loaded) if plan.loops else None
         over = [
             {
@@ -775,7 +773,7 @@ class Workspace:
         if not said and meaning.formula:
             said = "".join(t.text for t in meaning.formula)
         if not said and meaning.steps:
-            said = "written by " + ", ".join(s.partition(".")[2] for s in meaning.steps[:2])
+            said = "written by " + ", ".join(label_in(s) for s in meaning.steps[:2])
         return said or ("" if meaning.kind == "column" and meaning.column else meaning.says)
 
     def _overrides(self, pkg, path: Path) -> str | None:
@@ -846,7 +844,7 @@ class Workspace:
         with self._at_once():  # held from reading the files to writing them, so two edits at once are both kept
             found = self._spec_of(step_id, file)
             plan = formulas.plan if op in formulas.OPS else numbers.plan
-            self._write(plan(self, self._loaded(), step_id.partition(".")[2], found, op, args))
+            self._write(plan(self, self._loaded(), label_in(step_id), found, op, args))
             return {"step": self.step(step_id, file), "changes": self.changes()}
 
     def _page(self, step_id: str, file: str | None) -> tuple[str, str]:
@@ -983,7 +981,7 @@ class Workspace:
         alone where that is enough."""
         from ..core.packages import step_changes
 
-        label = name.partition(".")[2]
+        label = label_in(name)
         if "." in label or name in self._steps_written():
             return name
         try:
@@ -1105,7 +1103,7 @@ class Workspace:
         lines = key_lines(text)
         here = [at for at in places if lines.get(at) == step.line and Path(str(step.file)) == self._list_file(pkg)]
         if len(here) > 1:  # several on one line: `[activitysim.cdap, activitysim.free_parking]`
-            here = [at for at in here if label_of(_at(raw, at)) == step.label.rpartition(".")[2]]
+            here = [at for at in here if label_of(_at(raw, at)) == name_in_list(step.label)]
         return here[0] if len(here) == 1 else None
 
     def _in_place(self, loaded: _Loaded, package: str) -> bool:
@@ -1162,7 +1160,7 @@ class Workspace:
 
     def lists(self, loaded: _Loaded, step_id: str) -> bool:
         """Whether the package has the step in its order without the project's own steps:."""
-        package = step_id.partition(".")[0]
+        package = package_of(step_id)
         if package not in loaded._listed:
             order = self._arranged(loaded, package, {}) if package in loaded.decl.packages else None
             loaded._listed[package] = {f"{package}.{label}" for label, _ in order or ()}
@@ -1221,7 +1219,7 @@ class Workspace:
         if abs(to - index) == 1 and self._place_change(loaded, package, to, steps[to], "move_step", {"to": index}):
             return f"move {steps[to].label} {'up' if to > index else 'down'} instead, which gives the same order"
         held = [
-            name.partition(".")[2]
+            label_in(name)
             for name, entry in self._own_changes(loaded).items()
             if name.startswith(f"{package}.") and isinstance(entry, dict)
             if any(str(entry.get(word)).removeprefix(f"{package}.") == label for word in PLACES[:2])
@@ -1421,7 +1419,7 @@ class Workspace:
         held = entries_of(self, loaded, before).get(step_id)
         settings = {k: v for k, v in (held or {}).items() if k not in PLACES}
         ways = [(held, False), (held, True), (settings, False)]
-        package = step_id.partition(".")[0]
+        package = package_of(step_id)
         reads = (w for w in ways if self._order(loaded, package, step_id, w[0] or _GONE, w[1]) is not None)
         entry, last = next(reads, ways[0])
 

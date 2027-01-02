@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.packages.runplan import label_in
 from ..core.saved import runs
 from ..core.saved.checkpoints import checkpoints_of
 from ..core.world.layout import Layout
@@ -80,7 +81,7 @@ def ahead(ws: Workspace, name: str) -> dict:
     if not stale:
         return {**out, "why": f"Nothing to run again: every step is as it was when {name} ran."}
     if found is None:
-        first, label = stale[0]["step"], stale[0]["step"].partition(".")[2]
+        first, label = stale[0]["step"], label_in(stale[0]["step"])
         why = (
             f"{label} changed, and it is the first step"
             if order[0] == first

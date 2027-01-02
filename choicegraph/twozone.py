@@ -35,7 +35,7 @@ from .ahead import Cells
 from .data import PARALLEL_GATHER_MIN, CodedMatrix, Skims
 from .errors import DataError
 from .kernels.worth import pays
-from .skimstore import ALL, SkimStack, SkimStore, _digest, _newer, check_name, let_go, scaled, unlocked
+from .skimstore import ALL, MANIFEST, SkimStack, SkimStore, _digest, _newer, check_name, let_go, scaled, unlocked
 
 FORMAT = "choicegraph-small-zones/1"
 TURN_PAIRS = 1 << 20  # pairs of a list that `_turn` holds at once
@@ -120,7 +120,7 @@ class SmallZones:
         """The folder's arrays, memory mapped: read where touched, shared by processes. times: {skim: the number it is
         read times}."""
         folder = Path(folder)
-        mf = folder / "manifest.json"
+        mf = folder / MANIFEST
         if not mf.exists():
             raise DataError(f"{folder} is not a small zones folder (no manifest.json)")
         manifest = json.loads(mf.read_bytes())
@@ -157,7 +157,7 @@ class SmallZones:
             file = f"{name}__{ALL}.npy"
             made = self.folder / "transposed" / self.digest / f"pairs{self.lists[name]}"
             with contextlib.suppress(OSError):
-                if not _newer(made / "start.npy", self.folder / "manifest.json"):
+                if not _newer(made / "start.npy", self.folder / MANIFEST):
                     same = [n for n, k in self.lists.items() if k == self.lists[name]]  # the skims of its list
                     _write_turned(made, pair, {f"{n}__{ALL}.npy": self.pairs[n].values for n in same}, zones)
                 return (
@@ -227,7 +227,7 @@ class SmallZonesWriter:
 
     def __init__(self, folder: str | Path, zone_ids, large_zone_ids, *, overwrite: bool = False):
         self.folder = Path(folder)
-        if (self.folder / "manifest.json").exists() and not overwrite:
+        if (self.folder / MANIFEST).exists() and not overwrite:
             raise FileExistsError(f"{self.folder} already holds small zones (pass overwrite=True)")
         self.zone_ids, self.large_ids = np.asarray(zone_ids), np.asarray(large_zone_ids)
         if self.zone_ids.ndim != 1 or self.zone_ids.shape != self.large_ids.shape:
@@ -236,7 +236,7 @@ class SmallZonesWriter:
             raise DataError("small zone ids are not unique")
         self.folder.mkdir(parents=True, exist_ok=True)
         let_go(self.folder, sorted(p.name for p in self.folder.glob("*.npy")))
-        (self.folder / "manifest.json").unlink(missing_ok=True)
+        (self.folder / MANIFEST).unlink(missing_ok=True)
         shutil.rmtree(self.folder / "transposed", ignore_errors=True)
         self._zones = Skims(self.zone_ids, {})
         self._entries: list[dict] = []
@@ -281,7 +281,7 @@ class SmallZonesWriter:
         manifest |= {"source": self.source, "asked": self.asked}
         tmp = self.folder / "manifest.json.tmp"
         tmp.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
-        os.replace(tmp, self.folder / "manifest.json")
+        os.replace(tmp, self.folder / MANIFEST)
         return self.folder
 
     def __enter__(self) -> "SmallZonesWriter":
@@ -329,11 +329,11 @@ def write_two_zone_store(
     }
 
     def current() -> bool:
-        if not all((folder / level / "manifest.json").exists() for level in ("large", "small")):
+        if not all((folder / level / MANIFEST).exists() for level in ("large", "small")):
             return False
         made = SmallZones.open(folder / "small")
         same = np.array_equal(made.zone_ids, zones) and np.array_equal(made.large_ids, large_zones)
-        manifest = json.loads((folder / "small" / "manifest.json").read_bytes())
+        manifest = json.loads((folder / "small" / MANIFEST).read_bytes())
         return same and manifest.get("asked") == asked and not files_changed(manifest["source"], files)
 
     if not overwrite and current():

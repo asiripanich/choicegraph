@@ -22,6 +22,7 @@ import polars as pl
 from ...errors import DataError, SpecError
 from ..dashboard.board import Board
 from ..packages.decl import Declarations
+from ..packages.runplan import label_in, package_of
 from ..saved.results import Results
 from ..settings.validation import Measure
 from ..steps.steps import MatricesStep, ShippedStep
@@ -62,7 +63,7 @@ class Saved:
             raise SpecError(f"{self.folder}: what the run declared cannot be read, so its roads cannot be found")
         steps = ((self.meta.get("state") or {}).get("plan") or {}).get("steps") or ()
         for sid in reversed(steps):
-            package, _, label = sid.partition(".")
+            package, label = package_of(sid), label_in(sid)
             for step in decl.packages[package].steps if package in decl.packages else ():
                 if step.label == label and isinstance(step, ShippedStep) and step.shipped.volumes:
                     return package, step

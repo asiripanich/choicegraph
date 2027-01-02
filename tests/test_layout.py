@@ -78,6 +78,19 @@ def test_the_docstring_of_core_lists_every_folder():
     assert {*_listed(), "reporting"} == {*folders, "project"}
 
 
+def test_the_docstring_of_core_names_every_command():
+    doc = _doc(CORE)
+    beside = {p.name for p in CORE.glob("*.py")} - {"__init__.py"}
+    assert {name for name in re.findall(r"\b\w+\.py\b", doc) if not name.startswith("test_")} == beside
+
+
+def test_only_the_skim_store_knows_its_manifest():
+    """The others ask skimstore.is_store whether a folder holds a store."""
+    own = {"skimstore.py", "twozone.py", "omx.py"}
+    files = [p for p in ROOT.rglob("*.py") if p.name not in own]
+    assert not [p.name for p in files if '"manifest.json"' in p.read_text(encoding="utf-8")]
+
+
 def test_a_folder_of_core_imports_only_from_those_before_it():
     rank = {"reporting": -1} | {layer: i for i, layer in enumerate(_listed())} | {"commands": 99}
     wrong = []

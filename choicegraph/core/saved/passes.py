@@ -22,6 +22,7 @@ import polars as pl
 
 from ...errors import SpecError
 from ...machine.files import delete
+from ..packages.runplan import name_in_list
 from ..tables.matrices import DEMAND_SCHEMA, OdMatrices
 from ..world.layout import Layout
 from . import runs
@@ -88,7 +89,7 @@ def _runs(folder: Path, model: str) -> bool:
         return False
     plan = (runs.read(folder / str(kept[0])).get("state") or {}).get("plan") or {}
     loop = (plan.get("loops") or {}).get(folder.name) or {}
-    return any(str(step).split(".")[-1] == model for step in loop.get("steps", ()))
+    return any(name_in_list(str(step)) == model for step in loop.get("steps", ()))
 
 
 def write_demand(log: Path, run: str, averages: dict[str, OdMatrices], raw: dict[str, OdMatrices]) -> None:

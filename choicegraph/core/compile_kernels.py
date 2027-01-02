@@ -34,7 +34,7 @@ from ..kernels.plan import NotPlanned, SkimTypes, read_only
 from ..kernels.utility_plan import UtilityPlan, plan_utilities
 from ..machine import cores
 from ..machine.spawn import SPAWN
-from ..skimstore import SkimStore
+from ..skimstore import SkimStore, is_store
 from ..spec import ChoiceModel
 from ..spec_tree import Ref
 from ..twozone import SmallZones
@@ -176,7 +176,7 @@ def store_types(project: Project) -> tuple[SkimTypes, list[str]]:
     missing: list[str] = []
     catalog = project.world.skim_catalog
     for folder in catalog.stores():
-        if not (folder / "manifest.json").exists():
+        if not is_store(folder):
             missing.append(str(folder))
             continue
         store = SkimStore(folder)
@@ -185,7 +185,7 @@ def store_types(project: Project) -> tuple[SkimTypes, list[str]]:
     codes = {n: kind for n, (kind, *others) in kinds.items() if kind is not None and not others}
     if (small := catalog.small_zones) is None:
         return SkimTypes(codes), missing
-    if not (small / "manifest.json").exists():
+    if not is_store(small):
         return SkimTypes(codes, frozenset()), [*missing, str(small)]
     return SkimTypes(codes, frozenset(SmallZones.open(small).pairs)), missing
 

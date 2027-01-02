@@ -32,6 +32,7 @@ from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
 from ..packages import step_changes
+from ..packages.runplan import label_in, package_of
 from . import scenario_specs
 
 if TYPE_CHECKING:
@@ -219,7 +220,7 @@ def lines_of(scenario: Scenario, base: ProjectDecl) -> list[Line]:
             out.append(Line((OPTIONS, str(name)), _short(value)))
     for name, change in (raw.get(STEPS) or {}).items():
         step = next(s for s in scenario.steps if str(name) in (s, step_changes.label_of(s)))
-        package, _, label = step.partition(".")
+        package, label = package_of(step), label_in(step)
         its: dict = {step: base.step_changes.get(package, {}).get(label) or {}}
         if step_changes.combine(its, {step: change}) != its:
             out.append(Line((STEPS, str(name), PRICES), _short(change[PRICES]) if change[PRICES] else "none"))

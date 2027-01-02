@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.packages.runplan import package_of
 from ..errors import SpecError
 from . import history, own_folder
 from .edits import EditError
@@ -95,7 +96,7 @@ def _bases(ws: "Workspace") -> dict[Path, tuple[str, str]]:
     out = {}
     for path, (base, steps, starter) in history._bases(ws, loaded).items():
         if starter:
-            pkg = loaded.declarations.packages[steps[0].partition(".")[0]]
+            pkg = loaded.declarations.packages[package_of(steps[0])]
             out[path] = (base, (ws._overrides(pkg, path) or "").partition(": ")[0] or "the starter")
     return out
 

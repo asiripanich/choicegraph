@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import yaml
 
 from .._yaml import load_yaml
-from ..core.packages.runplan import DEFAULT_FLOW, FLOW_NAME, LoopEntry, RunEntry, parse_flows
+from ..core.packages.runplan import DEFAULT_FLOW, FLOW_NAME, LoopEntry, RunEntry, label_in, package_of, parse_flows
 from ..errors import SpecError
 from . import loops
 from .edits import Change, EditError, change
@@ -91,19 +91,19 @@ def entries_for(run: Arrangement, held: list[RunEntry], decl: "Declarations") ->
     went = shifted(_flat(arranged(held, decl)), _flat(run))
     places = _places(run)
     rest: dict[str, set[int]] = {}  # a package -> the places in the run of the stages that its name alone stands for
-    for package in dict.fromkeys(s.partition(".")[0] for s, _ in places):
+    for package in dict.fromkeys(package_of(s) for s, _ in places):
         its = list(decl.packages[package].stage_ids) if package in decl.packages else []
-        there = [s.partition(".")[2] for s, _ in places if s.partition(".")[0] == package]
+        there = [label_in(s) for s, _ in places if package_of(s) == package]
         new = package not in {r.package for r in refs}
         if set(there) != set(its) or not (package in whole or new):  # its name would run a stage that is left out
             continue
         best: list[int] = []
         row: list[int] = []
         for k, (s, loop) in enumerate([*places, ("", "")]):
-            stage = s.partition(".")[2]
-            goes_on = s.partition(".")[0] == package and stage in its
+            stage = label_in(s)
+            goes_on = package_of(s) == package and stage in its
             follows = row and places[row[-1]][1] == loop and row[-1] == k - 1
-            if goes_on and follows and its.index(stage) > its.index(places[row[-1]][0].partition(".")[2]):
+            if goes_on and follows and its.index(stage) > its.index(label_in(places[row[-1]][0])):
                 row.append(k)
                 continue
             for end in (0, -1):  # a stage that was named beside the rest stays so
@@ -120,7 +120,7 @@ def entries_for(run: Arrangement, held: list[RunEntry], decl: "Declarations") ->
     for x in run:
         inside: list[str] = []
         for s in x["steps"] if isinstance(x, dict) else [x]:
-            package = s.partition(".")[0]
+            package = package_of(s)
             if k not in rest.get(package, ()):
                 inside.append(s)
             elif k == min(rest[package]):
@@ -521,17 +521,17 @@ def edited(ws: "Workspace", loaded: "_Loaded", op: str, args: dict) -> Change:
 def _keeps_packages(run: Arrangement, name: str, loaded: "_Loaded") -> None:
     """A package that no flow names is no part of the project, with its tables: refused."""
     others = {
-        s.partition(".")[0]
+        package_of(s)
         for f, e in loaded.decl.flows.items()
         if f != name
         for s in _flat(arranged(e, loaded.declarations))
     }
-    kept = others | {s.partition(".")[0] for s in _flat(run)}
+    kept = others | {package_of(s) for s in _flat(run)}
     gone = next(
         (
-            s.partition(".")[0]
+            package_of(s)
             for s in _flat(arranged(loaded.decl.flows[name], loaded.declarations))
-            if s.partition(".")[0] not in kept
+            if package_of(s) not in kept
         ),
         None,
     )
@@ -567,7 +567,7 @@ def _base(loaded: "_Loaded", then: dict | None, theirs: dict | None) -> dict | N
         return theirs if then is None else then
 
     def held(flows: dict) -> set[str]:
-        return {s.partition(".")[0] for e in flows.values() for s in _flat(arranged(e, loaded.declarations))}
+        return {package_of(s) for e in flows.values() for s in _flat(arranged(e, loaded.declarations))}
 
     return theirs if held(then) <= held(theirs) else then
 

@@ -4,8 +4,13 @@ Read this before you add or move code in `choicegraph/`.
 
 - The folders of `core/` are layers, in the order the docstring of `core/__init__.py` lists: a module imports from its own folder and the
   ones before it, and `tests/test_layout.py` checks it. A function that needs a later layer goes there, or takes what it needs as an argument;
-  an import inside a function is not a way round it. A module at the package root is one a user may import; code that only choicegraph uses
-  goes in `core/`, `kernels/` or `machine/`. An `__init__.py` re-exports nothing.
+  an import inside a function is not a way round it. An `__init__.py` re-exports nothing.
+- The modules at the package root are the library of choice models, which works without a project, and the ways in (`cli.py`, `fitting.py`,
+  `extend.py`). The library imports nothing of `core/` at its top. Inside a function it may, for the blocks of a spec that core reads
+  (`reasons:`, `shadow_pricing:`, `prepare:`). Code that needs a project goes in `core/`.
+- The modules beside `core/project.py` are the commands. List a new one in the docstring of `core/__init__.py`.
+- Name a file for what it does, in two or three whole words that a transport modeller uses (skims, logsum, shadow prices, benefits). No
+  abbreviation, no single vague word, and no name that another file has for something else.
 - A spec is read in three modules: `spec_tree.py` (expressions; its `LEGS` is the one table of skim legs), `spec.py` (the model and its blocks)
   and `spec_files.py` (finding, loading and keeping specs). `evaluator.py` gives the values of references and expressions without utilities.
   Code that takes `model:` or `coefficients:` from a file itself reads it with `_yaml.model_file` or `read_spec_yaml`, or through
@@ -58,9 +63,11 @@ Read this before you add or move code in `choicegraph/`.
   `data.key_texts` or `data.factorise`, never with `str()` or a cast: a column of codes with an empty cell can be held as floats, and 1.0 is
   the code 1. `engine.index_patterns` does it for a CSV's index.
 - A step that makes rows uses `world.add_rows(name, rows, links)`; filling missing columns with null by hand loses the draws of a `draw:` column.
-- A step's id in the graph is made by `depends.node_id`, a saved run's by `runplan.step_id`; neither is ever taken apart.
+- A step's id in the graph is made by `depends.node_id`, a saved run's by `runplan.step_id`. Only the functions beside them take
+  one apart again: `depends.node_place`, and `runplan.package_of`, `label_in` and `name_in_list`.
+- Whether a folder holds a skim store is asked of `skimstore.is_store`; only `skimstore.py`, `twozone.py` and `omx.py` read and write its files.
 - An extension works through `StepContext` (`step.declarations`, `step.key(table)`, `step.streams`, `step.outputs`, `step.rederive(...)`), with no
-  private names of the core. A model kind checks its settings and fills in defaults in `Kind.options` only. A way of finding shadow prices takes
+  private names of the core. Its commands, such as the ActivitySim import and comparison, aren't steps and may use every layer of `core/`. A model kind checks its settings and fills in defaults in `Kind.options` only. A way of finding shadow prices takes
   its targets and saved prices from `ShadowTargets` (`core/choices/shadow_targets.py`) and saves through its `table`.
 
 ## Expressions

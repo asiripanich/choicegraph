@@ -46,6 +46,27 @@ runs:
       - {from: laptop.san_diego.seconds, value: [30.0 min, 30.0 minutes], measure: San Diego time, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
       - {from: laptop.san_diego.own_gb, value: 27.6 GB, measure: San Diego peak memory without the skims, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
 
+  # the release benchmark's 4-core settings, on GitHub's runner: .github/workflows/benchmark.yml
+  release-four-cores:
+    by: choicegraph
+    version: "0.7"
+    release: "0.7.0"
+    date: 2027-01-01
+    machine: GitHub's Linux runner, 4 cores, 16 GB (AMD EPYC 7763 and 9V74, Intel Xeon 6975P-C)
+    draws: monte_carlo
+    source: the benchmark workflow with --cores 4 --memory 14, every household, shadow prices on; bay_area 3 runs on each of 3 runners (https://github.com/asiripanich/choicegraph/actions/runs/53174026393), san_diego 1 run (https://github.com/asiripanich/choicegraph/actions/runs/53174358846)
+    kept: {at: "0.8", why: "beside the Mac's figures of 0.7.0, which 0.8 keeps"}
+    figures:
+      - {from: four_cores.bay_area.seconds, value: [21.3 min, 21.3 minutes], pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg, docs/_static/performance/region-cloud.svg]}
+      - {from: four_cores.san_diego.seconds, value: [168 min, 168 minutes], pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg, docs/_static/performance/region-cloud.svg]}
+      - {from: four_cores.bay_area.own_gb, value: 5.8 GB, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {from: four_cores.san_diego.own_gb, value: 8.1 GB, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {from: four_cores.bay_area.total_gb, value: 8.6 GB, pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
+      - {from: four_cores.san_diego.total_gb, value: 15.9 GB, pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
+      - {from: four_cores.bay_area.seconds.range, value: 15.5 to 22.5 minutes, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-cloud.svg]}
+      - {value: 15.5 to 22.5, measure: "the same range, as the picture of the README writes it", pages: [README.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: 14 GB, pages: [README.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+
   # what the run of San Diego showed beyond the release benchmark's figures: its log, and the Mac's disk counters
   mac-sandag-detail:
     by: choicegraph
@@ -81,25 +102,6 @@ runs:
       - {value: 11.8 GB, pages: [docs/performance.md]}
       - {value: 4.3 GB, pages: [docs/performance.md]}
       - {value: 300 s, pages: [docs/performance.md]}
-
-  release-four-cores:
-    by: choicegraph
-    version: "0.5"
-    release: "0.5.0"
-    date: 2026-12-29
-    machine: 4 virtual cores of an Intel Xeon at 2.6 GHz, 16.9 GB, Linux
-    draws: monte_carlo
-    source: the MTC and SANDAG starters on main of 28 and 29 December (commits 5f055d46 and c200a3c5), before 0.6.0
-    kept: {at: "0.8", why: "measured before 0.6.0 and not run again; the page says what code it was"}
-    figures:
-      - {from: four_cores.bay_area.seconds, value: [16 min, 16 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
-      - {from: four_cores.san_diego.seconds, value: [3 hours 27 minutes, 3 h 27 min, 207 min], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
-      - {from: four_cores.bay_area.total_gb, value: 13.6 GB, pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
-      - {from: four_cores.bay_area.own_gb, value: 5.3 GB, pages: [docs/performance.md]}
-      - {from: four_cores.san_diego.total_gb, value: 14.3 GB, pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
-      - {from: four_cores.san_diego.own_gb, value: 6.1 GB, pages: [docs/performance.md]}
-      - {value: 14 GB, pages: [docs/performance.md]}
-      - {from: four_cores.bay_area.seconds.range, value: 15.4 to 15.9 minutes, pages: [docs/performance.md]}
 
   windows:
     by: choicegraph

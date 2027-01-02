@@ -44,6 +44,7 @@ from ..core.world.catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, ski
 from ..core.world.inputs import SAMPLE_OPTION, adapter, fill, input_file, sample_file
 from ..errors import SpecError
 from ..machine.files import delete, discard
+from ..skimstore import MANIFEST, is_store
 from ..spec_files import named_file, names_in_spec, with_named_specs
 from . import scenario_sheet as sheet
 from .edits import EditError
@@ -56,7 +57,6 @@ from .settings import GONE, held, value_at, with_key, with_note, without_key
 from .swapped import PROJECT, Files, columns_of, outside
 
 INPUTS = "inputs"  # the folder of a project's input files, where local.yaml names no other
-STORE = "manifest.json"  # what a folder of skims has
 AGAIN = "transposed"  # and what the runs make in it, each when it needs that
 
 
@@ -322,7 +322,9 @@ def _named(decl: ProjectDecl, inputs: Path, skims: Path, whole: list[str]) -> It
         again = bool(omx) and len(its) == len(omx) and all(file.is_file() for file in its)
         for folder in (None if again else store, small):  # a run makes the store again from the files that it is of
             if folder is not None and inside(folder):
-                yield from _all(skims / folder, stores=True) if (skims / folder).is_dir() else [skims / folder / STORE]
+                yield from (
+                    _all(skims / folder, stores=True) if (skims / folder).is_dir() else [skims / folder / MANIFEST]
+                )
     at = (decl.root / INPUTS).resolve()
     yield from (inputs / file.relative_to(at) for file in _shapes(decl) if file.is_relative_to(at))
 
@@ -350,8 +352,8 @@ def _all(folder: Path, stores: bool = False) -> Iterator[Path]:
             continue
         been.add(real)
         here = Path(at)
-        again = {n for n in inside if (here / f"{n}.omx").is_file() and (here / n / STORE).is_file() and not stores}
-        again |= {AGAIN} if STORE in names else set()
+        again = {n for n in inside if (here / f"{n}.omx").is_file() and is_store(here / n) and not stores}
+        again |= {AGAIN} if MANIFEST in names else set()
         inside[:] = sorted(d for d in inside if d not in again and not d.startswith("."))
         yield from (here / name for name in sorted(names) if not name.startswith("."))
 

@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import functools
 import hashlib
-import json
 import math
 import warnings
 from collections.abc import Collection, Iterable, Mapping
@@ -52,6 +51,7 @@ from ...data import Skims
 from ...errors import DataError, SpecError
 from ...machine.files import delete
 from ...own_numbers import pattern as skim_pattern
+from ...skimstore import is_store, matrices_of
 
 if TYPE_CHECKING:
     from ...skimstore import SkimStore
@@ -215,14 +215,14 @@ def held_periods(folders: Iterable[Path]) -> dict[str, set[str]]:
     """The periods of each skim that these stores hold, from their manifests alone."""
     out: dict[str, set[str]] = {}
     for folder in folders:
-        for e in json.loads((folder / "manifest.json").read_bytes())["matrices"]:
+        for e in matrices_of(folder):
             out.setdefault(e["name"], set()).add(e["period"])
     return out
 
 
 def held_skims(folders: Iterable[Path]) -> set[str]:
     """The names of the skims in these stores and small zones folders, from their manifests alone."""
-    return {e["name"] for f in folders for e in json.loads((f / "manifest.json").read_bytes())["matrices"]}
+    return {e["name"] for f in folders for e in matrices_of(f)}
 
 
 @dataclass(eq=False)
@@ -259,7 +259,7 @@ class SkimSource:
         return [f for f in (self.store, self.small_zones) if f is not None]
 
     def built(self) -> bool:
-        return self.store is not None and (self.store / "manifest.json").exists()
+        return self.store is not None and is_store(self.store)
 
     def refresh(self) -> None:
         """Convert the omx files again if they are not those the store was made from. For the start of a run: later
@@ -442,7 +442,7 @@ class SkimCatalog:
         problems = []
         for v in records:
             folder = Path(v["folder"])
-            if not (folder / "manifest.json").exists():
+            if not is_store(folder):
                 problems.append(f"skim version {v['iteration']} is gone: {folder}")
             elif store_digest(folder) != v["digest"]:
                 problems.append(f"skim version {v['iteration']} in {folder} has changed since the run")

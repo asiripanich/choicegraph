@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import load_yaml, with_names
+from ..core.packages.runplan import label_in, package_of
 from ..spec_files import named_file
 from .edits import Change, EditError, change
 from .files import plain, read
@@ -242,7 +243,7 @@ def added(ws: "Workspace", loaded: "_Loaded", args: Mapping[str, Any]) -> tuple[
 
 def _placed(ws: "Workspace", loaded: "_Loaded", sid: str, label: str, stage: str, first: bool) -> Change:
     """The change that names the step in the run beside another."""
-    package, _, name = sid.partition(".")
+    package, name = package_of(sid), label_in(sid)
     pkg = loaded.declarations.packages[package]
     if ws._in_place(loaded, package):
         file = ws._list_file(pkg)
@@ -363,7 +364,7 @@ def checked(ws: "Workspace", args: Mapping[str, Any]) -> dict:
 
     loaded = ws._loaded()
     sid, made = added(ws, loaded, args)
-    package, _, name = sid.partition(".")
+    package = package_of(sid)
     before = {p["text"] for p in ws.project()["problems"]}
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "with_it"
@@ -374,7 +375,7 @@ def checked(ws: "Workspace", args: Mapping[str, Any]) -> dict:
         root.mkdir(exist_ok=True)
         after = str(args.get("after") or "")
         first = next(s["label"] for s in ws.steps()["steps"])
-        beside = after.partition(".")[2] or first
+        beside = label_in(after) or first
         entry = {"after" if after else "before": f"{package}.{beside}" if "." in beside else beside}
         text = f"name: with_it\nextends: {flow(str(ws.root))}\nsteps:\n  {sid}: {flow(entry)}\n"
         (root / "project.yaml").write_text(text, encoding="utf-8")

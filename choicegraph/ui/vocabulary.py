@@ -22,6 +22,7 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Any, TypeAlias
 
 from ..core.packages.depends import stored
+from ..core.packages.runplan import label_in
 from ..core.tables import constants
 from ..core.tables.expr import AGGREGATES
 from ..errors import SpecError
@@ -147,17 +148,17 @@ class _Filled:
             out |= dict.fromkeys(self.later.get(f"{t}.{c}", ()))
             if t in self.empty:
                 out |= dict.fromkeys(self.later[f"{t} rows"])
-        return [step.partition(".")[2] for step in sorted(out, key=self.order.index)]
+        return [label_in(step) for step in sorted(out, key=self.order.index)]
 
 
 def skims_of(loaded: "_Loaded") -> tuple[list[str], list[str]]:
     """The skims that this machine has, and those that the steps read, as a project without its data has the names of these;
     and the periods that the skims here are of."""
     from ..core.world.catalog import held_periods, store_folders
-    from ..skimstore import ALL
+    from ..skimstore import ALL, is_store
 
     decl = loaded.decl
-    held = held_periods(s for s in store_folders(decl.skims, decl.root, decl.options) if (s / "manifest.json").exists())
+    held = held_periods(s for s in store_folders(decl.skims, decl.root, decl.options) if is_store(s))
     read_by = {name for t in loaded.graph.touched for table, name in t.reads if table == SKIMS}
     return sorted({*held} | read_by), sorted({p for some in held.values() for p in some} - {ALL})
 

@@ -12,7 +12,7 @@ import polars as pl
 from ...errors import SpecError
 from ..packages.columns import ColumnDecl
 from ..packages.decl import Declarations
-from ..packages.depends import ALL, Touched
+from ..packages.depends import ALL, Touched, node_place
 from ..tables import expr as cexpr
 from ..world.links import partitioned_entities
 from . import counting
@@ -81,8 +81,8 @@ def writers_of(decl: Declarations, touched: Sequence[Touched]) -> dict[Name, lis
     """(table, column) -> the steps that write it, in run order; the column ALL for those that add rows."""
     out: dict[Name, list[str]] = {}
     for t in touched:
-        _, package, i = t.step.split(":")
-        label = decl.packages[package].steps[int(i)].label
+        package, i = node_place(t.step)
+        label = decl.packages[package].steps[i].label
         for at in t.writes if t.in_plan else ():
             if at[0] in decl.entities:
                 out.setdefault(at, []).append(label)
