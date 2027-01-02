@@ -2,9 +2,10 @@
 
     uv run --extra mcp --group browser python docs/capture_gumbel_demo.py PROJECT [CHROMIUM]
 
-PROJECT is the MTC starter with `method: eet` and its run `base` (docs/capture_households.py makes one: WORK/story/myregion): with another method
-the numbers differ from the words. It is copied, and stays as it is. CHROMIUM is a browser to use instead of Playwright's own. An AI assistant's side is played here: a client asks `choicegraph
-mcp` for the tools that an assistant would call, and the app in the browser follows. So each picture is the app as it was then.
+PROJECT is the Bay Area example of the no-install version, which `make_project` of scripts/ui_tab/build.py makes, with its run `base`: with
+another one the numbers differ from the words. It is copied, and stays as it is. CHROMIUM is a browser to use instead of Playwright's own. An
+AI assistant's side is played here: a client asks `choicegraph mcp` for the tools that an assistant would call, and the app in the browser
+follows. So each picture is the app as it was then.
 
 The words are in scenes.json, written by hand. FACTS are what the tools must have answered for those words to be true: where one is missing this stops,
 and the words need a change. The place of the ring, in parts of the picture, is written into scenes.json.
@@ -25,6 +26,7 @@ from playwright.async_api import Page, async_playwright
 
 DEMO = Path(__file__).resolve().parents[1] / "scripts" / "ui_tab" / "demo"
 WIDE, HIGH = 1440, 820
+TRIES = 5  # to point at something
 SCENARIO = "free_transit"
 MODE = "tour_mode_choice"
 HOME = "28861"  # one person without a car, who walks in base and takes the bus when it is free
@@ -126,8 +128,16 @@ async def record(project: Path, chromium: str | None) -> None:
             for no, (asks, shows, rings) in enumerate(SCENES, 1):
                 told = ""
                 for tool, given in asks:
-                    answer = await client.call_tool(tool, given)
-                    told += "\n".join(part.text for part in answer.content if part.type == "text") + "\n"
+                    for _ in range(TRIES):
+                        answer = await client.call_tool(tool, given)
+                        said = "\n".join(part.text for part in answer.content if part.type == "text")
+                        if tool != "point_at" or not said.startswith("Error"):
+                            break
+                        await page.wait_for_timeout(2000)  # a slow machine still draws what it is to point at
+                    else:
+                        await page.screenshot(path="what-the-page-showed.png")
+                        raise SystemExit(f"picture {no}: {said}")
+                    told += f"{said}\n"
                     if tool == "run_scenario":
                         while "finished" not in told:
                             answer = await client.call_tool("run_status", {"run": SCENARIO})
@@ -142,8 +152,10 @@ async def record(project: Path, chromium: str | None) -> None:
                 await page.locator(shows).first.wait_for()
                 await page.wait_for_timeout(1000)
                 scenes[no - 1]["ring"] = await ring_on(page, rings)
-                # the demo draws the ring and Gumbel itself, over the picture
-                hide = await page.add_style_tag(content=".chat-note, .chat-points { visibility: hidden !important }")
+                # the demo draws the ring and Gumbel itself, over the picture, which stays when the commit of today is long past
+                hide = await page.add_style_tag(
+                    content=".chat-note, .chat-points, .chat-points-says, .ver { visibility: hidden !important }"
+                )
                 await page.mouse.move(WIDE / 2, 2)
                 shot = await page.screenshot()
                 await hide.evaluate("(style) => style.remove()")
