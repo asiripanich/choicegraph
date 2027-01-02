@@ -12,6 +12,7 @@ import statistics
 import threading
 import time
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..core.saved import runs, seeds
@@ -164,8 +165,13 @@ class WorkLine:
         return self._takes[1]
 
     def _base(self, name: str) -> str:
-        """Of a run of a scenario, the newest run of the project as it is of the same households; "" for none."""
-        meta = _meta(runs.run_folder(self._runner.root, name))
+        """What a run of a scenario is read beside: the run that it was given, else the newest of the project as it is with the same
+        households; "" for none."""
+        folder = runs.run_folder(self._runner.root, name)
+        meta = next(iter(seeds.run_metas(folder).values()), {}) if seeds.is_seeds(folder) else _meta(folder)
+        given = Path(str(meta.get("base_run") or "")).name
+        if given and (folder.parent / given).is_dir():
+            return given
         others = self._others(name, meta) if meta.get("scenario") else {}
         return next((n for n, was in others.items() if not was.get("scenario")), "")
 

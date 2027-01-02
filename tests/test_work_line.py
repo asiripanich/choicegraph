@@ -67,6 +67,9 @@ def test_the_end_of_a_run_opens_it_beside_the_base_and_goes_again(tmp_path):
     shown = it.now("done")
     assert shown and (shown["says"], shown["more"]) == ("half_fares finished", "It took 1 min")
     assert (shown["see"], shown["base"], shown["stop"]) == ("finished", "base", False)
+    put(tmp_path, "warm", 900, status="finished", seconds=60)
+    put(tmp_path, "half_fares", 20, status="finished", scenario="half_fares", base_run="runs/warm")
+    assert it.now("rest") == {**shown, "base": "warm"}
     now[0] = 40.0
     assert it.now("rest") is None
 
