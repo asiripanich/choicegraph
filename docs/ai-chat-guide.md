@@ -53,6 +53,10 @@ to another one, moves its map, and points at the button that you need. Whatever 
 
 ## What changed, and when
 
+```{raw} html
+:file: _generated/showcase/video-chat-change-log.html
+```
+
 Ask about the [change log](ui-project.md#change-log) of your project:
 
 | Ask | The chat |
