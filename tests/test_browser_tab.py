@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+import crashed_page
 import day_project
 import roads_city
 import toll_city
@@ -99,7 +100,7 @@ def site(tmp_path):
 
 
 @pytest.fixture
-def opened(browser, site):
+def opened(browser, site, request):
     """Gives a function that opens a project's page and waits for Python. The test fails if the page had an error."""
     folder, address = site
     pyodide = build.PYODIDE
@@ -112,6 +113,14 @@ def opened(browser, site):
     page = window.new_page()
     page.set_default_timeout(20 * SECONDS)
     wrong: list[str] = []
+    crashed: list[bool] = []
+
+    def crash(_) -> None:
+        crashed.append(True)
+        if sys.platform == "darwin" and browser.browser_type.name == "webkit":
+            request.node.stash[crashed_page.CRASHED] = True  # a fault of that engine: tried once more
+
+    page.on("crash", crash)
     page.on("pageerror", lambda e: wrong.append(f"error: {e}"))
     page.on("console", lambda m: wrong.append(f"console: {m.text}") if m.type == "error" else None)
 
@@ -126,6 +135,9 @@ def opened(browser, site):
 
     go.page = page
     yield go
+    if crashed:  # nothing can be asked of it any more
+        window.close()
+        pytest.fail("the page crashed")
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
     failed = page.evaluate("window.failed ?? []")
     window.close()
