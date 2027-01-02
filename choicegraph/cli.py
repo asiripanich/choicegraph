@@ -934,7 +934,7 @@ def add_ui(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--mcp",
         action="store_true",
-        help="let AI assistants on this computer use the project at an address, until the app stops (needs choicegraph[mcp]); "
+        help="let AI assistants on this computer use every open project at an address, until the app stops (needs choicegraph[mcp]); "
         "the page Connect to AI shows what to do",
     )
     p.set_defaults(fn=cmd_ui)
@@ -949,17 +949,21 @@ def cmd_ui(args) -> int:
 def add_mcp(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
         "mcp",
-        help="let an AI assistant on this computer, such as the Claude desktop app, read a project's totals, write scenarios and "
+        help="let an AI assistant on this computer, such as the Claude desktop app, read the totals of your open projects, write scenarios and "
         "run them (Model Context Protocol; needs choicegraph[mcp])",
-        description="Let an AI assistant on this computer use a project: it reads totals, writes new scenarios and runs them. The program "
+        description="Let an AI assistant on this computer use every project that is open in the app, or one alone: it reads totals, writes new scenarios and runs them. The program "
         "starts this command by itself; type it in a terminal to read how to connect one.",
     )
-    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument(
+        "project",
+        nargs="?",
+        help="project folder, for one project alone, also while the app is closed (default: every project that is open in the app)",
+    )
     p.add_argument("--flow", help="the flow of run: to use, by name (default: the first one in project.yaml)")
     p.add_argument(
         "--name",
         default="",
-        help="what you call the project in the chat, such as brisbane, when you connect several; the AI sees it",
+        help="what you call PROJECT in the chat, such as brisbane, when you connect several by their folders; the AI sees it",
     )
     p.set_defaults(fn=cmd_mcp)
 
@@ -967,7 +971,7 @@ def add_mcp(commands: argparse._SubParsersAction) -> None:
 def cmd_mcp(args) -> int:
     from .chat.connect import serve  # here: the other commands do without it
 
-    return serve(args.project or ".", flow=args.flow, name=args.name)
+    return serve(args.project, flow=args.flow, name=args.name)
 
 
 def add_check(commands: argparse._SubParsersAction) -> None:
@@ -2171,9 +2175,13 @@ def cmd_schema(args) -> int:
 
 def _find_project(args) -> None:
     """A project left out is the one this folder is in. `run --from` knows its project; `list`, `compare`, `status` and
-    `skills` look for it themselves (a run given as a folder needs none)."""
+    `skills` look for it themselves (a run given as a folder needs none), and `mcp` without one is for every open project."""
     left_out = hasattr(args, "project") and args.project is None
-    if not left_out or args.command in ("list", "compare", "status", "skills") or getattr(args, "resume_from", None):
+    if (
+        not left_out
+        or args.command in ("list", "compare", "status", "skills", "mcp")
+        or getattr(args, "resume_from", None)
+    ):
         return
     found = runs.find_project()
     if found is None and args.command != "ui":  # the app opens on its first page, where a project is picked or made

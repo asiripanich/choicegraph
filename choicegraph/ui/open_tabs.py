@@ -115,6 +115,7 @@ class OpenTabs:
                 "shown": tab.shown,
                 "writes": tab.writes,
                 "this": this,
+                "away": self._clock() - tab.used,
             }
 
     def go(

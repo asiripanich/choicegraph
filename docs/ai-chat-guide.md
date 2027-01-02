@@ -9,7 +9,7 @@ to another one, moves its map, and points at the button that you need. Whatever 
 
 ![The Scenarios page of the app. A purple ring is around the cell of half_fares for the fare skims, and a note under it says: Your AI chat points here. All fares times this number](_static/chat-points.png)
 
-[Connect the chat](ai-chat.md#connect-it) to your project, open the app, and ask:
+[Connect the chat](ai-chat.md#connect-it) once, open your project in the app, and ask:
 
 | Ask | The chat |
 | --- | --- |
@@ -110,7 +110,7 @@ Say *"in the chat"* or *"in the app"* to have it the other way.
 ## More from the AI inside the app
 
 Keep your eyes on the app while you talk with your AI. Its answer is a sentence or two, and what you need to see for it, such as a table or the parts
-behind a number, stands in a corner of the page that you have open, beside the choicegraph logo with eyes.
+behind a number, stands in a corner of the page that you have open, beside Gumbel, the choicegraph mascot.
 
 ```{raw} html
 :file: _generated/showcase/video-ai-note.html
@@ -126,7 +126,7 @@ Ask for it in your own words:
 
 - **You see who it is from.** The last line says what the AI wrote, whether the numbers of a chart are the AI's, or choicegraph's own.
 - **Too much for a corner?** Press the two arrows to open it large. The arrow down beside them saves a table or a chart as a picture.
-- **It makes room.** Scroll, go to another page or press Esc, and it folds into the logo. Press the logo to read it again.
+- **It makes room.** Scroll, go to another page or press Esc, and it folds into Gumbel. Press Gumbel to read it again.
 - **Missed one?** The arrows at its foot go back to the notes before it. They are kept until you load the page again.
 
 ## Pages it can open

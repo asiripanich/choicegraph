@@ -42,10 +42,10 @@ function Claude({ page, send, busy, last }) {
   if (!claude.there) return html`<div class="ai-foot"><p><b>The Claude desktop app is not on this computer, or was never opened.</b></p>
     <p class="mut">Install it from <a class="link" href="https://claude.ai/download" target="_blank" rel="noopener">claude.ai/download ↗</a> and open it once. This page then goes on by itself.</p></div>`;
   return html`<ol class="ai-do">
-      <${Step} done=${wrote}><div class="ai-line"><b>${wrote ? "Claude is set up for this project" : "Connect Claude to this project"}</b>
+      <${Step} done=${wrote}><div class="ai-line"><b>${wrote ? ran ? "Claude is connected to choicegraph" : "choicegraph is in Claude’s settings" : "Connect Claude to choicegraph"}</b>
           ${wrote ? html`<button class="link" disabled=${busy} onClick=${() => send("disconnect")}>Disconnect</button>` : html`<button class="btn strong" disabled=${busy || Boolean(page.missing)} onClick=${() => send("connect")}>Connect</button>`}</div>
-        <p class="mut sm">${wrote ? "Added" : "Adds"} one entry, <span class="mono">${Object.keys(claude.entry)[0]}</span>, to <button class="link" aria-expanded=${open ? "true" : "false"} onClick=${() => setOpen(!open)}>Claude’s settings file</button>. Your other entries stay.</p>
-        ${last === "disconnect" && !wrote ? html`<p role="status">The entry is taken out. Quit Claude and open it again: until then it can still use the project.</p>` : null}
+        <p class="mut sm">${wrote ? "Added" : "Adds"} one entry, <span class="mono">${Object.keys(claude.entry)[0]}</span>, to <button class="link" aria-expanded=${open ? "true" : "false"} onClick=${() => setOpen(!open)}>Claude’s settings file</button>. Your other entries stay${claude.older && !wrote ? html`, and it takes the place of ${claude.older === 1 ? "the one" : `the ${claude.older}`} that connected a single project` : null}.</p>
+        ${last === "disconnect" && !wrote ? html`<p role="status">The entry is taken out. Quit Claude and open it again: until then it can still use your open projects.</p>` : null}
         ${claude.gone ? html`<p class="warn">The entry that is there starts a choicegraph that is gone. Press Connect to renew it.</p>` : null}
         ${claude.wrong ? html`<p class="warn" role="alert">${claude.wrong}</p>` : null}
         ${open || claude.wrong ? html`<div class="ai-peek"><div class="ai-line"><span class="mono">${file.shown}</span>
@@ -54,7 +54,7 @@ function Claude({ page, send, busy, last }) {
           <p class="mut sm">Your other entries are not shown here, as they can hold passwords.${file.why ? "" : " Open the folder to see the whole file."}</p></div>` : null}<//>
       <${Step} done=${ran} later=${!wrote}><div class="ai-line"><b>Quit Claude and open it again</b>${wrote && !ran ? html`<span class="mut sm">Closing its window is not enough: Claude reads the entry only as it starts.</span>` : null}</div><//>
       <${Ask} name=${name} done=${state === "asked"} later=${!ran} /></ol>
-    <${Foot} last=${claude.last}>${claude.last ? "" : "After that, "}Claude can use this project at any time, even when this app is closed.<//>`;
+    <${Foot} last=${claude.last}>${claude.last ? "" : "After that, "}Claude can use every project that is open in choicegraph, as long as it is open. Another project needs no new connection.<//>`;
 }
 
 function Other({ page, send, busy, last }) {
@@ -64,12 +64,12 @@ function Other({ page, send, busy, last }) {
         <p class="mut sm">The same from a terminal: <span class="mono">choicegraph ui --mcp</span></p><//>
       <${Step} done=${on && Boolean(other.last)} later=${!on}><div class="ai-line"><b>Give your assistant this address</b></div>
         ${on ? html`<p>In its settings, add an MCP server by URL (also called HTTP).</p><${Command} text=${other.url} what="the address" strong=${!other.last} />
-          <p class="mut sm">It works only for an assistant on this computer, and while this app is open. Keep it to yourself.</p>
+          <p class="mut sm">It works only for an assistant on this computer, and while choicegraph is open. Keep it to yourself.</p>
           <p class="mut sm" role="status">${last === "new_address" ? "This is a new address. The old one no longer works. " : "Should this one no longer work? "}<button class="link" disabled=${busy} onClick=${() => send("new_address")}>Make a new address</button></p>` : null}<//>
       <${Ask} name=${name} done=${on && Boolean(other.last)} later=${!on} /></ol>
-    <${Foot} last=${on && other.last}>The address is the same each time you turn this on.<//>
-    <details class="ai-more"><summary>Use it when this app is closed, too</summary>
-      <p>Add a local MCP server (also called stdio) with this command in place of the address. The assistant then starts it by itself, until you take it out of its settings:</p><${Command} text=${other.command} what="the command" />
+    <${Foot} last=${on && other.last}>The address is the same each time, and reaches every project that is open.<//>
+    <details class="ai-more"><summary>If your assistant takes a command, not an address</summary>
+      <p>Add a local MCP server (also called stdio) with this command. The assistant then starts it by itself, and nothing has to be turned on here:</p><${Command} text=${other.command} what="the command" />
       <p>Or, if your assistant wants JSON:</p><${Command} text=${JSON.stringify(other.json, null, 2)} what="the JSON" /></details>`;
 }
 
@@ -98,7 +98,7 @@ export function ConnectToAI() {
   const pick = (id, name) => html`<button class=${`seg${shown === id ? " on" : ""}`} aria-pressed=${shown === id ? "true" : "false"} onClick=${() => { setWho(id); setError(null); }}>${name}</button>`;
   return html`<section class="ai" ref=${box}><div class="shead"><h2>Set up your AI assistant</h2></div>
     ${page.missing ? html`<div class="ai-foot" role="alert"><p><b>First, install one more package</b>, then start choicegraph again:</p><${Command} text=${page.missing} what="the command" strong /></div>` : null}
-    <div class="ai-who"><span id="ai-who">Which one do you use?</span><div class="segs framed" role="group" aria-labelledby="ai-who">${pick("claude", "Claude desktop app")}${pick("other", "Another assistant")}</div></div>
+    <div class="ai-who"><span id="ai-who">Which one do you use?</span><div class="segs framed" role="group" aria-labelledby="ai-who">${pick("claude", "Claude desktop app")}${pick("other", page.other.url ? "Another assistant (on)" : "Another assistant")}</div></div>
     ${error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : null}
     ${shown === "claude" ? html`<${Claude} page=${page} send=${send} busy=${busy} last=${last} />` : html`<${Other} page=${page} send=${send} busy=${busy} last=${last} />`}</section>`;
 }

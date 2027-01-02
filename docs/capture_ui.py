@@ -271,7 +271,7 @@ def assistant(camera: Camera, project: Path) -> None:
         its, claude_desktop.folder = claude_desktop.folder, lambda: Path(claude)
         camera.go("project/ai", height=800)
         camera.page.get_by_role("button", name="Connect", exact=True).click()
-        camera.page.get_by_text("Claude is set up").wait_for()
+        camera.page.get_by_text("choicegraph is in Claude’s settings").wait_for()
         camera.shoot("ui-connect-to-ai")
         claude_desktop.folder = its
 
