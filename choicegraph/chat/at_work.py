@@ -13,7 +13,15 @@ from ..errors import ChoicegraphError
 
 P = ParamSpec("P")
 R = TypeVar("R")
-OWN = ("run_status", "stop_run", "open_app", "point_at", "note_in_app")  # the app shows by itself what these do
+OWN = (
+    "run_status",
+    "stop_run",
+    "open_app",
+    "point_at",
+    "zoom_map",
+    "switch_view",
+    "note_in_app",
+)  # the app shows by itself what these do
 
 
 class Teller:

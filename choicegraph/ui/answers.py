@@ -361,10 +361,12 @@ class Answers:
                 return self.at_work.say(str(body.get("does") or ""))
             case "go":
                 figure = body.get("figure")
-                place, point, note, question = (
-                    str(body.get(key) or "") for key in ("place", "point", "note", "question")
+                place, point, note, question, zoom, press = (
+                    str(body.get(key) or "") for key in ("place", "point", "note", "question", "zoom", "press")
                 )
-                went = self.tabs.go(place, point, note, question, figure if isinstance(figure, dict) else None)
+                went = self.tabs.go(
+                    place, point, note, question, zoom, press, figure if isinstance(figure, dict) else None
+                )
                 if went["why"] == "writes":
                     self.at_work.wait_for_save()
                 return went

@@ -1,10 +1,14 @@
 """What an AI chat is told of the page that the person has open in the app, and what it may have the app point at."""
 
+import re
+from pathlib import Path
+
 import pytest
 
 import dashboard_project
 import toll_city
-from choicegraph.chat import household_in_words, note_figure
+from choicegraph import ui
+from choicegraph.chat import app_pages, household_in_words, note_figure
 from choicegraph.chat.answers import Chat
 from choicegraph.chat.connect import setup
 from choicegraph.core.settings.ai_chat import SHARED
@@ -80,6 +84,112 @@ def test_a_shared_household_is_told_with_why_a_choice_came_out_so(made):
     told = on(chat, f"explain/base/{key}", "explain").current_page()
     assert "Person 1" not in told and "to protect privacy" in told
     assert "No single household" in chat.about_project()
+
+
+def test_another_household_opens_and_the_choice_that_was_asked_about(made, monkeypatch):
+    chat, went = Chat(made), []
+    monkeypatch.setattr(chat.app, "move", lambda place: went.append(place) or "")
+    with pytest.raises(SpecError, match="no household is open"):
+        on(chat, "scenarios", "scenarios").household_in_app(choice="car")
+    assert chat.households.any_of("base", 3)["id"] != 3
+    key = chat.households.list_of("base", "", 0, "")["rows"][0]["id"]  # of tours
+    monkeypatch.setattr(chat.households, "any_of", lambda run, but: {"run": run, "id": key})
+    told = on(chat, HOME, "explain").household_in_app(random=True)
+    assert went[-1] == f"#explain/base/{key}" and str(key) not in told and "to protect privacy" in told
+    chosen = chat.households.household("base", key)["choices"]
+    its = next(c for c in chosen if c["model"] == "tour_mode")
+    on(chat, f"explain/base/{key}", "explain")
+    told = chat.household_in_app(choice=f"the tour mode, {its['took']}")
+    assert went[-1].endswith(f"/{its['id'].replace(':', '%3A')}") and its["took"] not in told
+    before = len(went)
+    assert chat.household_in_app(choice="a zebra") in told and len(went) == before, "a miss sounds the same"
+    monkeypatch.setattr(chat, "_household_shared", lambda: (True, ""))
+    told = chat.household_in_app(choice="tour mode")
+    assert "Why tour_mode came out as" in told and ", CHOSEN" in told
+    with pytest.raises(SpecError, match="Its choices: "):
+        chat.household_in_app(choice="a zebra")
+
+
+def test_the_choice_that_is_meant_has_the_place_and_the_person():
+    def choice(model: str, took: str, *who: int) -> dict:
+        return {"model": model, "title": model.replace("_", " "), "took": took, "who": who}
+
+    home = {
+        "people": [
+            {"n": 1, "name": "Man, 47", "about": "Full-time worker"},
+            {"n": 2, "name": "Woman, 45", "about": ""},
+        ],
+        "choices": [
+            choice("workplace_location", "Main Beach", 1),
+            choice("workplace_location", "Southport", 2),
+            choice("tour_mode_choice", "Drive alone", 1),
+            choice("other_destination", "Main Beach", 2),
+        ],
+    }
+    for asked, person, at in (
+        ("Why did he go to work at Main Beach?", 0, [0]),
+        ("Main Beach", 0, [0, 3]),
+        ("Main Beach", 2, [3]),
+        ("work", 2, [1]),
+        ("why does the man drive", 0, [2]),
+        ("the moon", 1, []),
+    ):
+        assert household_in_words.meant(home, asked, person) == [home["choices"][k] for k in at], asked
+
+
+def test_the_map_goes_to_a_place_or_says_why_not(made):
+    chat, asked = on(Chat(made), "results?base=base&show=roads", "results/roads"), []
+    said = {"Brisbane CBD": ("", "Brisbane City, 18 zones"), "all": ("", "all"), "beach": ("several", "Main Beach; Palm Beach"), "Nowhere": ("missing", "Norwell")}  # fmt: skip
+    chat.app.zoom = lambda place: asked.append(place) or said[place]
+    assert "shows Brisbane City, 18 zones now" in chat.zoom_map("Brisbane CBD")
+    assert "shows all of it" in chat.zoom_map("ALL") and "shows all of it" in chat.zoom_map()
+    for place, why in (("beach", "Main Beach; Palm Beach"), ("Nowhere", "Names like it: Norwell")):
+        with pytest.raises(SpecError, match=why):
+            chat.zoom_map(place)
+    chat.app.zoom = lambda place: ("no map", "")
+    with pytest.raises(SpecError, match="has no map"):
+        chat.zoom_map("Brisbane")
+
+
+def test_a_chat_knows_each_tab_of_the_app():
+    """A tab that the app gets is one that the chat can open: named in app_pages, or a map of maps.py."""
+    static = Path(ui.__file__).parent / "static"
+    state, step = ((static / name).read_text(encoding="utf-8") for name in ("compare-state.js", "step.js"))
+
+    def keys(name: str, of: str = state) -> set[str]:
+        return set(
+            re.findall(r"(\w+): (?:\"|{ title)", re.search(rf"export const {name} = {{(.*?)}};", of, re.DOTALL)[1])
+        )
+
+    shows = {show for _, show in app_pages.VIEWS.values()}
+    assert keys("TABS") | keys("WHOLE") == (shows - {""}) | {"chose", "map", "roads", "transit"}
+    assert keys("VIEWS") == set(app_pages.LOOKS)
+    formulas = re.findall(r"^  (\w+): { title", (static / "formulas.js").read_text(encoding="utf-8"), re.MULTILINE)
+    tabs = re.findall(r'^    \["(\w+)", "', step, re.MULTILINE)
+    assert {*formulas, *tabs, "table"} == set(app_pages.PARTS)
+
+
+def test_a_button_that_shows_is_pressed_and_one_that_changes_the_project_is_not(made, monkeypatch):
+    chat = on(Chat(made), "results?base=base", "results")
+    for why, says in (("edits", "point_at it"), ("missing", "no tab or view called"), ("writes", "not saved")):
+        monkeypatch.setattr(chat.app, "press", lambda what, why=why: (why, ""))
+        with pytest.raises(SpecError, match=says):
+            chat.switch_view("Run")
+        if why == "missing":
+            missed = on(chat, HOME, "explain").switch_view("Woman, 45")
+            monkeypatch.setattr(chat.app, "press", lambda what: ("", ""))
+            assert chat.switch_view("Woman, 45") == missed and "to protect privacy" in missed
+            on(chat, "results?base=base", "results")
+    monkeypatch.setattr(chat.app, "press", lambda what: ("", "Table"))
+    assert "pressed 'Table'" in chat.switch_view("table")
+
+
+def test_an_answer_says_where_it_is_best_shown(made):
+    chat = on(Chat(made), "results?base=base", "results")
+    assert all("looks at the app, not at this chat" in chat.best_shown(drawn) for drawn in (True, False))
+    chat.app.front = lambda: None
+    assert "the chat shows it already" in chat.best_shown(True)
+    assert "no page of the app is open" in chat.best_shown(False)
 
 
 def test_a_note_in_the_app_is_short_and_says_when_it_is_not_shown(made):

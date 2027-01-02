@@ -1182,6 +1182,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "chat-moves-app",
+        "Let your AI move the app for you",
+        "0:56",
+        "ai-chat-guide",
+        "Zoom to a place, open the map large, switch to the table, or open one person's choice, while you keep your eyes on the app.",
+        "Recorded with the development version, January 2027",
+        commit="90240a0757516b20a9e8b43097781f7b113425cb",
+        group="videos-app",
+        section="#what-it-can-move-for-you",
+    ),
+    Video(
         "chat-map",
         "Roads and transit lines on a map, in your AI chat",
         "1:01",
