@@ -2,7 +2,7 @@
 // what the chat points at, moves the map, presses a button that only shows something else, or shows a note of it, when the person asks the chat to (ui/open_tabs.py).
 // It says also the name of what the person clicked or rests the pointer on (chat-this.js). Nothing else leaves the page: what is typed here does not, only whether something is not saved yet.
 import { useEffect, useRef } from "./vendor/preact-htm.js";
-import { api as server, OTHERS, writes } from "./common.js";
+import { api, OTHERS, writes } from "./common.js";
 import { showNote } from "./chat-note.js";
 import { press } from "./chat-view.js";
 import { mapTo } from "./map-places.js";
@@ -10,6 +10,7 @@ import { clearRings, pointAt } from "./chat-pointer.js";
 import { drawn } from "./page-drawn.js";
 import { listen } from "./chat-this.js";
 
+const server = api;
 const TAB = Math.random().toString(36).slice(2);
 const SHOWN = 1000, HIDDEN = 30000;  // milliseconds between two reports
 const DRAWS = 3500;  // milliseconds that a page has to be drawn before the chat hears that it still loads; GOES_IN of open_tabs.py is longer
