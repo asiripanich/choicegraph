@@ -6485,6 +6485,57 @@ def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
     once(page, lambda: inside.locator("html").evaluate(look), lambda now: now[0] == "rgb(38, 38, 36)")
 
 
+CHAT_OPENS = {  # a page that a chat can open -> what is picked on it, and a text that the app then shows in such a place
+    "model": ({"named": "tour mode", "part": "nests"}, "nav [aria-current=true]", "Nests"),
+    "input_tables": ({}, "h1", "Input tables"),
+    "skims": ({}, "h1", "Skims"),
+    "map_layers": ({}, "h1", "Map layers"),
+    "constants": ({}, "h1", "Constants and options"),
+    "columns": ({"named": "persons"}, "h1", "persons"),
+    "choice_simulation": ({}, "h1", "Choice simulation"),
+    "run_size": ({}, "h1", "Run size and speed"),
+    "saved_outputs": ({}, "h1", "Saved outputs"),
+    "disk_space": ({}, "h1", "Disk space"),
+    "settings_files": ({}, "h1", "Settings files"),
+    "run_order": ({}, "h1", "Arrange the run"),
+    "add_step": ({}, "h1", "Add a step"),
+    "scenarios": ({}, "h1", "Scenarios"),
+    "goal_seek": ({}, "h1", "Goal seek"),
+    "run": ({}, "[aria-current=true]", "Run the model"),
+    "calibrate": ({}, "[aria-current=true]", "Calibrate it"),
+    "estimate": ({}, "[aria-current=true]", "Estimate it"),
+    "validate": ({}, "[aria-current=true]", "Validate it"),
+    "set_up_calibration": ({}, "h1", "New calibration"),
+    "set_up_estimation": ({}, "h1", "New estimation"),
+    "set_up_validation": ({}, "h1", "Validation"),
+    "new_summary": ({}, "h1", "New summary"),
+    "results": ({"run": "both"}, "[aria-current=true]", "Overview"),
+    "options": ({"run": "both", "named": "tour_mode"}, "[aria-current=true]", "Options"),
+    "who_gains": ({"run": "both"}, "[aria-current=true]", "Who gains"),
+    "effect_of_each_change": ({"run": "both"}, "[aria-current=true]", "Effect of each change"),
+    "run_details": ({"run": "both"}, "[aria-current=true]", "Run details"),
+    "explain_household": ({"run": "both"}, "[aria-pressed=true]", "One household"),
+    "explain_model": ({"run": "both", "named": "tour_mode"}, "[aria-pressed=true]", "A whole model"),
+}
+
+
+def test_each_page_that_a_chat_opens_is_there(tolled, page):
+    """The chat can't see what it opened, so each address is tried here, one after another in one tab."""
+    from playwright.sync_api import expect
+
+    from choicegraph.chat import app_pages
+    from choicegraph.ui.dashboard import Dashboard
+
+    assert set(CHAT_OPENS) == set(app_pages.NAMES)
+    board = Dashboard(Workspace(folder_of(tolled)))
+    page.goto(tolled.url)
+    for name, (picks, where, text) in CHAT_OPENS.items():
+        address, _ = app_pages.find(board, name, **picks)
+        page.evaluate("place => { location.hash = place; }", address)
+        expect(page.locator(where).filter(has_text=text).first, name).to_be_visible()
+        expect(page.locator(".error"), name).to_have_count(0)
+
+
 HELPED = {  # places of the app (their hash), and the topic that Help opens there
     "travel.tour_mode": "Read the table",
     "project/data": "Use your own data",

@@ -21,7 +21,7 @@ from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..errors import ChoicegraphError
-from . import explore, maps
+from . import app_pages, explore, maps
 from .change import Asked
 from .chat import Chat
 from .connect import called
@@ -81,6 +81,7 @@ SEVERAL = """\
 - To ask the same of several projects, finish one before the next, as their runs share the memory of this computer. Say whose each
   number is, and compare shares and changes, not counts, as each project has households of its own."""
 
+PAGES = {**app_pages.PROJECT, **app_pages.OTHER}  # of the app, which open_app goes to
 MAP = "ui://choicegraph/map.html"  # and with the answer of network_map (map.html)
 CHART = "ui://choicegraph/chart.html"  # what an app shows with the answer of results (chart.html)
 SHOWN = "The person's app shows a chart of these numbers with this answer, so do not draw them again unless they ask."
@@ -523,21 +524,41 @@ def build(chat: Chat, name: str = "") -> MCPServer:
 
     @said
     def open_app(
-        run: Annotated[
-            str, Field(description="The run whose results it opens on, as about_project says it; empty: its first page")
-        ] = "",
-        show: Annotated[
+        page: Annotated[
             str,
             Field(
-                description="A map of the run: roads (what each road carries and its volume / capacity), transit (the riders of each line), or a "
-                "table that results lists, by where people live. Empty: no map"
+                json_schema_extra={"enum": ["", *app_pages.NAMES]},
+                description="The page. Of the project: model (named: a model or a step), "
+                + "; ".join(f"{n} ({p.says}{f'; named: a {p.named}' if p.named else ''})" for n, p in PAGES.items())
+                + ". Of a run: "
+                + "; ".join(f"{n} ({says})" for n, (says, _) in app_pages.VIEWS.items())
+                + "; explain_household (one household, by the number in named that the person gave you; empty: the first); "
+                "explain_model (the choices of everybody in the model in named, and why groups differ). Empty: the results of the run",
             ),
         ] = "",
         named: Annotated[
             str,
             Field(
-                description="What the map goes to, in the person's words: a road or a line by its name or number, or one row of the table. "
-                "Empty: all of it"
+                description="What the page or the map goes to, in the person's words: a model, a table, a calibration; on a map a road or a line "
+                "by its name or number, or one row of the table. Empty: all of it"
+            ),
+        ] = "",
+        part: Annotated[
+            str,
+            Field(
+                json_schema_extra={"enum": ["", *app_pages.PARTS]},
+                description="Of the page model: table (its terms and coefficients), availability, prepare (the columns made for it), attributes, "
+                "alternatives, nests or settings. Empty: as it was last open",
+            ),
+        ] = "",
+        run: Annotated[
+            str, Field(description="The run whose results or explanations it opens on, as about_project says it")
+        ] = "",
+        show: Annotated[
+            str,
+            Field(
+                description="In place of page, a map of the run: roads (what each road carries and its volume / capacity), transit (the riders of "
+                "each line), or a table that results lists, by where people live. Empty: no map"
             ),
         ] = "",
         time: Annotated[
@@ -550,11 +571,11 @@ def build(chat: Chat, name: str = "") -> MCPServer:
             bool, Field(description="Of roads and transit: how the run differs from the one that it is read against")
         ] = False,
     ) -> str:
-        """Open the choicegraph app in the browser of the person's computer, on the results of a run beside the one it is read against.
-        It has what no tool here has: maps by area, who uses a road, single households, every table. Call it when the person asks to
-        open or see something in the app. show opens it on one of its maps: where people live who choose something, a road, a line.
-        Roads and lines without the app: network_map. You can't see the app, or do anything in it."""
-        return chat.open_app(run, show, named, time, change)
+        """Open the choicegraph app in the browser of the person's computer, on any of its pages. Call it when the person asks to open or
+        see something in the app, where to change or find something, or what the chat may not show: a model and its coefficients, the
+        scenarios, a run's results, a map, a single household. Then say in a sentence what they can do there. With nothing given it opens
+        on its first page. Roads and lines without the app: network_map. You can't see the app, or do anything in it."""
+        return chat.open_app(run, show, named, time, change, page, part)
 
     @said
     @drawn

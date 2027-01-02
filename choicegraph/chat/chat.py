@@ -18,7 +18,7 @@ from ..ui.dashboard import Dashboard
 from ..ui.households import Households
 from ..ui.network import Roads
 from ..ui.workspace import Workspace, shorter
-from . import about, app, change, explore, fits, gains, limits, maps, network, results, shares, sharing
+from . import about, app, app_pages, change, explore, fits, gains, limits, maps, network, results, shares, sharing
 from .results import Told
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
@@ -285,15 +285,32 @@ class Chat:
         return f"Asked {run} to stop. {kept}"
 
     # ---------------------------------------------------------------- the app
-    def open_app(self, run: str = "", show: str = "", named: str = "", time: str = "", change: bool = False) -> str:
-        """Open the app on this computer, on a run's results, or on its progress while it has none. show and the rest: on one of
-        the maps of its results (maps.Asked)."""
+    def open_app(
+        self,
+        run: str = "",
+        show: str = "",
+        named: str = "",
+        time: str = "",
+        change: bool = False,
+        page: str = "",
+        part: str = "",
+    ) -> str:
+        """Open the app on this computer: on a page (app_pages), or with a run alone on its results, or on its progress while it has
+        none. show, time and change: on one of the maps of its results (maps.Asked)."""
         place = where = ""
-        if (named or time or change) and not show:
-            raise SpecError("named, time and change are for a map: say in show which one")
+        if (time or change or named and not page) and not show:
+            raise SpecError(
+                "named is for a page or a map, and time and change are for a map: say in page or show which one"
+            )
+        if part and not page:
+            raise SpecError(f"part is of a model: give page {app_pages.MODEL} and its name in named")
+        if page and show:
+            raise SpecError("page and show are two places: give one of them")
         if show and not run:
             raise SpecError("a map is of a run: say which one")
-        if run:
+        if page and not (page == "results" and run and not named):  # which is also the page of a run that has none yet
+            place, where = app_pages.find(self.dashboard, page, named, run, part)
+        elif run:
             meta = about.run_of(self.workspace, run)
             if meta is None:
                 have = ", ".join(r["name"] for r in runs.list_runs(self.workspace.root))
