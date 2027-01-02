@@ -168,8 +168,8 @@ Every tab of the app, by what you call it. You don't need the exact name:
 | Project | the constants, the skims, the columns of a table, the disk space |
 | Models | a model at its coefficients, availability, nests or settings, the run order, a new step |
 | Scenarios | all of them side by side, or [goal seek](find-a-value.md) |
-| Run | run, calibrate, estimate or validate, and the page that sets each up |
-| Results | a run or one of its tables, as values or as a table, its [maps](ai-chat.md#straight-to-a-map), the alternatives, shadow pricing, a validation or a calibration, who gains, the effect of each change |
+| Run | run, calibrate, estimate or validate, the page that sets each up, and an estimation at its specifications or its result |
+| Results | a run or one of its tables, as values or as a table, its [maps](ai-chat.md#straight-to-a-map), the alternatives, shadow pricing, a validation or one of its measures, a calibration, who gains, the effect of each change |
 | Explain | a whole model, or the household whose number you give |
 
 The chat says so when your project has no such page, and why.

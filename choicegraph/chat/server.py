@@ -64,6 +64,8 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
   5 Tell each warning of choicegraph and what it may mean, and where a number is far from what you found published. Recommend one,
     or none.
   One that is set up already can be read or run at once when the person asks for just that.
+- To validate is to hold the run of the project as it is against data that nothing was fitted to (validation). Agree on the data and the limits before you
+  tell how near the model is. Then say what is outside, by how much and in which direction, and never that the model is right.
 - What a calibration or an estimation finds waits in a scenario. No tool makes it the project's own: the person does. Say so, and
   never that the project is calibrated because a target is met in a scenario.
 - When an answer leaves something out to protect the people of a survey, and the person asked for it, say so and why.
@@ -396,7 +398,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         """What the people of a survey chose beside what the model has them choose, in shares. Without by, also the columns by which the two
         are furthest apart: that is where a target or a new term has something to explain. Use it before you suggest a target, a
         range or a term, and after a try, with its run, to see what is left. It runs nothing."""
-        return chat.explore.look(model, by, survey, where, observed, run)
+        return chat.look(model, by, survey, where, observed, run)
 
     @said
     def survey_records(
@@ -593,6 +595,17 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         return chat.estimate(estimation, specification, again)
 
     @said
+    def validation(
+        measure: Annotated[
+            str, Field(description="One of its measures, for its rows; empty: all of them, and what is outside")
+        ] = "",
+    ) -> str:
+        """How near the run of the project as it is comes to observed data that no calibration or estimation used: what is inside the person's
+        limits, what is outside and by how much, and what is not set up yet. Call it for "is the model validated", "how good is the
+        model" and "where is it off". It runs and changes nothing."""
+        return chat.validation(measure)
+
+    @said
     def run_status(run: Going) -> str:
         """Whether a run, a calibration or an estimation is over, how far it is, and at which step a run failed. It waits a little while
         one goes."""
@@ -620,7 +633,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         named: Annotated[
             str,
             Field(
-                description="What the page or the map goes to, in the person's words: a model, a table, a calibration; on a map a road or a line "
+                description="What the page or the map goes to, in the person's words: a model, a table, a calibration, a measure of the validation; on a map a road or a line "
                 "by its name or number, or one row of the table. Empty: all of it"
             ),
         ] = "",
@@ -628,10 +641,11 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
             str,
             Field(
                 json_schema_extra={
-                    "enum": ["", *app_pages.PARTS, *(p for p in app_pages.LOOKS if p not in app_pages.PARTS)]
+                    "enum": list(dict.fromkeys(["", *app_pages.PARTS, *app_pages.LOOKS, *app_pages.FITS]))
                 },
                 description="Of the page model: table (its terms and coefficients), availability, prepare (the columns made for it), attributes, "
-                "alternatives, nests or settings. Of the page results: table, values or change (charts). Empty: as it was last open",
+                "alternatives, nests or settings. Of the page results: table, values or change (charts). Of the page set_up_estimation: "
+                "setup, specifications or result. Empty: as it was last open",
             ),
         ] = "",
         run: Annotated[
@@ -721,7 +735,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         button: Annotated[
             str,
             Field(
-                description="Its name as the page writes it, such as Table, Transit, Whole day, Nests, The next household; or: open large, close"
+                description="Its name as the page writes it, such as Table, Transit, Whole day, Nests, The next household; or: open large, close. close Cars closes the open part Cars"
             ),
         ],
     ) -> str:
@@ -780,7 +794,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         chart: Annotated[
             bool,
             Field(
-                description="true: with choicegraph's own chart of what results, who_gains, what_did_what or a choice of current_page told last"
+                description="true: with choicegraph's own chart of what results, who_gains, what_did_what, look or a choice of current_page told last"
             ),
         ] = False,
         bars: Annotated[
@@ -998,6 +1012,7 @@ def build(chats: Chat | OpenProjects, name: str = "", heard: Callable[[str, bool
         (compare_tries, "Compare tries", reads),
         (calibrate, "Calibrate to targets", adds),
         (estimate, "Estimate from a survey", adds),
+        (validation, "How near the model is to observed data", reads),
         (run_status, "How a run goes", reads),
         (stop_run, "Stop a run", stops),
         (open_app, "Open the app", opens),
