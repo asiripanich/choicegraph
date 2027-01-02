@@ -131,7 +131,7 @@ Nothing to install. **[Try it in your browser](https://cg.amarin.dev/app/)**. It
 Everything runs in the tab, on your own computer, and nothing is uploaded.
 
 <p align="center">
-  <a href="https://cg.amarin.dev/app/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/in-your-browser.png"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/917572318e8c30d60b836a733bc5c6c92a43c82d/gif/in-your-browser.gif" alt="Three steps in the browser version: change the constant for bikes in tour_mode_choice, start the run, and read the change beside base, where bike gains 6.6 percentage points" width="760"></picture></a>
+  <a href="https://cg.amarin.dev/app/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/in-your-browser.png"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/2b7ea1ccf6eff22404b65df9ba7581f648d8ae70/gif/in-your-browser.gif" alt="Three steps in the browser version: change the constant for bikes in tour_mode_choice, start the run, and read the change beside base, where bike gains 6.6 percentage points" width="760"></picture></a>
 </p>
 
 ### Run it on your computer

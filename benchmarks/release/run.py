@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -186,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
         inputs, skims = data[region]
         flags = kind.flags + (("--sample", args.sample) if args.sample else ())
         run = command(tree, project, REGIONS[region]["runs"], flags, inputs, skims, out / region)
-        print(f"== {region}", flush=True)
+        print(f"== {region}: {shlex.join(['choicegraph', *run[3:]])}", flush=True)  # the command that times
         if subprocess.run(run, cwd=tree, env=env).returncode:
             die(f"{region} was not measured (see above). The same command goes on from the runs that are done")
         found[region] = json.loads((out / region / "benchmark.json").read_text(encoding="utf-8"))

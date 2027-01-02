@@ -11,7 +11,7 @@ The page only downloads: the app itself, Python and the data of an example. A ma
 The short address of the app is **[cg.amarin.dev/app](https://cg.amarin.dev/app/)**, and **cg.amarin.dev/app/?example=brisbane** starts with Brisbane.
 It opens the same version of the app as [cg.amarin.dev](https://cg.amarin.dev) does of these pages.
 
-<a href="in-your-browser/index.html"><picture><source media="(prefers-reduced-motion: reduce)" srcset="_static/in-your-browser.png"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/917572318e8c30d60b836a733bc5c6c92a43c82d/gif/in-your-browser.gif" width="100%"
+<a href="in-your-browser/index.html"><picture><source media="(prefers-reduced-motion: reduce)" srcset="_static/in-your-browser.png"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/2b7ea1ccf6eff22404b65df9ba7581f648d8ae70/gif/in-your-browser.gif" width="100%"
   alt="Three steps in the browser version: change the constant for bikes in tour_mode_choice, start the run, and read the change beside base, where bike gains 6.6 percentage points"></picture></a>
 
 This is the no-install version. It is [the installed app](ui.md) that `choicegraph ui` opens on a computer with choicegraph installed, with an example project. A saved run, `base`, is there to look at first.
