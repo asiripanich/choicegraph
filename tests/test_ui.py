@@ -295,6 +295,7 @@ def test_every_colour_has_one_for_a_dark_page():
         "rgb(23 23 28 / .6)": "the page behind a film",
         "rgba(23, 23, 28, .38)": "the page behind a question",
         "#1b1d24": "the land of a dark map",
+        "#7b2ff7 #ff2e7e #ffb21e #2a1052": "the logo with eyes",
     }
     left = []
     for sheet in STATIC.glob("*.css"):

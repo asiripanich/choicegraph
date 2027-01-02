@@ -64,6 +64,10 @@ class Opened:
         """Put a ring around something on the open page, and a note beside it: the same answer, and the name of what has the ring."""
         return self._order({"point": at, "note": note})
 
+    def note(self, question: str, text: str) -> str:
+        """Show a note of the AI in a corner of the open app: "" once it is there, else why not."""
+        return self._order({"note": text, "question": question})[0]
+
     def _order(self, order: dict[str, object]) -> tuple[str, str]:
         there = open_apps.find(self.root, self.flow)
         if there is None:

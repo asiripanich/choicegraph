@@ -119,7 +119,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | Open the app | ○ | ✅ `ui` | ✅ this is it | ✅ `open_app` |
-| Be guided on the page that is open | ○ | ○ | ✅ Help | ✅ `current_page`, `point_at` |
+| Be guided on the page that is open | ○ | ○ | ✅ Help | ✅ `current_page`, `point_at`, `note_in_app` |
 | Let the chat read the simulated household on the screen | ○ | ✕ set in project.yaml | ✅ Connect to AI | ✅ `current_page` |
 | Connect an AI chat | ○ | ✅ `mcp`, `ui --mcp` | ✅ Connect to AI | ✕ it is connected |
 | Have your editor check the YAML | ○ | ✅ `schema` | ✕ stays in the terminal | ✕ for editing files |

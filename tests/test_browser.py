@@ -6629,6 +6629,21 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         expect(ring).to_have_count(0)
         page.wait_for_timeout(50)
         assert "nothing called 'zebra'" in asked(chat.point_at, "zebra")
+        assert "shows the note" in asked(chat.note_in_app, "Two <b>runs</b>.\nNo change.", "What is here?")
+        says, face = page.locator(".cn-says"), page.locator(".cn-face")
+        expect(says).to_contain_text(
+            "You asked: What is here?Two <b>runs</b>.No change.The AI wrote this."
+        )  # as text, never as HTML
+        page.get_by_role("button", name="Close the note").click()
+        expect(says).to_have_count(0)
+        face.click()
+        expect(says).to_be_visible()
+        page.mouse.move(400, 300)
+        page.mouse.wheel(0, 100)  # the page moves, so the note makes room
+        expect(says).to_have_count(0)
+        face.click()
+        expect(says).to_be_visible()
+        face.click()
         go(page, app, "travel.tour_mode")
         page.locator(".tabs, nav").get_by_role("button", name="Alternatives").first.click()
         page.get_by_role("button", name="Add an alternative").click()

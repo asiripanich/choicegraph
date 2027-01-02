@@ -397,6 +397,24 @@ class Chat:
             "when the person clicks or presses Esc."
         )
 
+    def note_in_app(self, text: str, question: str = "") -> str:
+        """Show an answer of the AI in the app, for a person who looks at the page and not at the chat."""
+        text, question = text.strip(), question.strip()
+        if not text:
+            raise SpecError("say what the note says")
+        for its, most, what in ((text, open_page.ANSWER, "note"), (question, open_page.QUESTION, "question")):
+            if len(its) > most:
+                raise SpecError(
+                    f"the {what} is longer than {most} characters: shorten it, and say the rest here in the chat"
+                )
+        if why := self.app.note(question, text):
+            raise SpecError(
+                "the app shows no note, as no page of this project is open in front. Answer here in the chat"
+                if why == "none"
+                else "the app did not say that it shows the note. Answer here in the chat"
+            )
+        return "The app shows the note until the person closes it. Answer here in the chat too, in full."
+
     def current_page(self, choice: int = 0) -> str:
         """The page of the app that the person looks at. choice: of the household that is open and shared, one by its number."""
         page = self.app.front()

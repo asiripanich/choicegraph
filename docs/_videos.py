@@ -1120,6 +1120,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "ai-note",
+        "Read your AI's answer inside the app",
+        "0:40",
+        "ai-chat-guide",
+        "The gist of an answer comes to the page that you look at, beside the logo with eyes. Scroll, and it folds away.",
+        "Recorded with the development version, January 2027",
+        commit="acc7c21e2dded6ba4f884886631d3d307f33e6d1",
+        group="videos-app",
+    ),
+    Video(
         "chat-guide",
         "Let your AI chat guide you in the app",
         "1:08",

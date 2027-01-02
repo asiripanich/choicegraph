@@ -1,7 +1,8 @@
 // Tells the server of the app which page this tab shows, and goes where an AI chat on this computer sends it, or puts a ring around
-// what the chat points at, when the person asks the chat to (ui/open_tabs.py). Nothing else leaves the page: what is typed here does not, only whether something is not saved yet.
+// what the chat points at, or shows a note of it, when the person asks the chat to (ui/open_tabs.py). Nothing else leaves the page: what is typed here does not, only whether something is not saved yet.
 import { useEffect, useRef } from "./vendor/preact-htm.js";
 import { api, OTHERS, writes } from "./common.js";
+import { showNote } from "./chat-note.js";
 import { pointAt } from "./chat-pointer.js";
 
 const TAB = Math.random().toString(36).slice(2);
@@ -25,8 +26,9 @@ export function useGuide(at, visit) {
       try {
         const { go } = await api("here", { ...state(), ...more });
         if (go) {
-          const name = go.point ? await pointAt(go.point, go.note) : "", why = go.point ? name ? "" : "missing" : busy() ? "writes" : "";
+          const name = go.point ? await pointAt(go.point, go.note) : "", why = go.point ? name ? "" : "missing" : go.place && busy() ? "writes" : "";
           if (go.place && !why) now.current.visit(go.place);
+          if (!go.place && !go.point) showNote(go.question, go.note);
           setTimeout(() => report({ did: go.number, why, name }), 50);  // once the page has the new address
           return;
         }
