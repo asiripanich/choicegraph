@@ -281,7 +281,15 @@ def _edit(opened: "_Opened", asked: Mapping[str, Any]) -> Edit:
             raise SpecError(f"{do} leaves the formula as it is: leave formula out, or do is change")
         return Edit(do, number, place, was, "" if do == OFF else was, label)
     if not formula:
-        raise SpecError("formula is the whole new term, as coefficients writes the others")
+        like = f", written as term 1 is: {one_line(have[0])}" if have else ""
+        raise SpecError(
+            f"formula is missing. It is the whole new term{like}"
+            + (
+                ". Give its coefficient a name that the model does not have, and its value in start"
+                if do == ADD
+                else ""
+            )
+        )
     if do == CHANGE and formula == one_line(was):
         raise SpecError(f"term {number} says that already")
     rows, starts = _new_rows(opened, formula, str(asked.get("start") or "").strip())

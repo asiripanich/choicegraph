@@ -280,14 +280,15 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         ctx: Context,
         model: Annotated[str, Field(description="The model, as about_project lists it")],
         do: Annotated[
-            Literal["change", "add", "switch_off", "switch_on"], Field(description="What to do with the term")
+            Literal["change", "add", "switch_off", "switch_on"],
+            Field(description="What to do with the term. change and add need formula"),
         ],
         term: Annotated[int, Field(description="The term's number, as coefficients lists it. 0 for add")] = 0,
         formula: Annotated[
             str,
             Field(
                 description="For change and add: the whole new term, written as coefficients writes the others, such as "
-                "p.walk_from_65[alt] * (person.age >= 65)"
+                "p.walk_from_65[alt] * (chooser.age >= 65)"
             ),
         ] = "",
         start: Annotated[
