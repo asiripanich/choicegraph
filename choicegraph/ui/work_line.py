@@ -7,10 +7,12 @@ has to be told of there. Nothing of the AI's own is in it.
 
 from __future__ import annotations
 
+import math
 import statistics
 import threading
 import time
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..core.saved import runs, seeds
@@ -21,6 +23,8 @@ if TYPE_CHECKING:
 
 LOOKS = 2.0  # seconds between two looks at the runs
 ENDED = 30.0  # seconds that the end of a run is told
+STARTS = 15.0  # seconds that the next of several runs has to begin
+ENDS = {"finished": "finished", "failed": "failed", "stopped": "was stopped"}
 LIKE = ("flow", "options")  # what two runs have in common that take about as long
 BATCHES = {"split": "Working out which change did what", "find": "Looking for the value that meets the goal"}
 # a tool of the AI chat -> what it does, for those that can take longer than a moment
@@ -52,6 +56,10 @@ class WorkLine:
         self._run: dict = {}  # what the last look at the runs saw
         self._goes = ""  # the run that goes
         self._end: tuple[dict, float] = ({}, float("-inf"))  # the last that ended, and until when it is told
+        self._first: dict[
+            str, float
+        ] = {}  # of it, or of each of its runs, when it began: a run that is being saved says a later time
+        self._most = 1  # how many of its runs went at once
         self._takes: tuple[str, float | None] = ("", None)  # the run that goes, and the seconds that one like it took
 
     def status(self) -> dict:
@@ -66,10 +74,14 @@ class WorkLine:
     def _follow(self, now: float) -> None:
         run = self._run
         if run.get("running"):
+            if self._goes != run["name"]:
+                self._first, self._most = {}, 1
             self._goes, self._end = str(run["name"]), ({}, now)
         elif self._goes and not run.get("going"):
-            how = run.get("status") if run.get("name") == self._goes else ""
-            if how == "failed" or how == "finished" and not self._after(self._goes):
+            how, after = run.get("status") if run.get("name") == self._goes else "", self._after(self._goes)
+            if how == "finished" and after:
+                self._end = ({"name": after[0], "status": "starts"}, now + STARTS)
+            elif how in ENDS:
                 self._end = (run, now + ENDED)
             self._goes = ""
 
@@ -81,19 +93,21 @@ class WorkLine:
             return None
         run = self.status()
         if does == "waits":
-            return _line("Waiting for you", "Save or undo what you are writing, then your AI can open another page")
+            return _line("Waiting for you", "Finish what you are writing first. Enter or Save keeps it, Esc leaves it")
         if run.get("running"):
             says, more = self._how(run)
             more = ", then ".join([more, *self._after(str(run["name"]))])
             return _line(says, more, run=str(run["name"]), stop=True)
         ended, until = self._end
         if self._clock() < until:
-            took = ended.get("seconds")
-            how = "finished" if ended["status"] == "finished" else "failed"
+            name, how = str(ended["name"]), ended["status"]
+            if how == "starts":
+                return _line(f"Starting {name}", "")
+            folder = runs.run_folder(self._runner.root, name)
+            took = None if seeds.is_seeds(folder) else ended.get("seconds")  # of several runs the page adds them up
             more = f"It took {span(took)}" if took and how == "finished" else ""
-            return _line(
-                f"{ended['name']} {how}", more, run=str(ended["name"]), see=how, base=self._base(ended["name"])
-            )
+            see = how if how != "stopped" else ""
+            return _line(f"{name} {ENDS[how]}", more, run=name, see=see, base=self._base(name) if see else "")
         return _line(TOOLS[tool], "") if tool in TOOLS else None
 
     def _after(self, name: str) -> list[str]:
@@ -119,11 +133,29 @@ class WorkLine:
             there = seeds.run_metas(folder)
             done = [m for m in there.values() if m.get("status") == "finished"]
             return f"Running {name}", _far(
-                len(done), len(meta["seeds"]), _left(list(there.values()), len(meta["seeds"])), so_far
+                len(done), len(meta["seeds"]), self._left(name, there, len(meta["seeds"])), so_far
             )
-        like = self._like(name, meta)
-        left = like - run["seconds"] if like and run.get("seconds") else None
-        return f"Running {name}", f"about {span(left)} left" if left and left >= 1 else so_far
+        like, gone = self._like(name, meta), self._gone(name, meta)
+        left = like - gone if like else 0
+        return f"Running {name}", f"about {span(left)} left" if left >= 1 else f"{span(gone)} so far"
+
+    def _gone(self, name: str, meta: Mapping[str, Any]) -> float:
+        """The seconds since a run that goes began."""
+        now, said = self._clock(), _seconds(dict(meta), True) or 0.0
+        return now - self._first.setdefault(name, now - said)
+
+    def _left(self, name: str, there: Mapping[int, dict], of: int) -> float | None:
+        """The seconds that the others of several runs still take, as those that are over took; None before one is."""
+        go = {k: m for k, m in there.items() if runs.going(m)}
+        gone = [self._gone(f"{name}/{k}", m) for k, m in go.items()]
+        self._most = max(self._most, len(go))
+        done = [m["seconds"] for m in there.values() if m.get("status") == "finished" and m.get("seconds")]
+        if not done:
+            return None
+        took = statistics.median(done)
+        waiting, free = of - len(there), self._most - len(go)
+        now = took if waiting and free else max((took - s for s in gone), default=0.0)
+        return now + took * math.ceil(max(0, waiting - free) / self._most)
 
     def _like(self, name: str, meta: Mapping[str, Any]) -> float | None:
         """The seconds that the newest finished run took that is like this one: the same steps of the same households."""
@@ -133,8 +165,13 @@ class WorkLine:
         return self._takes[1]
 
     def _base(self, name: str) -> str:
-        """Of a run of a scenario, the newest run of the project as it is of the same households; "" for none."""
-        meta = _meta(runs.run_folder(self._runner.root, name))
+        """What a run of a scenario is read beside: the run that it was given, else the newest of the project as it is with the same
+        households; "" for none."""
+        folder = runs.run_folder(self._runner.root, name)
+        meta = next(iter(seeds.run_metas(folder).values()), {}) if seeds.is_seeds(folder) else _meta(folder)
+        given = Path(str(meta.get("base_run") or "")).name
+        if given and (folder.parent / given).is_dir():
+            return given
         others = self._others(name, meta) if meta.get("scenario") else {}
         return next((n for n, was in others.items() if not was.get("scenario")), "")
 
@@ -154,18 +191,8 @@ def _line(says: str, more: str, run: str = "", stop: bool = False, see: str = ""
 
 
 def _far(done: int, of: int, left: float | None, so_far: str) -> str:
-    return f"{done} of {of} runs done, {f'about {span(left)} left' if left and left >= 1 else so_far}"
-
-
-def _left(there: list[dict], of: int) -> float | None:
-    """The seconds that the others of several runs still take, as those that are over took; None before one is."""
-    done = [m for m in there if m.get("status") == "finished" and m.get("seconds")]
-    go = [m for m in there if runs.going(m)]
-    if not done or not go:
-        return None
-    took, waiting = statistics.median(m["seconds"] for m in done), of - len(there)
-    gone = [min(took, _seconds(m, True) or 0) for m in go]
-    return (took * (waiting + len(go)) - sum(gone)) / len(go)
+    time = so_far if left is None else f"about {span(left)} left" if left >= 1 else "nearly finished"
+    return f"{done} of {of} runs done, {time}"
 
 
 def span(seconds: float) -> str:
