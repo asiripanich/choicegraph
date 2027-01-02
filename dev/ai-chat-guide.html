@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a481d2d33be9924b1154473fab369255e2439e37">a481d2d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ba7f368bdfdfc1e75f7738e687326e1d697791e1">ba7f368</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -547,7 +547,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <section id="the-household-on-your-screen">
 <span id="id1"></span><h2>The household on your screen<a class="headerlink" href="#the-household-on-your-screen" title="Link to this heading">¶</a></h2>
 <p>The chat is told that one household is open in <a class="reference internal" href="ui-results.html#explain"><span class="std std-ref">Explain</span></a>, and <strong>never which one or what it did</strong>. Households that a model made up are often not
-confidential. Where yours may be told of, say so in the project:</p>
+confidential. Where yours may be told of, turn on <strong>Share simulated households</strong> on <a class="reference internal" href="ui-project.html#connect-to-ai"><span class="std std-ref">Project › Connect to AI</span></a>, which writes:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># project.yaml</span>
 <span class="nt">ai_chat</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">share_simulated</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">    </span><span class="c1"># false when left out</span>
@@ -578,7 +578,7 @@ confidential. Where yours may be told of, say so in the project:</p>
 </tbody>
 </table>
 </div>
-<p><strong>Who can turn it on?</strong> You, in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>. The tools of the chat can't write that file, a scenario can't hold the switch, and a project that
+<p><strong>Who can turn it on?</strong> You, in the app or in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>. The tools of the chat can't write that file, a scenario can't hold the switch, and a project that
 <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> this one doesn't get it. An AI that may edit your files, such as a coding assistant, can read your runs without it too.</p>
 <p><strong>Is it a survey?</strong> Leave the switch out where the households are people who answered one. It doesn't count in a project that a calibration, an
 estimation or a validation uses as its survey. choicegraph can't know of any other.</p>

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a481d2d33be9924b1154473fab369255e2439e37">a481d2d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ba7f368bdfdfc1e75f7738e687326e1d697791e1">ba7f368</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -906,18 +906,17 @@ the line of another step is refused, and says which step to move instead.</p></l
 <section id="the-files-stay-the-truth">
 <h2>The files stay the truth<a class="headerlink" href="#the-files-stay-the-truth" title="Link to this heading">¶</a></h2>
 <p>Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on <a class="reference internal" href="ui-project.html#settings-files"><span class="std std-ref">Settings files</span></a>.</p>
-<p>When the app stops, the page says so. Start it again and open the new address. Everything is also on the
+<p>When the app stops, start it again and open the new address. Everything is also on the
 <a class="reference internal" href="cli.html"><span class="std std-doc">command line</span></a>, but for the maps, the day of a household and what people could choose.</p>
 </section>
 <section id="safety">
 <h2>Safety<a class="headerlink" href="#safety" title="Link to this heading">¶</a></h2>
-<p>Nothing of your model goes to the internet. A map asks openfreemap.org for the place that it shows, unless you pick <strong>None</strong> under <a class="reference internal" href="ui-base-map.html#what-is-sent"><span class="std std-ref"><strong>Base map</strong></span></a>.</p>
+<p>The app sends nothing of your model to the internet; an AI assistant that you connect sends <a class="reference internal" href="ai-chat.html#id2"><span class="std std-ref">what it reads</span></a>. A map asks openfreemap.org for the place that it shows, unless you pick <strong>None</strong> under <a class="reference internal" href="ui-base-map.html#what-is-sent"><span class="std std-ref"><strong>Base map</strong></span></a>.</p>
 <p>The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
 your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">ssh</span> <span class="na">-L</span> 8765:127.0.0.1:8765 big-machine choicegraph ui project <span class="na">--port</span> <span class="m">8765</span> <span class="na">--no-open</span>
 </pre></div>
 </div>
-<p>Then open the address it prints on your own machine.</p>
 <details>
 <summary>Options of the command</summary>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -934,7 +933,10 @@ your network cannot reach it. To use it on another machine, run it there and for
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--no-open</span></code></p></td>
 <td><p>print the address, but do not open a browser</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">NAME</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--mcp</span></code></p></td>
+<td><p>let AI assistants on this computer use the project while the app runs, and open the page <a class="reference internal" href="ai-chat.html#connect-it"><span class="std std-ref">that connects one</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">NAME</span></code></p></td>
 <td><p>show another flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code> (default: the first)</p></td>
 </tr>
 </tbody>

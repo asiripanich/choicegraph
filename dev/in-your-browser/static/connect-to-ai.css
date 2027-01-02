@@ -1,0 +1,32 @@
+/* The setup on the page Connect to AI (connect-to-ai.js): numbered steps, joined by a line */
+.ai-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 14px 20px; border-bottom: 1px solid var(--thin); }
+.ai-who > span { font-weight: 600; }
+.ai-do { list-style: none; margin: 0; padding: 6px 20px 4px; counter-reset: step; }
+.ai-do > li { position: relative; padding: 12px 0 12px 42px; counter-increment: step; max-width: 860px; }
+.ai-do > li::before { content: counter(step); position: absolute; left: 0; top: 11px; width: 26px; height: 26px; box-sizing: border-box; border: 1.5px solid var(--acc); border-radius: 50%; color: var(--acc); display: grid; place-items: center; font-size: var(--t-small); font-weight: 600; }
+.ai-do > li:not(:last-child)::after { content: ""; position: absolute; left: 12.5px; top: 41px; bottom: -7px; width: 1px; background: var(--line); }
+.ai-do > li.done::before { content: "✓"; border-color: var(--good); background: var(--good); color: var(--page); }
+.ai-do > li.later { color: var(--mut); }
+.ai-do > li.later::before { border-color: var(--edge); color: var(--mut); }
+.ai-do p { margin: 5px 0 0; }
+.ai .sm .link { font-size: inherit; }
+.ai-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 28px; }
+.ai-line b { font-weight: 600; }
+.ai-cmd { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; }
+.ai-cmd pre { flex: 1; }
+.ai pre { min-width: 0; margin: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); font: var(--t-code)/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-peek { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 9px; }
+.ai-peek .mono { font-size: var(--t-code); overflow-wrap: anywhere; }
+.ai-peek pre { margin-top: 6px; }
+.ai-foot, .ai-more { padding: 12px 20px 16px; border-top: 1px solid var(--thin); }
+.ai-foot > *, .ai-more > * { max-width: 860px; }
+.ai-foot p { margin: 0 0 4px; }
+.ai-on { color: var(--good); font-weight: 500; }
+.ai-more { border-top: 0; padding-top: 0; }
+.ai-more summary { cursor: pointer; color: var(--acc); font-size: var(--t-small); }
+.ai-more p { margin: 10px 0 0; font-size: var(--t-small); }
+@container settings (max-width: 600px) {
+  .ai .btn, .ai-more summary { min-height: 42px; }
+  .ai-more summary { padding-top: 10px; }
+  .ai .link { min-height: 32px; }
+}
