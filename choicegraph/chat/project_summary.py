@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ..core.choices.models import specs_of
 from ..core.packages.declarations import HOUSEHOLDS, PERSONS
 from ..core.saved import runs, seeds
 from ..core.settings import segments
+from ..core.steps.step_checks import BAD_SPEC
 from ..core.world.inputs import SAMPLE_OPTION
 from ..errors import SpecError
 from ..ui import scenario_sheet
@@ -22,6 +24,7 @@ CANNOT = [
     "- The people, homes, jobs or prices of a zone (parking prices often stand there), a single road or transit line, or a formula: say so when the question needs one",
     "- The project itself: a scenario stands beside it. To change the project, the person uses `choicegraph ui` or edits its files",
 ]
+NO_WHO_GAINS = "- Who gains in money or minutes (who_gains): it needs method: eet in project.yaml and both runs made again, and this project's method is {}"
 NO_SEGMENTS = "none (name_group makes one). A table of results may still be by income or age"
 CODES = 12  # of a column, the codes that are told with their meaning
 EACH = 12  # the numbers of one coefficient that are listed one by one; of more, the range
@@ -40,17 +43,40 @@ def project(ws: "Workspace") -> str:
             f"Skims, the times, distances and costs between places, which a scenario can read times a number ({SKIMS}/NAME; * is any text, | is or: {SKIMS}/A_*|B_X)",
             "A name is a start and an ending: A_, B_ + X, Y stands for A_X, A_Y, B_X and B_Y",
         ]
-        out += _some(_by_ending([s for s in has.skims if s not in made(ws)]))
+        changed = [s for s in has.skims if s not in made(ws)]
+        out += _some(_by_ending(changed))
+        if called := _called(ws, changed):
+            out += ["", "What the models' specs call some of them, by the id that changes all of them", *_some(called)]
     out += ["", "Models with coefficients, which a scenario can change (ask `coefficients` for the values of one)"]
     out += _some([f"- {m}{_says(loaded.words.steps.get(m, ''))}" for m in has.models])
     out += ["", "Scenarios", *(_scenarios(ws) or ["none yet"])]
     out += ["", "Not to be changed here", *CANNOT]
+    if loaded.decl.method != "eet":
+        out.append(NO_WHO_GAINS.format(loaded.decl.method))
     out += ["", "Segments, a part of the people that results can be of, and that a change can be for alone (its group)"]
     out += _some([_segment(ws, name, s) for name, s in _segments(ws).items()]) or [NO_SEGMENTS]
     out += ["", "What is known of people before a run, for name_group"]
     out += [f"- {table}: {', '.join(its)}" for table in (PERSONS, HOUSEHOLDS) if (its := _known(ws, table))]
     out += ["", "Runs", *([_run(name, meta) for name, meta in saved(ws).items()] or ["none yet"])]
     return "\n".join(out)
+
+
+def _called(ws: "Workspace", skims: list[str]) -> list[str]:
+    """The skims that a spec's `labels:` name, whole or by their end: `fare: [FAR]` says that *_FAR are fares."""
+    found: dict[str, dict[str, None]] = {}  # label -> the patterns of its skims, in the specs' order
+    for package in ws._loaded().declarations.packages.values():
+        for step in package.models:
+            try:
+                specs = specs_of(step.load())
+            except BAD_SPEC:  # it is being edited
+                continue
+            for label, names in (item for spec in specs for item in getattr(spec, "labels", {}).items()):
+                for name in names:
+                    if name in skims:
+                        found.setdefault(label, {})[name] = None
+                    if any(s.endswith(f"_{name}") for s in skims):
+                        found.setdefault(label, {})[f"*_{name}"] = None
+    return [f"- {label}: {SKIMS}/{'|'.join(its)}" for label, its in found.items()]
 
 
 def _segment(ws: "Workspace", name: str, segment: segments.Segment) -> str:
