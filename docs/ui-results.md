@@ -70,7 +70,7 @@ uses its own.
 
 ![the filter on the counties that households live in: a tick for each county, with how many households live there](ui-compare-filter.png)
 
-A filter keeps the rows on its own level and what belongs to them on the next ones. A filter on trips keeps all households.
+A filter keeps the rows on its own level and what belongs to them on the next ones. One on trips keeps all households.
 
 **Save as segment** gives the filters a [name](segments.md) for the command line too, and [**Change**](ui-summaries.md#save-a-group) renames or deletes it.
 A study can show everyone, and the segments saved before its runs.
@@ -139,7 +139,7 @@ An alternative can be available and still too slow or dear. Under **Count altern
 
 **Group by** splits the choosers by any column of their own, or of their person or household. Filters work here too; buttons pick the run.
 
-This takes a few seconds a model.
+This takes some seconds.
 
 <details>
 <summary>Its limits</summary>
