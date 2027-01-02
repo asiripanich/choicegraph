@@ -44,6 +44,13 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
       - run: uv sync --locked --group browser
       - run: uv run playwright install --with-deps chromium
+      - name: The app's font, where a page asks for the system's
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q fonts-inter
+          mkdir -p ~/.config/fontconfig
+          for name in system-ui sans-serif; do echo "<match target=\"pattern\"><test name=\"family\"><string>$name</string></test><edit name=\"family\" mode=\"prepend\" binding=\"strong\"><string>Inter</string></edit></match>"; done > /tmp/rules
+          { echo '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>'; cat /tmp/rules; echo '</fontconfig>'; } > ~/.config/fontconfig/fonts.conf
+          fc-match system-ui; fc-match sans-serif; fc-match monospace
       - name: Get the example's data
         run: |
           mkdir -p "$RUNNER_TEMP/data" && cd "$RUNNER_TEMP/data"

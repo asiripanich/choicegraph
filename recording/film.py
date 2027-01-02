@@ -20,6 +20,9 @@ from playwright.sync_api import Page, sync_playwright
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(ROOT / "scripts/ui_tab"))
+import build  # noqa: E402
+
 FPS, RATE = 30, 24000
 data, voice, work, out = (Path(a).resolve() for a in sys.argv[1:5])
 LINES = json.loads((HERE / "lines.json").read_text(encoding="utf-8"))
@@ -78,10 +81,10 @@ class Film:
 
     def click(self, what, name: str) -> None:
         """Move there in 0.8 s, rest, and click."""
-        box = what.bounding_box()
-        x, y = box["x"] + box["width"] * 0.6, box["y"] + box["height"] * 0.6
         a, b, began = self.x, self.y, time.time()
         while (u := (time.time() - began) / 0.8) < 1:
+            box = what.bounding_box()  # each time: Gumbel steps aside
+            x, y = box["x"] + box["width"] * 0.6, box["y"] + box["height"] * 0.6
             e = u * u * (3 - 2 * u)
             self.page.mouse.move(a + (x - a) * e, b + (y - b) * e)
             self.wait(0.025)
@@ -98,7 +101,9 @@ def record() -> Film:
     listed = [{"name": name, "label": name, "app": True} for name in ("dev", "0.9.0", "0.8.0")]
     pages.mkdir(parents=True)
     (site / "versions.json").write_text(json.dumps(listed), encoding="utf-8")
-    subprocess.run([sys.executable, str(ROOT / "scripts/ui_tab/build.py"), str(pages), "--inputs", str(data)], check=True)
+    build.make_project(project := work / "myregion", data)
+    build.run(project)
+    build.build(pages, project)
     address = f"{serve(site)}/dev/in-your-browser/index.html"
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--window-size=1280,800", "--force-device-scale-factor=1.5", "--hide-scrollbars"])
@@ -123,7 +128,7 @@ def record() -> Film:
         film.click(demo.get_by_role("button", name="Get it on your computer"), "try")
         film.wait(5)
         film.click(page.get_by_role("button", name="Done"), "done")
-        film.wait(1.2)
+        film.wait(2.5)
         film.click(page.get_by_role("button", name="Gumbel, the mascot"), "again")
         film.wait(1.5)
         film.click(page.get_by_role("button", name="Hide Gumbel"), "hide")
@@ -172,9 +177,8 @@ def plan(film: Film) -> dict:
     shot(its, its["at"], m["note"] - 1.0, m["demo1"] - 1.4)
     shot(its, over - 2.0, m["demo1"] - 1.3, m["demo1"] + 0.7, None)
 
-    its, at = part(3, "Five questions", "demo", after=1.2)
-    over, two, three = its["at"] + its["lasts"], at[1] - 0.1, at[2] - 0.1
-    stops = [its["at"], two, two + (three - two) / 2, three, three + (over - three) / 2]
+    its, at = part(3, "Five questions", "demo", gap=0.75, after=0.9)
+    stops = [its["at"], *(x - 0.45 for x in at[1:])]
     for no, begins in enumerate(stops, 1):
         ends = m.get(f"demo{no + 1}", m["try"]) - 1.3
         shot(its, begins, m[f"demo{no}"] + 1.15, ends, near(no))
