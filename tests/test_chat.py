@@ -613,6 +613,7 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
     assert writes == [
         "what_did_what",
         "write_scenario",
+        "propose_edit",
         "name_group",
         "run_scenario",
         "write_calibration",
