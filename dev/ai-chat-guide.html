@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/dd49b1cfe543f6dd75bce1435026b4d83f77cbde">dd49b1c</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/da6b1cc9058c55b2be1ad0720ed01942e005a113">da6b1cc</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -469,7 +469,7 @@
           <section class="tex2jax_ignore mathjax_ignore" id="a-guide-beside-the-app">
 <h1>A guide beside the app<a class="headerlink" href="#a-guide-beside-the-app" title="Link to this heading">¶</a></h1>
 <p><strong>Put your AI chat beside <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a> and ask about the page that you have open.</strong> The chat knows which page it is, says what it is for, takes you
-to another one, and points at the button that you need. You press it: the AI can't.</p>
+to another one, moves its map, and points at the button that you need. Whatever changes your project in the app, you press.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/chat-guide.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/fa023e65bcddec08ebbe6c29abe8a564ba0d0cf3/videos/chat-guide.mp4" aria-label="Video: Let your AI chat guide you in the app, 1:08"></video>
@@ -495,10 +495,19 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <tr class="row-even"><td><p>Open the nests of tour mode choice</p></td>
 <td><p>takes the app there</p></td>
 </tr>
-<tr class="row-odd"><td><p>What do I do next?</p></td>
+<tr class="row-odd"><td><p>Zoom to Brisbane CBD</p></td>
+<td><p>moves the map that is open</p></td>
+</tr>
+<tr class="row-even"><td><p>Open the table view</p></td>
+<td><p>switches the page</p></td>
+</tr>
+<tr class="row-odd"><td><p>Show me another household</p></td>
+<td><p>opens one at random in <a class="reference internal" href="ui-results.html#explain"><span class="std std-ref">Explain</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>What do I do next?</p></td>
 <td><p>says what choicegraph found wrong on the page, and offers one next step</p></td>
 </tr>
-<tr class="row-even"><td><p>Why did they take a taxi?</p></td>
+<tr class="row-odd"><td><p>Why did they take a taxi?</p></td>
 <td><p>explains a choice of <a class="reference internal" href="#the-household-on-your-screen">the household on your screen</a>, if you share it</p></td>
 </tr>
 </tbody>
@@ -506,13 +515,79 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </div>
 <section id="how-it-works">
 <h2>How it works<a class="headerlink" href="#how-it-works" title="Link to this heading">¶</a></h2>
-<p><img alt="You ask in the AI chat. It asks choicegraph which page the app shows, and choicegraph answers with the page, what is picked and the Help of that page. The chat can send the app to another page, or have it put a ring around one thing. You click and type in the app, and the AI can't" src="_images/chat-guide.svg" /></p>
+<p><img alt="You ask in the AI chat. It asks choicegraph which page the app shows, and choicegraph answers with the page, what is picked and the Help of that page. The chat can send the app to another page, or have it put a ring around one thing. It can also zoom a map and switch a view. Whatever changes the project you press yourself" src="_images/chat-guide.svg" /></p>
 <ul class="simple">
 <li><p><strong>It looks only when you ask.</strong> The app tells choicegraph on your computer which page it shows. The AI gets that with its next question, and not before.</p></li>
 <li><p><strong>It moves the page that you have open.</strong> Press Back in the browser to return. Where you have typed something that is not saved, the page stays, and the chat says so.</p></li>
 <li><p><strong>A ring goes away</strong> when you click anywhere or press Esc. The note in it is the AI's own words.</p></li>
 <li><p><strong>No page open, or the app is behind another window?</strong> Then the chat opens the page in a new tab, in front.</p></li>
 </ul>
+</section>
+<section id="what-it-can-move-for-you">
+<h2>What it can move for you<a class="headerlink" href="#what-it-can-move-for-you" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/chat-moves-app.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/90240a0757516b20a9e8b43097781f7b113425cb/videos/chat-moves-app.mp4" aria-label="Video: Let your AI move the app for you, 0:56"></video>
+<figcaption><strong>Video, 0:56.</strong> Zoom to a place, open the map large, switch to the table, or open one person&#x27;s choice, while you keep your eyes on the app. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><strong>In the app the AI changes only what is shown.</strong> It can't type a number, start or stop a run, delete or save there. For those it points at the button.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Say</p></th>
+<th class="head"><p>What moves</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Zoom to Brisbane CBD. Zoom out. Show it all</p></td>
+<td><p>the map that is open, on any page</p></td>
+</tr>
+<tr class="row-odd"><td><p>Make this map larger. Close it</p></td>
+<td><p>a map or a chart, <a class="reference internal" href="ui-results.html"><span class="std std-doc">opened large</span></a> and closed again</p></td>
+</tr>
+<tr class="row-even"><td><p>Show it as a table. Show the transit lines. The whole day</p></td>
+<td><p>the tabs and views of the page</p></td>
+</tr>
+<tr class="row-odd"><td><p>Show me another household. The next one</p></td>
+<td><p>the household in Explain</p></td>
+</tr>
+<tr class="row-even"><td><p>Why did they go to work at Main Beach?</p></td>
+<td><p>opens that choice, with what adds to the utility of each alternative</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>Places go by the names that your map has</strong>: your zones, the suburbs and towns written on it, and roads with a name. <em>CBD</em>, <em>downtown</em> and <em>city centre</em> find the centre of a place.</p></li>
+<li><p><strong>Two places of one name?</strong> The chat asks which. A name that the map doesn't have, it says so.</p></li>
+<li><p><strong>To say why, the chat needs the household shared.</strong> <a class="reference internal" href="#the-household-on-your-screen">Without that</a> the app opens the choice, and you read it there.</p></li>
+</ul>
+</section>
+<section id="where-the-answer-is">
+<h2>Where the answer is<a class="headerlink" href="#where-the-answer-is" title="Link to this heading">¶</a></h2>
+<p><strong>Talk, and keep your eyes on the app.</strong> With voice in your AI assistant it is like a call: you ask, it moves the app and says what you see.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>In the chat, or spoken</p></th>
+<th class="head"><p>In the app</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>A page of the app is open</p></td>
+<td><p>the answer, in a sentence or two</p></td>
+<td><p>what you need to see: the map, the table, the chart</p></td>
+</tr>
+<tr class="row-odd"><td><p>No page is open</p></td>
+<td><p>everything</p></td>
+<td><p>nothing, until you ask for it</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Say <em>&quot;in the chat&quot;</em> or <em>&quot;in the app&quot;</em> to have it the other way.</p>
 </section>
 <section id="more-from-the-ai-inside-the-app">
 <h2>More from the AI inside the app<a class="headerlink" href="#more-from-the-ai-inside-the-app" title="Link to this heading">¶</a></h2>
@@ -576,7 +651,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <td><p>run, calibrate, estimate or validate, and the page that sets each up</p></td>
 </tr>
 <tr class="row-even"><td><p>Results</p></td>
-<td><p>a run or one of its tables, its <a class="reference internal" href="ai-chat.html#straight-to-a-map"><span class="std std-ref">maps</span></a>, who gains, the effect of each change</p></td>
+<td><p>a run or one of its tables, as values or as a table, its <a class="reference internal" href="ai-chat.html#straight-to-a-map"><span class="std std-ref">maps</span></a>, the alternatives, shadow pricing, a validation or a calibration, who gains, the effect of each change</p></td>
 </tr>
 <tr class="row-odd"><td><p>Explain</p></td>
 <td><p>a whole model, or the household whose number you give</p></td>
@@ -645,10 +720,13 @@ estimation or a validation uses as its survey. choicegraph can't know of any oth
 <tr class="row-even"><td><p>a filter by age, income and the like</p></td>
 <td><p>a filter by a zone or an id</p></td>
 </tr>
-<tr class="row-odd"><td><p>what choicegraph found wrong there</p></td>
+<tr class="row-odd"><td><p>the name of a place that you ask for, a tab or a button that it pressed</p></td>
+<td><p>the other names on your map, except a few that are like the one you asked for</p></td>
+</tr>
+<tr class="row-even"><td><p>what choicegraph found wrong there</p></td>
 <td><p>the numbers on the page. For those it asks, with the <a class="reference internal" href="ai-chat.html#when-the-chat-says-no"><span class="std std-ref">usual limits</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>whether something is not saved yet</p></td>
+<tr class="row-odd"><td><p>whether something is not saved yet</p></td>
 <td><p>the address of the app, which would open it</p></td>
 </tr>
 </tbody>
@@ -714,6 +792,8 @@ estimation or a validation uses as its survey. choicegraph can't know of any oth
             <ul>
 <li><a class="reference internal" href="#">A guide beside the app</a><ul>
 <li><a class="reference internal" href="#how-it-works">How it works</a></li>
+<li><a class="reference internal" href="#what-it-can-move-for-you">What it can move for you</a></li>
+<li><a class="reference internal" href="#where-the-answer-is">Where the answer is</a></li>
 <li><a class="reference internal" href="#more-from-the-ai-inside-the-app">More from the AI inside the app</a></li>
 <li><a class="reference internal" href="#pages-it-can-open">Pages it can open</a></li>
 <li><a class="reference internal" href="#the-household-on-your-screen">The household on your screen</a></li>

@@ -200,10 +200,12 @@ const flat = (c, r) => c.setTransform(r, 0, 0, r, 0, 0);
 const inUnits = (c, v, r) => c.setTransform(v.k * r, 0, 0, -v.k * r, (v.w / 2 - v.x * v.k) * r, (v.h / 2 + v.y * v.k) * r);
 
 // The view that has these points in sight. Around points that are close together, or one, it shows the zones that are nearest
-function fit(g, frame, v, pad) {
+// least: how much of the map's unit it shows at the least
+function fit(g, frame, v, pad, least) {
   const box = nowhere(), { left, top, right, bottom } = { ...PAD, ...pad };
   for (const p of frame || []) if (isPoint(p)) grow(box, p[0], p[1]);
-  const [x0, y0, x1, y1] = box[0] <= box[2] ? box : g.box, x = (x0 + x1) / 2, y = (y0 + y1) / 2, least = 2 * reach(g, x, y);
+  const [x0, y0, x1, y1] = box[0] <= box[2] ? box : g.box, x = (x0 + x1) / 2, y = (y0 + y1) / 2;
+  least ??= 2 * reach(g, x, y);
   const room = (all, beside) => Math.max(Math.min(60, 0.75 * all), all - beside);
   const wide = room(v.w, left + right) / Math.max(x1 - x0, least), tall = room(v.h, top + bottom) / Math.max(y1 - y0, least);
   const k = Math.min(wide, tall, limits(g, v)[1]);
@@ -1310,7 +1312,16 @@ function start(box) {
     if (unclock) unclock();
     [g, due] = [null, 1];  // nothing is drawn any more
   }
-  return { show, stop, zoom, all };
+  // fly to what has these points in sight; false while there is nothing to see
+  function to(points) {
+    if (!g || !v.w) return false;
+    freed(true);
+    fly(bounded(g, v, fit(g, points, v, props.pad, 2 * g.gap)), 900, true);
+    return true;
+  }
+  // what the names of this map are of, for who looks a place up (map-places.js); null while there is nothing to see
+  const known = () => !g || !v.w ? null : { g, zones: props.zones, lines: props.lines || null, ground: props.zones.globe && props.ground && props.ground.names ? props.ground.names().map((p) => ({ ...p, ...placed([p], props.zones.globe)[0] })) : [] };
+  return { show, stop, zoom, all, to, names: known };
 }
 
 // What an item is to the plan: not where people are, nor how much of a path is drawn. Two paths with one key have one way, as when a
@@ -1324,6 +1335,8 @@ function keyOf(i) {
 // ---------------------------------------------------------------------- the components
 const ALL = { class: "zm-all", hidden: true };  // start() shows it once the map was moved
 const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d} /></svg>`;
+
+export const mapsHere = new Set();  // the maps on the page: {box, its: what start() answers}
 
 export function ZoneMap(props) {
   const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced, larger } = props.zones;
@@ -1341,8 +1354,9 @@ export function ZoneMap(props) {
   const links = (some) => some.map(({ text, href }, i) => html`${i ? " " : ""}${href ? html`<a href=${href} target="_blank" rel="noreferrer">${text}</a>` : text}`);
   const foot = [said.length ? null : credit, larger && `Shapes and colours are of a whole ${larger.said}, with all its zones at its middle`, why && why[0].toUpperCase() + why.slice(1), chosen.kind && without].filter(Boolean);
   useLayoutEffect(() => {
-    map.current = start(box.current);
-    return () => map.current.stop();
+    const its = map.current = start(box.current), here = { box: box.current, its };
+    mapsHere.add(here);
+    return () => { mapsHere.delete(here); its.stop(); };
   }, []);
   useLayoutEffect(() => { map.current.show({ ...props, ground, dark, onGround: (came) => setLost(!came) }); });
   const button = (name, d, act, more) => html`<button type="button" ...${more} aria-label=${name} title=${name} onClick=${act}>${icon(d)}</button>`;
