@@ -26,16 +26,19 @@ def root(tmp_path, monkeypatch):
 
 
 def put(root: Path, rel: str, was: str, now: str) -> None:
-    """Change a file as an editor does."""
+    """Change a file as an editor does, with the line ends that it has."""
     text = (root / rel).read_bytes().decode()
+    windows = "\r\n" in text
+    text = text.replace("\r\n", "\n")
     assert was in text
-    (root / rel).write_bytes(text.replace(was, now).encode())
+    text = text.replace(was, now)
+    (root / rel).write_bytes((text.replace("\n", "\r\n") if windows else text).encode())
 
 
 def held(root: Path) -> dict[str, str]:
-    """The settings files, as the log has to give them back."""
+    """The settings files, as the log has to give them back: without the line ends of Windows, which are for Git to choose."""
     files = (p for p in root.rglob("*") if p.suffix in (".yaml", ".csv", ".py") and "history" not in p.parts)
-    return {p.relative_to(root).as_posix(): p.read_bytes().decode() for p in files if p.name != "local.yaml"}
+    return {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8") for p in files if p.name != "local.yaml"}
 
 
 def post(answers: Answers, route: str, body: dict) -> dict:
