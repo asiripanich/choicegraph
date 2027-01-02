@@ -10,7 +10,7 @@ from choicegraph.core.editing import change_log, go_back
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.project_view import Workspace
 from citydata import copy_city
-from test_editing_change_log import COSTS, CSV_OF_CITY, held, post, put, root
+from logdata import COSTS, CSV_OF_CITY, held, post, put, root
 
 WIDE = "name,index,work,school\nivt,,1,2\nfare,,3,4\n"
 
@@ -184,8 +184,7 @@ def test_what_the_project_said_nothing_of_shows_the_starters_value(tmp_path):
     project = tmp_path / "mine"
     project.mkdir()
     (project / "project.yaml").write_text("extends: activitysim/mtc\n")
-    answers = Answers(Workspace(project))
-    ask(answers)
+    last(project)
     said = """extends: activitysim/mtc
 seed: 7
 steps:
@@ -196,7 +195,7 @@ coefficients:
 """
     (project / "project.yaml").write_text(said)
     (project / "constants.yaml").write_text("costPerMile: 21\n")
-    change = {c["name"]: (c["of"], c["was"], c["now"]) for c in ask(answers)["rows"][0]["changes"]}
+    change = {c["name"]: (c["of"], c["was"], c["now"]) for c in ask(Answers(Workspace(project)))["rows"][0]["changes"]}
     assert change["Random seed"] == ("Choice simulation", "0", "7")
     assert change["costPerMile"] == ("Constants and options", "18.29", "21")
     assert change["shadow_pricing"] == ("workplace_location", None, "off")

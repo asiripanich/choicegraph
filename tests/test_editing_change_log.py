@@ -1,5 +1,6 @@
 """The change log of a project (core/editing/change_log.py): what is logged, and that the settings of any entry come back exactly."""
 
+# ruff: noqa: F401, F811
 import json
 import os
 import shutil
@@ -16,34 +17,7 @@ from choicegraph.core.settings.fitted_values import ESTIMATE_MARK
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.project_view import Workspace
 from citydata import copy_city
-
-PROJECT = "name: region\nrun: [p]\n"
-CSV = "name,index,value\na,,1\nb,work,2\nc,,3\nd,,4\ne,,5\nf,,6\n"
-COSTS = "packages/p/models/mode.csv"
-CSV_OF_CITY = "packages/travel/models/tour_mode.csv"
-
-
-@pytest.fixture
-def root(tmp_path, monkeypatch):
-    monkeypatch.setattr(change_log, "who", lambda root: os.environ.get("WHO", "Ana"))
-    folder = tmp_path / "ana"
-    (folder / "packages/p/models").mkdir(parents=True)
-    for rel, text in {"project.yaml": PROJECT, COSTS: CSV, "local.yaml": "cores: 2\n"}.items():
-        (folder / rel).write_bytes(text.encode())
-    return folder
-
-
-def put(root: Path, rel: str, was: str, now: str) -> None:
-    """Change a file as an editor does."""
-    text = (root / rel).read_bytes().decode()
-    assert was in text
-    (root / rel).write_bytes(text.replace(was, now).encode())
-
-
-def held(root: Path) -> dict[str, str]:
-    """The settings files, as the log has to give them back."""
-    files = (p for p in root.rglob("*") if p.suffix in (".yaml", ".csv", ".py") and "history" not in p.parts)
-    return {p.relative_to(root).as_posix(): p.read_bytes().decode() for p in files if p.name != "local.yaml"}
+from logdata import COSTS, CSV, CSV_OF_CITY, PROJECT, held, post, put, root
 
 
 def given(root: Path, one: str) -> dict[str, str] | None:
@@ -275,12 +249,6 @@ def test_what_a_copy_of_a_starters_file_changes_is_named_and_not_the_copy(tmp_pa
 
 
 # --------------------------------------------------------------------- the app, the commands and the runs
-def post(answers: Answers, route: str, body: dict) -> dict:
-    status, text = answers.to_order(route, body)
-    assert status == 200, text
-    return json.loads(text)
-
-
 def test_the_app_logs_each_edit_and_what_was_changed_outside_it_and_a_run_names_the_last(tmp_path):
     city = copy_city(tmp_path / "city")
     answers = Answers(Workspace(city))
