@@ -73,25 +73,26 @@ def test_what_came_out_is_clear_where_one_change_is_more_than_chance():
 
 
 def test_a_tool_says_that_it_reads_and_what_came_out_also_when_it_fails():
-    said: list[str] = []
+    said: list[tuple] = []
 
     def coefficients() -> str:
         raise SpecError("no model")
 
     with pytest.raises(SpecError):
-        told(coefficients, said.append)()
-    assert said == ["reads", "thinks"]
+        told(coefficients, lambda word, **more: said.append((word, *more.values())))()
+    assert said == [("reads", "coefficients"), ("thinks",)]
 
     def point_at() -> str:
         return "ring"
 
-    assert told(point_at, said.append) is point_at  # the page shows that by itself
+    assert told(point_at, print) is point_at  # the page shows that by itself
 
 
 def test_no_answer_waits_for_the_app():
     asked, go, said = threading.Event(), threading.Event(), []
 
-    def ask(word: str) -> None:
+    def ask(order: dict) -> None:
+        word = order["does"]
         asked.set()
         go.wait(5)
         said.append(word)
@@ -127,8 +128,8 @@ def test_the_chart_that_a_tool_made_says_what_came_out():
         charts.append(changes(False))
         return ""
 
-    told(results, said.append, lambda: charts[-1])()
-    told(without_a_chart, said.append, lambda: charts[-1])()
+    told(results, lambda word, **more: said.append(word), lambda: charts[-1])()
+    told(without_a_chart, lambda word, **more: said.append(word), lambda: charts[-1])()
     assert said == ["reads", "chance", "reads", "thinks"]
 
 
@@ -147,3 +148,13 @@ def test_it_goes_some_minutes_after_the_last_question_but_not_while_a_run_goes()
     assert at.now(False) == "rest"
     now[0] += 20
     assert at.now(False) == ""
+
+
+def test_a_tool_is_named_once_it_takes_longer_than_a_moment():
+    at, now, _ = works()
+    at.say("reads", "who_gains")
+    assert at.tool() == ""
+    now[0] = 1.5
+    assert at.tool() == "who_gains"
+    at.say("thinks")
+    assert at.tool() == ""

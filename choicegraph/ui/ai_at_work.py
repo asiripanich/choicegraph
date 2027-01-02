@@ -22,6 +22,7 @@ ENDED = 8.0  # seconds that the end of a run is told
 AT_LEAST = 2.0  # seconds that it reads, so that a quick look is seen too
 LEAVES = 180.0  # seconds without a question or a run, after which the mascot goes
 LOOKS = 2.0  # seconds between two looks at the runs
+MOMENT = 1.0  # seconds that a tool takes before it is named
 
 
 class AtWork:
@@ -31,15 +32,18 @@ class AtWork:
         """run: how the run goes that the app was asked for or follows (run_queue.Runner.status)."""
         self._run, self._clock, self._lock = run, clock, threading.Lock()
         self._told: list[tuple[float, str]] = []  # from when, and what: the last two at most
+        self._tool, self._since = "", 0.0  # what the AI has asked for and waits for, and since when
         self._waits = self._looked = float("-inf")
         self._heard = float("-inf")  # when an AI last asked for something, or a run went
         self._goes, self._end = "", ("", float("-inf"))  # the run that goes; how the last one ended, and when
 
-    def say(self, word: str) -> dict:
+    def say(self, word: str, tool: str = "") -> dict:
+        """tool: the one that reads."""
         if word not in LASTS and word not in ENDS:
             raise SpecError(f"what the AI does is one of {', '.join((*LASTS, *ENDS))}, not {word!r}")
         with self._lock:
             now = self._heard = self._clock()
+            self._tool, self._since = tool if word == "reads" else "", now
             if word in ENDS:
                 if now - self._end[1] > SAME or self._end[0] != word:
                     self._end = (word, now + (AT_LEAST if self._told[-1:] and self._told[-1][1] == "reads" else 0))
@@ -48,6 +52,11 @@ class AtWork:
             start = max([now, *(at + AT_LEAST for at, was in last if was == "reads")])
             self._told = [*last, (start, word)]
         return {}
+
+    def tool(self) -> str:
+        """The tool that the AI still waits for after a moment; "" for none."""
+        with self._lock:
+            return self._tool if MOMENT <= self._clock() - self._since < LASTS["reads"] else ""
 
     def wait_for_save(self) -> None:
         """Something on the page is not saved yet, so the AI could not take the person elsewhere."""
