@@ -31,12 +31,12 @@ from choicegraph.core.calibration.solve import (
 from choicegraph.core.check.graph import describe
 from choicegraph.core.project import Project
 from choicegraph.core.saved import runs
-from choicegraph.core.settings import calibration, coefficient_rows, fitted, parameters
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings import calibration, coefficient_rows, fitted_values, parameters
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.tables import summaries
 from choicegraph.core.tables.summaries import _parse, merge_files, parse_summaries
 from choicegraph.core.tables.targets import Target, against, lacking, lines_of, parse_targets, sample_scale
-from choicegraph.core.world.catalog import INPUTS_OPTION
+from choicegraph.core.world.skim_catalog import INPUTS_OPTION
 from choicegraph.engine import load_coefficients
 from choicegraph.ui.calibration import view
 
@@ -1335,7 +1335,7 @@ def test_accept_leaves_every_other_byte_of_the_csv(tmp_path, written):
     plain = b'name,index,value,car,bus,note\nasc,low,,0.1,0.2,\nasc,high,,0.3,0.4,"rich, or so"\nb,,1.5,,,\n'
     file.write_bytes(written(plain))
     asc, b = coefficient_rows.row("asc", "high"), coefficient_rows.row("b", "")
-    edits = fitted.Edits(SimpleNamespace())
+    edits = fitted_values.Edits(SimpleNamespace())
     edits.csv(file, {(asc, "car"): 1.0, (asc, "bus"): 2.0, (b, "value"): -3.25})
     want = plain.replace(b"high,,0.3,0.4", b"high,,1,2").replace(b"b,,1.5", b"b,,-3.25")
     assert edits.texts == {file: written(want)}
@@ -1359,7 +1359,7 @@ def test_accept_gives_a_child_project_the_changed_rows_only(city, tmp_path, caps
             raise SpecError("no")
 
     with monkeypatch.context() as patch:
-        patch.setattr(fitted, "check", check)
+        patch.setattr(fitted_values, "check", check)
         assert main(["calibrate", "modes", str(child), "--accept"]) == 2
     assert (child / "project.yaml").read_text() == "extends: ../city  # the city\nname: child\n"
     assert not (child / "coefficients").exists() and (child / "scenarios" / "modes.yaml").is_file()

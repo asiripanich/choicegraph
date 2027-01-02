@@ -25,20 +25,20 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
-from ... import own_numbers
+from ... import group_values
 from ...data import DataContext, key_text, key_texts
 from ...engine import BoundModel, CompiledModel, probabilities_and_logsums
 from ...errors import DataError, SpecError
+from ...group_values import Reader
 from ...no_alternative import closed_by_prices
-from ...own_numbers import Reader
-from ...rng import RandomStreams, alt_keys, pick_with_errors
-from ...shadow import for_takers
+from ...random_draws import RandomStreams, alt_keys, pick_with_errors
+from ...shadow_prices import for_takers
 from ...spec import ChoiceModel, model_name, template_alternative, utility_terms
-from ...spec_tree import FUNCTIONS, PARAM
-from ..tables import expr as cexpr
-from .capacity import CapacityResult, EntityShadowPrice, Solve, balance
+from ...spec_expressions import FUNCTIONS, PARAM
+from ..tables import table_formulas as cexpr
 from .choice import ChoiceResult, ChoiceSummary, choices_from, weights_of
 from .chunks import all_at_once, bound_chunks
+from .entity_shadow_prices import CapacityResult, EntityShadowPrice, Solve, balance
 
 if TYPE_CHECKING:
     from ..steps.step_context import StepContext
@@ -192,7 +192,7 @@ def _entity_spec(
 
 
 def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
-    name, numbers = model_name(raw), own_numbers.now()
+    name, numbers = model_name(raw), group_values.now()
     unknown = set(raw) - {
         "model",
         "chooser",

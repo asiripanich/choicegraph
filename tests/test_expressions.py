@@ -15,7 +15,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core.tables import expr
+from choicegraph.core.tables import table_formulas
 from choicegraph.core.tables.constants import Constants
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
@@ -112,7 +112,7 @@ def test_isnull_of_a_column_that_holds_no_numbers():
     empty = {"text": [False, True, False], "flag": [False, True, False], "x": [False, True, True], "none": [True] * 3}
     df = df.with_columns(kind=df["text"].cast(pl.Enum(["a", "nan"])))
     for name, want in {**empty, "kind": empty["text"]}.items():
-        got = df.select(expr.to_polars(expr.parse(f"isnull({name})"), None, df.schema)).to_series()
+        got = df.select(table_formulas.to_polars(table_formulas.parse(f"isnull({name})"), None, df.schema)).to_series()
         assert got.to_list() == want, name
 
 
@@ -195,7 +195,9 @@ def test_operations_on_any_number_of_values_reduce_left_to_right():
 def test_polars_gives_numpys_numbers():
     for name, (template, kinds) in CASES.items():
         df = rows(kinds, FINITE if name in POLARS_FINITE_OPS else ONLY_NUMBERS if name in POLARS_NAN_OPS else NUMBERS)
-        got = df.select(expr.to_polars(expr.parse(expression(template, len(kinds)), name)).alias("v"))["v"]
+        got = df.select(
+            table_formulas.to_polars(table_formulas.parse(expression(template, len(kinds)), name)).alias("v")
+        )["v"]
         same(got.cast(pl.Float64).fill_null(float("nan")).to_numpy(), reference(OPERATIONS[name], df), name)
 
 
@@ -210,7 +212,9 @@ def test_a_missing_value_stays_missing_in_min_max_and_clip():
         ("clip(n, 2, 4)", [None, 4, 2]),
         ("max(a, 1)", [None, 3, None]),
     ):
-        assert df.select(expr.to_polars(expr.parse(text, "t")).alias("v"))["v"].to_list() == want, text
+        assert df.select(table_formulas.to_polars(table_formulas.parse(text, "t")).alias("v"))["v"].to_list() == want, (
+            text
+        )
 
 
 def test_no_number_is_not_more_than_one_in_polars():
@@ -222,13 +226,15 @@ def test_no_number_is_not_more_than_one_in_polars():
         ("log(c) > 1", [None, False, True]),
         ("sqrt(c) > 1", [None, False, True]),
     ):
-        assert df.select(expr.to_polars(expr.parse(text, "t")).alias("v"))["v"].to_list() == want, text
+        assert df.select(table_formulas.to_polars(table_formulas.parse(text, "t")).alias("v"))["v"].to_list() == want, (
+            text
+        )
 
 
 def test_a_product_of_whole_numbers_does_not_wrap_at_32_bits():
     df = pl.DataFrame({"a": [1.0]})
     for text in ("60 * 60 * 24 * 30000 * a", "c.feet * c.feet * 100 * a"):
-        tree = expr.to_polars(expr.parse(text, "t"), constants=Constants({"feet": 5280}, {}))
+        tree = table_formulas.to_polars(table_formulas.parse(text, "t"), constants=Constants({"feet": 5280}, {}))
         got = df.select(tree.alias("v"))["v"][0]
         assert got == eval(text, {"a": 1, "c": SimpleNamespace(feet=5280)})  # our own text
 
@@ -243,8 +249,8 @@ def test_a_flag_counts_as_1_or_0_in_every_evaluator(ctx, plain_logsums):
         if name in POLARS_FINITE_OPS:  # whole numbers divided by 0 are missing in Polars, not infinite
             df = df.filter(pl.col("b"))
         want = reference(OPERATIONS[name], df.cast(pl.Float64))
-        tree = expr.parse(expression(template, len(kinds)), name)
-        got = df.select(expr.to_polars(tree, None, df.schema).alias("v"))["v"]
+        tree = table_formulas.parse(expression(template, len(kinds)), name)
+        got = df.select(table_formulas.to_polars(tree, None, df.schema).alias("v"))["v"]
         same(got.cast(pl.Float64).to_numpy(), want, name)
         text = template.format(*[f"chooser.{c}" for c in df.columns])
         same(bind(text, df).utilities()[:, 0], want, name)
@@ -290,7 +296,7 @@ def test_the_first_letters_of_a_blank_are_a_blank(rows):
         ("'57' <= {a}", [0, 1, 0, 0, 0]),  # text has an order, and a blank has none
     ):
         assert bind(text.format(a="chooser.a", b="chooser.b"), df).utilities()[:, 0].tolist() == want[rows], text
-        polars = expr.to_polars(expr.parse(text.format(a="a", b="b"), "t")).fill_null("!=" in text)
+        polars = table_formulas.to_polars(table_formulas.parse(text.format(a="a", b="b"), "t")).fill_null("!=" in text)
         assert df.select(polars.cast(pl.Int64).alias("v"))["v"].to_list() == want[rows], text
 
 
@@ -315,10 +321,10 @@ def test_flags_in_a_formula_are_whole_numbers():
         ("a ** n", [1, INF, 1]),
         ("where((n > -1) * (b < c), 10, 20)", [20, 20, 10]),  # a number as the condition, as ARC writes
     ):
-        got = df.select(expr.to_polars(expr.parse(text, "t"), None, df.schema).alias("v"))["v"]
+        got = df.select(table_formulas.to_polars(table_formulas.parse(text, "t"), None, df.schema).alias("v"))["v"]
         assert got.to_list() == want, text
-    tree = expr.parse("a + b - c", "t")
-    assert df.select(expr.to_polars(tree, None, df.schema).alias("v")).schema["v"] == pl.Int64
+    tree = table_formulas.parse("a + b - c", "t")
+    assert df.select(table_formulas.to_polars(tree, None, df.schema).alias("v")).schema["v"] == pl.Int64
 
 
 def test_in_is_a_list_of_equals_for_any_column_of_numbers_or_flags():
@@ -338,8 +344,8 @@ def test_in_is_a_list_of_equals_for_any_column_of_numbers_or_flags():
         ("{f} in [True]", [True, False, True]),
         ("({n} > 1) in [0]", [True, False, False]),
     ):
-        tree = expr.parse(text.format(n="n", x="x", f="f"), "t")
-        got = df.select(expr.to_polars(tree, None, df.schema).alias("v"))["v"]
+        tree = table_formulas.parse(text.format(n="n", x="x", f="f"), "t")
+        got = df.select(table_formulas.to_polars(tree, None, df.schema).alias("v"))["v"]
         assert got.to_list() == [*want, None], text
         engine = bind(text.format(n="chooser.n", x="chooser.x", f="chooser.f"), df.head(3)).utilities()[:, 0]
         assert engine.tolist() == want, text
@@ -349,14 +355,14 @@ def test_numbers_are_not_looked_for_in_a_column_of_text():
     df = pl.DataFrame({"code": ["1", "2"]})
     for text in ("code in [1, 2]", f"code not in [1, {2**53}]"):
         with pytest.raises(pl.exceptions.PolarsError, match="^'is_in' cannot check for .*String"):
-            df.select(expr.to_polars(expr.parse(text, "t"), None, df.schema))
+            df.select(table_formulas.to_polars(table_formulas.parse(text, "t"), None, df.schema))
 
 
 def test_min_and_max_take_any_number_of_values_in_polars():
     df = pl.DataFrame({"a": [3.0, 1.0], "b": [2.0, 5.0], "c": [4.0, 0.0]})
     got = df.select(
-        expr.to_polars(expr.parse("min(a, b, c)", "t")).alias("lo"),
-        expr.to_polars(expr.parse("max(a, b, c)", "t")).alias("hi"),
+        table_formulas.to_polars(table_formulas.parse("min(a, b, c)", "t")).alias("lo"),
+        table_formulas.to_polars(table_formulas.parse("max(a, b, c)", "t")).alias("hi"),
     )
     assert got["lo"].to_list() == [2.0, 0.0] and got["hi"].to_list() == [4.0, 5.0]
 
@@ -399,7 +405,9 @@ def test_a_function_of_text_gives_the_same_in_polars_and_the_engine():
     for name, (template, whole) in TEXT_CASES.items():
         for step in (1, -1):  # backwards the first cell is empty
             want, df = whole[::step], pl.DataFrame({"a": CODES[::step]})
-            polars = df.select(expr.to_polars(expr.parse(template.format("a"), name)).alias("v"))["v"]
+            polars = df.select(table_formulas.to_polars(table_formulas.parse(template.format("a"), name)).alias("v"))[
+                "v"
+            ]
             assert polars.to_list() == want, (name, step)
             got = bind(template.format("chooser.a"), df).utilities()[:, 0]
             same(got, [NAN if v is None else v for v in want], name)
@@ -408,7 +416,9 @@ def test_a_function_of_text_gives_the_same_in_polars_and_the_engine():
 def test_the_first_letters_of_a_code_compare_with_text():
     df = pl.DataFrame({"a": CODES})
     text = "left({0}, 2) == '3M' or left({0}, 1) == '5'"
-    assert df.select(expr.to_polars(expr.parse(text.format("a"), "t")).fill_null(False).alias("v"))["v"].to_list() == [
+    assert df.select(table_formulas.to_polars(table_formulas.parse(text.format("a"), "t")).fill_null(False).alias("v"))[
+        "v"
+    ].to_list() == [
         True,
         True,
         False,
@@ -471,11 +481,11 @@ def test_the_kernel_reads_the_list_after_in(ctx, plain_logsums):
 
 
 def test_entity_expressions_and_specs_allow_the_same_functions():
-    from choicegraph.spec_tree import FUNCTIONS as SPEC_FUNCTIONS
+    from choicegraph.spec_expressions import FUNCTIONS as SPEC_FUNCTIONS
 
-    assert SPEC_FUNCTIONS == set(FUNCTIONS) == expr._FUNCS - {"skim"}
+    assert SPEC_FUNCTIONS == set(FUNCTIONS) == table_formulas._FUNCS - {"skim"}
     with pytest.raises(SpecError, match="unknown function"):
-        expr.parse("clamp(a, 0, 1)", "t")
+        table_formulas.parse("clamp(a, 0, 1)", "t")
     with pytest.raises(SpecError, match="unknown function"):
         parse_spec({"model": "m", "unit": "rows", "alternatives": ["x", "y"], "utilities": ["clamp(chooser.a, 0, 1)"]})
 

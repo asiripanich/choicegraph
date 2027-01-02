@@ -11,9 +11,9 @@ import pytest
 from choicegraph import SpecError
 from choicegraph.cli import main as cli
 from choicegraph.engine import compile_model, load_coefficients
-from choicegraph.evaluator import Evaluator
+from choicegraph.expression_values import Evaluator
 from choicegraph.spec import parse_spec
-from choicegraph.spec_tree import Ref
+from choicegraph.spec_expressions import Ref
 from toy_data import build_context
 
 ALTS = ["car", "bus", "walk"]

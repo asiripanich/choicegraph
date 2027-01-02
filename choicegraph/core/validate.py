@@ -7,7 +7,7 @@
       about.json     which run, which file, what to know of it
 
 No model runs and no coefficient moves. The file is validation/validation.yaml (core.settings.validation); whether a
-measure's data were used in a calibration or an estimation is core.validation.used's, and how a measure is compared with
+measure's data were used in a calibration or an estimation is core.validation.data_used_before's, and how a measure is compared with
 the run is core.validation.measure's. Only a base run is validated: a scenario is a forecast that no data describe.
 """
 
@@ -25,24 +25,24 @@ import polars as pl
 
 from .. import __version__
 from ..errors import DataError, SpecError
-from .calibration import observed
+from .calibration import survey_targets
 from .check.graph import describe
-from .dashboard.results_screen import Board
-from .packages.decl import Declarations
+from .compare_results.results_screen import Board
+from .packages.declarations import Declarations
 from .project import Project
 from .reporting.colour import mark, show
-from .saved import review, runs, seeds, study_runs
+from .saved import odd_results, runs, seeds, study_runs
 from .saved.results import Results
 from .settings import calibration, validation
-from .settings.project_decl import ProjectDecl
+from .settings.project_settings import ProjectDecl
 from .settings.validation import Measure, Validation
 from .status import status
 from .steps.step_checks import known
 from .tables import road_counts, summaries
 from .tables.targets import one_target
-from .validation import report, used
+from .validation import data_used_before, report
 from .validation.measure import Compared, Saved, compare
-from .world import aside
+from .world import homes_kept_aside
 
 OUT = "validation"  # runs/<name>/validation/
 SURVEY = "survey"  # validation/survey/<measure>.csv
@@ -82,7 +82,7 @@ def validate(root: str | Path, say: Callable[[str], None] = show) -> Validated:
     folder = runs.run_folder(decl.root, val.run)
     saved = _saved(decl, val, folder)
     warnings = _warnings(decl, saved[0])
-    uses = used.find(decl)
+    uses = data_used_before.find(decl)
     warnings += uses.unread
     declarations = decl.declarations()
     board = Board(decl.root, models=False)
@@ -98,7 +98,7 @@ def validate(root: str | Path, say: Callable[[str], None] = show) -> Validated:
                 by = list(road_counts.groups(file, m.goal.by, m.where))
                 keys = road_counts.used_rows(file, by, m.where).filter("use")
                 keys = keys.unique([road_counts.LINK, *({road_counts.PERIOD} & set(keys.columns))], maintain_order=True)
-            why = used.why(uses, file, None if m.survey is None else m.survey.project, keys, m.used)
+            why = data_used_before.why(uses, file, None if m.survey is None else m.survey.project, keys, m.used)
             one.why_used = tuple(why)
             compared.append(one)
         except (SpecError, DataError, pl.exceptions.PolarsError) as exc:
@@ -167,7 +167,7 @@ def _warnings(decl: ProjectDecl, run: Saved) -> list[str]:
             )
     except (SpecError, DataError, OSError, KeyError, ValueError) as exc:
         out.append(f"could not tell whether the run is up to date: {str(exc).splitlines()[0]}")
-    out += [finding.says for finding in review.findings(run.folder)]
+    out += [finding.says for finding in odd_results.findings(run.folder)]
     return out
 
 
@@ -190,18 +190,18 @@ def _surveyed(
         survey = group[0].survey
         assert survey is not None
         try:
-            keeps = observed.read_survey(decl, survey, f"{group[0].where}: survey").keep_aside is not None
+            keeps = survey_targets.read_survey(decl, survey, f"{group[0].where}: survey").keep_aside is not None
         except (SpecError, DataError):
             keeps = False  # what is wrong with it is said for each measure, below
         ask = partial(
-            observed.of_survey,
+            survey_targets.of_survey,
             decl,
             asked_of=survey,
             folder=folder,
             label=validation.REL,
             run_id=OUT,
             say=say,
-            part=aside.ASIDE,
+            part=homes_kept_aside.ASIDE,
         )
         try:
             given = ask([m.goal for m in group])
@@ -215,19 +215,19 @@ def _surveyed(
         made |= {m.name: replace(m, goal=given[m.name]) for m in group if m.name in given}
         if keeps and given:
             try:
-                rest = observed.of_survey(
+                rest = survey_targets.of_survey(
                     decl,
                     [m.goal for m in group if m.name in given],
                     survey,
-                    folder / aside.REST,
+                    folder / homes_kept_aside.REST,
                     validation.REL,
                     OUT,
                     say=lambda _: None,
-                    part=aside.REST,
+                    part=homes_kept_aside.REST,
                 )
             except (SpecError, DataError, pl.exceptions.PolarsError):
                 rest = {}  # then nothing says how far apart the two parts are
-            others |= {name: folder / aside.REST / f"{name}.csv" if name in rest else None for name in given}
+            others |= {name: folder / homes_kept_aside.REST / f"{name}.csv" if name in rest else None for name in given}
     lost = {name for name, _ in cannot}
     return [made.get(m.name, m) for m in val.measures if m.name not in lost], cannot, others
 
@@ -341,7 +341,7 @@ def data_sha256(val: Validation) -> str:
         if named is not None and (file := val.file.parent / str(named)).is_file():
             made.update(f"\0{named}\0".encode() + file.read_bytes())
     for survey in sorted({m.survey.project for m in val.measures if m.survey is not None}):
-        if (part := used.kept_by(survey)) is not None:  # other homes, other numbers
+        if (part := data_used_before.kept_by(survey)) is not None:  # other homes, other numbers
             made.update(f"\0{survey.name} {part!r}\0".encode())
     return made.hexdigest()
 
@@ -438,7 +438,7 @@ def _check(m: Measure, val: Validation, decl: ProjectDecl, declarations: Declara
             raise SpecError(f"{goal.where}: no package has a summary of that name; write it here too, under summary:")
         s = homes[-1].summaries[m.name]
     if m.survey is not None:
-        observed.read_survey(decl, m.survey, f"{goal.where}: survey")
+        survey_targets.read_survey(decl, m.survey, f"{goal.where}: survey")
         return f"worked out from the survey project {m.survey.project.name}"
     file = val.file.parent / str(goal.file)
     if not file.is_file():

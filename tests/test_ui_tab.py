@@ -20,9 +20,9 @@ from polars.testing import assert_frame_equal
 
 import day_project
 from choicegraph.cli import main
-from choicegraph.core import side_by_side
+from choicegraph.core import several_runs
 from choicegraph.core.reporting import progress
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.settings.zone_files import parts
 from choicegraph.errors import SpecError
 from choicegraph.omx import convert_omx, write_omx
@@ -521,7 +521,7 @@ def test_an_example_of_an_agency_is_ready_to_run_with_the_skim_store_alone(
 
 def test_the_seeds_of_a_run_in_a_tab_go_one_after_the_other(two_sides, monkeypatch):
     app, asked, go = two_sides
-    monkeypatch.setattr(side_by_side, "start", side_by_side.start)  # which a run in a tab changes
+    monkeypatch.setattr(several_runs, "start", several_runs.start)  # which a run in a tab changes
     plan = app.runner.plan({"name": "often", "seeds": "2"})
     assert plan["runs"] == 2 and plan["expected"]["seconds"] >= 0 and not plan["expected"]["at_most"]
     fewer = app.runner.plan({"name": "often", "sample": "10%"})["expected"]
@@ -539,7 +539,7 @@ def test_the_seeds_of_a_run_in_a_tab_go_one_after_the_other(two_sides, monkeypat
 
 def test_stopping_the_seeds_of_a_run_says_so_of_each(two_sides, monkeypatch):
     app, _, go = two_sides
-    monkeypatch.setattr(side_by_side, "start", side_by_side.start)
+    monkeypatch.setattr(several_runs, "start", several_runs.start)
     ask(app, "run", {"name": "often", "seeds": "2"})
     go(part=True)
     ask(app, "stop", {})

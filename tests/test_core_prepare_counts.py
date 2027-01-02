@@ -8,7 +8,7 @@ import choicegraph
 from blockdata import plan_of
 from choicegraph.core.check.graph import describe
 from choicegraph.core.steps.step_context import StepContext
-from choicegraph.core.world.snapshot import Snapshot
+from choicegraph.core.world.table_views import Snapshot
 from choicegraph.errors import SpecError
 from projects import write_project
 

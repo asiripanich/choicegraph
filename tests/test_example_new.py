@@ -9,7 +9,7 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.core import examples
 from choicegraph.core.new import make
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 
 ROOT = Path(__file__).resolve().parents[1]

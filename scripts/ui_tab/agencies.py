@@ -23,7 +23,7 @@ import yaml
 
 from choicegraph.core.settings.zone_files import System, to_degrees
 from choicegraph.omx import convert_omx
-from choicegraph.twozone import write_two_zone_store
+from choicegraph.two_zone_skims import write_two_zone_store
 
 SOURCE = Path(__file__).resolve().parents[2] / "examples" / "activitysim"
 GROUP = "ActivitySim's examples"

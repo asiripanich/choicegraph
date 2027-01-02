@@ -9,10 +9,10 @@ import pytest
 
 import choicegraph as cg
 from choicegraph.cli import main
-from choicegraph.core.estimation import bundle, estimation_file
-from choicegraph.core.estimation.bundle import Bundle, positions
+from choicegraph.core.estimation import estimation_data, estimation_file
+from choicegraph.core.estimation.estimation_data import Bundle, positions
 from choicegraph.core.reporting.colour import bare
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 from choicegraph.testing import LOG_DIGITS
 from citydata import copy_city, copy_loop
@@ -121,7 +121,7 @@ def test_a_bundle_says_what_it_is(written):
     assert set(b.effective()) == set(b.about["coefficients"])
     assert b.choosers["household"].null_count() == 0
     assert {"home_zone", "dest_zone", "period"} <= set(b.choosers.columns)
-    assert json.loads((b.folder / bundle.FILE).read_text())["written"] == b.choosers.height
+    assert json.loads((b.folder / estimation_data.FILE).read_text())["written"] == b.choosers.height
 
 
 def test_small_chunks_write_the_same_bundle(ran, written, tmp_path):
@@ -161,14 +161,14 @@ def test_who_is_left_out_and_why(ran, tours, tmp_path, capsys):
     left = dict(pl.read_parquet(b.folder / "left_out.parquet").select("tour_id", "reason").iter_rows())
     keys = list(odd)
     assert left == {
-        keys[0]: bundle.NOT_OBSERVED,
-        keys[1]: bundle.NOT_AN_ALTERNATIVE,
-        keys[2]: bundle.NO_WEIGHT,
-        keys[3]: bundle.NO_WEIGHT,
-        keys[4]: bundle.NOT_AVAILABLE,
+        keys[0]: estimation_data.NOT_OBSERVED,
+        keys[1]: estimation_data.NOT_AN_ALTERNATIVE,
+        keys[2]: estimation_data.NO_WEIGHT,
+        keys[3]: estimation_data.NO_WEIGHT,
+        keys[4]: estimation_data.NOT_AVAILABLE,
     }
     assert b.choosers.height == tours.height - 5 and set(b.choosers["weight"]) == {2.0}
-    assert f"left out 1: {bundle.NOT_AN_ALTERNATIVE}: taxi 1" in out
+    assert f"left out 1: {estimation_data.NOT_AN_ALTERNATIVE}: taxi 1" in out
     assert "left out 1" in (b.folder.parent / "report.md").read_text()
     assert not (city / "runs/modes/estimation.partial").exists()
 
@@ -187,10 +187,10 @@ def test_switched_off_and_blank(ran):
             nan, inf = np.nan, np.inf
             return np.array([[0.0, -999.0, -inf], [-2000.0, -2001.0, -inf], [0.0, nan, 1.0], [-inf, -inf, -inf]])
 
-    r, c, found = bundle._alternatives(Bound, np.array([1, 1, 0, 0]))
-    assert found[bundle.SWITCHED_OFF].tolist() == [True, False, False, True]
-    assert found[bundle.BLANK].tolist() == [False, False, True, False]
-    assert found[bundle.NONE_AVAILABLE].tolist() == [False, False, False, True]
+    r, c, found = estimation_data._alternatives(Bound, np.array([1, 1, 0, 0]))
+    assert found[estimation_data.SWITCHED_OFF].tolist() == [True, False, False, True]
+    assert found[estimation_data.BLANK].tolist() == [False, False, True, False]
+    assert found[estimation_data.NONE_AVAILABLE].tolist() == [False, False, False, True]
     assert list(zip(r.tolist(), c.tolist())) == [(1, 0), (1, 1)]
 
 
@@ -207,7 +207,7 @@ def test_a_blank_value_that_decides_an_availability_leaves_the_chooser_out(ran, 
     b = Bundle(city / "runs/modes/estimation/tour_mode")
     left = pl.read_parquet(b.folder / "left_out.parquet")
     assert left["tour_id"].to_list() == tours["tour_id"].gather_every(50).to_list()
-    assert left["reason"].unique().to_list() == [bundle.BLANK]
+    assert left["reason"].unique().to_list() == [estimation_data.BLANK]
     assert "choosers have an availability that a blank value decides" in capsys.readouterr().out
 
 
@@ -223,10 +223,12 @@ def test_choosers_without_a_link_or_a_period_are_left_out(ran, tours, tmp_path, 
     ask(city, BODY + "  tour_mode: {observed: tours.said}\n")
     assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0, capsys.readouterr()
     left = pl.read_parquet(city / "runs/modes/estimation/tour_mode/left_out.parquet")
-    assert dict(left.select("tour_id", "reason").iter_rows()) == dict.fromkeys(gone.values(), bundle.BLANK)
+    assert dict(left.select("tour_id", "reason").iter_rows()) == dict.fromkeys(gone.values(), estimation_data.BLANK)
     out = capsys.readouterr().out
     assert "tours.person is empty for 1\n" in out and "tours.period is empty for 1\n" in out
-    b = bundle.Written("m", 9, 9, 4, {bundle.BLANK: 2, bundle.NOT_AVAILABLE: 3}, blank=["tours.x is empty for 2"])
+    b = estimation_data.Written(
+        "m", 9, 9, 4, {estimation_data.BLANK: 2, estimation_data.NOT_AVAILABLE: 3}, blank=["tours.x is empty for 2"]
+    )
     assert [bare(line).split(":")[0].strip() for line in b.lines()[1:]] == [
         "left out 2", "tours.x is empty for 2", "left out 3"
     ]  # fmt: skip

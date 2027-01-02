@@ -8,7 +8,7 @@ import pytest
 import fleet_project
 from choicegraph.cli import main
 from choicegraph.core.estimation import estimation_file
-from choicegraph.core.estimation.bundle import NOT_AN_ALTERNATIVE
+from choicegraph.core.estimation.estimation_data import NOT_AN_ALTERNATIVE
 from choicegraph.errors import SpecError
 from choicegraph.testing import LOG_DIGITS
 from surveydata import ask, bundle_of, fit_of, ran, survey_of, tables_of, within

@@ -7,7 +7,7 @@ import yaml
 
 from choicegraph import cli
 from choicegraph.core.check.graph import describe
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.spec_files import load_sample_spec, load_spec
 from region_project import ROOT, build, load
 

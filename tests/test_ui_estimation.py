@@ -8,7 +8,7 @@ import pytest
 import choicegraph as cg
 from choicegraph._yaml import load_yaml
 from choicegraph.cli import main
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from estimation_app import App, Tab
 from surveydata import make_city, make_survey
 

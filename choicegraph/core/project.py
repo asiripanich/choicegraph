@@ -20,7 +20,7 @@ Each package runs its steps in order. A model step logs every choice, then
                        of the run (a view of the log, not a stored column)
     link: building     moves the chooser to the chosen entity (a link)
     then: steps.fn     calls fn(step, result) to apply anything else; the step's
-                       reads: and writes: say what fn may touch (core.packages.contract)
+                       reads: and writes: say what fn may touch (core.packages.reads_and_writes)
 """
 
 from __future__ import annotations
@@ -41,16 +41,16 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
-from .._near import near
+from .._closest_name import near
+from ..compact_columns import WEIGHT, weighted
 from ..engine import SAMPLE_KEY, CompiledModel
 from ..errors import DataError, SpecError
-from ..kernels.report import collecting
-from ..machine import limits
+from ..kernels.engine_used import collecting
+from ..machine import system_limits
 from ..machine.files import delete, discard, once_gone
 from ..machine.memory import memory
-from ..narrow import WEIGHT, weighted
 from ..no_alternative import NoAlternative
-from ..rng import RandomStreams
+from ..random_draws import RandomStreams
 from ..spec import ChoiceModel
 from ..yaml_lines import at_file
 from .choices.choice import ChoiceResult, ChoiceSummary
@@ -59,17 +59,25 @@ from .choices.coefficient_changes import override, reads_of
 from .choices.entity_choice import EntityChoice
 from .choices.models import Models
 from .choices.reasons import Reasons, Scope, parse_reasons
-from .choices.skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
-from .packages.contract import Contract
-from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
-from .packages.depends import StepReads
-from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan, step_id
-from .panels import kept as panels_kept
-from .reporting import runlog
+from .choices.skip_households import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
+from .packages.declarations import HOUSEHOLDS, PackageDecl, StepDecl
+from .packages.reads_and_writes import Contract
+from .packages.run_order import PlanLoop, Ref, RunPlan, make_run_plan, step_id
+from .packages.step_dependencies import StepReads
+from .reporting import run_log
 from .reporting.progress import Progress, passed, saved_steps, taken_steps
-from .saved import checkpoints, fingerprint, kept_passes, resume as saved_resume, runs, state as saved_state, warm
+from .result_tables import results_only_runs as panels_kept
+from .saved import (
+    checkpoints,
+    fingerprint,
+    kept_passes,
+    resume as saved_resume,
+    run_state as saved_state,
+    runs,
+    warm_start,
+)
 from .saved.checkpoints import Under
-from .saved.why import explain
+from .saved.explain_choices import explain
 from .settings import coefficient_rows
 from .settings.options import (
     FLAGS,
@@ -81,20 +89,20 @@ from .settings.options import (
     check as check_options,
     given as given_options,
 )
-from .settings.project_decl import ProjectDecl, parse_kernels
+from .settings.project_settings import ProjectDecl, parse_kernels
 from .settings.save import parse_checkpoints
+from .steps.block_processes import ALONE, Carried, Team
 from .steps.loop import LoopState
 from .steps.step_checks import known
 from .steps.step_context import StepContext, handed
 from .steps.steps import ModelStep, PythonStep, ShippedStep
-from .steps.team import ALONE, Carried, Team
+from .tables.join_parquet import link_file
 from .tables.matrices import OdMatrices
-from .tables.stack import link_file
 from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
 from .world.block_rows import overlap
-from .world.catalog import build_catalog
-from .world.checks import Found, check_inputs, check_needed, empty_links, needed_problems, problems
+from .world.choice_log import ChoiceLog
+from .world.input_checks import Found, check_inputs, check_needed, empty_links, needed_problems, problems
 from .world.inputs import (
     SAMPLE_OPTION,
     LeftOut,
@@ -105,16 +113,16 @@ from .world.inputs import (
     read_sample,
     sample_after,
 )
-from .world.layout import Layout, phases_of
 from .world.links import end_others, households_of, link_path, partitioned_entities
-from .world.log import ChoiceLog
-from .world.model_files import model_files, read_model_files
-from .world.store import World
+from .world.run_folder_layout import Layout, phases_of
+from .world.run_tables import World
+from .world.skim_catalog import build_catalog
+from .world.spec_tables import model_files, read_model_files
 
 if TYPE_CHECKING:
     from .check.graph import SystemGraph
-    from .steps.call import ModelCall
-    from .world.log import Explanation
+    from .steps.call_model import ModelCall
+    from .world.choice_log import Explanation
 
 KINDS = ("micro", "fractional")
 
@@ -178,14 +186,14 @@ class Project:
             decl, [*data_options, *(["seed"] if decl.origins.get("seed") == "--seed" else [])]
         )
         self.decl = decl
-        self._team = team  # the block this run is (core.steps.team); ALONE for a run of every household in one process
+        self._team = team  # the block this run is (core.steps.block_processes); ALONE for a run of every household in one process
         # where the run writes files while it runs (skim versions, what the steps write under outputs/); of a run read
         # back, the folder it is in; runs/<run_id> by default (run_id: the run's name)
         self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
         self._temporary = False  # run_dir is a temporary folder: what is in it goes where the project is saved
         self._replaced: runs.Replaced | None = None  # the run that was in run_dir, until this one is saved there
         self._still_there: Callable[[], None] = lambda: None  # raises once run_dir is another run's (_take)
-        self.warm = warm.COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
+        self.warm = warm_start.COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
         self._clean_up: weakref.finalize | None = None  # removes that folder
         named = [packages] if isinstance(packages, str) else packages
         self._packages_named = named or None  # those the command named (--packages); None: all of the project's
@@ -378,7 +386,7 @@ class Project:
 
     @property
     def plan(self) -> RunPlan:
-        """The steps a run runs, in order, with the loops over them (core.packages.runplan): ``run:`` over the loaded
+        """The steps a run runs, in order, with the loops over them (core.packages.run_order): ``run:`` over the loaded
         packages."""
         if self._plan_made is None:
             self._plan_made = make_run_plan(
@@ -516,7 +524,7 @@ class Project:
         self, name: str, sample: int | str | None = None, shadow: Any = "run", under: "Project | None" = None
     ) -> "ModelCall":
         """Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed
-        (core.steps.call): `cg.model("tour_mode").probabilities()`. Stop a run before the model with
+        (core.steps.call_model): `cg.model("tour_mode").probabilities()`. Stop a run before the model with
         run_until, so it sees what the model saw.
 
         name is the model step's name.
@@ -525,15 +533,15 @@ class Project:
 
         shadow is for a step whose kind has shadow prices (activitysim.location): "run" (the
         default) computes utilities with the prices the run settled on, None without prices, or pass
-        choicegraph.shadow.ShadowPrices of your own.
+        choicegraph.shadow_prices.ShadowPrices of your own.
 
         under is another run of the project: this run's people, as they stand, with the skims, constants and coefficients
-        that the other run had (core.steps.under)."""
-        from .steps.call import open_call  # here to avoid an import cycle
+        that the other run had (core.steps.other_run_settings)."""
+        from .steps.call_model import open_call  # here to avoid an import cycle
 
         self._still_there()
         if under is not None:
-            from .steps.under import call_under
+            from .steps.other_run_settings import call_under
 
             under._still_there()
             return call_under(self, under, name, sample, shadow)
@@ -544,7 +552,7 @@ class Project:
     ) -> "Explanation":
         """Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`,
         or `key=584` for one of them. where filters as `project.log.where` does; top: how many reasons to name for
-        and against; detail: a table of every term instead (core.saved.why). what_if: what would have changed the choices,
+        and against; detail: a table of every term instead (core.saved.explain_choices). what_if: what would have changed the choices,
         with the same random draws: True for every amount in the utility by itself, or how many times as much some count,
         `what_if={"parking": 2}` (core.saved.what_if)."""
         return explain(self, model, top, detail, what_if, **where)
@@ -585,7 +593,7 @@ class Project:
 
     def _enter(self, package: str, mode: str) -> None:
         """The run reaches a package (a step of it is next): it counts as run, and the progress log heads its steps."""
-        limits.raise_open_file_limit()  # run, simulate and run_until all start here
+        system_limits.raise_open_file_limit()  # run, simulate and run_until all start here
         if mode not in KINDS:
             raise ValueError(f"mode must be one of {KINDS}")
         if package not in self._ran:
@@ -820,7 +828,7 @@ class Project:
 
     def _log_windows(self, step: StepDecl) -> None:
         """Log the time windows that the step wrote through StepContext.timetable: a call on a finished run sets the windows
-        back from the log (core.choices.rounds.rewind), and these are in no model's choices."""
+        back from the log (core.choices.choice_rounds.rewind), and these are in no model's choices."""
         wrote = []
         for (owner, alternatives), tt in self._held.timetables.items():
             if (changed := tt.changes()) is not None:
@@ -1171,7 +1179,7 @@ class Project:
         """The summaries of each package that ran, which have a package's outputs folder to go to:
         package -> name -> table (a package with none is left out).
         merged: package -> name -> the summaries a run in blocks added up from its blocks' sums
-        (core.parallel.combine)."""
+        (core.parallel.combine_phase)."""
         self._parents_summaries_checked()
         out: dict[str, dict[str, pl.DataFrame]] = {}
         for name in self._ran:
@@ -1261,11 +1269,11 @@ class Project:
         reuse: what core.saved.checkpoints keeps of the checkpoint before, so tables a step did not
         change are linked to its files and not written again.
         final: False leaves out the summaries, which a run split across
-        the blocks' saves put together (core.parallel.merge).
+        the blocks' saves put together (core.parallel.join_block_saves).
         folder: left out, the run's own folder (run_dir), or runs/<name> of the project when it has none. A run that is
         there is replaced, once this one is written: a save that fails leaves a finished one as it was. Where none was,
         what was written stays, and can be loaded when only the summaries are missing.
-        A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a
+        A finished run has the layout of core.world.run_folder_layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
         if folder is None:
             folder = self._own_folder() if self._temporary else self.run_dir
@@ -1446,7 +1454,7 @@ class Project:
     ) -> dict[str, dict[str, pl.DataFrame]]:
         """The summaries (in outputs/<package>/summaries/), from the run as it stands. The tables are a step's
         (core.steps.outputs).
-        merged: the summaries a run in blocks added up from its blocks (core.parallel.combine). Returns the summaries of
+        merged: the summaries a run in blocks added up from its blocks (core.parallel.combine_phase). Returns the summaries of
         each package."""
         written = self._summaries_by_package(merged)
         for package, tables in written.items():
@@ -1496,10 +1504,10 @@ class Project:
         """load, for a run in blocks and for the dashboard.
 
         only: the tables to read and the columns of each besides its key and links (None: every column); the
-        other tables are left out (what the summaries and tables of a run in blocks read, core.parallel.combine).
+        other tables are left out (what the summaries and tables of a run in blocks read, core.parallel.combine_phase).
         links: False leaves out the links that are not among these columns (World.load).
         run_dir: where the project writes files; the saved run's own folder by default.
-        carried: what the phases before this one leave besides their saves (core.steps.team)."""
+        carried: what the phases before this one leave besides their saves (core.steps.block_processes)."""
         to = Path(run_dir or folder)
         return cls._open(Path(folder), to, None, project, only=only, links=links, carried=carried)[0]
 
@@ -1551,13 +1559,13 @@ class Project:
 
         cold: a scenario's loop and shadow prices start afresh, wherever the checkpoint's run started them (--cold).
 
-        team: a block of a run in blocks (core.steps.team.BlockTeam): the project then holds the block's share of the
+        team: a block of a run in blocks (core.steps.block_processes.BlockTeam): the project then holds the block's share of the
         households only, and its log starts empty (the choices before the checkpoint stay in the checkpoint's log).
         saves: the saves the blocks go on from, when each holds a share of the households: `folder` is then the first of
         those the team's share is in (World.load).
 
         shared: the same for a project that holds every household (steps that run together, core.parallel.phase_work):
-        its log starts empty. carried: what the phases before this one leave besides their saves (core.steps.team).
+        its log starts empty. carried: what the phases before this one leave besides their saves (core.steps.block_processes).
 
         first: of the first phase of a run in blocks that carries on from a checkpoint, that one: its folder, which the run has
         checked, and of which `folder` is a part.
@@ -1611,7 +1619,7 @@ class Project:
             checkpoints.copy_outputs(folder, into)
             own = None if under is None else under.own
             ran, base = (meta, None) if own is None else (None, own.base)
-            project.warm = warm.find(project, project._mode, cold=cold, base=base, into=into, ran=ran)
+            project.warm = warm_start.find(project, project._mode, cold=cold, base=base, into=into, ran=ran)
             prices = Layout(into).shadow  # its own copy: the checkpoint's folder may be written again as this run goes
             if project._saved_from is not None and project._saved_from.exists():
                 shutil.copytree(project._saved_from, prices, dirs_exist_ok=True)
@@ -1636,7 +1644,7 @@ class Project:
         meta = runs.read(folder)
         if "saved_run" not in meta:  # written when the run is saved, at its end
             state = {"failed": "failed", "running": "is still going"}.get(runs.status(meta) or "", "was stopped")
-            log = folder / runlog.FILE  # which a run in Python (Project.save) has none of
+            log = folder / run_log.FILE  # which a run in Python (Project.save) has none of
             see = f" (see {log})" if log.exists() else f": {meta['message']}" if meta.get("message") else ""
             raise DataError(f"the run in {folder} {state}, so it cannot be read back{see}")
         if not meta["saved_run"]:
@@ -1681,7 +1689,7 @@ class Project:
             project._option_sources = meta["option_sources"]
         if saved is not None:
             told = saved.get("project", project.settings)
-            # nothing else can differ (core.reuse); the seed is given to the project above as if the command had
+            # nothing else can differ (core.reused_steps); the seed is given to the project above as if the command had
             project.settings = told if own is None else {**project.settings, "seed": told.get("seed")}
             project._mode, project._ran = saved.get("mode", "micro"), list(saved["ran"])
             project._made, project._files = saved_resume.noted(saved), saved.get("files", {})
@@ -1728,7 +1736,7 @@ class Project:
             states = [(save, m["state"]) for save, m in zip(parts, metas)]
             saved_state.read(project, folder, saved, project.world._shares, only, versions, states)
         if carried is None:
-            project.warm = warm.Warm.recorded(meta)
+            project.warm = warm_start.Warm.recorded(meta)
             before = saved_steps(here.steps)
             project.progress.before = (
                 before if log_to is None else taken_steps(before, checkpoints.origin(folder)["run"])

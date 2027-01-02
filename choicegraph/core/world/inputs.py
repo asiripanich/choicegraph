@@ -55,17 +55,17 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
-from ..._near import near
+from ..._closest_name import near
 from ...errors import BlocksError, DataError, SpecError
-from ..packages.decl import HOUSEHOLDS, PERSONS
-from ..packages.own_code import load_file
+from ..packages.declarations import HOUSEHOLDS, PERSONS
+from ..packages.project_python import load_file
 from ..packages.step_changes import merge, null_paths
-from .aside import ASIDE, kept_aside
-from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
+from .homes_kept_aside import ASIDE, kept_aside
 from .links import household_links, of_households, partitioned_entities
+from .skim_catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
 
 if TYPE_CHECKING:
-    from .store import World
+    from .run_tables import World
 
 SAMPLE_OPTION = "sample"  # the option that says which households a run uses, as sample: of the project does
 
@@ -293,7 +293,7 @@ def load_inputs(
     project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
     the inputs folder of the project at `root`; the adapters named by python: from `folders` (default root): the
     project's config, a saved run's config/, and the projects it extends. homes: (share, part) of a survey that keeps
-    homes aside (core.world.aside): the households are the part's alone, and world.homes_in_part says how many of the
+    homes aside (core.world.homes_kept_aside): the households are the part's alone, and world.homes_in_part says how many of the
     survey's each of them stands for."""
     places = {"project": root, INPUTS_OPTION: inputs_folder(root, options), SKIMS_OPTION: skims_folder(root, options)}
     # the households, the tables with python: and those that link to them, whose rows may be fewer than the file's: the

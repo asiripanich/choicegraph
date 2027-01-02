@@ -1,5 +1,5 @@
 """`map:` of project.yaml: the file with the zones' shapes, read and drawn with fewer points and the same borders on both sides
-(core.diary.shapes), what the block says and who has the last word (core.settings.zone_map), and the map of the Explain screen."""
+(core.explain.zone_shapes), what the block says and who has the last word (core.settings.zone_map), and the map of the Explain screen."""
 
 import json
 import math
@@ -16,9 +16,9 @@ import pytest
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
-from choicegraph.core.diary import shapes, zone_names
-from choicegraph.core.diary.zone_names import Places
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.explain import zone_names, zone_shapes
+from choicegraph.core.explain.zone_names import Places
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.settings.zone_map import ZoneMap
 from choicegraph.core.status import status
 from choicegraph.errors import DataError, SpecError
@@ -97,7 +97,7 @@ def inside(rings, x, y):
 
 
 def read(file, ids, name=None):
-    return shapes.read(file, name, "zone_id", list(ids))
+    return zone_shapes.read(file, name, "zone_id", list(ids))
 
 
 # ---------------------------------------------------------------------- the shapes
@@ -201,8 +201,8 @@ def test_a_region_with_very_many_points_keeps_to_the_limit_and_loses_no_zone(tmp
     file = write(tmp_path / "zones.geojson", zones)
 
     def drawn(most):
-        monkeypatch.setattr(shapes, "MOST", most)
-        shapes._read.cache_clear()
+        monkeypatch.setattr(zone_shapes, "MOST", most)
+        zone_shapes._read.cache_clear()
         got = read(file, zones).rings
         return sum(len(pairs(ring)) for rings in got for ring in rings), [area(pairs(rings[0])) for rings in got]
 
@@ -290,13 +290,13 @@ def test_a_zone_without_a_shape_keeps_its_point(tmp_path):
     x[3:6] += 7.15 / 2
     turned = x * 0.98 + y * 0.2 + 40, -x * 0.2 + y * 0.98 - 90
     table = Places(list(range(1, 10)), [""] * 9, *(v.tolist() for v in turned), "")
-    got = shapes.onto(table, given, "zone_id")
+    got = zone_shapes.onto(table, given, "zone_id")
     assert got.shapes[4] is None and got.credit == "Zones: us" and got.unit == "metres" and not got.why
     assert abs(got.x[4] - (got.x[3] + got.x[5]) / 2) < 500 and abs(got.y[4] - (got.y[1] + got.y[7]) / 2) < 500
     # with points that say nothing of where the shapes are, or none, it is not on the map, which says so
     lost = np.random.default_rng(1).normal(size=(2, 9)).tolist()
     for other in (Places(table.ids, table.names, *lost), Places(table.ids, table.names)):
-        got = shapes.onto(other, given, "zone_id")
+        got = zone_shapes.onto(other, given, "zone_id")
         assert got.x[4] is None and got.y[4] is None and None not in got.x[:4]
         assert got.why.startswith("not every zone is on the map") and got.why.endswith("no shape for 1 of them (5)")
 
@@ -304,21 +304,21 @@ def test_a_zone_without_a_shape_keeps_its_point(tmp_path):
 def test_zones_whose_shapes_are_of_larger_ones_stand_at_the_point_of_theirs(tmp_path):
     file = write(tmp_path / "zones.geojson", {n: square(n / 100, 0, 0.01) for n in (7, 8)}, key="TAZ")
     table, given = Places([1, 2, 3, 4], ["a", "b", "c", "d"]), ZoneMap((file,), of="TAZ")
-    got = shapes.onto(table, given, "zone_id", [8, 7, 8, None])
+    got = zone_shapes.onto(table, given, "zone_id", [8, 7, 8, None])
     assert (got.ids, got.names, got.larger.ids, got.larger.of) == (table.ids, table.names, [7, 8], [1, 0, 1, -1])
     assert got.x[0] == got.x[2] > got.x[1] and got.x[3] is None and not got.why
     assert [shape is not None for shape in got.shapes] == [True, True, False, False]  # each shape once
-    lost = shapes.onto(table, given, "zone_id", [8, 7, 8, 9])
+    lost = zone_shapes.onto(table, given, "zone_id", [8, 7, 8, 9])
     assert lost.why.startswith("not every TAZ is on the map") and lost.why.endswith("no shape for 1 of them (9)")
-    none = shapes.onto(table, given, "zone_id")
+    none = zone_shapes.onto(table, given, "zone_id")
     assert none.shapes is None and "no whole numbers in a column TAZ" in none.why
 
 
 def test_without_the_file_the_zones_stay_as_they_are(tmp_path):
     table = Places([1, 2], ["", ""], [-5.0, 5.0], [0.0, None], "feet")
-    assert shapes.onto(table, None, "zone_id") is table
+    assert zone_shapes.onto(table, None, "zone_id") is table
     gone = tmp_path / "zones.geojson"
-    got = shapes.onto(table, ZoneMap((gone,), credit="Zones: us"), "zone_id")
+    got = zone_shapes.onto(table, ZoneMap((gone,), credit="Zones: us"), "zone_id")
     assert got.why == f"the zones have no shapes: {gone} is not there, which map: in project.yaml names"
     assert (got.x, got.y, got.unit, got.shapes, got.credit) == (table.x, table.y, "feet", None, "")
 

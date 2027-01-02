@@ -5,7 +5,7 @@
       report.html      the results as a page, with ranges/ and effects.csv behind it (core.study_results)
       inputs.csv       what each draw gave every input
       values.parquet   every number of every run
-      panels/          what the dashboard worked out of the runs (core.dashboard.studies)
+      result_tables/          what the dashboard worked out of the runs (core.compare_results.studies)
       changes/         the scenario file of each run, and its coefficient CSVs
       runs/
         base_000/      an ordinary run folder (core.saved.runs): the project as it is
@@ -15,7 +15,7 @@
 
 A run is named by its scenario, `base` for the project without one, and its draw, 0 where nothing is drawn. Once its
 numbers are read (`numbers.parquet`), what takes room in its folder goes (`thin`), unless the study says keep: runs.
-Its tables for everyone and for each segment stay (`outputs/panels.parquet`, core.panels.kept).
+Its tables for everyone and for each segment stay (`outputs/panels.parquet`, core.result_tables.results_only_runs).
 base_000 stays whole: the others start from its road times and shadow prices, and `choicegraph status` tells from it
 whether the project changed since.
 """
@@ -29,7 +29,7 @@ from ...errors import SpecError
 from ...machine.files import delete
 from ..reporting.progress import FILE as EVENTS
 from ..settings.studies import BASE
-from ..world.layout import OUTPUTS, STATE
+from ..world.run_folder_layout import OUTPUTS, STATE
 from . import runs
 
 FILE = "study.json"
@@ -145,7 +145,7 @@ def thin(folder: Path) -> None:
 
 
 class Record:
-    """The study.json of a study whose runs are being made, or the batch.json of a batch (core.saved.batches)."""
+    """The study.json of a study whose runs are being made, or the batch.json of a batch (core.saved.extra_run_files)."""
 
     def __init__(self, folder: Path, root: Path, settings: dict, earlier: dict | None, file: str = FILE):
         """settings: what decides the runs, compared when the study carries on. earlier: the study.json there, whose

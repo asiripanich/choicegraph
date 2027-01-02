@@ -17,19 +17,19 @@ import numpy as np
 import polars as pl
 
 from ...data import RowIndex
+from ...destination_sampling import keeping_sample_rows
 from ...engine import BoundModel, CompiledModel
-from ...evaluator import Evaluator, has_zone
-from ...gathered import Ends, Find, gathering
+from ...expression_values import Evaluator, has_zone
 from ...kept_logsums import KeptLogsums
+from ...large_skims import Ends, Find, gathering
 from ...no_alternative import BlankUtilities
-from ...rng import RandomStreams, pick
-from ...spec_tree import Ref
-from ...zonesample import keeping_sample_rows
+from ...random_draws import RandomStreams, pick
+from ...spec_expressions import Ref
 from ..reporting.progress import counted
-from .capacity import CapacityResult
 from .chunks import Prepare, chunk_slices, chunked, opened, skims_held
+from .entity_shadow_prices import CapacityResult
 from .reasons import keep_mask
-from .skip import SKIPPER, skip_choosers
+from .skip_households import SKIPPER, skip_choosers
 
 
 # ================================================================ results
@@ -70,7 +70,7 @@ class ChoiceResult:
     margin: np.ndarray | None = None  # method: eet: how far ahead of the runner-up each choice came
     kept: pl.DataFrame | None = None  # run_prepared(keep=...): the key and the named chooser columns, one row per key
     rounds: int | None = (
-        None  # a model that chooses in rounds: which round each chooser was in (core.world.log.round_mark)
+        None  # a model that chooses in rounds: which round each chooser was in (core.world.choice_log.round_mark)
     )
     read: pl.DataFrame | None = None  # and the numbers it read that a later step writes again: the key and the columns
 
@@ -254,7 +254,7 @@ def choosing(method: str) -> Iterator[None]:
 
 @dataclass
 class Tap:
-    """A call (core.steps.replay) looking over a model step's shoulder as it runs.
+    """A call (core.steps.call_with_rounds) looking over a model step's shoulder as it runs.
 
     see(bound) is given the BoundModel of every chooser group a model computes utilities for (a round, a chunk of
     one), before anything is drawn; a kind that binds a model of its own hands over that one. logged, a table of key
@@ -526,7 +526,7 @@ def run_prepared(
     names the chooser column they share (a joint tour's candidates: tour), with their
     rows next to each other.
 
-    shadow: shadow prices (choicegraph.shadow.ShadowPrices) for a spec with a
+    shadow: shadow prices (choicegraph.shadow_prices.ShadowPrices) for a spec with a
     shadow_pricing block, added to the utilities of the model and its sample model
     and explained as the term shadow_price. stream: the name the draws come from,
     when a kind runs the model more than once (each shadow price iteration). kept: the logsums that such a

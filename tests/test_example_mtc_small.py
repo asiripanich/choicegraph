@@ -8,7 +8,7 @@ import yaml
 
 import choicegraph
 from choicegraph.core.check.graph import describe
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "mtc" / "loop"

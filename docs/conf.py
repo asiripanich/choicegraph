@@ -14,7 +14,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from choicegraph import built
+from choicegraph import running_version
 
 DOCS = Path(__file__).parent
 ROOT = DOCS.parent
@@ -50,7 +50,9 @@ napoleon_numpy_docstring = True
 
 html_theme = "furo"
 pygments_style = pygments_dark_style = "_highlight.Plain"  # the colours are in _static/style.css
-_commit = built.commit()  # None for a release; else the docs say dev and the commit, not the last release's number
+_commit = (
+    running_version.commit()
+)  # None for a release; else the docs say dev and the commit, not the last release's number
 html_title = f"choicegraph {'dev' if _commit else release}"
 html_context = {"commit": _commit}
 html_extra_path = ["_generated", "_extra"]  # the graph pages drawn below, served at /graphs/...; _extra holds CNAME

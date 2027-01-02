@@ -9,7 +9,7 @@ from polars.testing import assert_frame_equal
 
 import calibration_city
 from choicegraph._yaml import load_yaml
-from choicegraph.core.dashboard.results_screen import Board
+from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
 

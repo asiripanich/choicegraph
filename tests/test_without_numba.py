@@ -10,7 +10,7 @@ from polars.testing import assert_frame_equal
 
 import day_project
 from choicegraph.errors import DataError
-from choicegraph.kernels import report, when_to_use
+from choicegraph.kernels import engine_used, when_to_use
 
 # A Python that has no Numba, and in which nothing is too small for a kernel: a place that does not ask whether there is one fails
 BLOCKED = """
@@ -18,7 +18,7 @@ import sys
 sys.modules["numba"] = None
 from choicegraph import data, engine, rng, twozone, zonesample
 from choicegraph.cli import main
-from choicegraph.core.panels import counting
+from choicegraph.core.result_tables import counting
 data.PARALLEL_GATHER_MIN = twozone.PARALLEL_GATHER_MIN = engine.KERNEL_MIN_PAIRS = engine.UTILITY_KERNEL_MIN_CELLS = 0
 rng.PARALLEL_PICK_MIN = zonesample.PARALLEL_PICK_MIN = counting.FEW = 0
 sys.exit(main(sys.argv[1:]))
@@ -56,6 +56,6 @@ def test_a_run_without_numba_makes_the_same_choices(tmp_path, method):
 
 
 def test_kernels_that_are_required_need_numba(monkeypatch):
-    monkeypatch.setattr(report, "NUMBA", False)
-    with pytest.raises(DataError, match="Numba is not installed"), report.collecting(require=True):
+    monkeypatch.setattr(engine_used, "NUMBA", False)
+    with pytest.raises(DataError, match="Numba is not installed"), engine_used.collecting(require=True):
         pass

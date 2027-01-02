@@ -1,6 +1,6 @@
 """What the Results screen asks: runs beside a base, for everyone or for one part of the population.
 
-The numbers are core.dashboard's, as `choicegraph compare A,B --segment NAME` prints them: one `Board` for the server,
+The numbers are core.compare_results's, as `choicegraph compare A,B --segment NAME` prints them: one `Board` for the server,
 which keeps the runs it has read, asked by one request at a time. What the screen adds is plain words for the names
 (words.py) and the lines a segment adds to segments.yaml, shown before they are written.
 
@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 import yaml
 
 from .._yaml import load_yaml
-from ..core.packages.decl import HOUSEHOLDS, PERSONS
+from ..core.packages.declarations import HOUSEHOLDS, PERSONS
 from ..errors import DataError, SpecError
 from ..machine.files import insist
 from . import files
@@ -31,8 +31,8 @@ from .edits import EditError
 from .words import Words, plain_name
 
 if TYPE_CHECKING:
-    from ..core.dashboard.results_screen import Board
-    from ..core.packages.decl import Declarations
+    from ..core.compare_results.results_screen import Board
+    from ..core.packages.declarations import Declarations
     from .did_what import DidWhat
     from .workspace import Workspace
 
@@ -60,7 +60,7 @@ class Dashboard:
         """The one board of this server, made at the first question."""
         with self._made:
             if self._board is None:
-                from ..core.dashboard.results_screen import Board
+                from ..core.compare_results.results_screen import Board
 
                 self._board = Board(self.workspace.root)
             return self._board
@@ -219,7 +219,7 @@ class Dashboard:
         """What one of the runs is worth to the people of what it stands beside, as Board.gains says it, with plain words for its groups
         and areas. asks: run, by, map (1: by where they live), area and zones (1: the zones as they are), those that the page has; page, asked:
         as for `view`."""
-        from ..core.dashboard.gains import THEIRS
+        from ..core.compare_results.who_gains import THEIRS
 
         page = f"{page} gains"
         self._newest[page] = max(asked, self._newest.get(page, 0))
@@ -310,7 +310,7 @@ class Dashboard:
         what else the two were told differently. edited: what was edited between the two, apart from the rest: a change that
         is most often the one to see."""
         from ..core.compare_many import region
-        from ..core.saved.beside import EDITED, OtherPeople
+        from ..core.saved.compare_two_runs import EDITED, OtherPeople
         from .results import frame
 
         try:
@@ -498,7 +498,7 @@ def _group(words: Words, group: Mapping, column: str, sign: str = "") -> str:
 
 def _place(words: Words, table: str, column: str) -> str:
     """What says where a row is, in words: Home, Workplace, Tour destination, Trip origin."""
-    from ..core.dashboard.about import place_name
+    from ..core.compare_results.row_kinds import place_name
 
     link = column.rpartition(".")[2]
     said = words.names.get(link) or plain_name(place_name(link))
@@ -596,7 +596,7 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
         )
     run, table = query.get("run", ""), query.get("table", "")
     if route == "could":
-        from ..core.panels.choice_sets import LEASTS  # it loads polars, which the app starts without
+        from ..core.result_tables.choice_sets import LEASTS  # it loads polars, which the app starts without
 
         of, _, column = query.get("by", "").partition(".")
         return dashboard.could(

@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 from ..core.choices.coefficient_changes import nearest, numbers_of
 from ..core.settings import coefficient_rows, extends
 from ..core.settings.coefficient_rows import FILE, MANY, Cell, Given, Named, each_row, edited
-from ..core.settings.project_decl import ProjectDecl
+from ..core.settings.project_settings import ProjectDecl
 from ..engine import ANY, KEY_SEP, index_patterns, load_coefficients
 from ..errors import SpecError
 from . import scenario_sheet as sheet
@@ -31,7 +31,7 @@ from .scenario_sheet import COEFFICIENTS
 from .settings import held, note_at, value_at, with_key, with_note, without_key
 
 if TYPE_CHECKING:
-    from ..core.packages.decl import PackageDecl
+    from ..core.packages.declarations import PackageDecl
     from .swapped import Swap
 
 PROJECT = extends.OWN

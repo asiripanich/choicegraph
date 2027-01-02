@@ -8,7 +8,7 @@ import pytest
 import choicegraph
 from choicegraph import engine
 from choicegraph.engine import BoundModel, compile_model
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from choicegraph.spec_files import load_spec
 from citydata import CITY
 from toy_data import SPECS, build_context

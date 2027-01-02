@@ -33,7 +33,7 @@ from .files import plain, read
 from .words import Words, plain_name
 
 if TYPE_CHECKING:
-    from ..core.dashboard.results_screen import Board
+    from ..core.compare_results.results_screen import Board
     from ..core.project import Project
     from ..core.settings.calibration import Calibration, Goal
     from ..core.tables.summaries import Summary
@@ -47,7 +47,7 @@ _ASC = re.compile(r"(^|_)asc(_|$)", re.IGNORECASE)  # a coefficient that its nam
 def light(ws: "Workspace", loaded: "_Loaded") -> "Project":
     """The project with no data read, by itself: a calibration that is looked at gives it summaries of its own."""
     from ..core.project import Project
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
 
     project = Project(ProjectDecl.load(ws.root, flow=loaded.graph.flow), None, build=False)
     project.graph = loaded.graph
@@ -290,34 +290,34 @@ def target(ws: "Workspace", loaded: "_Loaded", board: "Board", run: str, raw: Ma
 def _models(project: "Project") -> dict[str, tuple[Any, Any]]:
     """Each model of the run that a calibration can move, by name: its spec and what it compiles to."""
     from ..core.calibration import calibrate
-    from ..core.settings import fitted
+    from ..core.settings import fitted_values
 
     out: dict[str, tuple[Any, Any]] = {}
     for _, _, step in calibrate._model_steps(project):
         spec, compiled = project._compiled(step)
-        if fitted.table_of(project, compiled) is not None:
+        if fitted_values.table_of(project, compiled) is not None:
             out.setdefault(step.label, (spec, compiled))
     return out
 
 
 def tables_of(project: "Project", names: Iterable[str]) -> dict[str, pl.DataFrame]:
     """The coefficient tables of these models, of those that the run has."""
-    from ..core.settings import fitted
+    from ..core.settings import fitted_values
 
     models, out = _models(project), {}
     for name in names:
         if name in models:
-            out[name] = fitted.table_of(project, models[name][1])[0]  # type: ignore[index]  # _models has only these
+            out[name] = fitted_values.table_of(project, models[name][1])[0]  # type: ignore[index]  # _models has only these
     return out
 
 
 def _cells(project: "Project", model: str) -> list[Any]:
-    from ..core.settings import fitted, parameters
+    from ..core.settings import fitted_values, parameters
 
     models = _models(project)
     if model not in models:
         raise SpecError(f"the run has no model {model} with a coefficients file")
-    found = fitted.table_of(project, models[model][1])
+    found = fitted_values.table_of(project, models[model][1])
     assert found is not None
     return [c for c in parameters.cells(model, found[0]) if abs(c.value) < parameters.UNAVAILABLE]
 
@@ -377,7 +377,7 @@ def _of_rows(cells: list[Any], named: set[str]) -> list[Any]:
 def constants_entry(project: "Project", model: str, s: "Summary", has: Own) -> dict | None:
     """An entry of `parameters:` for the constants of the model that decides what a summary counts, for the rows it counts:
     of the work tours alone, those for work, where the model has them by purpose. None for a model without constants."""
-    from ..core.tables import expr as cexpr
+    from ..core.tables import table_formulas as cexpr
 
     models = _models(project)
     if model not in models:
@@ -662,7 +662,7 @@ def _counted(
     CSV has the places that make each sum."""
     from ..core.tables import road_counts
     from ..core.tables.targets import one_target
-    from ..core.world.layout import Layout
+    from ..core.world.run_folder_layout import Layout
 
     assert s.counts is not None
     keep = {"tolerance": goal.tolerance, "widen": goal.widen}

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.settings import ai_chat, validation
-from ..core.settings.project_decl import ProjectDecl
+from ..core.settings.project_settings import ProjectDecl
 from ..errors import ChoicegraphError, SpecError
 from ..ui.day import clock
 
@@ -122,10 +122,10 @@ def shared(project: Path) -> tuple[bool, str]:
 
 def survey_of(project: Path) -> str:
     """What uses this project as its survey, such as estimations/modes of the project that it extends; "" where nothing does."""
-    from ..core.validation import used
+    from ..core.validation import data_used_before
 
     decl = ProjectDecl.load(project)
-    uses = {survey: sorted(by)[0] for survey, by in used.find(decl).surveys.items()}
+    uses = {survey: sorted(by)[0] for survey, by in data_used_before.find(decl).surveys.items()}
     with suppress(ChoicegraphError, OSError):  # one that can't be read says so where it is used
         uses |= {m.survey.project: validation.FILE for m in validation.read(decl.chain).measures if m.survey}
     return next((by for survey, by in uses.items() if survey.resolve() == project.resolve()), "")

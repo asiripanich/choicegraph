@@ -1,6 +1,6 @@
 """A household's day in plain words, as the Explain screen shows it: its people, trips, stays, cars and choices.
 
-What the day was is core.diary's; the words are the project's own (`codes:` of entities.yaml) or an extension's (words.py).
+What the day was is core.explain's; the words are the project's own (`codes:` of entities.yaml) or an extension's (words.py).
 """
 
 from __future__ import annotations
@@ -15,10 +15,10 @@ from .words import Words, plain_name
 from .workspace import shorter
 
 if TYPE_CHECKING:
-    from ..core.diary.choices import Behind, Choice
-    from ..core.diary.day import Day, Trip
-    from ..core.diary.options import Option, Options
-    from ..core.diary.zone_names import Places
+    from ..core.explain.choices import Behind, Choice
+    from ..core.explain.day import Day, Trip
+    from ..core.explain.option_names import Option, Options
+    from ..core.explain.zone_names import Places
     from ..core.project import Project
     from .households import OneRun
 
@@ -48,7 +48,7 @@ class DayInWords:
         self.chosen: set[str] = set()  # the columns that hold what was chosen
 
     def household(self, chosen: Sequence[Choice]) -> dict:
-        from ..core.diary.choices import behind
+        from ..core.explain.choices import behind
 
         self.chosen = {choice.took.column for choice in chosen}
         day, people = self.day, self._people()

@@ -14,7 +14,7 @@
 Runs with several seeds (run --seeds N, core.saved.seeds) are compared seed by seed, and the tables above then hold the
 means over the seeds, with the 95% range of each change in <value>_low and <value>_high (low and high in trips.csv and
 the others). seeds.csv has the totals of each seed. With fewer than 3 seeds the range of a summary's or a model's change is
-worked out from its households (core.panels.lots), and compare.json says which tables have none.
+worked out from its households (core.result_tables.chance_margin), and compare.json says which tables have none.
 
 A summary's rows are matched on its group columns: by:, within: and share_of:, and a histogram's lo and hi.
 A Python summary is matched on its text columns (and the whole numbers it takes to tell its rows apart) or, with
@@ -37,7 +37,7 @@ from pathlib import Path
 import polars as pl
 
 from .saved import runs
-from .saved.beside import (
+from .saved.compare_two_runs import (
     edited_between,
     keys_of,
     mean_of,

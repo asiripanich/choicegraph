@@ -12,7 +12,7 @@ from choicegraph.core.check.graph import describe
 from choicegraph.core.choices import coefficient_changes
 from choicegraph.core.saved import resume
 from choicegraph.core.settings import coefficient_rows
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.engine import load_coefficients
 from choicegraph.errors import SpecError

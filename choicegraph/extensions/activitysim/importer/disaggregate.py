@@ -13,7 +13,7 @@ from typing import Any
 
 import polars as pl
 
-from choicegraph.core.tables.expr import parse, to_polars
+from choicegraph.core.tables.table_formulas import parse, to_polars
 
 from .configs import Configs, expression_rows, read_numbers
 from .report import ModelLine, Report

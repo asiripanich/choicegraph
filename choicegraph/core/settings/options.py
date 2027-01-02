@@ -21,12 +21,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ...errors import SpecError
-from ..choices.skip import OPTION as SKIP_OPTION
-from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
+from ..choices.skip_households import OPTION as SKIP_OPTION
 from ..world.inputs import SAMPLE_OPTION
+from ..world.skim_catalog import INPUTS_OPTION, SKIMS_OPTION
 
 if TYPE_CHECKING:
-    from .project_decl import ProjectDecl
+    from .project_settings import ProjectDecl
 
 KERNELS_OPTION = "kernels"  # kernels=require: a model with no kernel is an error, not NumPy
 REASONS_OPTION = "save.reasons"  # save: reasons: for one run

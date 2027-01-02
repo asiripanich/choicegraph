@@ -22,15 +22,15 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..._near import near
+from ..._closest_name import near
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...machine import cores as _cores
 from ...machine.memory import parse_memory
 from ...yaml_lines import at_file
-from ..packages.decl import DEFAULT_CHUNK_MB, chunk_mb
+from ..packages.declarations import DEFAULT_CHUNK_MB, chunk_mb
 from ..reporting.progress import parse_heartbeat
-from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
+from ..world.skim_catalog import INPUTS_OPTION, SKIMS_OPTION
 from .options import FLAGS, refuse_settings
 
 FILE = "local.yaml"

@@ -9,7 +9,7 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
 from choicegraph.core.settings import extends
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import own_project
 from choicegraph.ui.answers import Answers

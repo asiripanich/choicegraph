@@ -1,6 +1,6 @@
 """fetch: of project.yaml: what brings the project's data files, for `choicegraph check`, a run and the app to show when
-a file is not there (core.check.ready). An entry has a command of its own, which runs only when asked for (`choicegraph fetch
---run`, or the app once its reader has said so: ui/getting.py), or the address of an archive, which `choicegraph fetch` downloads (core.settings.archive).
+a file is not there (core.check.missing_files). An entry has a command of its own, which runs only when asked for (`choicegraph fetch
+--run`, or the app once its reader has said so: ui/getting.py), or the address of an archive, which `choicegraph fetch` downloads (core.settings.download).
 
     fetch:
       the example's data:                       # what it brings, as a message names it

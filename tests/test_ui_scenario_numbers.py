@@ -7,7 +7,7 @@ from functools import lru_cache
 import pytest
 
 from choicegraph.core.settings import coefficient_rows
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import scenario_sheet
 from choicegraph.ui.workspace import Workspace

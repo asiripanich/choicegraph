@@ -16,12 +16,12 @@ from choicegraph import DataError, SpecError
 from choicegraph._yaml import load_yaml
 from choicegraph.cli import main as cli
 from choicegraph.core.check.graph import describe
-from choicegraph.core.launch import RunRequest
-from choicegraph.core.packages.phases import BLOCKS
-from choicegraph.core.panels import kept
+from choicegraph.core.packages.block_phases import BLOCKS
 from choicegraph.core.parallel import blocks
+from choicegraph.core.result_tables import results_only_runs
 from choicegraph.core.saved import runs
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.start_run import RunRequest
 from choicegraph.core.status import status
 from choicegraph.core.steps.outputs import column_of, fill_of, parse_tables, written_name
 from choicegraph.extensions.activitysim import projects
@@ -276,7 +276,7 @@ def test_a_loop_run_in_blocks_writes_the_tables_after_the_loop_and_no_state_when
 
 def results_only(proj, *flags) -> tuple[dict, dict]:
     """What is in outputs/ of a run that keeps its state, and of one that keeps its results only, but for the dashboard's
-    tables that the second leaves (core.panels.kept)."""
+    tables that the second leaves (core.result_tables.results_only_runs)."""
     args = ["run", str(proj), "--option", "households=100", "-q", "--no-compile", *flags]
     whole, lean = proj / "runs" / "whole", proj / "runs" / "lean"
     assert cli([*args, "--out", str(whole)]) == cli([*args, "--out", str(lean), "--option", "save.state=false"]) == 0
@@ -284,9 +284,11 @@ def results_only(proj, *flags) -> tuple[dict, dict]:
     assert not (lean / "state").exists()  # the city has no shadow prices
     said = runs.read(lean)
     assert said["status"] == "finished" and said["state"]["skim_versions"] == said["state"]["extra"] == []
-    assert kept.left(lean) and not kept.left(whole)  # the dashboard's tables, which it can't work out later
+    assert results_only_runs.left(lean) and not results_only_runs.left(
+        whole
+    )  # the dashboard's tables, which it can't work out later
     results = files_in(lean / "outputs")
-    del results[kept.FILE]
+    del results[results_only_runs.FILE]
     return files_in(whole / "outputs"), results
 
 

@@ -262,7 +262,7 @@ KIND = Kind(
 # ---------------------------------------------------------------------------- its values, the project's own
 def accept(ws: "Workspace", name: str) -> dict:
     """`choicegraph estimate NAME --accept`, as edits that can be taken back. Answers with what was done, a line each."""
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
 
     if ws.estimating.running():
         raise SpecError("an estimation is going; accept once it has ended")

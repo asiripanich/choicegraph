@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 import calibration_city
-from choicegraph.core.saved import batches, runs, seeds, study_runs
+from choicegraph.core.saved import extra_run_files, runs, seeds, study_runs
 from choicegraph.core.saved.runs import process
 from choicegraph.errors import SpecError
 from choicegraph.machine import interrupt
@@ -157,7 +157,7 @@ def test_a_batch_of_test_runs_says_how_many_are_done_and_shows_the_one_that_star
     runner.jobs = [job]
     try:
         asked = {"kind": "trial", "base": {"folder": "../base", "name": "base"}, "wanted": ["fares", "fuel", "time"]}
-        record = study_runs.Record(folder, tmp_path, asked, None, batches.FILE)
+        record = study_runs.Record(folder, tmp_path, asked, None, extra_run_files.FILE)
         record.set("base_again", "", "finished", seconds=2.0, peak_gb=0.1)
         record.set("fares", "a", "finished", taken="../fares", whole=True)
         record.set("fuel", "b", "running")

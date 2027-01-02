@@ -14,9 +14,9 @@ from typing import Any
 
 import polars as pl
 
-from choicegraph.core.packages.decl import PackageDecl, StepDecl
+from choicegraph.core.packages.declarations import PackageDecl, StepDecl
 
-from ....core.packages.depends import node_place
+from ....core.packages.step_dependencies import node_place
 from .choices import empty
 from .columns import Columns, differing
 from .found import CHOICE_SCHEMA, ModelFound

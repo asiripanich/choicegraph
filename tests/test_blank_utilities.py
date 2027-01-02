@@ -146,7 +146,7 @@ def test_a_sample_model_with_blank_utilities_stops_the_sample(fused, rule, monke
     fit coefficients to leaves those choosers out and draws for the others."""
     from choicegraph import engine
     from choicegraph.engine import SAMPLE_KEY
-    from choicegraph.rng import RandomStreams
+    from choicegraph.random_draws import RandomStreams
     from toy_data import build_context
 
     base = build_context(n_tours=200)

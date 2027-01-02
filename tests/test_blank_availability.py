@@ -8,12 +8,12 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph import spec_tree
+from choicegraph import spec_expressions
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
-from choicegraph.evaluator import Evaluator
+from choicegraph.expression_values import Evaluator
 from choicegraph.no_alternative import BlankAvailability, BlankUtilities, blank_availability
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
 from toy_data import build_context
@@ -82,8 +82,8 @@ def test_an_empty_link_means_there_is_none():
 
 def test_a_rule_is_looked_through_once_and_what_is_a_link_at_each_bind(monkeypatch):
     """A run binds a mode choice of hundreds of rules for every chunk: the walk through them was 3% of it."""
-    walked, look = [], spec_tree.values_read_in
-    monkeypatch.setattr(spec_tree, "values_read_in", lambda tree: walked.append(tree) or look(tree))
+    walked, look = [], spec_expressions.values_read_in
+    monkeypatch.setattr(spec_expressions, "values_read_in", lambda tree: walked.append(tree) or look(tree))
     tours = pl.DataFrame({"tour_id": [1], "zone": pl.Series([None], dtype=pl.Int64)})
     raw = {"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": ["p.k * 1"]}
     m = compile_model(parse_spec({**raw, "availability": {"b": "chooser.zone > 0"}}), {"k": 1.0})
@@ -108,7 +108,7 @@ def test_a_rule_that_no_missing_value_decides_is_not_worked_out_twice(monkeypatc
     bound = compile_model(parse_spec({**raw, "availability": rules}), {"k": 1.0}).bind(ctx)
     worked_out, real = [], Evaluator.eval
     monkeypatch.setattr(
-        Evaluator, "eval", lambda self, n, *a: worked_out.append(spec_tree.unparse(n)) or real(self, n, *a)
+        Evaluator, "eval", lambda self, n, *a: worked_out.append(spec_expressions.unparse(n)) or real(self, n, *a)
     )
     assert blank_availability(bound) is None
     assert worked_out.count("chooser.x > 0") == 1 and "chooser.y" not in worked_out

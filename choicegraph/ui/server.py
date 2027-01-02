@@ -29,7 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from ..core.check.render import GRAPH_PAGE
+from ..core.check.draw_graph import GRAPH_PAGE
 from ..core.reporting.colour import mark, show
 from ..errors import SpecError
 from . import running

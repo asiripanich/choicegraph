@@ -14,7 +14,7 @@ import polars as pl
 
 from ...data import Skims
 from ...skimstore import ALL, SkimStack, SkimStore
-from ...twozone import TwoZoneSkims
+from ...two_zone_skims import TwoZoneSkims
 
 # what is looked for, and what a cell of it holds
 KINDS: dict[str, Callable[[np.ndarray], np.ndarray]] = {

@@ -18,7 +18,7 @@ from choicegraph.cli import main
 from choicegraph.core.reporting import progress
 from choicegraph.core.saved import runs, seeds, study_runs
 from choicegraph.core.saved.results import Results
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.world.inputs import InputDecl
 from choicegraph.errors import SpecError
 from choicegraph.machine.shared_log import Log

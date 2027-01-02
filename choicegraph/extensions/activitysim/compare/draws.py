@@ -23,7 +23,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.data import RowIndex
-from choicegraph.rng import RandomStreams, StepStream
+from choicegraph.random_draws import RandomStreams, StepStream
 
 from .lots import CHANNEL, LotDraws
 

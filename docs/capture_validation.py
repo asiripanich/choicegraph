@@ -19,7 +19,7 @@ from pathlib import Path
 import polars as pl
 from playwright.sync_api import sync_playwright
 
-from choicegraph.core.dashboard.results_screen import Board
+from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.core.tables import summaries
 
 DOCS = Path(__file__).parent

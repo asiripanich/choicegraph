@@ -20,10 +20,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, TypeVar
 
-from . import own_numbers
+from . import group_values
 from .errors import SpecError
 from .spec import _ALTERNATIVES, ChoiceModel, own_sample, parse_spec
-from .spec_tree import ALT
+from .spec_expressions import ALT
 
 T = TypeVar("T")
 
@@ -54,7 +54,7 @@ def reused(kind: str, path: Path, load: Callable[[], T], *how: Any) -> T:
     cache = _loaded.get()
     if cache is None:
         return load()
-    key = (kind, path.resolve(), own_numbers.now(), *how)
+    key = (kind, path.resolve(), group_values.now(), *how)
     if key not in cache:
         cache[key] = load()
     return cache[key]
@@ -174,7 +174,7 @@ def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
         # with the nearer places that have no such table yet: one made there is then read
         return [path, *dict.fromkeys(_candidates(path, lookup.named, folders))]
 
-    own = own_numbers.now()
+    own = group_values.now()
     key = ("spec", str(path.resolve()), filter, name, tuple(str(f) for f in folders), own)
     model = kept(key, lambda: _of_content(path, filter, name, folders), files)
     model = copy.copy(model)  # callers may point their copy at other coefficients
@@ -201,7 +201,7 @@ def _of_content(path: Path, filter: str | None, name: str | None, folders: tuple
     """The spec parsed, or what a file with the same name and content gave: every saved run has its own copy of the
     project's specs, and a process that compares runs reads them all."""
     digest = file_digest(path)
-    same = (digest, path.stem, filter, name, own_numbers.now())
+    same = (digest, path.stem, filter, name, group_values.now())
     model = _BY_CONTENT.get(same)
     if model is None:
         model = _load_spec(path, filter, name, folders)
@@ -312,7 +312,7 @@ def _load_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
             raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
         if name is not None:
             raw = {**raw, "model": name}
-        own = own_numbers.now()
+        own = group_values.now()
         reader = own.of(str(raw.get("unit"))) if own is not None else None
         return parse_spec(raw, lambda file: named_file(path, file, folders), reader)
 
@@ -332,7 +332,7 @@ def _named_spec(model: ChoiceModel, key: str, path: str | Path, name: str | None
     """A spec that a spec names, which must be there, looked up in the same folders and with the same numbers of a group."""
     if not Path(path).is_file():
         raise SpecError(f"{model.name}.{key}: {path} not found")
-    with own_numbers.reading(model.own):
+    with group_values.reading(model.own):
         return load_spec(path, name=name, folders=model.folders)
 
 

@@ -46,13 +46,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..._near import closest, near
+from ..._closest_name import closest, near
 from ...errors import SpecError
 from ...yaml_lines import key_lines, placed, shown
-from .runplan import label_in
+from .run_order import label_in
 
 if TYPE_CHECKING:
-    from .decl import StepDecl
+    from .declarations import StepDecl
 
 KEY = "steps"  # the project.yaml key
 PRICES = "shadow_pricing"  # the setting of a step that says how its spec's shadow prices are found

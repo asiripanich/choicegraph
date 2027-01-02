@@ -14,7 +14,7 @@ import polars as pl
 import pytest
 
 from choicegraph.core.check.graph import describe
-from choicegraph.core.diary import shapes
+from choicegraph.core.explain import zone_shapes
 from choicegraph.core.settings import zone_files
 from choicegraph.core.settings.zone_files import EARTH, System, of_wkt
 from choicegraph.errors import DataError
@@ -119,7 +119,7 @@ SAYS_WHERE = [suffix for suffix in WRITERS if suffix != ".geojson"]
 
 
 def read(file, ids=(1, 2), name="TAZ", **more):
-    return shapes.read(file, name, "zone_id", list(ids), **more)
+    return zone_shapes.read(file, name, "zone_id", list(ids), **more)
 
 
 def wide(got):

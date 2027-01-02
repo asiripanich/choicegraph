@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import load_yaml, with_names
-from ..core.packages.runplan import label_in, package_of
+from ..core.packages.run_order import label_in, package_of
 from ..spec_files import named_file
 from .edits import Change, EditError, change
 from .files import plain, read
@@ -31,7 +31,7 @@ from .left_out import _loads
 from .step_edits import add_to_stage, flow, set_step_change
 
 if TYPE_CHECKING:
-    from ..core.packages.decl import Declarations, EntityDecl, StepDecl
+    from ..core.packages.declarations import Declarations, EntityDecl, StepDecl
     from .workspace import Workspace, _Loaded
 
 OP = "add_step"

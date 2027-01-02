@@ -17,15 +17,15 @@ import polars as pl
 
 from choicegraph._yaml import read_yaml
 from choicegraph.core.choices.choice import Tap, tapping
-from choicegraph.core.packages.decl import PackageDecl, StepDecl
-from choicegraph.core.packages.depends import ALL, Names, label, stored
+from choicegraph.core.packages.declarations import PackageDecl, StepDecl
+from choicegraph.core.packages.step_dependencies import ALL, Names, label, stored
 from choicegraph.core.project import Project
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.core.steps.steps import ModelStep, ShippedStep
-from choicegraph.spec_tree import Ref
-from choicegraph.timetable import I_EMPTY, I_END, I_MIDDLE, I_START, I_START_END, Timetable
+from choicegraph.spec_expressions import Ref
+from choicegraph.time_windows import I_EMPTY, I_END, I_MIDDLE, I_START, I_START_END, Timetable
 
-from ....core.packages.depends import node_place
+from ....core.packages.step_dependencies import node_place
 from .choices import Theirs, columns_of, empty
 from .columns import Columns, differing
 from .draws import AHEAD, Draws, lot_draws

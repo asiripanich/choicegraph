@@ -11,7 +11,7 @@ changes:
 - `null` takes out what a file below says: a key of a column or of a link, or a derived column. A check is known by its
   formula, and `level: none` ends it.
 
-Two packages that declare the same entity must agree instead (core.packages.decl.Declarations.add).
+Two packages that declare the same entity must agree instead (core.packages.declarations.Declarations.add).
 
 `read_entities` gives the tables and links a package declares. `merge_files` works on the loaded YAML, so a saved run's
 config/ can hold one united file (core.saved.runs.write_config), and `columns` lists what a file declares, for
@@ -24,9 +24,9 @@ from pathlib import Path
 
 from ..._yaml import read_yaml
 from ...errors import SpecError
-from ..tables import expr as cexpr
+from ..tables import table_formulas as cexpr
 from .columns import parse_attrs, parse_checks
-from .decl import EntityDecl, LinkDecl
+from .declarations import EntityDecl, LinkDecl
 
 _LISTED = ("attrs", "derived", "links")
 

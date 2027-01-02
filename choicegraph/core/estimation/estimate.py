@@ -56,26 +56,26 @@ from ..._yaml import read_spec_yaml, read_yaml
 from ...engine import ALT_COLUMN, SAMPLE_KEY, CompiledModel
 from ...errors import ChoicegraphError, SpecError
 from ...machine.files import write_whole
-from ...spec_tree import is_constant_name
-from ...viazone import VIA_KEY
+from ...spec_expressions import is_constant_name
+from ...via_zone_logsums import VIA_KEY
 from ..choices.entity_choice import EntityChoice
 from ..choices.models import own_file
 from ..packages.extensions import package_roots
 from ..project import Project
 from ..reporting.colour import mark
-from ..reporting.words import note
+from ..reporting.text_format import note
 from ..settings import covariance, parameters, scenarios
-from ..settings.fitted import NOT_THERE, Accepting, Edits, Held, check, table_of
-from ..settings.project_decl import ProjectDecl
+from ..settings.fitted_values import NOT_THERE, Accepting, Edits, Held, check, table_of
+from ..settings.project_settings import ProjectDecl
 from ..steps.package_files import step_names
 from ..steps.steps import ModelStep, StepDecl
 from . import specifications
-from .bundle import Bundle
+from .estimation_data import Bundle
 from .fit import LEAST_SCALE, Choosers, Data, Fitted, ScaleOrder, Support, dependent, evaluate, fit
-from .fit_zones import open_data
+from .fit_destinations import open_data
 
 if TYPE_CHECKING:
-    from ..packages.decl import PackageDecl
+    from ..packages.declarations import PackageDecl
     from .estimation_file import Listed, Survey
 
 SIDECAR = ".parameters.yaml"  # beside a spec: the parameters: and fixed: of its coefficients file
@@ -829,7 +829,7 @@ def _shares(
 
 def _logs(bundles: list[tuple[str, Bundle]], data: list[Choosers], logs: list[np.ndarray]) -> dict[str, pl.DataFrame]:
     """key and log_likelihood of every chooser of each model: how well the fit foresees that one choice, without its
-    weight. Two specifications are set beside each other by them (core.estimation.comparison)."""
+    weight. Two specifications are set beside each other by them (core.estimation.compare_specifications)."""
     found: dict[str, list[pl.DataFrame]] = {}
     for (model, bundle), d, log in zip(bundles, data, logs):
         key = bundle.choosers[bundle.key][d.order]
@@ -938,7 +938,7 @@ def finish(
     found: Survey, root: str | Path, folder: Path, lots: list[Lot], began: dict[str, dict[str, str]]
 ) -> Path | None:
     """Write what came of the fits to `folder`, and the new values as a scenario of the project: its file, None when a fit
-    did not settle or nothing was fitted, and for a specification, whose files core.estimation.writing makes. began: `fingerprints` of when the estimation started."""
+    did not settle or nothing was fitted, and for a specification, whose files core.estimation.save_to_project makes. began: `fingerprints` of when the estimation started."""
     at, est = found.plan, found.estimation
     assert at is not None
     told = [r for lot in lots for r in lot.told] if all(lot.converged for lot in lots) else []
@@ -991,7 +991,7 @@ def _write_tables(
     home: dict[str, str],
     only_here: dict[str, list[str]],
 ) -> None:
-    from . import comparison  # it reads what this writes
+    from . import compare_specifications  # it reads what this writes
 
     rows = [(lot, r) for lot in lots for r in lot.rows]
     pl.DataFrame(
@@ -1054,7 +1054,9 @@ def _write_tables(
         "packages": packages,
         "home": home,  # a model -> the one that cells.csv has the coefficients of its file under
         "only_here": only_here,  # what only the specification has, which its fit fits: by model, as cells are written
-        "choices": {m: comparison.choices(folder / m) for lot in lots if lot.skipped is None for m in lot.models},
+        "choices": {
+            m: compare_specifications.choices(folder / m) for lot in lots if lot.skipped is None for m in lot.models
+        },
         "began_with": began,
     }
     write_whole(folder / FIT, json.dumps(says, indent=2) + "\n")  # the app may read it meanwhile

@@ -46,16 +46,29 @@ from typing import Any, NoReturn
 import polars as pl
 
 from . import __version__, schema
-from ._near import near
-from .core import agent_skills, calibration_run, estimation_run, examples, new, own_files, prune, status, validate
-from .core.calibration import calibrate, observed
-from .core.check import render, tables_page, trace
+from ._closest_name import near
+from .core import agent_skills, calibration_run, copy_step_files, estimation_run, examples, new, prune, status, validate
+from .core.calibration import calibrate, survey_targets
+from .core.check import draw_graph, tables_page, trace
 from .core.check.graph import describe
 from .core.check.problems import Problem
 from .core.choices.models import overlay_coefficients, overlay_constants
 from .core.data_check import REPORT, check_data
 from .core.estimation import estimate, estimation_file
-from .core.launch import (
+from .core.packages.block_phases import BLOCKS, PHASES
+from .core.packages.columns import to_markdown
+from .core.packages.extensions import package_roots
+from .core.parallel import budget
+from .core.parallel.block_plan import make_plan
+from .core.project import Project
+from .core.reporting.colour import mark, show
+from .core.reporting.text_format import few, note, problem, said, warnings_as_notes
+from .core.saved import explain_choices, explain_words, kept_passes, runs, seeds
+from .core.settings import calibration, extends, scenarios
+from .core.settings.options import check as check_options
+from .core.settings.project_settings import ProjectDecl
+from .core.several_runs import listed, run_each
+from .core.start_run import (
     NotRun,
     RunRequest,
     execute,
@@ -64,24 +77,11 @@ from .core.launch import (
     say_extends,
     say_local,
 )
-from .core.packages.columns import to_markdown
-from .core.packages.extensions import package_roots
-from .core.packages.phases import BLOCKS, PHASES
-from .core.parallel import budget
-from .core.parallel.block_plan import make_plan
-from .core.project import Project
-from .core.reporting.colour import mark, show
-from .core.reporting.words import few, note, problem, said, warnings_as_notes
-from .core.saved import kept_passes, runs, seeds, why, why_words
-from .core.settings import calibration, extends, scenarios
-from .core.settings.options import check as check_options
-from .core.settings.project_decl import ProjectDecl
-from .core.side_by_side import listed, run_each
-from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
+from .core.world.skim_catalog import INPUTS_OPTION, SKIMS_OPTION
 from .engine import compile_model
 from .errors import ChoicegraphError, DataError, SpecError
 from .kernels import cache, when_to_use
-from .machine import cores, files, interrupt, limits
+from .machine import cores, files, interrupt, system_limits
 from .spec_files import load_spec
 
 CORES_HELP = (
@@ -158,10 +158,10 @@ def add_graph(commands: argparse._SubParsersAction) -> None:
 
 def cmd_graph(args) -> int:
     g = describe(args.project, package_list(args.packages), flow=args.flow)
-    fmt = args.format or (render.SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")
+    fmt = args.format or (draw_graph.SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")
     if fmt is None:
-        raise SpecError(f"cannot tell the format from {args.out!r}; pass --format ({', '.join(render.FORMATS)})")
-    text = render.to_svg(g, io=True) if args.io and fmt == "svg" else render.FORMATS[fmt](g)
+        raise SpecError(f"cannot tell the format from {args.out!r}; pass --format ({', '.join(draw_graph.FORMATS)})")
+    text = draw_graph.to_svg(g, io=True) if args.io and fmt == "svg" else draw_graph.FORMATS[fmt](g)
     if args.out and Path(args.out).suffix.lower() == ".md":
         text = f"```mermaid\n{text}```\n"
     if args.out:
@@ -257,8 +257,8 @@ def cmd_compare(args) -> int:
     if args.by and not args.benefits:
         raise SpecError("--by says what the groups of --benefits are of: give both")
     from .core.compare_many import write
+    from .core.compare_printout import lines
     from .core.compare_runs import choose
-    from .core.compare_table import lines
 
     one = Path(args.run).exists()
     asked = [args.run] if one else [t.strip() for t in args.run.split(",") if t.strip()]
@@ -282,9 +282,9 @@ def cmd_compare(args) -> int:
 
 
 def _what_did_what(args) -> int:
+    from .core.change_by_part import Split, out_of_reach
+    from .core.change_by_part_printout import before, lines
     from .core.settings import extends, segments
-    from .core.split import Split, out_of_reach
-    from .core.split_table import before, lines
 
     if other := [f for f in ("models", "anyway", "benefits", "by") if getattr(args, f)]:
         raise SpecError(f"--parts has no --{other[0]}: it says what each change did to the tables of `compare`")
@@ -485,7 +485,7 @@ def cmd_calibrate(args) -> int:
 
 def _first(args) -> int:
     """What is looked at before a calibration runs, and its tries beside each other (choicegraph.fitting)."""
-    from .core.exploring import comparing, console, looking
+    from .core.fit_checks import compare_tries, printout, survey_beside_model
     from .fitting import Calibration
 
     home, _, attempt = args.calibration.rpartition(".")
@@ -496,22 +496,24 @@ def _first(args) -> int:
     if args.compare is not None:
         if len(args.compare) > 2:
             raise SpecError("--compare: name two tries, or one to set beside the calibration as it is set up")
-        listed = comparing.listing(args.project, its.name)
-        out = comparing.lines(listed)
+        listed = compare_tries.listing(args.project, its.name)
+        out = compare_tries.lines(listed)
         if args.compare:
-            first, second = (comparing.of(listed, name) for name in ([comparing.ITSELF] * 2 + args.compare)[-2:])
-            out += ["", *comparing.pair_lines(first, second)]
+            first, second = (
+                compare_tries.of(listed, name) for name in ([compare_tries.ITSELF] * 2 + args.compare)[-2:]
+            )
+            out += ["", *compare_tries.pair_lines(first, second)]
     elif args.moves:
-        out = console.moves(its.moves(attempt))
+        out = printout.moves(its.moves(attempt))
     else:
         run = _left(args.project, args.calibration, args.name) if attempt or args.name else None
         with _warned():
             if args.look:
-                out = console.look(its.look(args.look, run=run), args.look)
+                out = printout.look(its.look(args.look, run=run), args.look)
             else:
-                out = console.targets(its.targets(attempt, run or looking.BASE))
-                out += ["", *console.misses(its.misses(run=run))] if one.survey is not None else []
-        out = [_beside(args.project, run or looking.BASE), *out]
+                out = printout.targets(its.targets(attempt, run or survey_beside_model.BASE))
+                out += ["", *printout.misses(its.misses(run=run))] if one.survey is not None else []
+        out = [_beside(args.project, run or survey_beside_model.BASE), *out]
     _show_all(out)
     return 0
 
@@ -627,7 +629,7 @@ def add_copy(commands: argparse._SubParsersAction) -> None:
 
 def cmd_copy(args) -> int:
     for name in args.steps:
-        got = own_files.copy(args.project, name)
+        got = copy_step_files.copy(args.project, name)
         for path in got.made:
             others = got.shared.get(path)
             show(f"{mark('good', 'copied')} {path}" + mark("quiet", f" (also read by {few(others)})" if others else ""))
@@ -802,10 +804,10 @@ def add_fetch(commands: argparse._SubParsersAction) -> None:
 def cmd_fetch(args) -> int:
     """Download what fetch: has an address for. A command under fetch: is the project's own code, so it is shown, and run
     only with --run."""
-    from .core.check.ready import files_to_get, map_says
-    from .core.settings import archive
+    from .core.check.missing_files import files_to_get, map_says
+    from .core.settings import download
     from .core.settings.fetch import run_command
-    from .core.world.catalog import inputs_folder
+    from .core.world.skim_catalog import inputs_folder
 
     decl = ProjectDecl.load(args.project)
     given = option_pairs(args.option, "--option")
@@ -821,7 +823,7 @@ def cmd_fetch(args) -> int:
             raise SpecError(f"fetch: has no entry {args.only!r}; it has: {has}")
         wanted = chosen
     elif args.all:
-        wanted = [f for f in decl.fetch if args.again or not archive.is_here(f, inputs)]
+        wanted = [f for f in decl.fetch if args.again or not download.is_here(f, inputs)]
         if not wanted:
             print("every file is there")
             return 0
@@ -830,7 +832,7 @@ def cmd_fetch(args) -> int:
         shapes = [t for notes in map_says(decl, options) for t in notes]
         wanted = [t.fetch for t in [*lacks, *shapes] if t.fetch]
         if args.again:
-            wanted += [f for f in decl.fetch if archive.has_any(f, inputs)]
+            wanted += [f for f in decl.fetch if download.has_any(f, inputs)]
         for t in (t for t in lacks if t.fetch is None):
             show(f"{problem(t.text)}, and fetch: does not say where from")
         if not wanted:
@@ -847,7 +849,7 @@ def cmd_fetch(args) -> int:
             show(f"{fetch.name} comes with a command of the project's own. Run it if you trust who wrote it:")
             show(f"      {mark('next', fetch.shown(inputs))}")
             continue
-        came = archive.bring(
+        came = download.bring(
             fetch, inputs, say=print, again=args.again, file=args.file and Path(args.file).expanduser()
         )
         folder = fetch.folder(inputs)
@@ -1207,7 +1209,7 @@ def _check_calibration(args, g) -> list[str]:
         cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
         decl = ProjectDecl.load(args.project, flow=cal.flow or args.flow)
         light = Project(decl, package_list(args.packages), option_pairs(args.option, "--option"), build=False)
-        cal = observed.worked_out(decl, cal)
+        cal = survey_targets.worked_out(decl, cal)
     except (SpecError, DataError) as exc:
         return [str(exc)]
     if cal.flow == args.flow or cal.flow is None:
@@ -1359,16 +1361,16 @@ def cmd_estimate(args) -> int:
 
 def _before_a_fit(args) -> int:
     """What is looked at before coefficients are fitted (choicegraph.fitting)."""
-    from .core.exploring import console, looking
+    from .core.fit_checks import printout, survey_beside_model
     from .fitting import Estimation
 
     its = Estimation(args.project, args.name)
     if args.coefficients:
-        out = console.coefficients(its.coefficients(specification=args.specification))
+        out = printout.coefficients(its.coefficients(specification=args.specification))
     else:
         with _warned():
-            out = console.look(its.look(args.look), args.look) if args.look else console.misses(its.misses())
-        out = [_beside(args.project, looking.BASE), *out]
+            out = printout.look(its.look(args.look), args.look) if args.look else printout.misses(its.misses())
+        out = [_beside(args.project, survey_beside_model.BASE), *out]
     _show_all(out)
     return 0
 
@@ -1383,7 +1385,7 @@ def _given(project: str) -> str:
 
 def _specifications(args) -> int:
     """What `estimate` does with specifications besides fitting one."""
-    from .core.estimation import overview, specifications, writing
+    from .core.estimation import overview, save_to_project, specifications
 
     root, name, one = args.project, args.name, args.specification
     if args.new:
@@ -1408,13 +1410,13 @@ def _specifications(args) -> int:
         return 0
     if not one:
         raise SpecError("--keep-as: say which one with --specification")
-    fit = writing.fit_of(root, name, one)
+    fit = save_to_project.fit_of(root, name, one)
     if args.keep_as:
-        made = writing.keep(root, fit, args.keep_as)
+        made = save_to_project.keep(root, fit, args.keep_as)
         show(f"wrote {made[0]}: run it with {mark('next', f'--scenario {args.keep_as}')}")
-        show(note(writing.SAME_MODEL))
+        show(note(save_to_project.SAME_MODEL))
         return 0
-    for line in writing.replacing(root, fit).write():
+    for line in save_to_project.replacing(root, fit).write():
         show(line)
     return 0
 
@@ -2010,13 +2012,17 @@ def cmd_explain(args) -> int:
             table = call.check(by=args.by)
         except (ChoicegraphError, KeyError) as exc:
             raise SpecError(f"cannot compare: {str(exc.args[0] if exc.args else exc).splitlines()[0]}") from exc
-        show(why_words.against_the_model(table))
+        show(explain_words.against_the_model(table))
         return 0
     if args.shares:
-        show(why.shares(project, q))
+        show(explain_choices.shares(project, q))
         return 0
     where = {k: v for k, v in filters.items() if k != "model"}
-    show(why.explain(project, args.model, args.top, args.detail, change or bool(args.what_if), **where).marked)
+    show(
+        explain_choices.explain(
+            project, args.model, args.top, args.detail, change or bool(args.what_if), **where
+        ).marked
+    )
     return 0
 
 
@@ -2113,7 +2119,7 @@ def cmd_tables(args) -> int:
     packages = package_list(args.packages)
     g = describe(args.project, packages, {})  # what the steps read, for the columns an input must fill
     decl = ProjectDecl.load(args.project).declarations(packages)
-    if args.out and render.SUFFIX.get(Path(args.out).suffix.lower()) == "html":
+    if args.out and draw_graph.SUFFIX.get(Path(args.out).suffix.lower()) == "html":
         text = tables_page.to_html(g.name, decl, g.needs)
     else:
         text = to_markdown(decl, g.needs)
@@ -2369,7 +2375,7 @@ def _say_error(command: str, text: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Run the command line. The exit code: 0 it did what was asked; 1 the run failed, or a check (check, status) found
     something; 2 the command was refused and nothing was done; 130 Ctrl-C. Errors go to stderr."""
-    limits.raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
+    system_limits.raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
     atexit.register(gc.freeze)  # Python looks for garbage as it ends, in all it holds: 0.6 s after a check, for nothing
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
         if (getattr(stream, "encoding", None) or "utf-8").lower().replace("-", "") != "utf8" and hasattr(

@@ -1,5 +1,5 @@
 """`choicegraph compare A,B` where each run stands beside the run of the scenario that it starts from: what is printed
-(core.compare_table) and what goes into the runs' folders (core.compare_many)."""
+(core.compare_printout) and what goes into the runs' folders (core.compare_many)."""
 
 import json
 import re

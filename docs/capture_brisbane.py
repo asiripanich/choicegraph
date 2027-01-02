@@ -20,7 +20,7 @@ import openmatrix
 import polars as pl
 from _look import FONT, over, token
 
-from choicegraph.core.estimation.bundle import Bundle
+from choicegraph.core.estimation.estimation_data import Bundle
 from choicegraph.engine import load_coefficients
 
 ROOT = Path(__file__).resolve().parents[1]

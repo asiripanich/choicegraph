@@ -342,7 +342,7 @@ def test_compile_builds_the_skim_store_and_the_helpers_take_the_types_a_run_read
     from types import SimpleNamespace
 
     from choicegraph.core.compile_kernels import _helper_call, built_types, helpers
-    from choicegraph.core.world.catalog import SkimCatalog, SkimSource
+    from choicegraph.core.world.skim_catalog import SkimCatalog, SkimSource
 
     catalog = SkimCatalog()
     catalog.add(SkimSource(store=tmp_path / "store", omx=[_omx_with_coded_skims(tmp_path / "skims.omx")]))

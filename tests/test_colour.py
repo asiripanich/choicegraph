@@ -7,7 +7,7 @@ import warnings
 import pytest
 
 from choicegraph.core.reporting.colour import STYLES, bare, mark, pieces, plain, show
-from choicegraph.core.reporting.words import note, problem, rows_of, signed, table, warnings_as_notes
+from choicegraph.core.reporting.text_format import note, problem, rows_of, signed, table, warnings_as_notes
 
 
 def test_marks_leave_the_words_and_the_columns_as_they_were():

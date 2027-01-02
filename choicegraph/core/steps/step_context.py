@@ -11,30 +11,30 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
+from ...compact_columns import WEIGHT, narrow_frame, weighted, widen, without_int128
 from ...data import DataContext
 from ...engine import CompiledModel, compile_model
 from ...errors import DataError, SpecError
 from ...kept_logsums import KeptLogsums
-from ...narrow import WEIGHT, narrow_frame, weighted, widen, without_int128
-from ...rng import RandomStreams
+from ...random_draws import RandomStreams
 from ...spec import ChoiceModel, Lookup
-from ...timetable import Timetable
+from ...time_windows import Timetable
 from ..choices.choice import ChoiceResult, ChoiceSummary, run_prepared
+from ..choices.choice_rounds import timetable_for
 from ..choices.chunks import all_at_once, bound_chunks, model_chunks, row_chunks
-from ..choices.rounds import timetable_for
-from ..packages.contract import LOG, LOG_IS_READ, Contract
-from ..packages.decl import Declarations, PackageDecl, StepDecl
-from ..tables import expr as cexpr
+from ..packages.declarations import Declarations, PackageDecl, StepDecl
+from ..packages.reads_and_writes import LOG, LOG_IS_READ, Contract
+from ..tables import table_formulas as cexpr
 from ..tables.matrices import OdMatrices
-from ..world.layout import Layout
+from ..world.choice_log import LOOP_COLUMNS, ChoiceLog
 from ..world.links import partitioned_entities
-from ..world.log import LOOP_COLUMNS, ChoiceLog
-from ..world.snapshot import aligned
-from ..world.store import World
+from ..world.run_folder_layout import Layout
+from ..world.run_tables import World
+from ..world.table_views import aligned
+from .block_processes import BlockTeam, Team
 from .loop import LoopState
 from .step_checks import not_to_hide
 from .steps import ONE_FOR_ALL, OWN_LAST_KEY, ModelStep
-from .team import BlockTeam, Team
 
 if TYPE_CHECKING:
     from ..project import Project
@@ -301,7 +301,7 @@ class PreparedRows:
     ) -> tuple[pl.DataFrame, DataContext]:
         """(the prepared choosers, the data context that holds them) of some of the rows, all of them when left out:
         what a compiled model is bound to. replace: as in row_chunks(). after: adds columns to the prepared choosers
-        (what the rounds before left, core.choices.rounds)."""
+        (what the rounds before left, core.choices.choice_rounds)."""
         choosers = self._prep.chunk(self.rows if rows is None else rows)
         if after is not None:
             choosers = after(choosers)
@@ -485,7 +485,7 @@ class StepContext:
         columns: only these of them, with the key, the links and the weight. No other derived column is worked out, so
         a step that reads a large table whole and computes with a few of its columns names them here.
         small=True (core's own reads, which widen the rows they compute with): as stored, narrow integers
-        and labels as Enum; a computation that reads it widens first (choicegraph.narrow)."""
+        and labels as Enum; a computation that reads it widens first (choicegraph.compact_columns)."""
         whole = self.whole
         if self.contract is not None:
             self.contract.read(entity)
@@ -551,7 +551,7 @@ class StepContext:
     def new_keys(self, entity: str, parents, ordinals=None) -> np.ndarray:
         """Keys for new rows of `entity`, one per parent key (a tour's person, a trip's
         tour): the parent's key, this step's digit and the row's number under its parent
-        (core.world.store.child_keys). A row keeps its key from run to run whatever other rows
+        (core.world.run_tables.child_keys). A row keeps its key from run to run whatever other rows
         are made, so a scenario's tours draw the random numbers the base run's did.
         ordinals: each row's number under its parent, 1 to 99; left out, rows are numbered
         in the order given. A key that a row of the table has stops the run, unless the step

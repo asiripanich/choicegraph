@@ -14,8 +14,8 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
-from choicegraph.core.packages.decl import PackageDecl
-from choicegraph.core.parallel.merge import read_steps
+from choicegraph.core.packages.declarations import PackageDecl
+from choicegraph.core.parallel.join_block_saves import read_steps
 from choicegraph.core.reporting import progress
 from choicegraph.core.reporting.progress import Progress, logger, rows_to
 from choicegraph.core.steps.steps import PythonStep

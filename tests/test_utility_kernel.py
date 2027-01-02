@@ -13,19 +13,19 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph import SpecError, engine, zonesample
+from choicegraph import SpecError, destination_sampling, engine
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, BoundModel, compile_model
-from choicegraph.evaluator import Evaluator
+from choicegraph.expression_values import Evaluator
 from choicegraph.kernels import runtime, utility_numba, utility_plan
+from choicegraph.kernels.engine_used import KernelRefused, collecting
 from choicegraph.kernels.plan import NotPlanned
-from choicegraph.kernels.report import KernelRefused, collecting
 from choicegraph.kernels.utility_numba import source
 from choicegraph.kernels.utility_plan import plan_utilities, utility_inputs
-from choicegraph.rng import RandomStreams
-from choicegraph.shadow import ShadowPrices
+from choicegraph.random_draws import RandomStreams
+from choicegraph.shadow_prices import ShadowPrices
 from choicegraph.spec import parse_spec
-from choicegraph.timetable import Timetable
+from choicegraph.time_windows import Timetable
 from kerneldata import (
     CASES,
     COEFS,
@@ -610,7 +610,7 @@ def _sample_model(utilities=None, availability=None, priced=False, **sample):
 def _bound(model, ctx, kernel: bool, monkeypatch, fused: bool = True):
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1 if kernel else 10**12)
     if not fused:
-        monkeypatch.setattr(zonesample._Sampling, "compiled", lambda *a: None)
+        monkeypatch.setattr(destination_sampling._Sampling, "compiled", lambda *a: None)
     return model.bind(ctx, draws=RandomStreams(5).step("place.sample"))
 
 
@@ -675,8 +675,8 @@ def test_the_sample_kernel_draws_poisson_samples_and_adds_shadow_prices_as_the_e
 ):
     available = "dest.jobs > 1000 or chooser.x > 0.5"
     model, prices = _sample_model(FEW, available, priced, cap_at_available=cap), _prices(ctx) if priced else None
-    real, ran = zonesample._Sampling.compiled, []
-    monkeypatch.setattr(zonesample._Sampling, "compiled", lambda *a: ran.append(real(*a)) or ran[-1])
+    real, ran = destination_sampling._Sampling.compiled, []
+    monkeypatch.setattr(destination_sampling._Sampling, "compiled", lambda *a: ran.append(real(*a)) or ran[-1])
     fused, numpy_ = _with_and_without(model, ctx, monkeypatch, method, prices)
     assert ran[0] is not None and ran[1] is None
     _same_sample(fused, numpy_)

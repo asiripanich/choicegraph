@@ -11,7 +11,7 @@ On a terminal the board is drawn as a screen (core.reporting.screen). Anywhere e
 
 A line for each phase and block, a line for a step that took over LONG seconds, and every `every` seconds what runs now
 (`--heartbeat`). `--verbose` prints a line for every step. Whatever is not shown goes to the run's log
-(core.reporting.runlog), which also has the whole table of the steps.
+(core.reporting.run_log), which also has the whole table of the steps.
 
 Each process tells the hub the step it starts and the chunk it is in (`progress.working`), over the pipe that brings its
 result; `Board.tell` keeps the last word of each.
@@ -24,12 +24,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, TextIO
 
-from . import colour, runlog
+from . import colour, run_log
 from .colour import mark
 from .progress import HEARTBEAT, LONG, At, Heartbeat, clock, size, span
 
 if TYPE_CHECKING:
-    from ..packages.decl import PackageDecl
+    from ..packages.declarations import PackageDecl
     from .screen import Screen
 
 
@@ -113,7 +113,7 @@ class Board:
     def say(self, line: str, detail: bool = False) -> None:
         """Print the line; one that is a `detail` goes to the log alone, unless the run is verbose. The screen shows what
         the lines say, so with one they all go to the log."""
-        runlog.say(line, self.show and not self.live and (self.verbose or not detail))
+        run_log.say(line, self.show and not self.live and (self.verbose or not detail))
 
     def phase(self, name: str, steps: int | None = None, note: str = "") -> None:
         """The run enters a phase, whose processes run `steps` steps each."""

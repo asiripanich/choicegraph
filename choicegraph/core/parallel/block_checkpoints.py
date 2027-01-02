@@ -35,18 +35,18 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from ...compact_columns import WEIGHT
 from ...machine.files import insist
-from ...narrow import WEIGHT
-from ..choices.skip import skipped_share
-from ..packages.decl import HOUSEHOLDS
+from ..choices.skip_households import skipped_share
+from ..packages.declarations import HOUSEHOLDS
 from ..reporting.progress import saved_steps, taken_steps
-from ..saved import checkpoints, runs, state
+from ..saved import checkpoints, run_state, runs
 from ..settings.save import Checkpoint
-from ..steps.team import Carried
-from ..tables.stack import link_file
-from ..world.layout import SAVES, SKIMS, Layout, phases_of
-from ..world.log import ChoiceLog
-from .merge import read_skipped, read_steps
+from ..steps.block_processes import Carried
+from ..tables.join_parquet import link_file
+from ..world.choice_log import ChoiceLog
+from ..world.run_folder_layout import SAVES, SKIMS, Layout, phases_of
+from .join_block_saves import read_skipped, read_steps
 
 if TYPE_CHECKING:
     from .block_plan import Plan
@@ -134,7 +134,7 @@ class Places:
             if not whole.is_dir():
                 whole.mkdir(parents=True)
                 checkpoints.copy_outputs(self.run, whole, self.reuse)
-                state.link_skims(carried.versions, whole)
+                run_state.link_skims(carried.versions, whole)
             shares = list(saves) if p == stop else [where / str(rank) for rank in range(len(saves))]
             self._put_together(p, whole, [*before, shares], skipped.get(p, carried.skipped), carried.skip_total)
             old = self.made if self.spec.keep == "latest" else []
@@ -171,7 +171,7 @@ class Places:
             "name": self.name,
             "status": "checkpoint",
             "saved_run": True,
-            "views": state.views(metas),
+            "views": run_state.views(metas),
             "skipped": skipped_share(skipped, total),
             "households": sum(df.item() for df in pl.collect_all(homes)) + len(skipped),
             "project": runs.project_ref(self.root, folder),
@@ -217,7 +217,9 @@ def carry_on(checkpoint: Path, run: Path, root: Path, divided: Collection[str]) 
         steps.write_csv(Layout.of(save).steps)
     logs = [(ChoiceLog.load(Layout.of(save).log), rank) for saves in phases for rank, save in enumerate(saves)]
     rows = sum(log._own_rows(divided if rank else None) for log, rank in logs)
-    return Before(checkpoint, said["upto"][0], phases, Carried(total, skipped, state.link_skims(versions, run)), rows)
+    return Before(
+        checkpoint, said["upto"][0], phases, Carried(total, skipped, run_state.link_skims(versions, run)), rows
+    )
 
 
 def _weight(save: Path) -> float:

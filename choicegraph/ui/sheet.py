@@ -35,7 +35,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..core.dashboard.about import begins_of
+from ..core.compare_results.row_kinds import begins_of
 from ..data import key_text
 from ..engine import ANY, _covers, _wildness, index_patterns
 from ..errors import ChoicegraphError, SpecError

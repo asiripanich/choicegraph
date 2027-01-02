@@ -29,7 +29,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from ..._near import near
+from ..._closest_name import near
 from ...errors import DataError
 from ...machine.memory import no_garbage_collection
 

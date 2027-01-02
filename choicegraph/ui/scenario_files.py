@@ -24,14 +24,14 @@ from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
-from ..core.world.catalog import inputs_folder, parse_catalog, skims_folder
 from ..core.world.inputs import InputDecl, table_file
+from ..core.world.skim_catalog import inputs_folder, parse_catalog, skims_folder
 from ..errors import ChoicegraphError, SpecError
 from ..skimstore import MANIFEST, is_store
 
 if TYPE_CHECKING:
-    from ..core.settings.project_decl import ProjectDecl
-    from ..core.world.catalog import Entry
+    from ..core.settings.project_settings import ProjectDecl
+    from ..core.world.skim_catalog import Entry
 
 TABLES, OMX = (".parquet", ".csv"), ".omx"
 LARGE = 500_000_000  # bytes of a CSV whose rows are not counted, as it would take a second

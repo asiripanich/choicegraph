@@ -14,14 +14,14 @@
       land_use: land_use_2030.csv           # another file; its rename:, links: and python: stay the project's
     skims: skims_2030.omx                   # the skims:, replaced whole; or a list, each file laid over the ones before it:
     # skims: [skims.omx, new_line.omx]      # here the base's, and a few new matrices over them; or, of the project's own,
-    # skims: {times: {"*_FAR": 1.2}}        # some of them read times a number (core.world.catalog.Scaling)
+    # skims: {times: {"*_FAR": 1.2}}        # some of them read times a number (core.world.skim_catalog.Scaling)
     options:
       parking_cost: high                         # a data option
     groups:                                      # changes for a segment of segments.yaml alone (core.settings.groups)
       over_65: {skims: {times: {"*_FAR": 0}}}
     steps:                                       # how a model's shadow prices are found, and no other setting of a step
       school_location: {shadow_pricing: {method: daysim}}
-    parts:                                       # names for what it changes, to tell what did what (core.settings.parts)
+    parts:                                       # names for what it changes, to tell what did what (core.settings.scenario_parts)
       dearer driving: costPerMile
 
 `choicegraph run . --scenario dearer_driving` runs the base project with these changes and saves the run
@@ -56,13 +56,13 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..._near import closest, near
+from ..._closest_name import closest, near
 from ..._yaml import load_yaml, read_yaml, to_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
 from ..packages import step_changes
-from ..world.catalog import Scaling, take_scaling
-from . import ai_chat, coefficient_rows, extends, groups, parts, scenario_specs
+from ..world.skim_catalog import Scaling, take_scaling
+from . import ai_chat, coefficient_rows, extends, groups, scenario_parts, scenario_specs
 from .groups import Group
 from .options import refuse_settings
 
@@ -298,7 +298,7 @@ def _read(path: Path, given: str) -> Scenario:
         skims,
         scaling,
         dict(raw.get("options") or {}),
-        parts.parse(raw.get(parts.KEY), where),
+        scenario_parts.parse(raw.get(scenario_parts.KEY), where),
         None if below is None else str(below),  # 2050 is a number to YAML, and a name here
         groups=groups.parse(raw.get(groups.KEY), where, lines),
         steps=_steps(raw.get(STEPS), where, lines),

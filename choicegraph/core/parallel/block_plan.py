@@ -1,9 +1,9 @@
-"""The plan of a run in blocks: the phase every step runs in (core.packages.phases), worked out from the declarations
+"""The plan of a run in blocks: the phase every step runs in (core.packages.block_phases), worked out from the declarations
 before anything runs.
 
 `make_plan` loads no data and starts no process. It finds the steps where households meet, says which steps run
 together, in the blocks, once a pass of a loop or after the blocks, and refuses what a block cannot do, naming the steps
-(`Plan.problems`). The run (core.parallel.blocks, core.parallel.loop_passes, core.parallel.combine), the budget and `check
+(`Plan.problems`). The run (core.parallel.blocks, core.parallel.loop_passes, core.parallel.combine_phase), the budget and `check
 --blocks` only read the plan.
 
     shared      the first steps, up to the last where households meet before any step makes tours or trips
@@ -24,19 +24,19 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...yaml_lines import shown
-from ..packages.contract import LOG
-from ..packages.decl import HOUSEHOLDS, Declarations, StepDecl
-from ..packages.depends import ALL, Touched, node_id, stored
-from ..packages.phases import BLOCKS, COMBINE, ONCE, SHARED, TOGETHER
-from ..steps.own_block import one_number
+from ..packages.block_phases import BLOCKS, COMBINE, ONCE, SHARED, TOGETHER
+from ..packages.declarations import HOUSEHOLDS, Declarations, StepDecl
+from ..packages.reads_and_writes import LOG
+from ..packages.step_dependencies import ALL, Touched, node_id, stored
 from ..steps.steps import MatricesStep
+from ..steps.whole_table_values import one_number
 from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import whole_region
 from ..world.links import partitioned_entities
 
 if TYPE_CHECKING:
     from ..check.graph import SystemGraph
-    from ..packages.runplan import PlanLoop, RunPlan
+    from ..packages.run_order import PlanLoop, RunPlan
     from ..project import Project
 
 
@@ -49,7 +49,7 @@ class Planned:
     label: str
     phase: int
     why: str = ""
-    position: int = 0  # in the run plan (core.packages.runplan)
+    position: int = 0  # in the run plan (core.packages.run_order)
     summed: bool = False  # households meet in it, and several processes can add up what they meet over
     blocks: int | None = None  # the number of blocks its settings ask for; None: the run's
 
@@ -98,7 +98,7 @@ class Plan:
     )
     alone: dict[int, str] = field(default_factory=dict)  # Part.alone of the part that begins at a position
     # the summaries the combine phase works out from every household's rows, with why: it loads the columns they read
-    # (the others each block adds up for its households, core.parallel.combine)
+    # (the others each block adds up for its households, core.parallel.combine_phase)
     whole_summaries: dict[str, str] = field(default_factory=dict)
     # where the project's own Python works out one number from all the rows of a table of which each block, or each process
     # of the shared phase (True), holds a part
@@ -282,7 +282,7 @@ def _whole_because(project: Project, plan: Plan) -> str:
         text, _ = plan.own_numbers[0]
         return f"blocks would change a number that the project's own code works out from every row: {text}"
     if not plan.shared_alone and plan.loop is None:
-        return ""  # its processes check the rows below as they load them (core.world.checks), and stop the run
+        return ""  # its processes check the rows below as they load them (core.world.input_checks), and stop the run
     decl = project.declarations
     divided = partitioned_entities(decl)
     filled = {pair for t in plan.graph.touched for pair in t.writes}  # by a step, so not from the input

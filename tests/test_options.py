@@ -4,9 +4,9 @@ import pytest
 
 import choicegraph
 from choicegraph import cli
-from choicegraph.core.launch import option_pairs
 from choicegraph.core.settings import options
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.start_run import option_pairs
 from choicegraph.errors import SpecError
 from mtcdata import copy_starter
 

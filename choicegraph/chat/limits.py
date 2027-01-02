@@ -15,11 +15,11 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
-from ..core.dashboard.about import About
-from ..core.dashboard.rows import HANDFUL as FEW
-from ..core.packages.decl import HOUSEHOLDS, PERSONS, Declarations
+from ..core.compare_results.row_kinds import About
+from ..core.compare_results.rows import HANDFUL as FEW
+from ..core.packages.declarations import HOUSEHOLDS, PERSONS, Declarations
 from ..core.settings import segments
-from ..core.tables import expr as cexpr
+from ..core.tables import table_formulas as cexpr
 from ..core.world.links import partitioned_entities
 from ..errors import SpecError
 from ..ui.words import plain_name
@@ -89,8 +89,8 @@ def _picks(decl, divided, places: About, table: str, column: str, strict: bool) 
 
 
 def _way(decl: Declarations, table: str, column: str) -> tuple[list[tuple[str, str]], tuple[str, str]]:
-    """The links that lead to the values of a column, and the column that holds them (core.panels.meaning.way)."""
-    from ..core.panels.meaning import way
+    """The links that lead to the values of a column, and the column that holds them (core.result_tables.value_names.way)."""
+    from ..core.result_tables.value_names import way
 
     *links, last = way(decl, table, column)
     return links, last

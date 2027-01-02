@@ -122,7 +122,7 @@ def _process(pid: int, right: int) -> Iterator[int | None]:
 
 
 def alive(pid: int) -> bool:
-    """Whether a process of this id is going (`spawn.alive`)."""
+    """Whether a process of this id is going (`start_process.alive`)."""
     with _process(pid, _SYNCHRONIZE) as handle:
         if not handle:
             return ctypes.get_last_error() == _ACCESS_DENIED  # another user's

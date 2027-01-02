@@ -12,10 +12,16 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.estimation import comparison, estimation_file, overview, specifications, writing
+from choicegraph.core.estimation import (
+    compare_specifications,
+    estimation_file,
+    overview,
+    save_to_project,
+    specifications,
+)
 from choicegraph.core.reporting.colour import bare
 from choicegraph.core.settings import coefficient_rows
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 from specifications_city import FILES, HOME, coefficients, copy, make, specify
 from surveydata import BODY, CSV, SPEC, ask
@@ -86,39 +92,42 @@ def test_the_likelihood_of_each_choice_adds_up_to_that_of_the_fit(city):
 
 # ---------------------------------------------------------------- comparing two
 def compared(city, first, second):
-    (one,) = comparison.beside(*(estimation_file.results(city, "modes", n) for n in (first, second)))
+    (one,) = compare_specifications.beside(*(estimation_file.results(city, "modes", n) for n in (first, second)))
     return one
 
 
 def test_one_that_holds_the_other_is_told_by_a_ratio_and_others_by_closeness(city):
     nests = compared(city, "no_nest", None)
-    assert (nests.test, nests.extra, nests.better) == (comparison.RATIO, 2, "second")
+    assert (nests.test, nests.extra, nests.better) == (compare_specifications.RATIO, 2, "second")
     assert nests.value == pytest.approx(2 * (nests.second.log_likelihood - nests.first.log_likelihood))
     other_way = compared(city, None, "no_nest")
     assert (other_way.value, other_way.better) == (pytest.approx(nests.value), "first")
     nothing = compared(city, None, "rich")  # people did not choose by it, so it shows nothing
-    assert (nothing.test, nothing.better) == (comparison.RATIO, "first") and nothing.chance > comparison.LEVEL
+    assert (nothing.test, nothing.better) == (
+        compare_specifications.RATIO,
+        "first",
+    ) and nothing.chance > compare_specifications.LEVEL
     assert "is enough: the 3 more coefficients of rich add nothing" in nothing.said("the project's", "rich")
     assert "in 100% of surveys" in replace(nothing, chance=0.9999).said("the project's", "rich")
     apart = compared(city, None, "other")
-    assert apart.test == comparison.CLOSENESS and apart.better is None
+    assert apart.test == compare_specifications.CLOSENESS and apart.better is None
     assert compared(city, "other", None).value == pytest.approx(-apart.value)
 
 
 def test_one_who_asks_while_it_is_kept_finds_it_whole(city, monkeypatch):
     """The page asks for the list and for the pair at once. Each finds what the other keeps whole, or not yet."""
     one, two = (estimation_file.results(city, "modes", name) for name in ("no_nest", None))
-    want, seen = comparison.beside(one, two), []
-    monkeypatch.setattr(comparison, "beside", lambda *folders: want)
+    want, seen = compare_specifications.beside(one, two), []
+    monkeypatch.setattr(compare_specifications, "beside", lambda *folders: want)
     fsync = os.fsync
 
     def halfway(file):  # its text is written, and it is not in its place yet
         monkeypatch.setattr(os, "fsync", fsync)
-        seen.append(comparison.saved(one, two, city / "kept"))
+        seen.append(compare_specifications.saved(one, two, city / "kept"))
         fsync(file)
 
     monkeypatch.setattr(os, "fsync", halfway)
-    seen += [comparison.saved(one, two, city / "kept") for _ in range(2)]
+    seen += [compare_specifications.saved(one, two, city / "kept") for _ in range(2)]
     assert seen == [want] * 3
     assert [f.name for f in (city / "kept").iterdir()] == [f"{one.name}__{two.name}.json"]
 
@@ -133,8 +142,8 @@ def test_a_model_written_another_way_says_the_same(city):
     )
     estimation_file.run(estimation_file.survey(city, "modes", "doubled"), city, say=str)
     one = compared(city, None, "doubled")
-    assert one.test == comparison.SAME and "the two say the same" in one.said("a", "b")
-    assert compared(city, "doubled", "rich").test == comparison.RATIO
+    assert one.test == compare_specifications.SAME and "the two say the same" in one.said("a", "b")
+    assert compared(city, "doubled", "rich").test == compare_specifications.RATIO
 
 
 def test_fits_to_other_choices_are_not_compared(city):
@@ -150,8 +159,8 @@ def test_fits_to_other_choices_are_not_compared(city):
 def test_the_chance_of_a_chi_squared_number():
     # of a table: 95% points of 1, 2, 3 and 10 degrees of freedom
     for x, freedom in ((3.841, 1), (5.991, 2), (7.815, 3), (18.307, 10)):
-        assert comparison.chi_squared_above(x, freedom) == pytest.approx(0.05, abs=2e-5)
-    assert comparison.chi_squared_above(0, 3) == 1
+        assert compare_specifications.chi_squared_above(x, freedom) == pytest.approx(0.05, abs=2e-5)
+    assert compare_specifications.chi_squared_above(0, 3) == 1
 
 
 def test_what_the_terminal_shows(city, capsys):
@@ -193,7 +202,7 @@ def test_in_place_of_the_projects_model_and_back(city, capsys):
     assert not list((city / "scenarios").glob("modes_estimated*"))
     listed = {x.name: x for x in overview.listing(city, "modes")}
     assert set(listed) == {"before_rich", "no_nest", "other", "rich"} and listed["rich"].in_project
-    assert listed["before_rich"].state == writing.FITTED and listed["before_rich"].side.fitted == 13
+    assert listed["before_rich"].state == save_to_project.FITTED and listed["before_rich"].side.fitted == 13
     est = specifications.read(estimation_file.read(ProjectDecl.load(city).chain, "modes"), "before_rich")
     assert coefficients(est.over(ProjectDecl.load(city))) == before
 

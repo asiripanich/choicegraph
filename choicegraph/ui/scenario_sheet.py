@@ -41,13 +41,13 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from ..core.find import MARK as FOUND
-from ..core.packages.decl import HOUSEHOLDS, PERSONS
+from ..core.packages.declarations import HOUSEHOLDS, PERSONS
 from ..core.packages.step_changes import PRICES, combine, label_of
 from ..core.saved import runs
-from ..core.settings import coefficient_rows, extends, groups, parts as apart, scenarios, segments
+from ..core.settings import coefficient_rows, extends, groups, scenario_parts as apart, scenarios, segments
 from ..core.settings.coefficient_rows import FILE
 from ..core.settings.scenario_specs import KEY as SPECS
-from ..core.world.catalog import inputs_folder, stands_for
+from ..core.world.skim_catalog import inputs_folder, stands_for
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines
 from . import scenario_files, scenario_numbers, scenario_runs, settings, study_cells
@@ -57,8 +57,8 @@ from .settings import GONE, change_of, held, note_at, text_of, typed, value_at, 
 from .step_settings import price_ways
 
 if TYPE_CHECKING:
-    from ..core.settings.project_decl import ProjectDecl
-    from ..spec_tree import ParamRead
+    from ..core.settings.project_settings import ProjectDecl
+    from ..spec_expressions import ParamRead
     from .workspace import Workspace, _Loaded
 
 FOLDER = scenarios.FOLDER
@@ -564,7 +564,7 @@ class Project:
     @cached_property
     def skims(self) -> list[str]:
         """The skims of the project's stores, without their period; none while the stores are not made."""
-        from ..core.world.catalog import held_skims, store_folders
+        from ..core.world.skim_catalog import held_skims, store_folders
 
         try:
             return sorted(held_skims(store_folders(self.decl.skims, self.ws.root, self.decl.options)))
@@ -769,7 +769,7 @@ def _maker(column: Column) -> dict | None:
     """The calibration, the estimation or the search that left the scenario: {kind, name, run}."""
     from ..core.estimation import estimate
     from ..core.settings import calibration
-    from ..core.settings.fitted import written_by
+    from ..core.settings.fitted_values import written_by
 
     if written_by(column.path, calibration.MARK):
         return {"kind": "calibration", "name": column.name, "run": calibration.run_of(column.path)}
@@ -810,7 +810,7 @@ def notes(ws: "Workspace") -> dict[str, str]:
     """What to know of the rows of a group -> what check says of it: the steps that go on with everybody's number, or that no
     step reads it for a person."""
     from ..core.check.graph import describe
-    from ..core.settings.project_decl import ProjectDecl
+    from ..core.settings.project_settings import ProjectDecl
 
     out: dict[str, str] = {}
     for column in _columns(ws):
@@ -1236,7 +1236,7 @@ def describe_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> di
 
 def name_parts(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
     """What the changes of a scenario are called where the Results screen says what did what, and which of them are one part:
-    {column, parts}. parts: a name -> its changes, as core.settings.parts calls them; {}: each is a part by itself."""
+    {column, parts}. parts: a name -> its changes, as core.settings.scenario_parts calls them; {}: each is a part by itself."""
     given = args.get("parts")
     parts = apart.parse(given, "parts") if given else {}
     with ws._at_once():

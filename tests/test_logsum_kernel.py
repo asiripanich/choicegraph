@@ -16,15 +16,15 @@ import pytest
 from choicegraph import engine
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
-from choicegraph.evaluator import varies_for
-from choicegraph.kernels import cache, logsum_numba, logsum_plan, report as kernel_report, runtime
+from choicegraph.expression_values import varies_for
+from choicegraph.kernels import cache, engine_used as kernel_report, logsum_numba, logsum_plan, runtime
 from choicegraph.kernels.logsum_plan import LogsumInputs, plan_logsums
 from choicegraph.kernels.plan import NotPlanned
 from choicegraph.no_alternative import BlankAvailability, BlankUtilities, NoAlternative
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from choicegraph.spec import parse_spec
+from choicegraph.spec_expressions import Ref
 from choicegraph.spec_files import load_spec
-from choicegraph.spec_tree import Ref
 from kerneldata import A_Z, bind_both, every_pair, named_context, named_model, numpy_logsums
 from toy_data import SPECS, build_context
 from toy_models import OD

@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 from choicegraph._yaml import load_yaml
-from choicegraph.core.settings import archive
+from choicegraph.core.settings import download
 from choicegraph.core.settings.fetch import Fetch
 
 HERE = Path(__file__).resolve().parent
@@ -28,7 +28,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix=".survey-", dir=project) as tmp:  # on the project's disk: a move is quick
         root = Path(tmp).resolve()
         what = Fetch("the travel survey", tuple(entry["files"]), "", root, entry["from"], entry["sha256"], "{here}")
-        archive.bring(what, root, say=print)
+        download.bring(what, root, say=print)
         if tasha:
             moves = [(root / "tasha" / "inputs", project / "inputs")]
         else:

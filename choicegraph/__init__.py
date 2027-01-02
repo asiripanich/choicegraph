@@ -13,16 +13,16 @@ from .kernels import cache as _cache  # noqa: F401  first: it points Numba at it
 from .core.calibration_run import CalibrationResult
 from .core.compare_runs import RunComparison, compare
 from .core.estimation_run import EstimationResult
-from .core.launch import NotRun, RunResult, run
 from .core.project import (
     Project,
     load,
     open as open,  # not in __all__: `import *` would replace Python's own
     resume,
 )
+from .core.start_run import NotRun, RunResult, run
 from .core.study import StudyResult, load_study, study
-from .core.world.log import ChoiceLog
-from .core.world.store import World
+from .core.world.choice_log import ChoiceLog
+from .core.world.run_tables import World
 from .errors import ChoicegraphError, DataError, SpecError
 from .fitting import Calibration, Estimation
 from .omx import convert_omx, export_omx

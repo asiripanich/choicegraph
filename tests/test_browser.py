@@ -38,12 +38,12 @@ from choicegraph.chat.chat import Chat
 from choicegraph.chat.page import page as bundled
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
+from choicegraph.core.check.draw_graph import to_html
 from choicegraph.core.check.graph import describe
-from choicegraph.core.check.render import to_html
-from choicegraph.core.dashboard.results_screen import Board
+from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.core.project import Project
 from choicegraph.core.saved.runs import process
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.machine.files import insist
 from choicegraph.ui import own_folder
 from choicegraph.ui.network import Roads
@@ -2767,7 +2767,7 @@ def test_the_first_page_imports_a_project_and_opens_another(tmp_path, first_page
 
 
 def test_what_people_could_choose_beside_what_they_chose(app, page, city):
-    """The shares are those of the server, which tests/test_choice_sets.py counts; here: that they are in the right cells."""
+    """The shares are those of the server, which tests/test_could_choose.py counts; here: that they are in the right cells."""
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
     pick(page, "tour_mode", "Choice models")
@@ -2876,7 +2876,7 @@ def test_a_choice_model_has_only_the_tabs_that_can_show_it(greys, page, look, ta
 
 
 def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
-    """The numbers are those of the server, which tests/test_dashboard_where.py counts; here: that they are in the right places."""
+    """The numbers are those of the server, which tests/test_where_it_changed.py counts; here: that they are in the right places."""
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
     pick(page, "tour_mode", "Choice models")

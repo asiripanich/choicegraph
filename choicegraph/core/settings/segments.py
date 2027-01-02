@@ -9,7 +9,7 @@
       tours: tour_type == 'work'
 
 A segment has a filter for each table it narrows, written like the `where:` of a summary, which may follow links
-(home_zone_id.county_id). It narrows that table and what belongs to its rows, never what they belong to (core.panels.levels).
+(home_zone_id.county_id). It narrows that table and what belongs to its rows, never what they belong to (core.result_tables.filter_reach).
 `choicegraph compare NAME --segment low_income_east_bay` and the Results screen of `choicegraph ui` show runs under it.
 
 A project that `extends:` another has its segments too; of two with one name the nearest project's counts, whole.
@@ -27,21 +27,21 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import yaml
 
-from ..._near import near
+from ..._closest_name import near
 from ..._yaml import load_yaml, read_yaml
+from ...compact_columns import WEIGHT
 from ...errors import SpecError
 from ...expressions import FUNCTIONS, NODES
 from ...machine.files import read_text
-from ...narrow import WEIGHT
 from ...spec import ChoiceModel
 from ...yaml_lines import at_file, key_lines, shown
 from ..steps.step_checks import BAD_SPEC, Code, read_code
 from ..steps.steps import ModelStep, PythonStep, ShippedStep
-from ..tables import expr as cexpr
+from ..tables import table_formulas as cexpr
 from ..world.links import partitioned_entities
 
 if TYPE_CHECKING:
-    from ..packages.decl import Declarations
+    from ..packages.declarations import Declarations
     from .extends import Layer
 
 FILE = "segments.yaml"

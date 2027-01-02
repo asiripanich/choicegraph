@@ -6,7 +6,7 @@
     runs/A/compare/<segment>/       the same tables, of the rows that the segment keeps: summaries/, models/, seeds.csv and
                                     compare.json, which says what the segment is and what it does not reach
 
-The numbers are those of the Results screen (core.dashboard.results_screen), and core.compare_table prints them. Households that
+The numbers are those of the Results screen (core.compare_results.results_screen), and core.compare_printout prints them. Households that
 any of the runs skipped are left out of all of them, so that every column is of the same people.
 
 A study stands in several columns, one for its project as it is and one for each scenario. Its tables have a column
@@ -26,10 +26,10 @@ import polars as pl
 
 from ..errors import SpecError
 from .compare import FOLDER, Comparison, clear, read_region, together, totals
-from .dashboard.results_screen import SEEDS, STUDY, Beside, Board, View, written
-from .dashboard.rows import Column, Shown, ranges_of
+from .compare_results.results_screen import SEEDS, STUDY, Beside, Board, View, written
+from .compare_results.rows import Column, Shown, ranges_of
 from .saved import runs, seeds as seed_runs
-from .saved.beside import OtherPeople, retyped, side_by_side, types_in_all, value_of
+from .saved.compare_two_runs import OtherPeople, retyped, side_by_side, types_in_all, value_of
 from .saved.results import Results, value_shown, within
 from .settings import extends, segments
 from .settings.segments import Segment
@@ -159,7 +159,7 @@ def _tables(view: View, name: str, b: Beside, segment: Segment | None, out_of_re
 
 def _with_ranges(table: pl.DataFrame, shown: Shown, column: Column) -> pl.DataFrame:
     """A table of a run without enough seeds, with the range of chance that its households give the value that the screen
-    shows (core.panels.lots) after its change; as it is where they give none."""
+    shows (core.result_tables.chance_margin) after its change; as it is where they give none."""
     ranges = ranges_of(shown, column)
     if ranges["low"].is_null().all() or not shown.keys and table.height != ranges.height:
         return table

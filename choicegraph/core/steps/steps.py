@@ -32,22 +32,22 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 import polars as pl
 
-from ... import own_numbers
-from ..._near import near
+from ... import group_values
+from ..._closest_name import near
+from ...compact_columns import WEIGHT
 from ...data import key_text
 from ...errors import DataError, SpecError
-from ...narrow import WEIGHT
 from ...no_alternative import NoAlternative
 from ...spec import ChoiceModel
+from ...spec_expressions import SKIM_NS, Ref
 from ...spec_files import coefficients_of, files_of_spec, with_named_specs
-from ...spec_tree import SKIM_NS, Ref
-from ...twozone import TwoZoneSkims
+from ...two_zone_skims import TwoZoneSkims
 from ...yaml_lines import at_file
-from ..choices import entity_choice, expected, rounds
-from ..choices.capacity import Solve
+from ..choices import choice_rounds, entity_choice, expected_shadow_prices
 from ..choices.choice import ChoiceResult, choosing
 from ..choices.chunks import chunked, gated
 from ..choices.entity_choice import EntityChoice
+from ..choices.entity_shadow_prices import Solve
 from ..choices.models import (
     ExtensionModel,
     compile_any,
@@ -58,18 +58,18 @@ from ..choices.models import (
     specs_of,
 )
 from ..choices.reasons import logging_reasons
-from ..choices.skip import skipping
-from ..packages.contract import LOG, Contract, parse
-from ..packages.decl import Declarations, StepDecl
-from ..packages.depends import lacking, measure_id, read_by, stored, table_id
+from ..choices.skip_households import skipping
+from ..packages.block_phases import COMBINE, ONCE, InBlocks, Meets
+from ..packages.declarations import Declarations, StepDecl
 from ..packages.extensions import ExtensionStep, ask, find_kind, find_step
-from ..packages.phases import COMBINE, ONCE, InBlocks, Meets
-from ..tables import expr as cexpr
+from ..packages.reads_and_writes import LOG, Contract, parse
+from ..packages.step_dependencies import lacking, measure_id, read_by, stored, table_id
+from ..tables import table_formulas as cexpr
 from ..tables.matrices import OD_MATRICES, OdMatrices, each_trip, sum_trips
+from ..world.choice_log import choice_column
 from ..world.links import partitioned_entities
-from ..world.log import choice_column
+from .block_processes import OD_SUM
 from .step_checks import BAD_SPEC, MODELS, SETTINGS, Code, read_code, steps_named
-from .team import OD_SUM
 
 # the way out for a python step that reads a divided table and changes nothing or writes a whole table
 SUMMARY_HINT = (
@@ -160,7 +160,7 @@ class ModelStep(StepDecl):
 
     def load(self) -> Any:
         """The model of its spec, not compiled."""
-        with own_numbers.reading(self.own):
+        with group_values.reading(self.own):
             return load_model(*self.spec_key, folders=self.folders)
 
     def spec_files(self) -> list[Path]:
@@ -646,12 +646,12 @@ class ModelStep(StepDecl):
         if "shadow_pricing" in self.options:
             if model.alternatives_from is None or model.sequence is not None:
                 raise SpecError(f"{model.name}: shadow_pricing: is for a destination model (alternatives_from: zones)")
-            return expected.solve(ctx, model, compiled, Solve.of_step(self.options, model.name))
+            return expected_shadow_prices.solve(ctx, model, compiled, Solve.of_step(self.options, model.name))
         chooser = model.choosers
         if chooser not in project.declarations.entities:
             raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
         if model.sequence is not None:
-            return rounds.choose(ctx, model, compiled)
+            return choice_rounds.choose(ctx, model, compiled)
         return ctx.run(model, compiled)
 
     def _kind_alike(self, decl: Declarations, model: Any) -> frozenset[str]:

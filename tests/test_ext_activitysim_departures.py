@@ -7,7 +7,7 @@ import pytest
 import choicegraph
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim.departures import _neighbours, schedule
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from departures_project import REL, RELATIVE, SPEC, make
 
 

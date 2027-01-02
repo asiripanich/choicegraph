@@ -1,6 +1,6 @@
 """Where a column comes from and which steps use it: `choicegraph trace tours.cars`.
 
-Worked out from what each step reads and writes (core.packages.depends), with no data loaded. A step that
+Worked out from what each step reads and writes (core.packages.step_dependencies), with no data loaded. A step that
 adds rows to a table, or reads the whole table, meets every column of it and is listed as such, and so is a step that
 reads the column through a derived one that is worked out from it.
 
@@ -15,8 +15,8 @@ import difflib
 from dataclasses import dataclass, field
 
 from ...errors import SpecError
-from ..packages.decl import Declarations
-from ..packages.depends import ALL, stored
+from ..packages.declarations import Declarations
+from ..packages.step_dependencies import ALL, stored
 from ..reporting.colour import mark
 from ..steps.step_checks import known
 from .graph import SystemGraph

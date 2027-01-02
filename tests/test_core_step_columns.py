@@ -10,8 +10,8 @@ import pytest
 
 import choicegraph
 from choicegraph.core.check.graph import describe
-from choicegraph.core.packages.contract import Contract
-from choicegraph.core.packages.depends import lacking
+from choicegraph.core.packages.reads_and_writes import Contract
+from choicegraph.core.packages.step_dependencies import lacking
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.errors import DataError, SpecError
 from derived_project import MODEL, project

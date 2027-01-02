@@ -24,13 +24,13 @@ import json
 from pathlib import Path
 from typing import NamedTuple
 
-from ._near import near
+from ._closest_name import near
 from ._yaml import SOLVE_KEYS, STEP_KEYS, parsed, split_step
 from .benefit_units import CURRENCY, UNITS
 from .errors import SpecError
-from .shadow import BALANCES
+from .shadow_prices import BALANCES
 from .spec import LEG_KEYS, SAMPLE_METHODS, SEQUENCE_KEYS
-from .spec_tree import ALT_LEGS
+from .spec_expressions import ALT_LEGS
 from .yaml_lines import hold, located
 
 NO_FORM = "is not one of the forms this key takes"

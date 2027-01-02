@@ -5,11 +5,11 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.packages.decl import Declarations, EntityDecl
+from choicegraph.core.packages.declarations import Declarations, EntityDecl
 from choicegraph.core.project import load
-from choicegraph.core.world.store import World
+from choicegraph.core.world.run_tables import World
 from choicegraph.errors import DataError, SpecError
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from projects import write_project
 
 ENTITIES = """

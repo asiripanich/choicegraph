@@ -17,7 +17,6 @@ from dataclasses import dataclass, replace
 from .. import __version__
 from ..machine import cores as _cores
 from .check.graph import describe
-from .launch import NotRun, RunRequest, compile_ahead, has_loop
 from .parallel import blocks, budget
 from .parallel.block_plan import Plan, make_plan
 from .project import Project
@@ -25,6 +24,7 @@ from .reporting.colour import mark, show
 from .reporting.run_status import Board
 from .saved import runs
 from .settings import local
+from .start_run import NotRun, RunRequest, compile_ahead, has_loop
 
 SIZE = 25_000  # households of the larger of the two blocks that are timed; the other has half
 GAIN = 0.05  # a step up that predicts less than this much time saved ends the ladder

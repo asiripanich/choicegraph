@@ -24,7 +24,7 @@ Specs don't change. The model's zones are the small ones, and `od.X`, `do.X` and
 legs take small zones whichever level X is stored at.
 
 ```python
-from choicegraph.twozone import SmallZonesWriter
+from choicegraph.two_zone_skims import SmallZonesWriter
 
 with SmallZonesWriter("skims/small", zones["zone_id"], zones["TAZ"]) as w:
     w.add_pairs(walk["OMAZ"], walk["DMAZ"], {"DISTWALK": walk["DISTWALK"]})
@@ -38,7 +38,7 @@ zones the model has zones in, then writes the pairs of each CSV (columns OMAZ, D
 the skims):
 
 ```python
-from choicegraph.twozone import write_two_zone_store
+from choicegraph.two_zone_skims import write_two_zone_store
 
 write_two_zone_store(
     "skims",

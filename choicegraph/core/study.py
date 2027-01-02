@@ -8,16 +8,16 @@
                      │  each: its numbers are read, then its folder is thinned
                 ranges/, effects.csv, report.html
 
-Every run is `choicegraph run` with a scenario file of its own (core.settings.drawn), so those of a scenario have the same
+Every run is `choicegraph run` with a scenario file of its own (core.settings.study_draws), so those of a scenario have the same
 households and the same luck, and differ by what was drawn. The draws of a study with N runs are the first N of those with more, so
 `--runs` adds runs to the ones there.
 
 runs/NAME/ keeps the runs that finished (core.saved.study_runs), and the command given again makes the others. Runs of
 two different projects never mix: it carries on only while the kept runs are what the study and the project say now
 (`_changed`), and a run that read another file than base_000, as the project was edited meanwhile, stops the study
-(`_use`). segments.yaml may change: what a run left for a segment is found by its filters (core.dashboard.studies), so
+(`_use`). segments.yaml may change: what a run left for a segment is found by its filters (core.compare_results.studies), so
 the runs that lack one are counted and said, and stay. One command at a time writes a study, and the runs that a
-killed one left behind end first (core.side_by_side `alone`).
+killed one left behind end first (core.several_runs `alone`).
 """
 
 from __future__ import annotations
@@ -38,27 +38,27 @@ import polars as pl
 from ..errors import ChoicegraphError, DataError, SpecError
 from ..machine import cores as _cores, interrupt
 from ..machine.files import insist
-from . import side_by_side, study_results
+from . import several_runs, study_results
 from .compare import edited_since
-from .dashboard.run_to_count import opened
-from .dashboard.studies import FOLDER as PANELS, segments_of
-from .launch import NotRun, option_pairs
-from .panels.kept import filters_of
+from .compare_results.run_to_count import opened
+from .compare_results.studies import FOLDER as PANELS, segments_of
 from .reporting.colour import mark, show
-from .reporting.words import note
+from .reporting.text_format import note
+from .result_tables.results_only_runs import filters_of
 from .saved import runs, study_runs
-from .saved.beside import other_households, said_of_households
+from .saved.compare_two_runs import other_households, said_of_households
 from .saved.results import Results
 from .saved.study_ranges import TOTALS, Found, Grid, beside, changes, numbers, ranges, shares_within
 from .saved.study_runs import AGAIN, FIRST
 from .settings import scenarios, segments, studies
 from .settings.options import STATE_OPTION, given as given_options
-from .settings.project_decl import ProjectDecl
-from .settings.ranges import Value
+from .settings.project_settings import ProjectDecl
 from .settings.studies import BASE, ESTIMATED
+from .settings.uncertain_numbers import Value
+from .start_run import NotRun, option_pairs
 from .status import status
 from .study_plan import Plan, Planned, folder_of
-from .world.layout import Layout
+from .world.run_folder_layout import Layout
 
 FAILED_FIRST = 3  # when this many drawn runs end and none ever finished, the others would fail too
 SAID_EVERY = 30.0  # seconds between two lines that say how far the study is
@@ -207,7 +207,7 @@ def run_study(args) -> int:
 def _go(plan: Plan, args) -> tuple[int, str | None]:
     """Make the runs and print what they say: the exit code, and why the study stopped before it had tried them all."""
     command = f"choicegraph study {plan.study.name}"
-    with side_by_side.alone(plan.folder, study_runs.read, command), interrupt.when_ended():
+    with several_runs.alone(plan.folder, study_runs.read, command), interrupt.when_ended():
         return _carry_on(plan, args)
 
 
@@ -411,12 +411,12 @@ class _Making:
     most: int = 1  # runs at once
     said: float = 0.0
 
-    def began(self, run: side_by_side.Run) -> None:
+    def began(self, run: several_runs.Run) -> None:
         self.going += 1
         self.most = max(self.most, self.going)
         self.record.set(run.what, self.planned[run.what].digest, "running")
 
-    def ended(self, run: side_by_side.Run) -> None:
+    def ended(self, run: several_runs.Run) -> None:
         assert run.folder is not None
         self.going, self.done, self.seconds = self.going - 1, self.done + 1, self.seconds + run.seconds
         about = {"seconds": round(run.seconds, 1), "peak_gb": run.peak_gb}
@@ -439,7 +439,7 @@ class _Making:
             self.said = now
 
 
-def _message(run: side_by_side.Run) -> str:
+def _message(run: several_runs.Run) -> str:
     """What stopped a run, as its run.json says, or its console for a run that was refused."""
     assert run.folder is not None
     return str(runs.read(run.folder).get("message") or run.said) if runs.is_run(run.folder) else run.said
@@ -485,7 +485,7 @@ def _make(plan: Plan, record: study_runs.Record, args) -> tuple[str, str | None]
             run.write(plan.folder / study_runs.CHANGES)
         _write_inputs(plan)
         shutil.rmtree(plan.folder / PANELS, ignore_errors=True)  # of the runs that were there
-        machine = side_by_side.machine_for([plan.decl], plan.given, args.memory, args.at_once)
+        machine = several_runs.machine_for([plan.decl], plan.given, args.memory, args.at_once)
         argv = _argv(plan, args)
         if todo and todo[0].name == FIRST:
             first = todo.pop(0)
@@ -547,7 +547,7 @@ def _take_up(plan: Plan, record: study_runs.Record) -> None:
 
 def _argv(plan: Plan, args) -> Callable[[Planned], list[str]]:
     """The command line of a run."""
-    always = side_by_side.quiet_run(plan.decl, args.memory, args.cores, args.option or ())
+    always = several_runs.quiet_run(plan.decl, args.memory, args.cores, args.option or ())
     base, again = (study_runs.run_folder(plan.folder, name).absolute() for name in (FIRST, AGAIN))
     warm = any(run.name == AGAIN for run in plan.runs)
 
@@ -556,7 +556,7 @@ def _argv(plan: Plan, args) -> Callable[[Planned], list[str]]:
         whole = first or plan.study.keep == studies.RUNS
         out = [
             *always,
-            *side_by_side.keeps(first),
+            *several_runs.keeps(first),
             "--out",
             str(study_runs.run_folder(plan.folder, run.name).absolute()),
         ]
@@ -575,15 +575,15 @@ def _run(
     record: study_runs.Record,
     todo: list[Planned],
     argv: Callable[[Planned], list[str]],
-    machine: side_by_side.Machine,
+    machine: several_runs.Machine,
 ) -> None:
     good = sum(run.name != FIRST for run in _finished(plan, record.meta))
     making = _Making(plan, record, len(todo), good, {run.name: run for run in todo})
-    each = [side_by_side.Run(r.name, argv(r), study_runs.run_folder(plan.folder, r.name)) for r in todo]
+    each = [several_runs.Run(r.name, argv(r), study_runs.run_folder(plan.folder, r.name)) for r in todo]
     again = next((run for run in each if run.what == AGAIN), None)
     for run in each:  # the others take steps from it
         run.after = None if run is again else again
-    side_by_side.run_all(each, machine, began=making.began, ended=making.ended, brief=True)
+    several_runs.run_all(each, machine, began=making.began, ended=making.ended, brief=True)
 
 
 def _time(seconds: float) -> str:

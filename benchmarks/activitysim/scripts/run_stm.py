@@ -28,7 +28,7 @@ import polars as pl
 from choicegraph import SkimStore
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from choicegraph.spec_files import load_spec
 
 

@@ -9,11 +9,11 @@ import yaml
 
 import choicegraph
 from blockdata import plan_of, whole_run
-from choicegraph.core.launch import RunRequest
+from choicegraph.core.packages.block_phases import BLOCKS, SHARED
 from choicegraph.core.packages.extensions import package_roots
-from choicegraph.core.packages.phases import BLOCKS, SHARED
 from choicegraph.core.parallel import blocks
 from choicegraph.core.project import load
+from choicegraph.core.start_run import RunRequest
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.steps.steps import PythonStep
 from choicegraph.errors import SpecError

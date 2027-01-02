@@ -43,7 +43,7 @@ Every choice a run makes is recorded. `ChoiceLog` reads them back, `LogQuery` fi
 [The choice log](../concepts/choice-log.md).
 
 ```{eval-rst}
-.. autoclass:: choicegraph.core.world.log.ChoiceLog
-.. autoclass:: choicegraph.core.world.log.LogQuery
-.. autoclass:: choicegraph.core.world.log.Explanation
+.. autoclass:: choicegraph.core.world.choice_log.ChoiceLog
+.. autoclass:: choicegraph.core.world.choice_log.LogQuery
+.. autoclass:: choicegraph.core.world.choice_log.Explanation
 ```

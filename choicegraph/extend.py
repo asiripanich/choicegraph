@@ -28,23 +28,24 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 - Say what a misspelt name was probably meant to be: `near`.
 """
 
-from ._near import near
+from ._closest_name import near
 from ._yaml import read_spec_yaml, read_yaml
 from .blank_keys import blank_keys
-from .core.choices import expected
-from .core.choices.capacity import Solve
+from .compact_columns import widen
+from .core.choices import expected_shadow_prices as expected
 from .core.choices.choice import METHOD, TAP, ChoiceResult, combine
 from .core.choices.chunks import WORKING_COPIES, row_chunks
+from .core.choices.entity_shadow_prices import Solve
+from .core.choices.joint_choosers import MOST, NOT_OBSERVED, TOO_LARGE, LeftOut, Party
 from .core.choices.models import ExtensionModel
-from .core.choices.party import MOST, NOT_OBSERVED, TOO_LARGE, LeftOut, Party
 from .core.choices.shadow_targets import ShadowTargets
-from .core.packages.decl import Declarations
+from .core.packages.declarations import Declarations
 from .core.packages.extensions import ExtensionStep, Kind, Library, extension_model, never
 from .core.steps import outputs
 from .core.steps.step_context import StepContext
 from .core.tables.matrices import OdMatrices
-from .core.world.layout import Layout
-from .core.world.store import KEY_ROWS
+from .core.world.run_folder_layout import Layout
+from .core.world.run_tables import KEY_ROWS
 from .data import DataContext, key_text, key_texts, positions
 from .engine import (
     SAMPLE_KEY,
@@ -58,14 +59,13 @@ from .engine import (
     softmax,
 )
 from .errors import DataError, SpecError
-from .evaluator import Evaluator
+from .expression_values import Evaluator
 from .expressions import apply_numpy
 from .kept_logsums import KeptLogsums
-from .narrow import widen
 from .omx import write_omx
-from .rng import RandomStreams, StepStream, alt_keys, error_terms, pick, pick_counts, pick_with_errors
+from .random_draws import RandomStreams, StepStream, alt_keys, error_terms, pick, pick_counts, pick_with_errors
 from .schema import BOOL, INT, STR, described, obj
-from .shadow import ShadowPrices
+from .shadow_prices import ShadowPrices
 from .spec import ChoiceModel
 from .spec_files import load_spec, named_file
 

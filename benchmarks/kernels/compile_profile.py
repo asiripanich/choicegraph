@@ -26,7 +26,7 @@ PASSES = (
 def main(folder: str, model: str) -> None:
     from choicegraph.core.compile_kernels import Helper, compile_all, compiled_models, find, store_types
     from choicegraph.core.project import Project
-    from choicegraph.core.settings.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_settings import ProjectDecl
 
     project = Project(ProjectDecl.load(folder), build=False)
     kernels, refused = find(compiled_models(project))

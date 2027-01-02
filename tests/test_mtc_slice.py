@@ -14,10 +14,10 @@ import pytest
 import choicegraph
 from choicegraph.cli import main as cli
 from choicegraph.core.check.graph import describe
-from choicegraph.core.diary import ways
-from choicegraph.core.diary.nodes import Nodes
-from choicegraph.core.diary.run_to_read import OpenRun
-from choicegraph.core.diary.zone_names import Places
+from choicegraph.core.explain import car_routes
+from choicegraph.core.explain.network_nodes import Nodes
+from choicegraph.core.explain.run_to_read import OpenRun
+from choicegraph.core.explain.zone_names import Places
 from choicegraph.skimstore import SkimStore
 from choicegraph.testing import LOG_DIGITS
 from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit
@@ -102,15 +102,15 @@ def test_in_two_blocks_the_starter_makes_the_same_tables(starter_run, data, tmp_
     tours, and trips that leave at the same hours. Each block adds up its share of
     the summaries, so the combine phase loads no household table for them, and what they add up to is what the
     summaries of the saved run's whole tables are."""
-    from choicegraph.core.parallel import combine
+    from choicegraph.core.parallel import combine_phase
     from choicegraph.core.project import Project
 
     project = copy_starter(tmp_path / "mtc")
     with (project / "project.yaml").open("a") as f:
         f.write("save: {state: true}\n")  # keeps the tables, to work the summaries out again below
     loaded = []
-    needed = combine.needed
-    monkeypatch.setattr(combine, "needed", lambda *a: loaded.append(needed(*a)) or loaded[-1])
+    needed = combine_phase.needed
+    monkeypatch.setattr(combine_phase, "needed", lambda *a: loaded.append(needed(*a)) or loaded[-1])
     _run(project, data, "--blocks", "2")
     assert loaded == [{"zones": {"TOTPOP", "TOTACRE"}}]  # taz_population_density_quintiles reads only zones
     written = project / "runs/base/outputs/activitysim/summaries"
@@ -189,10 +189,10 @@ def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path):
 
 
 def _car_trips_take_roads_from_zone_to_zone(folder: Path) -> None:
-    """Explain draws them (core.diary.ways): those that the assignment had, in the class and period that it had them in."""
+    """Explain draws them (core.explain.car_routes): those that the assignment had, in the class and period that it had them in."""
     run = OpenRun(folder)
-    assert ways.can(run)
-    roads, trips = ways.RoadsOfRun(run), _final(folder.parents[1], "final_trips")
+    assert car_routes.can(run)
+    roads, trips = car_routes.RoadsOfRun(run), _final(folder.parents[1], "final_trips")
     by_car = trips.filter(
         pl.col("trip_mode").str.starts_with("DRIVEALONE"), pl.col("origin_id") != pl.col("destination_id")
     )

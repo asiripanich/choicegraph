@@ -20,7 +20,7 @@ may move, the targets to meet and the method that finds the moves. Its target CS
         warn: [25%, 50%]                     # the sampling errors to warn of, and to warn of strongly
         loss: squared                        # or absolute
         objective: true                      # false: only reported against its target
-      school_modes:                          # tolerance: and no file:, worked out from the survey (core.calibration.observed)
+      school_modes:                          # tolerance: and no file:, worked out from the survey (core.calibration.survey_targets)
         summary: {from: tours, where: tour_type == 'school', share_of: tour_mode}
         tolerance: 0.01
       work_distance:                         # or the name of a summary with a target in models/summaries.yaml
@@ -76,7 +76,7 @@ from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import at_file
 from . import extends, parameters, scenarios
-from .fitted import Held
+from .fitted_values import Held
 from .parameters import Cell, Group, Parameter
 
 if TYPE_CHECKING:
@@ -151,7 +151,7 @@ class Goal:
     where: str = ""
     widen: object = None  # as written, like tolerance
     warn: object = None
-    surveyed: bool = False  # the target is worked out from the calibration's survey (core.calibration.observed)
+    surveyed: bool = False  # the target is worked out from the calibration's survey (core.calibration.survey_targets)
     counts: str | None = None  # the file of traffic counts
     by: tuple[str, ...] | None = None  # the columns of it that name a sum (None: each row alone)
 

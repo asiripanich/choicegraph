@@ -8,17 +8,17 @@ import yaml
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import batch
+from choicegraph.core import extra_runs
 from choicegraph.core.check.graph import describe
 from choicegraph.core.saved import runs
-from choicegraph.core.saved.beside import edited_between
+from choicegraph.core.saved.compare_two_runs import edited_between
 from choicegraph.core.saved.results import Results
 from choicegraph.core.settings import studies
 from choicegraph.core.settings.coefficient_rows import cells
-from choicegraph.core.settings.drawn import Changes
 from choicegraph.core.settings.extends import config_rows
-from choicegraph.core.settings.parts import Parts
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.settings.scenario_parts import Parts
+from choicegraph.core.settings.study_draws import Changes
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
 from choicegraph.spec_files import named_file
@@ -173,9 +173,9 @@ def test_the_runs_of_a_study_and_of_a_part_have_them_too(city, tmp_path):
     texts = parts.files("p1", ["specs"])
     assert set(texts) == {"p1.yaml", f"p1/{SPEC}", f"p1/{CSV}"} and "firms" not in texts["p1.yaml"]
     assert set(parts.files("p2", ["firms"])) == {"p2.yaml"}
-    batch._Run("p1", texts, False, "").write(tmp_path / "made")
+    extra_runs._Run("p1", texts, False, "").write(tmp_path / "made")
     assert numbers(city, tmp_path / "made/p1.yaml") == numbers(city, "fewer")
-    one, other = (batch._run(batch.Asked(n, parts.files(n, ["specs"])), decl).digest for n in ("p1", "p3"))
+    one, other = (extra_runs._run(extra_runs.Asked(n, parts.files(n, ["specs"])), decl).digest for n in ("p1", "p3"))
     assert one == other
 
     (city / "studies").mkdir(exist_ok=True)

@@ -15,11 +15,11 @@ import yaml
 from choicegraph._yaml import SOLVE_KEYS, read_yaml
 from choicegraph.cli import main as cli
 from choicegraph.core.check.graph import describe
-from choicegraph.core.choices.capacity import EntityShadowPrice, Solve
+from choicegraph.core.choices.entity_shadow_prices import EntityShadowPrice, Solve
 from choicegraph.core.choices.models import load_model
 from choicegraph.core.estimation import estimate, estimation_file
 from choicegraph.core.settings import calibration, local, parameters
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.errors import SpecError
 from choicegraph.schema import (

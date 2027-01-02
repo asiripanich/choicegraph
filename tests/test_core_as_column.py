@@ -7,7 +7,7 @@ import pytest
 import choicegraph
 from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.choice import ChoiceResult
-from choicegraph.core.world.log import ChoiceLog, choice_column
+from choicegraph.core.world.choice_log import ChoiceLog, choice_column
 from choicegraph.errors import DataError
 from prepare_project import MODEL, make
 

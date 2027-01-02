@@ -22,11 +22,11 @@ from blockdata import (
     with_steps,
 )
 from choicegraph.cli import main
-from choicegraph.core.launch import NotRun, RunRequest, execute
 from choicegraph.core.project import load
 from choicegraph.core.saved import runs
 from choicegraph.core.saved.checkpoints import checkpoints_of
-from choicegraph.core.world.layout import Layout
+from choicegraph.core.start_run import NotRun, RunRequest, execute
+from choicegraph.core.world.run_folder_layout import Layout
 
 
 def run(project, out, n, **asked):
@@ -55,11 +55,11 @@ def test_a_run_in_blocks_can_have_a_checkpoint_until_a_step_leaves_work_for_its_
 
 
 def test_a_checkpoint_that_blocks_cannot_make_is_said_before_the_run(tmp_path, monkeypatch, capsys):
-    from choicegraph.core import launch
+    from choicegraph.core import start_run
 
     project = city_project(tmp_path)
     split = []
-    monkeypatch.setattr(launch, "_carry_out", lambda request, body, **_: split.append(body.keywords.get("split")))
+    monkeypatch.setattr(start_run, "_carry_out", lambda request, body, **_: split.append(body.keywords.get("split")))
     execute(RunRequest(project, blocks=2, checkpoint="od_matrices.demand"))
     assert "no checkpoint after travel.od_matrices.demand, which leaves work for the end" in capsys.readouterr().out
     assert (

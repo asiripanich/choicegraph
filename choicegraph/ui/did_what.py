@@ -1,4 +1,4 @@
-"""What the look "What did what" of the Results screen asks: how much of a scenario's change each of its parts did (core.split).
+"""What the look "What did what" of the Results screen asks: how much of a scenario's change each of its parts did (core.change_by_part).
 
     GET dashboard/parts?base=&run=&filters=
         run, base, scenario     the run that is taken apart, and its scenario
@@ -8,7 +8,7 @@
         needs, there            how many runs tell them apart, with the base, and how many of them are saved
         refused                 why no run can be made beside the base, such as an edit since; its lines after the first are what changed
         changed                 why the runs from before count no more, so that all are made again; empty when they do
-        view                    once they are all there: as `Dashboard.view` says it, with core.split.columns in place of runs
+        view                    once they are all there: as `Dashboard.view` says it, with core.change_by_part.columns in place of runs
         cannot                  why the filters can't be asked of them
 
 The runs are made as `split/SCENARIO` on the Run screen, and `name_parts` of the Scenarios sheet names the parts.
@@ -21,14 +21,14 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.change_by_part import Split, look, out_of_reach
 from ..core.saved import runs
-from ..core.settings.parts import Parts, lines_of
-from ..core.settings.project_decl import ProjectDecl
-from ..core.split import Split, look, out_of_reach
+from ..core.settings.project_settings import ProjectDecl
+from ..core.settings.scenario_parts import Parts, lines_of
 from ..errors import ChoicegraphError
 
 if TYPE_CHECKING:
-    from ..core.dashboard.results_screen import Board
+    from ..core.compare_results.results_screen import Board
     from .dashboard import Dashboard
 
 

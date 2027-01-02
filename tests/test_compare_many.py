@@ -1,4 +1,4 @@
-"""choicegraph compare A,B: several runs beside one base (core.compare_many), and what is printed (core.compare_table)."""
+"""choicegraph compare A,B: several runs beside one base (core.compare_many), and what is printed (core.compare_printout)."""
 
 import json
 import re
@@ -8,10 +8,10 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core import compare_many, compare_table
-from choicegraph.core.dashboard.results_screen import Board
-from choicegraph.core.panels.index import Table
+from choicegraph.core import compare_many, compare_printout
+from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.core.reporting.colour import bare, mark
+from choicegraph.core.result_tables.index import Table
 from choicegraph.errors import SpecError
 from dashboard_city import Side, edit_meta, make, seeds_of, set_modes, shares, study_of, tables_of, tours
 
@@ -154,7 +154,7 @@ def test_a_study_is_printed_and_written_with_its_ranges(city, monkeypatch):
     monkeypatch.setattr(Board, "_sides", lambda board, study, asked: sides)
     found = compare_many.compare_many(Board(city), "base", ["how_sure"])
     compare_many.write(found)
-    marked = "\n".join(compare_table.lines(found))
+    marked = "\n".join(compare_printout.lines(found))
     printed = bare(marked)
     a, b = (shares(tours(runs / name), "mode").get("walk", 0) for name in ("base", "short_walks"))
     # its project as it is has its range and what moves it most, and not a change of 0 that may be chance

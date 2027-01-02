@@ -9,7 +9,7 @@ import pytest
 from choicegraph import DataError, SpecError
 from choicegraph.extensions.activitysim.joint import compile_joint
 from choicegraph.extensions.activitysim.joint_spec import parse_joint_spec
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from joint_project import MEMBERS, coefs, ctx, joint, member_model
 
 

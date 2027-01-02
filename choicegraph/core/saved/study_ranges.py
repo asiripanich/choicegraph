@@ -3,7 +3,7 @@
 A study runs a project as it is (run 0) and N times more with drawn inputs (runs 1 to N). `numbers` reads what one
 finished run left, `ranges` puts the runs together, and `changes` takes a scenario's runs beside those of the same draws of
 the project first, or of the scenario that it starts from (core.saved.study_runs.base_of). core.study_results writes and says
-them, and core.dashboard.studies works out the same of the dashboard's tables.
+them, and core.compare_results.studies works out the same of the dashboard's tables.
 
 **The range.** low, middle and high are the 5th, 50th and 95th percentile of the drawn runs: 90 in 100 runs lie
 between low and high. With fewer than 20 drawn runs they are the lowest, the median and the highest, and all runs lie
@@ -43,7 +43,7 @@ import numpy as np
 import polars as pl
 
 from ..settings.studies import ESTIMATED
-from .beside import code
+from .compare_two_runs import code
 from .results import (
     ZERO_WHEN_MISSING,
     Results,

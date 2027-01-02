@@ -19,7 +19,7 @@ from capture_ui import Camera
 from playwright.sync_api import Locator, Page, sync_playwright
 
 import choicegraph as cg
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "tests"))
 from surveydata import make_city, make_survey

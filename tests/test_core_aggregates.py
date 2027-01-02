@@ -4,7 +4,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.check.graph import describe
-from choicegraph.core.world import snapshot
+from choicegraph.core.world import table_views
 from choicegraph.errors import SpecError
 from projects import write_project
 
@@ -50,9 +50,9 @@ def make(tmp_path, entities=ENTITIES):
     return write_project(tmp_path, DATA, entities)
 
 
-@pytest.mark.parametrize("batch", [1, snapshot.AGGREGATE_BATCH])
+@pytest.mark.parametrize("batch", [1, table_views.AGGREGATE_BATCH])
 def test_aggregates_over_back_and_many_links(tmp_path, monkeypatch, batch):
-    monkeypatch.setattr(snapshot, "AGGREGATE_BATCH", batch)
+    monkeypatch.setattr(table_views, "AGGREGATE_BATCH", batch)
     snap = choicegraph.open(make(tmp_path)).world.snapshot()
     hh = snap.table("households").sort("hh_id")
     assert hh["n_people"].to_list() == [3, 1, 0]

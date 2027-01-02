@@ -18,7 +18,7 @@ import sys
 
 import polars as pl
 
-from choicegraph.core.world.layout import Layout
+from choicegraph.core.world.run_folder_layout import Layout
 
 KEY = ["model", "key"]
 

@@ -7,12 +7,12 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core.dashboard.benefits import why_not
-from choicegraph.core.saved.beside import edited_between, told_differently
+from choicegraph.core.compare_results.benefits import why_not
+from choicegraph.core.saved.compare_two_runs import edited_between, told_differently
 from choicegraph.core.saved.results import Results
 from choicegraph.core.settings.extends import config_rows
-from choicegraph.core.settings.parts import Parts
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.settings.scenario_parts import Parts
 from choicegraph.errors import SpecError
 from shadow_project import make
 
@@ -188,7 +188,7 @@ def test_prices_of_another_method_cannot_be_kept(runs, capsys):
 
 def test_the_runs_of_a_study_keep_the_method(runs):
     from choicegraph.core.settings import studies
-    from choicegraph.core.settings.drawn import Changes
+    from choicegraph.core.settings.study_draws import Changes
 
     (runs / "studies").mkdir(exist_ok=True)
     (runs / "studies" / "pulls.yaml").write_text(

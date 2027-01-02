@@ -15,7 +15,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.check.graph import describe
-from choicegraph.core.dashboard import apart, homes
+from choicegraph.core.compare_results import separate_process, where_users_live
 from choicegraph.core.saved.results import Results
 from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
@@ -590,26 +590,32 @@ def test_each_group_has_its_part_of_every_road_and_line(tmp_path, monkeypatch, t
     # those on one road and on one line are followed to where they live: as many as the run has there, with each group's part
     cg.save()
     run = Results.of(tmp_path / "run", "run")
-    assert homes.can(run, homes.LINKS) and homes.can(run, homes.SEGMENTS)
+    assert where_users_live.can(run, where_users_live.LINKS) and where_users_live.can(run, where_users_live.SEGMENTS)
     road = used.filter(pl.col("from_node") > 1000, period="AM").sort("volume").row(-1, named=True)
     line = lines.filter(period="AM").group_by("line").agg("segment_id", pl.col("boardings").sum()).sort("boardings")
     line = line.row(-1, named=True)
     ride = riders.filter(pl.col("segment_id").is_in(line["segment_id"]), period="AM").rename({"boardings": "amount"})
     drive = users.filter(link_id=road["link_id"], period="AM", by="income").rename({"vehicles": "amount"})
     for each, all_of_it, asked in (
-        (drive, road["volume"], homes.Used(homes.LINKS, "volume", (road["link_id"],))),
-        (ride, line["boardings"], homes.Used(homes.SEGMENTS, "boardings", tuple(line["segment_id"]))),
+        (drive, road["volume"], where_users_live.Used(where_users_live.LINKS, "volume", (road["link_id"],))),
+        (
+            ride,
+            line["boardings"],
+            where_users_live.Used(where_users_live.SEGMENTS, "boardings", tuple(line["segment_id"])),
+        ),
     ):
-        live = homes.users(run, asked, "AM")
+        live = where_users_live.users(run, asked, "AM")
         assert live["amount"].sum() == pytest.approx(all_of_it, rel=1e-3)
         groups = live.group_by("income").agg(pl.col("amount").sum()).filter(pl.col("amount") > 1e-3).sort("income")
         theirs = each.group_by("value").agg(pl.col("amount").sum()).filter(pl.col("amount") > 1e-3).sort("value")
         assert groups["income"].to_list() == theirs["value"].to_list()
         assert groups["amount"].to_numpy() == pytest.approx(theirs["amount"].to_numpy(), rel=1e-3)
-        assert homes.users(run, asked, "AM").equals(live)  # kept in the run's folder
-    shutil.rmtree(run.folder / "state" / homes.FOLDER)
-    monkeypatch.setattr(apart, "PROCESSES", False)  # as in a browser tab: the same without a process of its own
-    assert homes.users(run, asked, "AM").equals(live)
+        assert where_users_live.users(run, asked, "AM").equals(live)  # kept in the run's folder
+    shutil.rmtree(run.folder / "state" / where_users_live.FOLDER)
+    monkeypatch.setattr(
+        separate_process, "PROCESSES", False
+    )  # as in a browser tab: the same without a process of its own
+    assert where_users_live.users(run, asked, "AM").equals(live)
 
 
 @needs_aequilibrae

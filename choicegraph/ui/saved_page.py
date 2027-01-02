@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 def page(ws: Workspace, of: str, flow: str | None = None) -> dict | None:
     """{name, text} of the file. of: graph or tables; flow: another flow of run: than the app shows."""
-    from ..core.check import render, tables_page
+    from ..core.check import draw_graph, tables_page
 
     state = ws.on_flow(flow).state()
     if state.loaded is None:
@@ -21,7 +21,7 @@ def page(ws: Workspace, of: str, flow: str | None = None) -> dict | None:
     graph, root = state.loaded.graph, ws.root.name
     if of == "graph":
         other = f"-{flow}" if flow and flow != ws.project().get("flow") else ""
-        return {"name": f"{root}{other}-graph.html", "text": render.to_html(graph)}
+        return {"name": f"{root}{other}-graph.html", "text": draw_graph.to_html(graph)}
     if of == "tables":
         text = tables_page.to_html(graph.name, state.loaded.declarations, graph.needs)
         return {"name": f"{root}-tables.html", "text": text}

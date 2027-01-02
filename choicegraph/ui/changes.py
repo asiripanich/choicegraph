@@ -32,7 +32,7 @@ import yaml
 
 from .._yaml import compose, load_yaml
 from ..core.settings.coefficient_rows import csv_lines
-from ..spec_tree import one_line
+from ..spec_expressions import one_line
 from ..yaml_lines import key_lines
 from .edits import EditError, _written
 from .files import carried, header_at, plain

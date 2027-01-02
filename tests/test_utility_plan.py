@@ -16,7 +16,7 @@ import pytest
 
 from choicegraph.engine import compile_model
 from choicegraph.errors import DataError
-from choicegraph.evaluator import Evaluator
+from choicegraph.expression_values import Evaluator
 from choicegraph.kernels.plan import Leg, NotPlanned
 from choicegraph.kernels.utility_plan import (
     plan_utilities,

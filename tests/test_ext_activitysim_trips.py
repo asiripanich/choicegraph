@@ -57,7 +57,7 @@ def test_the_purpose_step_has_to_keep_the_purpose_as_a_column(tmp_path, kept):
 
 
 def test_the_world_is_written_once_however_many_tries_there_are(tmp_path, monkeypatch):
-    from choicegraph.core.world.store import World
+    from choicegraph.core.world.run_tables import World
 
     def writes(tries):
         count = {"n": 0}

@@ -12,7 +12,7 @@ from choicegraph.chat import sharing
 from choicegraph.chat.chat import Chat
 from choicegraph.chat.connect import setup
 from choicegraph.cli import main
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import SpecError
 
 BRISBANE = Path(__file__).resolve().parent.parent / "examples" / "brisbane"

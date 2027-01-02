@@ -17,12 +17,12 @@ import shadow_project
 from choicegraph.cli import main
 from choicegraph.core.saved import runs, seeds
 from choicegraph.core.status import status
-from choicegraph.core.world.log import ChoiceLog
+from choicegraph.core.world.choice_log import ChoiceLog
 from choicegraph.errors import SpecError
 from citydata import assert_same
 from projects import write_project
 
-# the folders of a study and of a batch have notes of their own (tests/test_study.py, tests/test_batch.py)
+# the folders of a study and of a batch have notes of their own (tests/test_study.py, tests/test_extra_runs.py)
 ONE_RUN = [m for m in runs.MARKERS if m not in (runs.STUDY, runs.BATCH)]
 
 

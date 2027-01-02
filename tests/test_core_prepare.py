@@ -5,7 +5,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.check.graph import describe
-from choicegraph.core.packages.depends import StepReads
+from choicegraph.core.packages.step_dependencies import StepReads
 from choicegraph.errors import SpecError
 from prepare_project import MODEL, STEPS, make
 

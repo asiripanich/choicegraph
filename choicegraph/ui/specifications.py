@@ -23,12 +23,19 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from ..core.estimation import comparison, estimate, estimation_file, overview, specifications, writing
-from ..core.estimation.comparison import Compared
+from ..core.estimation import (
+    compare_specifications,
+    estimate,
+    estimation_file,
+    overview,
+    save_to_project,
+    specifications,
+)
+from ..core.estimation.compare_specifications import Compared
 from ..core.estimation.overview import Listed
 from ..core.estimation.specifications import PROJECT, Specification
 from ..core.settings import scenarios
-from ..core.settings.project_decl import ProjectDecl
+from ..core.settings.project_settings import ProjectDecl
 from ..errors import ChoicegraphError, SpecError
 from .calibration import _cell_said, _number, _rows
 from .changes import changes_between
@@ -156,17 +163,17 @@ def _in_words(c: Compared) -> dict:
     """What a comparison says of the second of the two. tone: whether that speaks for it."""
     if c.why is not None:
         word, tone = "Can't be compared", EQUAL
-    elif c.test == comparison.SAME:
+    elif c.test == compare_specifications.SAME:
         word, tone = "The same", EQUAL
     elif c.better is None:
         word, tone = "Can't tell", EQUAL
     elif c.better == "second":
         assert c.first is not None and c.second is not None
-        simpler = c.test == comparison.RATIO and c.second.fitted < c.first.fitted
+        simpler = c.test == compare_specifications.RATIO and c.second.fitted < c.first.fitted
         word, tone = ("As good, and simpler" if simpler else "Better"), BETTER
     else:
         assert c.first is not None and c.second is not None
-        adds = c.test == comparison.RATIO and c.second.fitted > c.first.fitted
+        adds = c.test == compare_specifications.RATIO and c.second.fitted > c.first.fitted
         word, tone = ("Adds nothing", EQUAL) if adds else ("Worse", WORSE)
     return {"word": word, "tone": tone, "chance": c.chance}
 
@@ -284,21 +291,21 @@ def _shares(one: Listed, two: Listed, words: Words) -> list[dict]:
 def ahead(ws: "Workspace", loaded: "_Loaded", name: str, one: str) -> dict:
     """What replacing the project's model with a specification does and leaves to do, and what keeping it as a scenario
     does. An `error` where it can't be written so."""
-    fit = writing.fit_of(ws.root, name, one)
-    out: dict = {"same_model": writing.SAME_MODEL, "scenarios": len(scenarios.names(loaded.decl.chain))}
+    fit = save_to_project.fit_of(ws.root, name, one)
+    out: dict = {"same_model": save_to_project.SAME_MODEL, "scenarios": len(scenarios.names(loaded.decl.chain))}
     try:
-        it = writing.replacing(ws.root, fit)
+        it = save_to_project.replacing(ws.root, fit)
         out["replace"] = {"lines": it.lines, "after": it.after, "kept": it.kept, "error": None}
     except ChoicegraphError as exc:
         out["replace"] = {"lines": [], "after": [], "kept": "", "error": str(exc)}
     free, k = one, 2
     while True:
         try:
-            writing.not_taken(loaded.decl, free)
+            save_to_project.not_taken(loaded.decl, free)
             break
         except SpecError:
             free, k = f"{one}_{k}", k + 1
-    files = writing.scenario_files(fit, free)
+    files = save_to_project.scenario_files(fit, free)
     return out | {"keep": {"name": free, "files": [f"{scenarios.FOLDER}/{rel}" for rel in files]}}
 
 
@@ -314,7 +321,7 @@ def _undo_of(ws: "Workspace", name: str) -> bool:
 def replace(ws: "Workspace", name: str, one: str) -> dict:
     """A specification put in place of the project's model. Answers with what was done and what to do then."""
     _nothing_goes(ws)
-    it = writing.replacing(ws.root, writing.fit_of(ws.root, name, one))
+    it = save_to_project.replacing(ws.root, save_to_project.fit_of(ws.root, name, one))
     texts = Texts()
     for path, data in it.texts.items():
         texts.put(path, None if data is None else data.decode("utf-8"))
@@ -332,8 +339,8 @@ def replace(ws: "Workspace", name: str, one: str) -> dict:
 def keep(ws: "Workspace", name: str, one: str, scenario: str, description: str = "") -> dict:
     """A specification kept as a scenario of the project."""
     decl = ProjectDecl.load(ws.root)
-    writing.not_taken(decl, scenario)
-    files = writing.scenario_files(writing.fit_of(ws.root, name, one), scenario, description)
+    save_to_project.not_taken(decl, scenario)
+    files = save_to_project.scenario_files(save_to_project.fit_of(ws.root, name, one), scenario, description)
     texts = Texts()
     for rel, text in files.items():
         texts.put(Path(ws.root).resolve() / scenarios.FOLDER / rel, text)
@@ -345,7 +352,13 @@ def keep(ws: "Workspace", name: str, one: str, scenario: str, description: str =
     with ws.session.edit_of(_page(name)):
         ws._write_if_it_loads(texts.changes, write)
     done = [f"{scenarios.FOLDER}/{rel}" for rel in files]
-    return {"name": name, "scenario": scenario, "done": done, "after": [writing.SAME_MODEL], "changes": ws.changes()}
+    return {
+        "name": name,
+        "scenario": scenario,
+        "done": done,
+        "after": [save_to_project.SAME_MODEL],
+        "changes": ws.changes(),
+    }
 
 
 def undo(ws: "Workspace", name: str) -> dict:

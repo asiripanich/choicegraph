@@ -18,10 +18,10 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from ...compact_columns import stacked, weighted, widen
 from ...errors import BlocksError
-from ...narrow import stacked, weighted, widen
-from ..packages.decl import HOUSEHOLDS, Declarations, LinkDecl
-from ..tables.stack import is_empty, mixes
+from ..packages.declarations import HOUSEHOLDS, Declarations, LinkDecl
+from ..tables.join_parquet import is_empty, mixes
 from .links import household_links, of_households
 
 
@@ -117,7 +117,7 @@ def _twins(
 ) -> dict[int, pl.Series]:
     """Of these rows of the save at `at`, those that another save has too, the same in every column, by the save that
     keeps them: the one in whose share they fall (falls), or the first. Two rows with one key that differ are no twins:
-    the run stops at them when the blocks are put together (core.parallel.merge)."""
+    the run stops at them when the blocks are put together (core.parallel.join_block_saves)."""
     out: dict[int, pl.Series] = {}
     asked = [(other, falls(keys, other)) for other in range(len(saves))] if falls else []
     for other, ask in [*asked, *((other, keys) for other in range(at))]:

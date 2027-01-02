@@ -67,14 +67,14 @@ choicegraph/core/calibration/                        # A calibration: passes of 
 choicegraph/core/check/                              # The model system as a graph, without its data: its problems (`choicegraph check`), its drawings and its traces.
 choicegraph/core/check/graph_page/                   # the drawing of the model system: the page of `choicegraph graph -o page.html` and the Run screen of `choicegraph ui`
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
-choicegraph/core/dashboard/                          # The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
-choicegraph/core/diary/                              # One household of a saved run: its people, their day, and every choice behind it.
+choicegraph/core/compare_results/                    # The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
 choicegraph/core/estimation/                         # Fitting the coefficients of a project's models to what the people of a survey chose.
-choicegraph/core/exploring/                          # What a developer looks at and tries on the way to a calibration or an estimation: the survey beside the model, what may move,
+choicegraph/core/explain/                            # One household of a saved run: its people, their day, and every choice behind it.
+choicegraph/core/fit_checks/                         # What a developer looks at and tries on the way to a calibration or an estimation: the survey beside the model, what may move,
 choicegraph/core/packages/                           # What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.
-choicegraph/core/panels/                             # What each model and each summary of a run shows as a table, for everyone or under any filter.
 choicegraph/core/parallel/                           # One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.
 choicegraph/core/reporting/                          # What a run says while it goes: the lines and the screen, run.log, the time and memory of each step, and its
+choicegraph/core/result_tables/                      # What each model and each summary of a run shows as a table, for everyone or under any filter.
 choicegraph/core/saved/                              # Runs on disk: run.json, seeds, studies, the saved state and checkpoints, and carrying on from them.
 choicegraph/core/settings/                           # What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios, studies, calibrations and the
 choicegraph/core/steps/                              # The types of step, a package's files read into them, what a step sees (`StepContext`), and a model called alone.

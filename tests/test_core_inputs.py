@@ -12,13 +12,13 @@ from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.columns import to_markdown
 from choicegraph.core.project import Project
 from choicegraph.core.settings.extends import config_rows
-from choicegraph.core.settings.project_decl import ProjectDecl
-from choicegraph.core.steps.team import Team
-from choicegraph.core.world.checks import check_needed
+from choicegraph.core.settings.project_settings import ProjectDecl
+from choicegraph.core.steps.block_processes import Team
+from choicegraph.core.world.input_checks import check_needed
 from choicegraph.core.world.inputs import keep_share, load_inputs
-from choicegraph.core.world.store import World
+from choicegraph.core.world.run_tables import World
 from choicegraph.errors import BlocksError, DataError, SpecError
-from choicegraph.rng import RandomStreams
+from choicegraph.random_draws import RandomStreams
 from projects import rewrite
 
 ENTITIES = """

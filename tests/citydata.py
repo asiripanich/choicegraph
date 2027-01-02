@@ -159,7 +159,7 @@ def child_of(parent: Path, folder: Path, **top) -> Path:
 
 
 class Ended:
-    """A child process that has ended (what core.side_by_side.start gives back)."""
+    """A child process that has ended (what core.several_runs.start gives back)."""
 
     def __init__(self, returncode: int):
         self.returncode = returncode

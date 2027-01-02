@@ -1,4 +1,4 @@
-"""Who gains from a scenario (core.dashboard.benefits and gains): the city with a toll on every kilometre that is driven, whose
+"""Who gains from a scenario (core.compare_results.benefits and gains): the city with a toll on every kilometre that is driven, whose
 money is counted here again from the tours, the distances and the ways they went."""
 
 import json
@@ -11,9 +11,9 @@ import pytest
 import choicegraph as cg
 from choicegraph.cli import main
 from choicegraph.core.compare_benefits import lines
-from choicegraph.core.dashboard import apart, benefits, uncounted
-from choicegraph.core.dashboard.results_screen import Board
-from choicegraph.core.packages.depends import Touched
+from choicegraph.core.compare_results import benefits, separate_process, uncounted_benefits
+from choicegraph.core.compare_results.results_screen import Board
+from choicegraph.core.packages.step_dependencies import Touched
 from choicegraph.core.reporting.colour import bare
 from choicegraph.errors import SpecError
 from choicegraph.ui.dashboard import SUPERSEDED, Dashboard
@@ -48,7 +48,7 @@ def more_runs(city_, tmp_path_factory):
 @pytest.fixture(autouse=True)
 def here(monkeypatch):
     """Worked out in this process, as in a browser tab: a new one takes a second to start. The command's test starts one."""
-    monkeypatch.setattr(apart, "PROCESSES", False)
+    monkeypatch.setattr(separate_process, "PROCESSES", False)
 
 
 def paid_more(root, name: str, scenario: str) -> pl.DataFrame:
@@ -227,7 +227,7 @@ def test_what_makes_the_skims_of_the_model_counts_and_what_makes_its_people_does
         Touched("mode", "p", reads={("skims", "car_time"), ("trips", "zone")}, writes={("log", "mode")}),
     )
     steps = [zones, roads, homes, mode]
-    count = uncounted._that_count(steps, {t.step: t.reads for t in steps}, "mode", {"skims", "zones"})
+    count = uncounted_benefits._that_count(steps, {t.step: t.reads for t in steps}, "mode", {"skims", "zones"})
     assert count == {"mode", "roads", "zones"}
 
 
@@ -250,7 +250,7 @@ def test_a_run_is_asked_once_and_by_nobody_who_has_given_up(city_, monkeypatch):
     kept = root / "runs/fares/state/benefits"
     assert Board(root).gains("base", ["fares"], run="fares")["why"] == ""
     files = list(kept.iterdir())
-    monkeypatch.setattr(apart, "work", lambda *a: pytest.fail("it is known"))
+    monkeypatch.setattr(separate_process, "work", lambda *a: pytest.fail("it is known"))
     assert Board(root).gains("base", ["fares"], run="fares")["why"] == "" and list(kept.iterdir()) == files
 
 

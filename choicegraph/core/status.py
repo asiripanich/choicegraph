@@ -14,7 +14,7 @@ state.reads). Status hashes those files again, without loading any data, and mar
     - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value), by itself or in
       the formula of a derived column,
     - it is new, also as one of a package that project.yaml's run: got since (unless the command named the packages), or
-    - a step it depends on is stale (the columns that pass between steps, core.packages.depends, now or in the run; every
+    - a step it depends on is stale (the columns that pass between steps, core.packages.step_dependencies, now or in the run; every
       step before it that writes something, for a step whose code may read every table).
 
 A step in a loop that is stale makes the whole loop stale, since the iterations feed each other. A run that choicegraph
@@ -38,11 +38,11 @@ from typing import TYPE_CHECKING
 from ..errors import ChoicegraphError, SpecError
 from ..machine.memory import no_garbage_collection
 from .choices.models import Models
-from .packages.decl import StepDecl
-from .packages.depends import ALL, Dependency, Touched, dependencies, node_id
-from .packages.runplan import RunPlan, first_change, make_run_plan, saved as saved_plan, step_id
+from .packages.declarations import StepDecl
+from .packages.run_order import RunPlan, first_change, make_run_plan, saved as saved_plan, step_id
+from .packages.step_dependencies import ALL, Dependency, Touched, dependencies, node_id
 from .reporting.colour import mark
-from .reporting.words import and_
+from .reporting.text_format import and_
 from .saved import resume, runs
 from .saved.checkpoints import checkpoints_of
 from .steps.step_checks import these
@@ -96,7 +96,7 @@ def status(
     already; it takes the most time here, and is made again when the run is of another flow or packages, or of a scenario.
     of_scenario: it is of the project with this scenario."""
     from .check.graph import describe
-    from .settings.project_decl import ProjectDecl
+    from .settings.project_settings import ProjectDecl
 
     folder = Path(run)
     meta = runs.read(folder)

@@ -13,11 +13,11 @@ import pytest
 import choicegraph
 from blockdata import city_project
 from choicegraph.core.packages import extensions
-from choicegraph.core.packages.own_code import load_file
+from choicegraph.core.packages.project_python import load_file
 from choicegraph.core.project import Project
-from choicegraph.core.saved import runs, state as saved_state
+from choicegraph.core.saved import run_state as saved_state, runs
 from choicegraph.core.status import status
-from choicegraph.core.world.layout import Layout
+from choicegraph.core.world.run_folder_layout import Layout
 from choicegraph.errors import SpecError
 from citydata import copy_loop
 
@@ -286,7 +286,7 @@ def test_a_process_does_not_run_the_script_again_that_started_it(tmp_path):
     """A script with no `if __name__ == "__main__":` around it."""
     script = tmp_path / "script.py"
     script.write_text(
-        "import operator\nfrom choicegraph.machine.spawn import SPAWN\n"
+        "import operator\nfrom choicegraph.machine.start_process import SPAWN\n"
         "print('the script runs')\np = SPAWN.Process(target=operator.truth, args=(1,))\n"
         "p.start()\np.join()\nprint(p.exitcode, __file__, __spec__)\n"
     )
@@ -296,6 +296,6 @@ def test_a_process_does_not_run_the_script_again_that_started_it(tmp_path):
 
 def test_a_command_it_starts_does_not_take_pythons_modules_from_the_project(tmp_path):
     (tmp_path / "random.py").write_text("raise RuntimeError('the file of the project')\n")
-    code = "import subprocess, sys; from choicegraph.machine.spawn import python; sys.exit(subprocess.call(python('-c', 'import random')))"
+    code = "import subprocess, sys; from choicegraph.machine.start_process import python; sys.exit(subprocess.call(python('-c', 'import random')))"
     got = subprocess.run([sys.executable, "-P", "-c", code], cwd=tmp_path, capture_output=True, text=True, timeout=60)
     assert got.returncode == 0, got.stderr

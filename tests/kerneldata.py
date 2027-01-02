@@ -9,11 +9,11 @@ import numpy as np
 import polars as pl
 
 from choicegraph.data import DataContext, Skims
+from choicegraph.destination_sampling import Drawn
 from choicegraph.engine import BoundModel, CompiledModel, compile_model
 from choicegraph.expressions import OPERATIONS
 from choicegraph.kernels.utility_plan import UtilityPlan, plan_utilities, reads_a_column, utility_inputs
 from choicegraph.spec import parse_spec
-from choicegraph.zonesample import Drawn
 from toy_data import build_context
 from toy_models import OD
 

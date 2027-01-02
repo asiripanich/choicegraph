@@ -16,20 +16,20 @@ import polars as pl
 from ..errors import SpecError
 from ..machine import cores, interrupt
 from ..machine.memory import memory
-from .calibration import calibrate as passes_of, observed
+from .calibration import calibrate as passes_of, survey_targets
 from .calibration.progress import GOES_ON, Progress
 from .calibration.solve import reason_text
 from .check.graph import describe
-from .exploring import sense
-from .launch import NotRun, RunRequest, Saved, refuse_unready
+from .fit_checks import doubtful_values
 from .project import Project
 from .reporting.colour import mark, show
 from .reporting.progress import FILE as EVENTS, working
-from .reporting.words import signed, ticked
+from .reporting.text_format import signed, ticked
 from .saved import runs
 from .settings import calibration
 from .settings.options import given as given_options
-from .settings.project_decl import ProjectDecl
+from .settings.project_settings import ProjectDecl
+from .start_run import NotRun, RunRequest, Saved, refuse_unready
 from .tables import targets
 
 
@@ -61,7 +61,7 @@ def execute(
     graph = describe(root, None, options, flow=cal.flow)
     problems: list = graph.problems
     if not problems:
-        cal = observed.worked_out(decl, cal)
+        cal = survey_targets.worked_out(decl, cal)
         light = Project(decl, None, options, build=False)
         light.graph = graph
         at, problems = passes_of.problems(light, cal)
@@ -149,9 +149,9 @@ def execute(
 
 def _sense(project: Project, out: Path) -> None:
     """Say what to doubt in what was found, and keep it beside the rest."""
-    found = sense.after_calibration(project, out)
-    sense.write(out, found)
-    for line in sense.lines(found):
+    found = doubtful_values.after_calibration(project, out)
+    doubtful_values.write(out, found)
+    for line in doubtful_values.lines(found):
         show(mark("care", line) if found else line)
 
 
@@ -227,7 +227,7 @@ class CalibrationResult:
     @cached_property
     def warnings(self) -> pl.DataFrame:
         """What to doubt before it is kept, a line each: the `rule`, the `coefficients` and what it `says`. They stop nothing."""
-        return sense.read(self.folder / passes_of.FOLDER)
+        return doubtful_values.read(self.folder / passes_of.FOLDER)
 
     @cached_property
     def passes(self) -> pl.DataFrame:

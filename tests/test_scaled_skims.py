@@ -1,4 +1,4 @@
-"""Skims read times a number: `skims: {times: {"*_fare": 1.2}}` of a scenario (core.world.catalog.Scaling), over the
+"""Skims read times a number: `skims: {times: {"*_fare": 1.2}}` of a scenario (core.world.skim_catalog.Scaling), over the
 project's own store, whose files and codes stay shared."""
 
 import json
@@ -13,11 +13,11 @@ from choicegraph import SkimStore
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
 from choicegraph.core.compare_many import region
-from choicegraph.core.dashboard.results_screen import Board
+from choicegraph.core.compare_results.results_screen import Board
 from choicegraph.core.project import Project
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.core.status import status
-from choicegraph.core.world.catalog import Scaling, may_meet
+from choicegraph.core.world.skim_catalog import Scaling, may_meet
 from choicegraph.data import CodedMatrix
 from choicegraph.errors import SpecError
 from choicegraph.machine.files import insist

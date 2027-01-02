@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
-from ...spec_tree import NAMESPACES, PARAM
-from ..packages.decl import HOUSEHOLDS, Declarations, LinkDecl
+from ...spec_expressions import NAMESPACES, PARAM
+from ..packages.declarations import HOUSEHOLDS, Declarations, LinkDecl
 
 if TYPE_CHECKING:
-    from .snapshot import Snapshot
-    from .store import World
+    from .run_tables import World
+    from .table_views import Snapshot
 
 _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordinary names here
 

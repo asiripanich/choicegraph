@@ -17,12 +17,12 @@ from dataclasses import dataclass, field
 import numpy as np
 import polars as pl
 
-from .ahead import Cells
+from .compact_columns import is_narrow, wide_numpy, widen_series
 from .errors import DataError as DataError
 from .kernels.when_to_use import pays
-from .narrow import is_narrow, wide_numpy, widen_series
-from .rng import RandomStreams
-from .spec_tree import SKIM_NS, ZONE_NS, Ref
+from .random_draws import RandomStreams
+from .skim_read_ahead import Cells
+from .spec_expressions import SKIM_NS, ZONE_NS, Ref
 
 
 class RowIndex:
@@ -142,7 +142,7 @@ def gather_od(m: "np.ndarray | CodedMatrix", o: np.ndarray, d: np.ndarray, rows:
         else:
             out[rows] = m[o[rows], d[rows]]
         return
-    from .kernels.gather import gather, gather_coded  # Numba is loaded only for large lookups
+    from .kernels.skim_lookups import gather, gather_coded  # Numba is loaded only for large lookups
 
     o, d, rows = (np.ascontiguousarray(a, dtype=np.int64) for a in (o, d, rows))
     if isinstance(m, CodedMatrix):
@@ -260,7 +260,7 @@ class Skims:
         return True
 
     def cells_of(self, wanted):
-        """For each (what it is for, skim, period, `ahead.Cells`): what it is for, and the skim's values at these cells."""
+        """For each (what it is for, skim, period, `skim_read_ahead.Cells`): what it is for, and the skim's values at these cells."""
         for what, name, period, cells in wanted:
             yield what, self.matrix(name, period)[cells.at]
 
@@ -279,7 +279,7 @@ class Skims:
     @property
     def whole(self) -> "Skims":
         """The skims that hold whole matrices: these, or with two zone levels the ones
-        between large zones (twozone.TwoZoneSkims)."""
+        between large zones (two_zone_skims.TwoZoneSkims)."""
         return self
 
     def block(self, name: str, period: str, orig, dest=None) -> np.ndarray:
@@ -332,12 +332,12 @@ class DataContext:
     skims: Skims | None = None
     zones: str = "zones"
     _pos_cache: dict = field(default_factory=dict, repr=False, compare=False)
-    # namespace -> (timetable.Timetable, owner column on the chooser table);
+    # namespace -> (time_windows.Timetable, owner column on the chooser table);
     # specs read chooser x alternative features from it, e.g. tt.fits, tt.adjacent_before
     timetables: dict = field(default_factory=dict)
     # the columns that link a row to one row of another table (persons.workplace_zone_id): empty means it has none
     links: frozenset[str] = frozenset()
-    # the run's random numbers, for the zones a logsum draws (viazone.py)
+    # the run's random numbers, for the zones a logsum draws (via_zone_logsums.py)
     streams: RandomStreams = field(default_factory=lambda: RandomStreams(0))
     # table -> every row of it, where `tables` holds only the choosers of a chunk: what a link (persons.friend) or a
     # model's zones and alternatives are looked up in
@@ -429,7 +429,7 @@ class DataContext:
                 has = [p for p in self.skims.periods() if self.skims.has(r.skim, p)]
                 problems.append(f"{r}: skim {r.skim!r} has no period {r.pinned!r} (it has {has})")
             elif r.ns in self.timetables:  # timetable features
-                from .timetable import FEATURES
+                from .time_windows import FEATURES
 
                 tt, owner = self.timetables[r.ns]
                 if r.name not in FEATURES:

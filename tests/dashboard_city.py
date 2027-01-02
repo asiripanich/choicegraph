@@ -10,8 +10,8 @@ from pathlib import Path
 import polars as pl
 
 from choicegraph.cli import main
-from choicegraph.core.dashboard.run_to_count import opened
-from choicegraph.core.panels.index import Table
+from choicegraph.core.compare_results.run_to_count import opened
+from choicegraph.core.result_tables.index import Table
 from choicegraph.core.saved import seeds
 from citydata import copy_city
 from projects import rewrite
@@ -183,7 +183,7 @@ def drawn(
 
 @dataclass
 class Side:
-    """A study's side, as core.dashboard.studies gives it."""
+    """A study's side, as core.compare_results.studies gives it."""
 
     name: str
     scenario: str | None

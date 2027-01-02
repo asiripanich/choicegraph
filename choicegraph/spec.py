@@ -47,13 +47,12 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from ._near import near
+from ._closest_name import near
 from .benefit_units import Benefits, parse_benefits
 from .data import key_text
 from .errors import SpecError, not_imported
-from .labels import parse_labels
-from .own_numbers import OwnNumbers, Reader
-from .spec_tree import (
+from .group_values import OwnNumbers, Reader
+from .spec_expressions import (
     ALT,
     ALT_LEGS,
     CONSTANT,
@@ -82,6 +81,7 @@ from .spec_tree import (
     unparse,
     without,
 )
+from .utility_labels import parse_labels
 
 if TYPE_CHECKING:
     import polars as pl
@@ -623,7 +623,7 @@ def _parse_shadow_price(raw, where: str, names: _View, keys: dict[str, Key]) -> 
     unknown = set(raw) - set(SHADOW_KEYS)
     if unknown:
         raise SpecError(f"{where}.shadow_pricing: unknown keys {sorted(unknown)}")
-    from .core.choices.capacity import check_balance
+    from .core.choices.entity_shadow_prices import check_balance
 
     balance = check_balance(raw.get("balance", "match"), f"{where}.shadow_pricing")
     supply = Expr.of(parse_expr(raw["supply"], f"{where}.shadow_pricing.supply", names, keys=keys))
@@ -1271,7 +1271,7 @@ def _parse_prepare(raw, where: str, own: Reader | None = None) -> Prepare | None
     unknown = set(raw) - set(PREPARE_KEYS)
     if unknown:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use derived:, python: and adds:")
-    from .core.tables import expr as cexpr  # here to avoid an import cycle
+    from .core.tables import table_formulas as cexpr  # here to avoid an import cycle
 
     derived = {}
     for name, src in (raw.get("derived") or {}).items():
@@ -1348,7 +1348,7 @@ def build_grid(raw: dict, id_name: str, where: str):
     """
     import polars as pl
 
-    from .core.tables import expr as cexpr
+    from .core.tables import table_formulas as cexpr
 
     unknown = set(raw) - set(GRID_KEYS)
     if unknown:

@@ -8,7 +8,7 @@ from choicegraph.chat import household_in_words
 from choicegraph.chat.chat import Chat
 from choicegraph.chat.connect import setup
 from choicegraph.core.settings.ai_chat import SHARED
-from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.project_settings import ProjectDecl
 from choicegraph.errors import ChoicegraphError, SpecError
 
 HOME = "explain/base/3"

@@ -1,5 +1,5 @@
 """Shadow prices start warm: a scenario's run from the prices its base run saved, each zone only where its target
-is the same in the scenario (core.saved.warm.find, shadow.same_targets); a choice among entities in a loop from
+is the same in the scenario (core.saved.warm_start.find, shadow_prices.same_targets); a choice among entities in a loop from
 the prices of its iteration before."""
 
 import json
@@ -14,10 +14,10 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.choices.shadow_targets import ShadowTargets
-from choicegraph.core.saved.beside import told_differently
+from choicegraph.core.saved.compare_two_runs import told_differently
 from choicegraph.core.saved.results import Results
 from choicegraph.core.steps.step_context import StepContext
-from choicegraph.shadow import same_targets
+from choicegraph.shadow_prices import same_targets
 from citydata import PACKAGES, copy_city
 from shadow_project import core, make
 

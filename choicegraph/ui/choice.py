@@ -1,5 +1,5 @@
 """One choice of a household in plain words, as the Explain screen shows it: everything it was chosen from, what speaks for
-each option, and the random draw of each. The model is called again on the rows of this household (core.diary.space).
+each option, and the random draw of each. The model is called again on the rows of this household (core.explain.one_choice).
 """
 
 from __future__ import annotations
@@ -16,9 +16,9 @@ from .words import Words, plain_name
 from .workspace import shorter
 
 if TYPE_CHECKING:
-    from ..core.diary.choices import Choice
-    from ..core.diary.day import Day
-    from ..core.diary.space import Space
+    from ..core.explain.choices import Choice
+    from ..core.explain.day import Day
+    from ..core.explain.one_choice import Space
     from ..core.project import Project
     from .households import OneRun
 
@@ -33,15 +33,15 @@ class ChoiceInWords:
     def choice(self, c: Choice) -> dict:
         """`options`: what the run chose from, the likeliest first; `every`: of a model that draws a sample of the zones, the same
         over all of them. Both are None where the model can't be worked out again, and `why` says why."""
-        from ..core.diary import space
+        from ..core.explain import one_choice
 
         out = {"id": id_of(c), "kind": c.kind, "chance": _short(c.chance), "options": None, "every": None, "why": ""}
         near, reach = self._neighbours(c), self._reach(c)
         try:
             self.r.run.lend_skims(self.part)
-            its = space.read(self.part, c.model, c.key)
-            every = space.read(self.part, c.model, c.key, every_zone=True) if self._draws(c) else None
-        except space.CANNOT as exc:
+            its = one_choice.read(self.part, c.model, c.key)
+            every = one_choice.read(self.part, c.model, c.key, every_zone=True) if self._draws(c) else None
+        except one_choice.CANNOT as exc:
             why = because(c.model, exc, self.r.root)
             return {**out, "why": why, "notes": [], "neighbours": near, "reach": reach}
         return {
@@ -54,9 +54,9 @@ class ChoiceInWords:
         }
 
     def _draws(self, c: Choice) -> bool:
-        from ..core.diary import space
+        from ..core.explain import one_choice
 
-        return space.draws_zones(self.r.run, self.r.options, c.model)
+        return one_choice.draws_zones(self.r.run, self.r.options, c.model)
 
     def _options(self, c: Choice, its: Space) -> dict:
         """A list for each thing we know of the options, all in one order. took: the place in it of the one taken."""
@@ -99,11 +99,11 @@ class ChoiceInWords:
 
     def _reach(self, c: Choice) -> list[dict]:
         """What the model knows of the zone that the chooser lives or works in, with the same of every zone to compare."""
-        from ..core.diary import space
+        from ..core.explain import one_choice
 
         table = self.r.run.tables.zones
         out = []
-        for known in space.zones_read(self.r.run, self.part, self.r.options, c.model, c.key):
+        for known in one_choice.zones_read(self.r.run, self.part, self.r.options, c.model, c.key):
             about = self.r.run.decl.entities[table or ""].attrs.get(known.column)
             values = [_finite(value) for value in known.values]
             there, others = values[known.at], [v for v in values if v is not None]

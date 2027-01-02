@@ -21,7 +21,7 @@ class Estimating(Child):
 
     def start(self, name: str, specification: str = "") -> dict:
         from ..core.estimation import estimation_file, specifications
-        from ..core.settings.project_decl import ProjectDecl
+        from ..core.settings.project_settings import ProjectDecl
 
         refuse_beside(self.beside)
         est = estimation_file.read(ProjectDecl.load(self.root).chain, name)  # refused here, not in the child
