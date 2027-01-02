@@ -1204,6 +1204,17 @@ VIDEOS = (
         section="#what-it-can-move-for-you",
     ),
     Video(
+        "chat-change-log",
+        "Ask your AI what changed",
+        "0:41",
+        "ai-chat-guide",
+        "Ask what changed this week, or what a setting was before. The app opens the change log on just those changes.",
+        "Recorded with the development version, January 2027",
+        commit="2e5c2841bc9d76c67399b74078ba3415d14d9927",
+        group="videos-app",
+        section="#what-changed-and-when",
+    ),
+    Video(
         "chat-map",
         "Roads and transit lines on a map, in your AI chat",
         "1:01",
