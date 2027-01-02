@@ -59,6 +59,7 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build;
 ```
 benchmarks/                                          # activitysim and aequilibrae comparisons, and kernels (step timing, parity), with results
 benchmarks/release/sandag/                           # the release benchmark's San Diego project: ActivitySim's SANDAG example with every household
+changes/                                             # what each pull request since the last release changed, one file each; scripts/changes.py joins them at a release (README.md says how)
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
 choicegraph/chat/                                    # `choicegraph mcp`: a project for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html and map.html are what a chat app shows, and page.py puts the parts of the app that draw a map into the second
 choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.
