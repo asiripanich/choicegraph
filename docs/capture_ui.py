@@ -113,7 +113,7 @@ def disk_space(camera: "Camera", data: Path, folder: Path) -> None:
 
 
 def month_of_changes(project: Path) -> None:
-    """A change log as two people fill it in January: in the app, by hand, and with a calibration that was accepted."""
+    """A change log as two people fill it in a month: in the app, by hand, and with a calibration that was accepted."""
     from choicegraph.core.editing import change_log
 
     now, settings = ["", ""], project / "project.yaml"
@@ -136,18 +136,18 @@ coefficients:
     coef_density_0_10_no_workers[1]: -0.25
 """
     app, hand = change_log.APP, change_log.BY_HAND
-    now[:] = "2027-01-04T09:00:00Z", "Ben"
+    now[:] = "2026-12-01T09:00:00Z", "Ben"
     change_log.of(project).look()
-    change("2027-01-08T10:47:00Z", "Ben", app, "activitysim/mtc\n", "activitysim/mtc\nmethod: eet\n")
-    change("2027-01-08T10:58:00Z", "Ben", app, "method: eet", "seed: 7\nmethod: eet")
+    change("2026-12-04T10:47:00Z", "Ben", app, "activitysim/mtc\n", "activitysim/mtc\nmethod: eet\n")
+    change("2026-12-04T10:58:00Z", "Ben", app, "method: eet", "seed: 7\nmethod: eet")
     change(
-        "2027-01-08T11:02:00Z", "Ben", app, "", "costPerMile: 21\n", "Fuel price of 2026", project / "constants.yaml"
+        "2026-12-04T11:02:00Z", "Ben", app, "", "costPerMile: 21\n", "Fuel price of 2026", project / "constants.yaml"
     )
-    change("2027-01-15T16:18:00Z", "Ana", change_log.CALIBRATED, "\n# coefficients:", f"{found}\n# coefficients:")
+    change("2026-12-11T16:18:00Z", "Ana", change_log.CALIBRATED, "\n# coefficients:", f"{found}\n# coefficients:")
     steps = "\nsteps:\n  workplace_location: {shadow_pricing: null}\n\n# steps:"
-    change("2027-01-21T15:40:00Z", "Ben", hand, "\n# steps:", steps)
-    change("2027-01-29T10:05:00Z", "Ana", app, "seed: 7", "seed: 11")
-    change("2027-01-29T10:32:00Z", "Ana", app, "coef_ivt[work]: -0.021", "coef_ivt[work]: -0.0225")
+    change("2026-12-17T15:40:00Z", "Ben", hand, "\n# steps:", steps)
+    change("2026-12-28T10:05:00Z", "Ana", app, "seed: 7", "seed: 11")
+    change("2026-12-28T10:32:00Z", "Ana", app, "coef_ivt[work]: -0.021", "coef_ivt[work]: -0.0225")
     change_log._now, change_log.who = was
 
 

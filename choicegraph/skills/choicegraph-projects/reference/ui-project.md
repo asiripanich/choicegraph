@@ -210,7 +210,7 @@ Where the app runs on another computer, it can't open a window on yours, so it s
 
 **Every change of a setting, a model or a scenario is one line: when, who, the value before and after.** The log begins by itself.
 
-![The page Change log: a line for each change with its time, who made it, the value before crossed out and the value after. Under it the app asks whether to go back to before 21 January, and lists the three values that would change](https://cg.amarin.dev/stable/_images/ui-project-log.png)
+![The page Change log: a line for each change with its time, who made it, the value before crossed out and the value after. Under it the app asks whether to go back to before 17 December, and lists the three values that would change](https://cg.amarin.dev/stable/_images/ui-project-log.png)
 
 Type a part of a name to find every change of one setting or model. **By hand** is a change made outside the app.
 
