@@ -8,7 +8,7 @@ description: Make a choicegraph model match what was observed - calibrate coeffi
 | The user has | Do |
 |---|---|
 | totals or shares that the model should meet, or traffic counts | calibrate: `choicegraph calibrate` moves constants until they are met |
-| a survey of what people chose | estimate: `choicegraph estimate` finds the coefficients that make those choices most likely (experimental) |
+| a survey of what people chose | estimate: `choicegraph estimate` finds the coefficients that make those choices most likely |
 | data that neither of the two used | validate: `choicegraph validate` says how close the base run is |
 
 The project has to run first: see the `choicegraph-projects` skill.
@@ -115,7 +115,7 @@ without the loop, and run the loop with the scenario.
 
 ## An estimation
 
-`choicegraph estimate NAME` (experimental) finds the coefficients that make what a survey's people chose most likely:
+`choicegraph estimate NAME` finds the coefficients that make what a survey's people chose most likely:
 plain and nested logit, with nest scales, size weights and destinations, and also tour scheduling, `cdap`, joint tour
 participation, trip destination, vehicle type and vehicle allocation. Read "What it cannot do yet" in `reference/estimation.md` first,
 and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estimation-models.md`.

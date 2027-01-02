@@ -34,7 +34,7 @@ from ...spec import ChoiceModel
 from ..reporting.colour import mark
 from ..world.log import EACH, Explanation, LogQuery, Names
 from . import what_if as changes, why_words
-from .asked import MOST, Asked, even, explanation, labels, sampled, weight
+from .asked import MOST, SAME, Asked, even, explanation, labels, sampled, weight
 
 if TYPE_CHECKING:
     from ..project import Project
@@ -184,14 +184,18 @@ def _each(asked: Asked, top: int) -> Explanation:
     """One choice, or each of a few."""
     choices = asked.choices.sort("key")
     one = choices.height == 1
-    found, notes = asked.weigh(choices, rivals=2, draws=asked.detail)
+    found, notes = asked.weigh(choices, rivals=2, draws=asked.detail, only_run=True)
     text = why_words.one if one or asked.detail else why_words.line
     cases = [
-        why_words.Case.of(asked.names, found, row, asked.became(row["key"])) for row in choices.iter_rows(named=True)
+        why_words.Case.of(asked.names, found, row, asked.became(row["key"])).as_run(row["prob"])
+        for row in choices.iter_rows(named=True)
     ]
     said = [text(case, top, asked.detail) for case in cases]
     terms = found.parts.join(found.places.select("key", "place", "option"), on=["key", "place"])
-    terms = terms.select(
+    # no terms of a choice whose chance is not the run's: they would not be the run's either (Case.as_run)
+    both = found.choosers.join(choices.select("key", "prob"), on="key")
+    as_run = both.filter((pl.col("taken") - pl.col("prob")).abs() <= SAME)["key"]
+    terms = terms.filter(pl.col("key").is_in(as_run.implode())).select(
         "key",
         "place",
         pl.col("option").replace_strict(labels(asked.names, terms["option"]), return_dtype=pl.String),

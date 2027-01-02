@@ -1,6 +1,7 @@
 """Every choice of one model (core.diary.whole, .everyone): why a group chose an alternative more often, and the shares if only one
 thing about everybody were another. Both are worked out by hand here, for a model of two terms."""
 
+import contextlib
 from pathlib import Path
 
 import numpy as np
@@ -105,6 +106,29 @@ def test_one_household_s_curve_goes_through_what_it_chose_with(screen, homes):
     assert got["shares"][got["x"].index(got["now"])] == pytest.approx(by_hand, abs=1e-6)
     only = asked(screen, "choice/curve", id=FAMILY, choice=f"auto_ownership:{FAMILY}", by="households.income")
     assert all(shares == [0.0, 0.0, 1.0] for shares in only["shares"])  # nothing else was available to it
+
+
+def test_if_only_one_s_own_value_were_another_the_others_keep_theirs(folder, monkeypatch):
+    # the car counts by how old the others of the home are, so their ages must stay
+    older = ("is_car * p.car,", "is_car * p.car * chooser.others / 10,")
+    home, tour = "links: {home_zone: {to: zones, missing: ok}}", "parent_tour: {to: tours, missing: ok}"
+    of_home = (home, f"{home}\n    derived: {{ages: 'sum(members, age)'}}")
+    of_tour = (tour, f"{tour}\n    derived: {{others: person.household.ages - person.age}}")
+    run = day_project.another(folder, "ages", entities=(*of_home, *of_tour), **{"models/tour_mode_choice": older})
+    one = {
+        "run": run.name,
+        "model": "tour_mode_choice",
+        "id": FAMILY,
+        "choice": "tour_mode_choice:720",
+        "by": "persons.age",
+    }
+    screen = day_project.screen(folder.parent.parent)
+    got = answer(screen, "choice/curve", **one)
+    assert got["now"] == 38 and 38 in got["x"]
+    monkeypatch.setattr(everyone, "holding", lambda *args: contextlib.nullcontext())
+    as_it_is = answer(screen, "choice/curve", **one)["shares"][0]
+    assert got["shares"][got["x"].index(38)] == pytest.approx(as_it_is, abs=1e-6)
+    assert 43.0 in everyone.points(np.arange(5.0, 80.0), 43.0)  # one's own value is a point, among many too
 
 
 def test_the_tables_hold_what_they_held(screen, homes):

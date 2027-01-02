@@ -5,46 +5,17 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
-### Running
-
-- **The memory estimate counts the skim values that a run keeps.** When the skims do not fit in memory, each process keeps the values of its trips, which the estimate left out: for the whole of San Diego it said 21.8 GB and the run used 28.2 GB. Such a run now says how much each process keeps, and may pick more blocks or fewer at once. **Choices do not change**.
-
 ### The app
 
 - **A time of day that a model sets itself reads as a word.** Where level of service is read, MD is now **Midday** with a clock, grey as it is the same for everyone, and shows the same while you edit it. After it, the box offers the other times of day, not × + − /.
-- **Check the input data before a run.** **Check the data** on Project › Input tables and Skims does what `choicegraph check --data` does, and lists the problems, warnings and notes. A scenario with other data can be picked, and the Run tab leads there ([Check the data](docs/ui-project.md#check-the-data)).
+
+## 0.8.0 (2027-01-02)
 
 ### Results that change
 
 - **The SANDAG starter's trip destination reads the times of day of its trips.** Its two mode choice logsums read the evening skims for every trip, because they took the period from a departure time that a trip does not have yet. **Results change** in SANDAG projects: with the 100,000 households of our test, 3% of the
   stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the same change in its own `trip_mode_choice.yaml`: `chooser.trip_period` in `od:`, and that column under `prepare: derived:`. The MTC starter was right.
 - **People who work outside the SANDAG region no longer count as working downtown.** Their workplace is a station at the edge of the region, whose area type of 0 passed for downtown's. **Results change** in SANDAG projects, very little: of 54,000 work tours in the same test, 33 to 41 get another set of trips out from work.
-
-### Scenarios
-
-- **Another shadow pricing method on a model's page starts from its own defaults.** It kept the settings before that both methods take, so MTC's 10 iterations of Simulation held Expected demand to 10 instead of 200. Values that you set yourself stay.
-- **The app picks a scenario's shadow pricing method.** On Scenarios, press Change something else, then Shadow pricing, and pick the method in the scenario's column, with no file to edit ([Try another method](docs/models/shadow-pricing.md#try-another-method)).
-- **Many scenarios fit on the Scenarios page.** From seven on, a list beside the sheet has the tree of all of them. It folds and can be searched, and only the scenarios that are ticked have a column. Rows that none of them changes are one line. With fewer, **Choose scenarios** opens the list ([Many scenarios](docs/ui-scenarios.md#many-scenarios)).
-- **On a phone, the first tap on Make it counts.** The button beside the name of a new scenario or study moved from under the tap.
-- **The app offers every shadow pricing method of the extension in a project that extends no starter.** Its step settings had Expected demand alone there.
-
-### The app and the AI chat
-
-- **The maps have less on them.** One layers button, at the top right, holds the base maps and **Car trips on roads**. The button that shows all of the map comes once you have moved it, and the credits take one line, with the rest behind **ⓘ**. Explain's map has no clock or hint any more, as the timeline under it says the time. On a phone, pinch or tap twice to come nearer.
-- **An AI chat runs several seeds.** Ask how sure a forecast is, and `run_scenario` runs the model several times on each side with other random numbers, in `runs/base_seeds` and `runs/NAME_seeds`, and gives each change the range of those runs ([How sure is it?](docs/ai-chat.md#how-sure-is-it)).
-- **An AI chat keeps the runs of several seeds that you made.** When `runs/base` held several seeds, asking the chat for a scenario replaced it with one run. Now the scenario is run with the same seeds, and `about_project` says how many households such a run holds.
-- **You can let an AI chat see records of a survey.** `choicegraph mcp PROJECT --share-survey NAME` gives it at most 50 records of that survey to a question, without ids or zones, and its shares of any group; it is off unless you say so, and on for the open survey of the Brisbane example ([Records of a survey](docs/ai-chat-fit.md#records-of-a-survey)).
-- **An AI chat is not told of single households, persons or places, and says why.** A group that goes by an id or a zone, a group of fewer than 20, a row, road or line with fewer than 20 behind it, a smallest or largest value and the folders of your computer stay on your computer. The answer says what was left out and why, the chart in the chat says it too, and the app shows all of it. Before, some of these reached the chat ([What the AI sees](docs/ai-chat.md#what-the-ai-sees)).
-
-- **The agent skills are six, and say how to treat people's records.** `choicegraph-projects` is now three: `choicegraph-projects` to set up and run, `choicegraph-scenarios` for what-if questions and studies, and `choicegraph-calibrate` to calibrate, estimate and validate. A small job loads far less, and "When a run fails" comes early. An agent is asked to read only the columns it needs of a survey, to show no rows, and to agree on targets and ranges with you before it calibrates or estimates. Run `choicegraph skills install` again to get them ([Agent skills](docs/agent-skills.md)).
-
-### Roads and transit
-
-- **Explain can draw car trips on the roads.** In a run that assigns its trips, **Car trips on roads**, in the layers button of the map, puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers. It works in the no-install version and without AequilibraE too ([One household's car trips](docs/ui-roads.md#one-households-car-trips)).
-- **Turns can take time or be banned.** `turns: {minutes: ..., banned: ...}` in `aequilibrae.assign` and `aequilibrae.free_flow` names columns of a new table, `turns`, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it ([Turns](docs/extensions/aequilibrae.md#turns)).
-- **A line can take other minutes in each period.** With a column `minutes_<period>` in `transit_segments`, the transit skims and the transit assignment use it in place of `minutes`.
-- **Brisbane's roads have traffic lights.** Cars wait at 2,561 junctions that OpenStreetMap says have lights, longer by day than in the evening, and 2,908 right turns wait for an arrow of their own. The waits come from a handbook. Buses take the minutes of their time of day, and a run now says who rides each line. **Results change** in this example ([Who waits at the lights](docs/brisbane-roads.md#who-waits-at-the-lights)).
-- **An empty road can take another time in each period.** `{period}` works in the column names of `links:` and `bpr:` too, such as `time: "time_{period}"`.
 
 ### Calibrate and estimate
 
@@ -70,6 +41,40 @@ can change between releases, and no compatibility shims are kept.
 - **The app sets up and shows a validation.** **Validate it** on the Run tab: add shares, totals, traffic counts or a survey project, by area too, set each limit, compare, and read **Validation** in Results. The page that sets it up shows no number of the model.
   A measure with shares by area or traffic counts has a **Map**: blue where the model is too high, orange where it is too low, strong only outside the limit, with a list of the furthest outside.
   The tabs of the Run form are in the order of the work: Run the model, Estimate it, Calibrate it, Validate it.
+- **`choicegraph benchmark` samples a run's memory while it counts the skims.** With skims larger than memory the count takes seconds,
+  and a short peak of the run's own memory could be missed meanwhile.
+
+### The app and the AI chat
+
+- **Explain shows one probability for a choice.** Where a later step of a run had changed what a model read, Explain gave the probability that the run used and, beside it, others worked out from the run's end. For such a choice it now shows the run's alone and says why, and `choicegraph explain` of one choice does the same. In Brisbane these are rides to and from school; with shadow prices of the `simulation` method, some choices of work and school places. Brisbane's ride models also find a parent's work after the tours are numbered again, which had shown the parent as not working that day. **Choices do not change**.
+- **The "If only" chart of one choice changes only what is theirs.** Explain gave the new value to everyone of the home, so "if only age changed" also set the parent's age to the child's, and the dot marked "as it is" could differ from the probability beside it by tens of points. A number of a zone now changes only at their zone. The dot also has a point of its own, where it sat on the nearest one. **Choices do not change**.
+- **Check the input data before a run.** **Check the data** on Project › Input tables and Skims does what `choicegraph check --data` does, and lists the problems, warnings and notes. A scenario with other data can be picked, and the Run tab leads there ([Check the data](docs/ui-project.md#check-the-data)).
+- **The maps have less on them.** One layers button, at the top right, holds the base maps and **Car trips on roads**. The button that shows all of the map comes once you have moved it, and the credits take one line, with the rest behind **ⓘ**. Explain's map has no clock or hint any more, as the timeline under it says the time. On a phone, pinch or tap twice to come nearer.
+- **An AI chat runs several seeds.** Ask how sure a forecast is, and `run_scenario` runs the model several times on each side with other random numbers, in `runs/base_seeds` and `runs/NAME_seeds`, and gives each change the range of those runs ([How sure is it?](docs/ai-chat.md#how-sure-is-it)).
+- **An AI chat keeps the runs of several seeds that you made.** When `runs/base` held several seeds, asking the chat for a scenario replaced it with one run. Now the scenario is run with the same seeds, and `about_project` says how many households such a run holds.
+- **You can let an AI chat see records of a survey.** `choicegraph mcp PROJECT --share-survey NAME` gives it at most 50 records of that survey to a question, without ids or zones, and its shares of any group; it is off unless you say so, and on for the open survey of the Brisbane example ([Records of a survey](docs/ai-chat-fit.md#records-of-a-survey)).
+- **An AI chat is not told of single households, persons or places, and says why.** A group that goes by an id or a zone, a group of fewer than 20, a row, road or line with fewer than 20 behind it, a smallest or largest value and the folders of your computer stay on your computer. The answer says what was left out and why, the chart in the chat says it too, and the app shows all of it. Before, some of these reached the chat ([What the AI sees](docs/ai-chat.md#what-the-ai-sees)).
+- **The agent skills are six, and say how to treat people's records.** `choicegraph-projects` is now three: `choicegraph-projects` to set up and run, `choicegraph-scenarios` for what-if questions and studies, and `choicegraph-calibrate` to calibrate, estimate and validate. A small job loads far less, and "When a run fails" comes early. An agent is asked to read only the columns it needs of a survey, to show no rows, and to agree on targets and ranges with you before it calibrates or estimates. Run `choicegraph skills install` again to get them ([Agent skills](docs/agent-skills.md)).
+
+### Scenarios
+
+- **Another shadow pricing method on a model's page starts from its own defaults.** It kept the settings before that both methods take, so MTC's 10 iterations of Simulation held Expected demand to 10 instead of 200. Values that you set yourself stay.
+- **The app picks a scenario's shadow pricing method.** On Scenarios, press Change something else, then Shadow pricing, and pick the method in the scenario's column, with no file to edit ([Try another method](docs/models/shadow-pricing.md#try-another-method)).
+- **Many scenarios fit on the Scenarios page.** From seven on, a list beside the sheet has the tree of all of them. It folds and can be searched, and only the scenarios that are ticked have a column. Rows that none of them changes are one line. With fewer, **Choose scenarios** opens the list ([Many scenarios](docs/ui-scenarios.md#many-scenarios)).
+- **On a phone, the first tap on Make it counts.** The button beside the name of a new scenario or study moved from under the tap.
+- **The app offers every shadow pricing method of the extension in a project that extends no starter.** Its step settings had Expected demand alone there.
+
+### Roads and transit
+
+- **Explain can draw car trips on the roads.** In a run that assigns its trips, **Car trips on roads**, in the layers button of the map, puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers. It works in the no-install version and without AequilibraE too ([One household's car trips](docs/ui-roads.md#one-households-car-trips)).
+- **Turns can take time or be banned.** `turns: {minutes: ..., banned: ...}` in `aequilibrae.assign` and `aequilibrae.free_flow` names columns of a new table, `turns`, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it ([Turns](docs/extensions/aequilibrae.md#turns)).
+- **A line can take other minutes in each period.** With a column `minutes_<period>` in `transit_segments`, the transit skims and the transit assignment use it in place of `minutes`.
+- **Brisbane's roads have traffic lights.** Cars wait at 2,561 junctions that OpenStreetMap says have lights, longer by day than in the evening, and 2,908 right turns wait for an arrow of their own. The waits come from a handbook. Buses take the minutes of their time of day, and a run now says who rides each line. **Results change** in this example ([Who waits at the lights](docs/brisbane-roads.md#who-waits-at-the-lights)).
+- **An empty road can take another time in each period.** `{period}` works in the column names of `links:` and `bpr:` too, such as `time: "time_{period}"`.
+
+### Running
+
+- **The memory estimate counts the skim values that a run keeps.** When the skims do not fit in memory, each process keeps the values of its trips, which the estimate left out: for the whole of San Diego it said 21.8 GB and the run used 28.2 GB. Such a run now says how much each process keeps, and may pick more blocks or fewer at once. **Choices do not change**.
 
 ## 0.7.0 (2027-01-01)
 
