@@ -2,6 +2,7 @@
 
 import gc
 import os
+import time
 from pathlib import Path
 
 import choicegraph
@@ -24,6 +25,15 @@ def test_a_full_garbage_collection_is_not_charged_to_the_test_that_set_it_off():
     assert spent > 0.02
     assert (conftest._cpu_seconds() - charged) < (_raw_cpu() - raw) - spent / 2  # os.times counts in ticks of 0.01 s
     del heap
+    # generation 1 is a part of a full collection in Python 3.14.0 to 3.14.4
+    for generation, left_out in ((0, False), (1, True), (2, True)):
+        collections = conftest._FULL_COLLECTIONS["cpu"]
+        conftest._time_full_collections("start", {"generation": generation})
+        end = time.thread_time() + 0.01
+        while time.thread_time() < end:
+            pass
+        conftest._time_full_collections("stop", {"generation": generation})
+        assert (conftest._FULL_COLLECTIONS["cpu"] - collections >= 0.01) == left_out, generation
 
 
 def test_a_test_module_forgets_the_specs_it_parsed(tmp_path):

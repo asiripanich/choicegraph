@@ -23,6 +23,7 @@ of such a fixture are marked slow once it takes that long. The limit sits above 
 Python's full garbage collections are left out of that count. One starts whenever enough objects have
 piled up, in whichever test happens to be running, and takes as long as walking the worker's whole heap
 takes, which has nothing to do with that test (seconds, once slow tests have held millions of objects).
+Python 3.14.0 to 3.14.4 do that walk in parts, and a part is left out in the same way.
 For the same reason the specs and expressions choicegraph keeps parsed are forgotten when a test module
 ends, so a worker's heap does not grow with every module it runs.
 
@@ -248,8 +249,10 @@ _FULL_COLLECTIONS = {"cpu": 0.0, "start": 0.0}  # CPU seconds spent in full garb
 
 
 def _time_full_collections(phase: str, info: dict) -> None:
-    # a collection runs in the thread that set it off and holds the GIL throughout, so its thread's CPU is its cost
-    if info["generation"] != 2:
+    # A collection runs in the thread that set it off and holds the GIL throughout, so its thread's CPU is its cost.
+    # Python 3.14.0 to 3.14.4 walk the old objects in parts, which they call generation 1. In the other versions that is
+    # a collection of young objects, which costs next to nothing.
+    if info["generation"] == 0:
         return
     if phase == "start":
         _FULL_COLLECTIONS["start"] = time.thread_time()
