@@ -1,4 +1,4 @@
-// A note of the AI chat in a corner of the app, beside the logo with two eyes, which is the assistant here: it comes in, thinks, hops and
+// A note of the AI chat in a corner of the app, beside Gumbel, the mascot, which is the assistant here: it comes in, thinks, hops and
 // speaks. The words are the AI's own and are shown as text alone. Closing it leaves the face, which shows it again. The notes before it are
 // a button away, until the page is loaded again: nothing is written down. An open note folds into the face when the person scrolls the page, goes to another one, or moves the keyboard to what it covers.
 import { html, render, useEffect, useRef, useState } from "./vendor/preact-htm.js";
@@ -53,10 +53,10 @@ function Note({ notes }) {
   }, [look]);
   const tuck = () => { setLook("tucked"); face.current.focus(); };
   return html`<div class=${`chat-note ${look}`} ref=${all}>
-    <button class="cn-face" ref=${face} aria-expanded=${look === "said" ? "true" : "false"} aria-label="Note from your AI assistant" onClick=${() => setLook(look === "said" ? "tucked" : "said")}>${FACE}</button>
+    <button class="cn-face" ref=${face} aria-expanded=${look === "said" ? "true" : "false"} title="Gumbel" aria-label="Gumbel: note from your AI assistant" onClick=${() => setLook(look === "said" ? "tucked" : "said")}>${FACE}</button>
     ${look === "thinking" ? html`<div class="cn-dots" aria-hidden="true"><i></i><i></i><i></i></div>` : null}
     <div role="status">${look === "said" ? html`<section class="cn-says" data-visual aria-label="Note from your AI assistant">
-      <header><b>From your AI assistant, ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b><${Visual} name="Note from your AI assistant" /><button class="cn-x" data-no-picture aria-label="Close the note" onClick=${tuck}>×</button></header>
+      <header><b>Gumbel, from your AI assistant, ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b><${Visual} name="Note from your AI assistant" /><button class="cn-x" data-no-picture aria-label="Close the note" onClick=${tuck}>×</button></header>
       <div class="cn-text" tabindex="0" key=${at}>${question ? html`<p class="mut cn-asked">You asked: ${question}</p>` : null}<${NoteText} text=${text} />${figure ? html`<${Figure} figure=${figure} />` : null}</div>
       <footer><small>${!figure ? /\d/.test(text) ? "The AI wrote this, and gave its numbers." : "The AI wrote this." : figure.by === "ai" ? "The AI wrote this, and gave the numbers of the chart." : `${text ? "The AI wrote the words. " : ""}choicegraph drew the chart from its own numbers.`}</small>${last ? html`<${Turn} k=${k} of=${last + 1} go=${(to) => setPicked({ k: to, newest })} />` : null}</footer></section>` : null}</div></div>`;
 }
