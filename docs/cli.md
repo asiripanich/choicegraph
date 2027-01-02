@@ -1088,15 +1088,19 @@ other skills alone; a link of the same name is refused. `check` and `run` print 
 
 ## mcp
 
-Lets an AI assistant on the same computer use a project, over the [Model Context Protocol](https://modelcontextprotocol.io). It needs
+Lets an AI assistant on the same computer use every project that is open in [the app](ui.md), over the [Model Context Protocol](https://modelcontextprotocol.io). It needs
 `pip install "choicegraph[mcp]"`.
 
 ```console
-$ choicegraph mcp my_city
+$ choicegraph mcp            # every open project: connect once
+$ choicegraph mcp my_city    # this project alone, also while the app is closed
 ```
 
 Typed in a terminal, it prints how to connect the Claude desktop app, Claude Code or another program, and ends. The program then starts the
-same command by itself and talks to it over standard input and output. Nothing listens on a port until the chat opens the app.
+same command by itself and talks to it over standard input and output. It listens on no port.
+
+For every open project, each tool takes one argument more, `project`. Left out, it is the project that you looked at last. A tool that writes
+or runs something needs it where several are open.
 
 To connect an assistant from the app in its place, by a button or an address, start [`choicegraph ui --mcp`](ui.md).
 
@@ -1121,7 +1125,7 @@ To connect an assistant from the app in its place, by a button or an address, st
 
 | option | meaning |
 |---|---|
-| `--name NAME` | what you call the project in the chat, such as `brisbane`, when you connect [several](ai-chat.md#several-projects): up to 24 letters, digits, `-` and `_` |
-| `--flow NAME` | another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
+| `--name NAME` | with a folder: what you call the project in the chat, such as `brisbane`, when you connect several by their folders: up to 24 letters, digits, `-` and `_` |
+| `--flow NAME` | with a folder: another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
 
 [Ask from an AI chat](ai-chat.md) shows what to ask, and what the AI gets to see.

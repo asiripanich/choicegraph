@@ -34,8 +34,8 @@ class Base:
 
 def counted(log: ChangeLog) -> Base | None:
     """None where there is no log yet, or a part of it is missing."""
-    entries = {e.id: e for e in log.entries()}
     heads = log.last()
+    entries = {e.id: e for e in log.entries()}  # asked second: another thread may log a change between the two
     if not heads:
         return None
     began = entries[heads[0]]

@@ -1153,12 +1153,12 @@ VIDEOS = (
     ),
     Video(
         "connect-to-ai",
-        "Connect an AI assistant to your project",
-        "1:00",
+        "Connect an AI assistant once",
+        "0:59",
         "ai-chat",
-        "Press Connect for the Claude desktop app, or give another assistant an address. Then choose what the AI may read.",
+        "Press Connect for the Claude desktop app, or give another assistant an address. It then reaches every project that you open.",
         "Recorded with the development version, January 2027",
-        commit="f18c39185974901efe9d0c7978f3e5668aa24388",
+        commit="65f6d26100a4ca00d6e747049d6d82542324b73f",
         group="videos-app",
     ),
     Video(
@@ -1168,7 +1168,7 @@ VIDEOS = (
         "ai-chat-guide",
         "The parts behind an answer come to the page that you look at, as a chart or a table. Open it large, or scroll, and it folds away.",
         "Recorded with the development version, January 2027",
-        commit="ac18693e10cf303d640017a771e79171039c6dc9",
+        commit="17a4ee4613fab34d60d82b069cfba582bdc9f890",
         group="videos-app",
     ),
     Video(
