@@ -418,6 +418,21 @@ def step_id(step: "StepDecl") -> str:
     return f"{step.package}.{step.label}"
 
 
+def package_of(sid: str) -> str:
+    """The package of a step, from its saved id."""
+    return sid.partition(".")[0]
+
+
+def label_in(sid: str) -> str:
+    """The step's label in its package, from its saved id; "" for what is no step's id."""
+    return sid.partition(".")[2]
+
+
+def name_in_list(sid: str) -> str:
+    """The name that package.yaml lists a step by, from its saved id or its label: od_matrices.trips is listed as trips."""
+    return sid.rpartition(".")[2]
+
+
 def ids(declarations: "Declarations", plan: RunPlan) -> list[str]:
     """The plan's steps as saved ids."""
     return [step_id(declarations.packages[p].steps[i]) for p, i in plan.steps]

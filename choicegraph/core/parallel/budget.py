@@ -33,6 +33,7 @@ from ...ahead import fits
 from ...errors import DataError, SpecError
 from ...machine import cores as _cores, memory
 from ...machine.limits import most_processes
+from ...skimstore import size_of
 from ..packages.decl import DEFAULT_CHUNK_MB, HOUSEHOLDS
 from ..world.catalog import skims_folder
 from ..world.inputs import SAMPLE_OPTION, read_input, sample_file, table_file
@@ -130,8 +131,7 @@ def kept_skims_gb(decl: ProjectDecl, options: dict, platform: str = sys.platform
     """What a process of this run holds of the skims beside its figure: nothing when they fit in memory, as the run
     itself judges it (`choicegraph.ahead.fits`). Skim stores that are not made yet are not counted."""
     folder = skims_folder(decl.root, {**decl.options, **options})
-    stores = [folder / store / "skims.bin" for store, _, _ in decl.skims]
-    if fits(sum(path.stat().st_size for path in stores if path.exists())):
+    if fits(sum(size_of(folder / store) for store, _, _ in decl.skims)):
         return 0.0
     mb = decl.chunk_mb or DEFAULT_CHUNK_MB
     return (KEPT_MACOS if platform == "darwin" else KEPT) * mb * 2**20 / 1e9

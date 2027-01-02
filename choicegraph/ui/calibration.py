@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.packages.runplan import label_in
 from ..errors import ChoicegraphError
 from .dashboard import plain_value
 from .results import read_csv
@@ -201,7 +202,7 @@ def _bins_of(target: dict, words: Words) -> str:
 
 # --------------------------------------------------------------------------- the shifts
 def _shifts(folder: Path, words: Words, loaded: "_Loaded | None") -> list[dict]:
-    steps = {sid.partition(".")[2]: sid for sid in loaded.ids} if loaded else {}
+    steps = {label_in(sid): sid for sid in loaded.ids} if loaded else {}
     cells: dict[str, list[dict]] = {}
     for c in _rows(folder / "cells.csv"):
         cells.setdefault(c["shift"], []).append(

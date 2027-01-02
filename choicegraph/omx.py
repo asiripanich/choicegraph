@@ -28,7 +28,7 @@ import numpy as np
 from .data import RowIndex
 from .errors import DataError
 from .machine import cores
-from .skimstore import ALL, Entry, SkimStore, SkimStoreWriter, writing
+from .skimstore import ALL, MANIFEST, Entry, SkimStore, SkimStoreWriter, is_store, writing
 
 
 def file_records(paths: Sequence[str | Path]) -> list[dict]:
@@ -60,7 +60,7 @@ def omx_changed(folder: str | Path, omx_paths: Sequence[str | Path]) -> bool:
     """Whether the store in `folder` was made from other OMX files than these. False when there is no store, and
     for a store that was not made from OMX files."""
     try:
-        source = json.loads((Path(folder) / "manifest.json").read_bytes())["source"]
+        source = json.loads((Path(folder) / MANIFEST).read_bytes())["source"]
     except (FileNotFoundError, KeyError):
         return False
     return bool(source.get("omx")) and files_changed(source["omx"], omx_paths)
@@ -71,7 +71,7 @@ def make_store(folder: str | Path, omx_paths: Sequence[str | Path], *, again: bo
     from other files than these. One process converts and any other that asks meanwhile waits for it."""
 
     def wanted() -> bool:
-        return not (Path(folder) / "manifest.json").exists() or (again and omx_changed(folder, omx_paths))
+        return not is_store(folder) or (again and omx_changed(folder, omx_paths))
 
     if not wanted():
         return

@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.packages.runplan import label_in
 from ..errors import SpecError
 from . import beside_model
 from .beside_model import items
@@ -112,7 +113,7 @@ def _naming(ws: "Workspace", loaded: "_Loaded", model: str) -> Naming:
     for one in getattr(found[0], "param_reads", ()):
         keys = one.index[:-1] if one.by_alt else one.index
         out.kinds.setdefault(one.name, [str(k) if isinstance(k, Ref) else one.name for k in keys])
-    step = next((sid for sid in loaded.ids if sid.partition(".")[2] == model), "")
+    step = next((sid for sid in loaded.ids if label_in(sid) == model), "")
     opened = ws.opened(loaded, step, None) if step else None
     if opened is None:
         return out

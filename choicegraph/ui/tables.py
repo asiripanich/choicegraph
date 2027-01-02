@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from ..core.packages import entity_files
 from ..core.packages.columns import ColumnDecl, parse_attrs
+from ..core.packages.depends import node_place
 from ..core.tables.expr import one_line
 from ..errors import ChoicegraphError
 from . import entries
@@ -473,8 +474,7 @@ def _readers(loaded: "_Loaded", table: str) -> dict[str, list[str]]:
     ids = {place: sid for sid, place in loaded.ids.items()}
     out: dict[str, list[str]] = {}
     for t in loaded.graph.touched:
-        package, index = t.step.split(":")[1:3]
-        sid = ids.get((package, int(index)))
+        sid = ids.get(node_place(t.step))
         for column in sorted(c for e, c in t.reads if e == table) if sid else ():
             out.setdefault(column, []).append(str(sid))
     for name, entity in sorted(loaded.declarations.entities.items()):

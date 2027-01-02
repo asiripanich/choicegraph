@@ -25,6 +25,7 @@ from choicegraph.core.steps.steps import ModelStep, ShippedStep
 from choicegraph.spec_tree import Ref
 from choicegraph.timetable import I_EMPTY, I_END, I_MIDDLE, I_START, I_START_END, Timetable
 
+from ....core.packages.depends import node_place
 from .choices import Theirs, columns_of, empty
 from .columns import Columns, differing
 from .draws import AHEAD, Draws, lot_draws
@@ -138,7 +139,7 @@ class Matched:
         self.steps: dict[str, Steps] = {s: [] for s in run.steps}
         self.alone: list[Alone] = []
         self.files: set[str] = set()
-        self._touched = {(t.package, int(t.step.rpartition(":")[2])): t for t in project.graph.touched}
+        self._touched = {node_place(t.step): t for t in project.graph.touched}
         self._place: dict[int, tuple[str, int]] = {}  # of a step: where its package has it
         for package, i in project.plan.steps:
             pkg = project.declarations.packages[package]

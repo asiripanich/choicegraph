@@ -16,6 +16,7 @@ import polars as pl
 
 from choicegraph.core.packages.decl import PackageDecl, StepDecl
 
+from ....core.packages.depends import node_place
 from .choices import empty
 from .columns import Columns, differing
 from .found import CHOICE_SCHEMA, ModelFound
@@ -54,7 +55,7 @@ class Written:
 
     def __init__(self, tables: Tables, columns: Columns):
         self.tables, self.columns, self.project, self.decl = tables, columns, tables.project, tables.decl
-        touched = {(t.package, int(t.step.rpartition(":")[2])): t.writes for t in self.project.graph.touched}
+        touched = {node_place(t.step): t.writes for t in self.project.graph.touched}
         steps = {at: self.decl.packages[at[0]].steps[at[1]] for at in self.project.plan.steps}
         self._writes = {id(step): touched[at] for at, step in steps.items()}
 

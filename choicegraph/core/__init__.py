@@ -21,11 +21,18 @@ library of choice models that is the package's own folder; tests/test_layout.py 
     exploring/   what is looked at before a calibration or an estimation, and what to doubt after one
     diary/       one household of a saved run: its people's day, every choice behind it, and what each was made from
 
-The modules beside project.py are the commands, one each: launch.py (`choicegraph run` and `choicegraph.run`),
-side_by_side.py (several runs at once), study.py (`choicegraph study`) with study_results.py and study_page.py (what its
-runs say, and the page of it), calibrating.py (`choicegraph calibrate` and `choicegraph.Calibration`) and estimating.py
-(`choicegraph.Estimation`), compile_kernels.py, benchmark.py (`choicegraph benchmark`), compare.py with compare_runs.py (which runs,
-and `choicegraph.compare`) and compare_benefits.py (who gains), prune.py (`choicegraph prune`), status.py,
-data_check.py (`choicegraph check --data`), validate.py (`choicegraph validate`), reuse.py (the steps that a scenario takes from the run it starts from), new.py, own_files.py (`copy`) and
-agent_skills.py. They may use every layer.
+The modules beside project.py are the commands. They may use every layer, and each is named here:
+
+- one run: launch.py (`choicegraph run` and `choicegraph.run`), compile_kernels.py, data_check.py (`check --data`), status.py
+- several runs: side_by_side.py (several at once), batch.py (a few that answer one question), reuse.py (the steps that a
+  scenario takes from the run it starts from), tune.py (how many blocks at once are best on this machine)
+- a study: study.py, study_plan.py (its runs, before any is made), study_results.py and study_page.py (what they say)
+- runs beside a base: compare.py, compare_runs.py (which runs, and `choicegraph.compare`), compare_many.py,
+  compare_table.py (what is printed), compare_benefits.py (who gains), split.py and split_table.py (what each part did)
+- the value that meets a goal: find.py, find_ask.py (the question), find_search.py (what to try next)
+- against data: calibrating.py (`choicegraph.Calibration`), estimating.py (`choicegraph.Estimation`), validate.py
+- a project's folder: new.py, examples.py, own_files.py (`copy`), prune.py, agent_skills.py (`skills`)
+- the computer: benchmark.py
+
+An extension's own commands, such as the ActivitySim import and comparison, may use every layer too.
 """

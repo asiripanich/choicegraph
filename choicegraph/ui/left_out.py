@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
+from ..core.packages.runplan import label_in, name_in_list, package_of
 from ..errors import SpecError
 from .files import plain, read, write
 from .step_edits import add_from, add_to_stage, flow, label_of
@@ -51,8 +52,8 @@ def left_out(ws: "Workspace", loaded: "_Loaded") -> dict[str, PutBack]:
         file = pkg.find("package.yaml")
         if file is None or not ws.owned(file):
             continue
-        there = {s.label for s in pkg.steps} | {k.partition(".")[2] for k in ws._own_changes(loaded)}
-        there = {label.rpartition(".")[2] for label in there}  # od_matrices.trips is listed as trips
+        there = {s.label for s in pkg.steps} | {label_in(k) for k in ws._own_changes(loaded)}
+        there = {name_in_list(label) for label in there}  # od_matrices.trips is listed as trips
         for label, edit in _of_package(pkg, file, there, said).items():
             out[f"{name}.{label}"] = (file, edit)
     return out
@@ -64,8 +65,8 @@ def _of_package(
     now = _listed(plain(read(file)))
     out: dict[str, Callable[[str], str]] = {}
     for sid, text in reversed(said.items()):
-        label, was = sid.rpartition(".")[2], _listed(text)
-        if sid.partition(".")[0] != pkg.name or label in there or type(was) is not type(now):
+        label, was = name_in_list(sid), _listed(text)
+        if package_of(sid) != pkg.name or label in there or type(was) is not type(now):
             continue
         for stage, items in was.items() if isinstance(was, dict) else [("", was)]:
             labels = [label_of(item) for item in items]

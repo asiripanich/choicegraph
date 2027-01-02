@@ -65,7 +65,8 @@ from .machine.files import delete, insist, note_mapped
 from .machine.limits import ensure_open_files
 from .machine.locks import lock_file
 
-FILES = {"manifest.json", "zones.npy", "skims.bin", "transposed"}  # a store's own; a step may keep others beside them
+MANIFEST, DATA = "manifest.json", "skims.bin"  # the manifest is written last: a folder with one holds a whole store
+FILES = {MANIFEST, "zones.npy", DATA, "transposed"}  # a store's own; a step may keep others beside them
 ALIGN = 16384  # each matrix starts at a multiple of this many bytes in skims.bin
 VALUES_ALIGN = 64  # and each table of values at a multiple of this
 MAX_CODES = 1 << 16  # distinct values a matrix may have to be kept as codes
@@ -109,7 +110,7 @@ class SkimStore(Skims):
         self.prefetch_mode = prefetch
         self._times = times or {}
         self._warm: set[tuple[str, str]] = set()
-        mf = self.folder / "manifest.json"
+        mf = self.folder / MANIFEST
         if not mf.exists():
             raise DataError(f"{self.folder} is not a skim store (no manifest.json)")
         written = mf.read_bytes()
@@ -219,7 +220,7 @@ class SkimStore(Skims):
     def _data(self) -> mmap.mmap:
         """The data file's map. A released store maps the file again, if it is still there."""
         if self._map is None:
-            manifest = self.folder / "manifest.json"
+            manifest = self.folder / MANIFEST
             if not manifest.exists():
                 raise DataError(
                     f"{self.folder}: this skim version was deleted when a newer one was written: a run keeps the newest "
@@ -604,10 +605,10 @@ def sync_store(src: str | Path, dst: str | Path) -> Path:
     (same manifest content). Copies the data first and the manifest last, so a
     half-finished copy is never mistaken for a good one."""
     src, dst = Path(src), Path(dst)
-    want = (src / "manifest.json").read_bytes()
+    want = (src / MANIFEST).read_bytes()
 
     def there() -> bool:
-        return (dst / "manifest.json").exists() and (dst / "manifest.json").read_bytes() == want
+        return (dst / MANIFEST).exists() and (dst / MANIFEST).read_bytes() == want
 
     if there():
         return dst
@@ -618,12 +619,12 @@ def sync_store(src: str | Path, dst: str | Path) -> Path:
         # every file, whatever its size says: a store made again from new values has files as big as the old ones
         names = m.get("files") or ["zones.npy", m["data"]["file"]]  # a small zones folder lists its files
         let_go(dst, names)
-        (dst / "manifest.json").unlink(missing_ok=True)
+        (dst / MANIFEST).unlink(missing_ok=True)
         for f in names:
             tmp = dst / f"{f}.partial"
             shutil.copyfile(src / f, tmp)
             unlocked(dst, partial(os.replace, tmp, dst / f))  # a copy cut short is never taken for the file
-        (dst / "manifest.json").write_bytes(want)
+        (dst / MANIFEST).write_bytes(want)
     return dst
 
 
@@ -647,9 +648,25 @@ def unlocked(folder: Path, act: Callable[[], None]) -> None:
         ) from None
 
 
+def is_store(folder: str | Path) -> bool:
+    """Whether there is a whole skim store in the folder, or the small zones laid over one: the manifest is written last."""
+    return (Path(folder) / MANIFEST).is_file()
+
+
+def matrices_of(folder: str | Path) -> list[dict]:
+    """What the manifest of a store says of each of its matrices: its name, its period and how it is kept."""
+    return json.loads((Path(folder) / MANIFEST).read_bytes())["matrices"]
+
+
+def size_of(folder: str | Path) -> int:
+    """The bytes of a store's matrices; 0 for one that is not made yet."""
+    data = Path(folder) / DATA
+    return data.stat().st_size if data.exists() else 0
+
+
 def store_digest(folder: str | Path) -> str:
     """Short content id of a store's manifest, for run logs."""
-    return _digest((Path(folder) / "manifest.json").read_bytes())
+    return _digest((Path(folder) / MANIFEST).read_bytes())
 
 
 def _digest(manifest: bytes) -> str:
@@ -694,11 +711,11 @@ class SkimStoreWriter:
 
     def __init__(self, folder: str | Path, zone_ids, *, source: dict | None = None, overwrite: bool = False):
         self.folder = Path(folder)
-        if (self.folder / "manifest.json").exists() and not overwrite:
+        if (self.folder / MANIFEST).exists() and not overwrite:
             raise FileExistsError(f"{self.folder} already holds a skim store (pass overwrite=True)")
         self.folder.mkdir(parents=True, exist_ok=True)
-        let_go(self.folder, ["skims.bin"])
-        for stale in ("manifest.json", "skims.bin", "skims.bin.partial"):  # the manifest first: it vouches for the rest
+        let_go(self.folder, [DATA])
+        for stale in (MANIFEST, DATA, f"{DATA}.partial"):  # the manifest first: it vouches for the rest
             unlocked(self.folder, partial((self.folder / stale).unlink, missing_ok=True))
         shutil.rmtree(self.folder / ".scratch", ignore_errors=True)
         shutil.rmtree(self.folder / "transposed", ignore_errors=True)
@@ -796,7 +813,7 @@ class SkimStoreWriter:
             "shape": list(self.shape),
             "dtype": "float32",
             "zones": {"file": "zones.npy", "count": len(self.zone_ids), "mapping": self.source.get("mapping")},
-            "data": {"file": "skims.bin", "bytes": total, "align": ALIGN},
+            "data": {"file": DATA, "bytes": total, "align": ALIGN},
             # to the microsecond: the manifest's digest names the store, so two made one after the other differ
             "created": datetime.now().astimezone().isoformat(),
             "source": self.source,
@@ -816,7 +833,7 @@ class SkimStoreWriter:
         np.save(self.folder / "zones.npy", self.zone_ids)
         tmp = self.folder / "manifest.json.tmp"
         tmp.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
-        os.replace(tmp, self.folder / "manifest.json")  # store becomes valid only now
+        os.replace(tmp, self.folder / MANIFEST)  # store becomes valid only now
         return self.folder
 
     def _pack(self) -> int:
@@ -853,7 +870,7 @@ class SkimStoreWriter:
             out.flush()
             os.fsync(out.fileno())
         os.chmod(partial, 0o644)
-        os.replace(partial, self.folder / "skims.bin")
+        os.replace(partial, self.folder / DATA)
         shutil.rmtree(self.scratch, ignore_errors=True)
         return pos
 

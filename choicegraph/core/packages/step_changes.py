@@ -49,6 +49,7 @@ from typing import TYPE_CHECKING
 from ..._near import closest, near
 from ...errors import SpecError
 from ...yaml_lines import key_lines, placed, shown
+from .runplan import label_in
 
 if TYPE_CHECKING:
     from .decl import StepDecl
@@ -76,7 +77,7 @@ def merge(target: object, change: object) -> object:
 
 def label_of(step: str) -> str:
     """A step as `steps:` names it, without its package."""
-    return step.partition(".")[2] or step
+    return label_in(step) or step
 
 
 def afresh(prices: object) -> bool:

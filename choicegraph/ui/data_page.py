@@ -28,6 +28,7 @@ from ..core.world.catalog import held_skims, inputs_folder, parse_catalog, skims
 from ..core.world.inputs import InputDecl, needs_by_table, table_file
 from ..core.world.model_files import model_files
 from ..errors import DataError, SpecError
+from ..skimstore import MANIFEST, is_store
 from . import getting, matching
 from .edits import EditError, still_shown
 from .files import plain, read
@@ -44,7 +45,6 @@ if TYPE_CHECKING:
 
 FILE = "project.yaml"
 TABLES, SHAPES = (".csv", ".parquet"), (".geojson", ".json", ".shp", ".gpkg", ".parquet")
-MANIFEST = "manifest.json"  # what makes a folder a skim store
 MOST = 400  # files that the lists offer
 _NUMBERS = frozenset({"int", "float"})
 
@@ -384,7 +384,7 @@ def _skims(ws: "Workspace", loaded: "_Loaded", project: "_File", there: list[str
     decl, raw = loaded.decl, _raw_skims(loaded, project)
     layers = [{"files": omx or [store], "small": small or ""} for store, omx, small in decl.skims]
     stores = store_folders(decl.skims, decl.root, decl.options)
-    ready_ = [s for s in stores if (s / MANIFEST).exists()]
+    ready_ = [s for s in stores if is_store(s)]
     names = held_skims(ready_) if ready_ and len(ready_) == len(stores) else set()
     written = {
         t.step: {name for where, name in t.writes if where == "skims"}
@@ -417,12 +417,11 @@ def _fits(pattern: str, names: set[str], written: dict[str, set[str]], ws: "Work
     """How many skims a pattern of times: fits, and what is wrong with it."""
     from ..core.world.catalog import _fits as fits
 
-    label = lambda step: str(step).split(".")[-1]
     makes = {step: found[0] for step, has in written.items() if (found := fits(pattern, has))}
     if makes:
         step, name = next(iter(makes.items()))
         node = ws._loaded().graph.nodes.get(str(step))
-        says = f"{name} is written by the step {node.label if node is not None else label(step)} during the run, and only a skim that no step writes can be read times a number."
+        says = f"{name} is written by the step {node.label if node is not None else step} during the run, and only a skim that no step writes can be read times a number."
         return {"fits": 0, "warn": says}
     if not names:
         return {"fits": None, "warn": ""}

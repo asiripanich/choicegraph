@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...errors import ChoicegraphError, DataError, SpecError
+from ...skimstore import is_store
 from ..packages.decl import HOUSEHOLDS
 from ..packages.extensions import Library
 from ..reporting.words import and_
@@ -104,7 +105,7 @@ def missing_skims(pdecl: ProjectDecl, options: dict) -> tuple[list[Path], list[s
     notes: list[str] = []
     for entry in pdecl.skims:
         for i, store in enumerate(store_folders([entry], root, options)):
-            if (store / "manifest.json").exists():
+            if is_store(store):
                 continue
             # the files the store itself is made from, not the small zones laid over it
             lost = [inputs / f for f in entry[1] if not (inputs / f).exists()] if i == 0 else []

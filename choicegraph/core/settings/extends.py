@@ -38,7 +38,7 @@ from ...errors import SpecError
 from ...yaml_lines import at_file
 from ..packages import entity_files, extensions, step_changes
 from ..packages.decl import DEFAULT_CHUNK_MB
-from ..packages.runplan import packages_of, parse_flows
+from ..packages.runplan import label_in, package_of, packages_of, parse_flows
 from ..steps.package_files import step_names
 from ..tables import constants
 from ..world.catalog import take_scaling
@@ -198,10 +198,10 @@ def over(resolved: Resolved, layers: Sequence[Scenario]) -> StepsOver:
 def _for_a_step(resolved: Resolved, project: dict, before: dict, step: str, change: dict, where: str) -> None:
     """Refuse what a scenario says of a step that the run has not, or that an earlier file of it leaves without a method.
     project: what project.yaml changes; before: what the scenarios do that this one starts from."""
-    package, _, label = step.partition(".")
+    package, label = package_of(step), label_in(step)
     have = resolved.step_names().get(package)
     listed = [] if have is None else have.listed
-    added = [name.partition(".")[2] for name, its in project.items() if its and name.startswith(f"{package}.")]
+    added = [label_in(name) for name, its in project.items() if its and name.startswith(f"{package}.")]
     if (label not in listed and label not in added) or project.get(step, {}) is None:
         raise SpecError(f"{where}: the run has no such step{closest(label, listed)}")
     below = before.get(step) or {}

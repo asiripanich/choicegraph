@@ -38,6 +38,7 @@ import yaml
 
 from ..errors import SpecError
 from ..machine import interrupt
+from ..skimstore import MANIFEST
 from . import side_by_side
 from .compare import edited_since
 from .dashboard.board import Board
@@ -333,7 +334,7 @@ def _read(run: _Run, decl: ProjectDecl) -> tuple[str, list[Path]]:
         said = _said(scenario)  # reads its CSVs, while they are there
     out = [table_file(decl.inputs[t], decl.root, decl.options) for t in scenario.inputs if decl.inputs[t].file]
     if scenario.skims is not None:
-        out += [f / "manifest.json" for f in store_folders(decl.skims, decl.root, decl.options)]
+        out += [f / MANIFEST for f in store_folders(decl.skims, decl.root, decl.options)]
     return said, [f for f in out if f.is_file()]
 
 
