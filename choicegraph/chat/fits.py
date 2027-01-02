@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from ..core.estimation import estimation, specifications
+from ..core.estimation import estimation_file, specifications
 from ..core.exploring import sense
 from ..core.saved import runs
 from ..core.settings import calibration
@@ -81,7 +81,7 @@ class Fits:
     def _specifications(self, one: dict) -> str:
         if one["error"]:
             return ""
-        its = specifications.names(estimation.read(self.workspace._loaded().decl.chain, one["name"]))
+        its = specifications.names(estimation_file.read(self.workspace._loaded().decl.chain, one["name"]))
         return f". Its specifications: {', '.join(its)}" if its else ""
 
     def _calibration_line(self, name: str) -> str:
@@ -119,11 +119,11 @@ class Fits:
         """What an estimation found, or with a specification, what the model in that way of writing it found."""
         ws = self.workspace
         chain = ws._loaded().decl.chain
-        have = estimation.names(chain)
+        have = estimation_file.names(chain)
         if name not in have:
             raise SpecError(f"no estimation {name!r}: {_among(have)}")
         with _quiet(f"The estimation {name}", f"choicegraph estimate {name}"):
-            its = specifications.names(estimation.read(chain, name))
+            its = specifications.names(estimation_file.read(chain, name))
         if specification and specification not in its:
             raise SpecError(
                 f"{name} has no specification {specification!r}: {', '.join(its) or 'there is none yet, write_estimation makes one'}"
@@ -265,7 +265,7 @@ class Fits:
     def _file(self, name: str, specification: str) -> Path:
         from ..core.estimation import estimate
 
-        return estimation.results(self.workspace.root, name, specification or None) / estimate.FIT
+        return estimation_file.results(self.workspace.root, name, specification or None) / estimate.FIT
 
     def _fit(self, name: str, specification: str) -> dict | None:
         with _quiet(f"The result of the estimation {name}", f"choicegraph estimate {name}"):
@@ -294,7 +294,7 @@ class Fits:
             out.append(CHANGED)
         out += [*_doubts(self._file(name, specification).parent), ""]
         with _quiet(f"The estimation {name}", f"choicegraph estimate {name}"):
-            survey = estimation.read(self.workspace._loaded().decl.chain, name).survey
+            survey = estimation_file.read(self.workspace._loaded().decl.chain, name).survey
         shared = bool(self.shares.why(survey.resolve()))
         few = set()
         for fit in found["fit"]["fits"]:

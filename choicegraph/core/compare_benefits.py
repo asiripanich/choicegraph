@@ -15,8 +15,8 @@ import polars as pl
 
 from ..errors import SpecError
 from .compare import FOLDER
-from .dashboard.board import Board
 from .dashboard.gains import THEIRS
+from .dashboard.results_screen import Board
 from .reporting.colour import bare, mark
 from .reporting.words import left, note, right
 from .settings import extends, segments

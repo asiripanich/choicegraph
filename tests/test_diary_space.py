@@ -18,8 +18,8 @@ import fleet_project
 import od_project
 from choicegraph.core.diary import space
 from choicegraph.core.diary.choices import WHEN
-from choicegraph.core.diary.opened import OpenRun
 from choicegraph.core.diary.options import Options
+from choicegraph.core.diary.run_to_read import OpenRun
 from choicegraph.core.project import Project
 from choicegraph.core.saved.asked import Asked
 from choicegraph.errors import DataError

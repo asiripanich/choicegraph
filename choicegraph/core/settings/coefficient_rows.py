@@ -49,7 +49,7 @@ from ..choices.models import ExtensionModel, own_file, specs_of
 from ..packages.decl import PackageDecl
 
 if TYPE_CHECKING:
-    from ...coef_edit import Reads
+    from ..choices.coefficient_changes import Reads
     from .extends import Layer
 
 KEY = "coefficients"
@@ -573,8 +573,8 @@ def unknown(rows: Rows, packages: dict[str, PackageDecl], others: Callable[[], l
 def new_keys(rows: Rows, pkg: PackageDecl) -> list[str]:
     """A note for each row of a CSV of changed rows with a key that no row of its coefficient has, which may be
     misspelt: it is added, and a row that nothing reads changes nothing. A value is only for numbers that are there."""
-    from ...coef_edit import new_keys as added
     from ...engine import load_coefficients
+    from ..choices.coefficient_changes import new_keys as added
 
     out = []
     for part in _each([named for named in rows if named.value is None], pkg, {}):
@@ -815,8 +815,8 @@ def _found(pkg: PackageDecl, path: Path) -> Path:
 
 
 def _changed(spec, table: pl.DataFrame, changes: pl.DataFrame, where: str) -> pl.DataFrame:
-    from ...coef_edit import override_table
     from ...engine import ALT_COLUMN
+    from ..choices.coefficient_changes import override_table
 
     alternatives = [a for a in table[ALT_COLUMN].unique(maintain_order=True) if a]
     if isinstance(spec, ChoiceModel):
@@ -830,8 +830,8 @@ def _changed(spec, table: pl.DataFrame, changes: pl.DataFrame, where: str) -> pl
 def _reads(spec, table: pl.DataFrame) -> Reads:
     """How a spec reads each coefficient of its file: as the file's own rows give it, but a named-alternative spec says
     it itself."""
-    from ...coef_edit import reads_of
     from ...engine import ALT_COLUMN, KEY_SEP
+    from ..choices.coefficient_changes import reads_of
 
     out: Reads = {}
     for name, index, alt in table.select("name", "index", ALT_COLUMN).iter_rows():
@@ -844,9 +844,9 @@ def _reads(spec, table: pl.DataFrame) -> Reads:
 # --------------------------------------------------------------------------- the cache folder
 def _write(table: pl.DataFrame, path: Path, package: str) -> Path:
     """The table as a coefficients CSV in the cache folder, in a folder named by its contents."""
-    from ...coef_edit import csv_layout
     from ...engine import ALT_COLUMN
     from ...kernels.cache import folder
+    from ..choices.coefficient_changes import csv_layout
 
     alternatives = [a for a in table[ALT_COLUMN].unique(maintain_order=True) if a]
     text = (

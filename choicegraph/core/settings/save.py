@@ -5,7 +5,7 @@
       checkpoints: all         # checkpoints to carry on from: all, stages, none, or a list of steps (core.saved.checkpoints)
       state: false             # keep the results only: leave out what explain, load and a warm start read
       margin: true             # keep how far ahead of the runner-up each choice came, a column of the choice log
-      passes: all              # keep each pass of a loop, to debug it: all, none, [1, 2] or {last: 3} (core.saved.passes)
+      passes: all              # keep each pass of a loop, to debug it: all, none, [1, 2] or {last: 3} (core.saved.kept_passes)
 
 Every key may be left out: a run then keeps no reasons, no passes and no margin, checkpoints after each stage when scenarios
 start from it (core.launch), and its state: the tables, the choices and the road times its loops wrote. They are nearly all of a run's disk use, so a project that compares many

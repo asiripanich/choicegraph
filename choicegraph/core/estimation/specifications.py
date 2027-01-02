@@ -42,7 +42,7 @@ from ..settings.scenarios import Scenario
 from ..steps.steps import ModelStep
 
 if TYPE_CHECKING:
-    from .estimation import Estimation
+    from .estimation_file import Estimation
 
 FOLDER = "specifications"  # in the estimation's folder, and in runs/<estimation>/ for what each fit found
 FILE = "specification.yaml"

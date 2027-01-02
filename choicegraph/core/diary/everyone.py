@@ -3,7 +3,7 @@ thing about them were another, for the questions that the Explain screen asks of
 took).
 
 The model is called again on the rows of the run, for an even sample of its choosers: what each part of the utility adds
-to a share (core.choices.share), and the shares where a column holds other values than it did. It takes probabilities and draws
+to a share (core.choices.why_share_differs), and the shares where a column holds other values than it did. It takes probabilities and draws
 nothing, so any run can answer, with explicit error terms or without.
 """
 
@@ -23,8 +23,8 @@ import polars as pl
 from ...engine import BoundModel
 from ...errors import DataError, SpecError
 from ...labels import SAMPLE_CORRECTION, parts_of
-from ..choices import share
-from ..choices.share import Reasons, Weighed
+from ..choices import why_share_differs
+from ..choices.why_share_differs import Reasons, Weighed
 from ..packages.decl import HOUSEHOLDS
 from ..packages.depends import node_id, stored
 from ..panels.choice_sets import HOMES
@@ -32,8 +32,8 @@ from ..panels.index import Index
 from ..project import Project
 from ..saved.asked import Asked
 from ..saved.why import names_of
-from .opened import OpenRun
 from .options import Options
+from .run_to_read import OpenRun
 from .whole import FAR, Column, Split, Whole
 
 T = TypeVar("T")
@@ -193,7 +193,7 @@ class Everyone:
         if whole not in self._samples:
             found = self._weighed(whole, at, homes)
             at = at[_among(whole.keys[at], found)]  # a few may have nothing to choose from any more
-            self._samples[whole] = _Sample(at, found, share.averages(found, whole.keys[at]), {})
+            self._samples[whole] = _Sample(at, found, why_share_differs.averages(found, whole.keys[at]), {})
             while len(self._samples) > OPEN:
                 self._samples.popitem(last=False)
         self._samples.move_to_end(whole)
@@ -218,7 +218,7 @@ class Everyone:
             self._rows(whole, homes),
             whole.model,
             whole.keys[at],
-            lambda b: share.weighed(b, lambda b: whole.lines.of(b.ids, b.option_values()), by_option),
+            lambda b: why_share_differs.weighed(b, lambda b: whole.lines.of(b.ids, b.option_values()), by_option),
         )
 
     # ------------------------------------------------------------------ only one thing changed
@@ -276,7 +276,9 @@ class Everyone:
                     part,
                     whole.model,
                     keys,
-                    lambda b: share.shares(b, lambda b: whole.lines.of(b.ids, b.option_values()), len(whole.lines)),
+                    lambda b: why_share_differs.shares(
+                        b, lambda b: whole.lines.of(b.ids, b.option_values()), len(whole.lines)
+                    ),
                     terms=False,
                 )
             ids, shares = (np.concatenate([f[k] for f in found]) for k in (0, 1))
@@ -437,7 +439,7 @@ def _among(keys: np.ndarray, found: Sequence[Weighed]) -> np.ndarray:
 
 def _reasons(found: Sequence[Weighed], means: dict[str, np.ndarray], line: int, keys: np.ndarray) -> Reasons:
     """Of the choosers with these keys, in their order."""
-    each = [share.reasons(w, means, line) for w in found]
+    each = [why_share_differs.reasons(w, means, line) for w in found]
     ids, start, now, parts = (
         np.concatenate([getattr(r, name) for r in each]) for name in ("ids", "start", "now", "parts")
     )

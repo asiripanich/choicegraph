@@ -28,17 +28,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..panels.kept import to_keep
-from ..reporting.board import Board
 from ..reporting.colour import mark
+from ..reporting.run_status import Board
 from ..saved import runs
 from ..saved.checkpoints import Under
 from ..saved.warm import COLD, Warm
 from ..settings.save import NO_CHECKPOINTS, Checkpoint
 from ..world.links import partitioned_entities
+from .block_checkpoints import Before, Places, carry_on, wanted
 from .block_plan import Part, Plan
 from .hub import Hub, Outcome
-from .passes import before_the_blocks, first_pass, run_passes
-from .places import Before, Places, carry_on, wanted
+from .loop_passes import before_the_blocks, first_pass, run_passes
 from .processes import Job, hand_over_specs
 
 if TYPE_CHECKING:
@@ -68,7 +68,7 @@ def run(
     own: how many blocks run at once of steps that ask for a number of their own, by the number; left out: `at_once`.
     one_pass: of a loop, only the households' steps of one pass, for `choicegraph tune` to time; no road assignment, no
     steps after the loop and no combine.
-    checkpoints: those to make as it goes, of the ones that the plan can have (core.parallel.places). checkpoint: the one that
+    checkpoints: those to make as it goes, of the ones that the plan can have (core.parallel.block_checkpoints). checkpoint: the one that
     it carries on from, which `request` holds the settings of; carried_on: what run.json says of that; under: what this run
     is, when it is not the rest of that one."""
     assert plan.split is not None, "a plan with no split runs in one piece"

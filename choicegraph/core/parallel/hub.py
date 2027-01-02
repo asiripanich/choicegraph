@@ -1,6 +1,6 @@
 """The hub of a run in blocks: the process that starts the processes of each phase (core.parallel.processes). `Hub`
 keeps what goes on from one phase to the next (the households skipped, the skim versions), the most memory each held and
-what the last line of the run says, so that core.parallel.blocks and core.parallel.passes only say which phase does
+what the last line of the run says, so that core.parallel.blocks and core.parallel.loop_passes only say which phase does
 what."""
 
 from __future__ import annotations
@@ -17,20 +17,20 @@ from ...machine.memory import PeakWatch
 from ..choices.skip import skipped_share
 from ..packages.depends import ALL, node_id
 from ..packages.phases import COMBINE
-from ..reporting.board import Board
+from ..reporting.run_status import Board
 from ..steps.loop import LoopState
 from ..steps.team import Carried
 from ..world.catalog import newest_versions
 from ..world.layout import block_saves, shared_saves
+from .block_checkpoints import Places
 from .block_plan import Part
 from .combine import finish
 from .merge import each_row_once
 from .phase_work import PhaseResult, Rest, together
-from .places import Places
 from .processes import Job, Work, run_alone, run_blocks, run_team
 
 if TYPE_CHECKING:
-    from .passes import Looped
+    from .loop_passes import Looped
 
 
 @dataclass
@@ -64,7 +64,7 @@ class Ran:
 
 @dataclass(frozen=True)
 class Start:
-    """What a pass takes over from the one before besides its saves (core.parallel.passes)."""
+    """What a pass takes over from the one before besides its saves (core.parallel.loop_passes)."""
 
     last: Path | None = None  # a save with its shadow prices and measures, when what the pass starts from is older
     kept: dict[tuple[str, str], Any] = field(default_factory=dict)  # what a step keeps for its next pass

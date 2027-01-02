@@ -11,7 +11,7 @@ import pytest
 
 import day_project
 from choicegraph.cli import main
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.core.panels import choice_sets
 from choicegraph.core.panels.choice_sets import Group, grouped
 from choicegraph.core.project import Project

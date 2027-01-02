@@ -34,7 +34,7 @@ import numpy as np
 from .ahead import Cells
 from .data import PARALLEL_GATHER_MIN, CodedMatrix, Skims
 from .errors import DataError
-from .kernels.worth import pays
+from .kernels.when_to_use import pays
 from .skimstore import ALL, MANIFEST, SkimStack, SkimStore, _digest, _newer, check_name, let_go, scaled, unlocked
 
 FORMAT = "choicegraph-small-zones/1"

@@ -16,8 +16,8 @@ from choicegraph.cli import main as cli
 from choicegraph.core.check.graph import describe
 from choicegraph.core.diary import ways
 from choicegraph.core.diary.nodes import Nodes
-from choicegraph.core.diary.opened import OpenRun
-from choicegraph.core.diary.places import Places
+from choicegraph.core.diary.run_to_read import OpenRun
+from choicegraph.core.diary.zone_names import Places
 from choicegraph.skimstore import SkimStore
 from choicegraph.testing import LOG_DIGITS
 from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit

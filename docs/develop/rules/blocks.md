@@ -20,9 +20,9 @@ work. What the phases already over leave to the next is `Carried` (`core/steps/t
   what they meet over), or when a step in it writes skims or cannot run on a share of the households.
 - After it the steps run in **parts** (`Plan.parts`, `Hub.parts`), each next to those divided alike: in the run's blocks, in the number that `blocks:` in their settings
   gives, or **together** (`TOGETHER`: households meet, or `blocks: 1`). A part starts from the saves of the one before, whatever their number
-  (`share.overlap`, `World.load(saves=)`), and `ChoiceLog._read_before` lets its steps read the choices of every phase before it. When a step on the way cannot run
+  (`block_rows.overlap`, `World.load(saves=)`), and `ChoiceLog._read_before` lets its steps read the choices of every phase before it. When a step on the way cannot run
   in blocks, `make_plan` falls back to a shared phase up to the last step where households meet.
-- **blocks** (`phase_work.Rest`, which also runs a part together) starts B blocks, K at a time. Each loads only its share of the saves (`core/world/share.py`), runs its steps,
+- **blocks** (`phase_work.Rest`, which also runs a part together) starts B blocks, K at a time. Each loads only its share of the saves (`core/world/block_rows.py`), runs its steps,
   streams its log, saves its own files and exits. Its `BlockTeam.sum` writes its share to `<save>/sums/`, and `team.once` does nothing.
 - **combine** (`combine.finish`) stacks the blocks' saves file by file (`stack.stack_files`), adds up what blocks left for the whole
   (`od_matrices` sums), runs the python steps put off, and works out summaries from only the tables and columns they read (`combine.needed`).
@@ -31,7 +31,7 @@ Every process adds its steps to `run.log` (`core/reporting/runlog.py`) and sends
 (`core/reporting/failure.py`). `Board` knows how far the run is, and says it in lines or, on a terminal, as the screen of
 `core/reporting/screen.py`, the only module that draws with Rich. `machine/interrupt.py` keeps Ctrl-C, as Polars can lose it.
 
-A checkpoint of a run in blocks (`core/parallel/places.py`) is the share of every process, linked into one folder with the saves of the phases before (`saves/<phase>/<process>`), so none is put together. Each process saves its
+A checkpoint of a run in blocks (`core/parallel/block_checkpoints.py`) is the share of every process, linked into one folder with the saves of the phases before (`saves/<phase>/<process>`), so none is put together. Each process saves its
 share after the steps that the hub names (`Job.places`, `checkpoints.Writer.share`). A run that carries on links those saves into its own folder (`carry_on`) and starts its first phase from them, whatever their number.
 `Plan.left_from` is where that ends: the first step that leaves something for the combine phase, or that is in a loop. Tests: `tests/test_blocks_checkpoints.py`.
 
@@ -45,7 +45,7 @@ extension's step may say it with `meets(options)`; without it the step runs once
 A project's own Python that works out one number from all of a divided table's rows gets its block's: `core/steps/own_block.py` finds such lines in the source
 (`Plan.own_numbers`, a note of `check` and of the run). It stays silent where the code does not say, so that it is seldom wrong.
 
-A loop that reaches past the shared phase runs in passes (`passes.run_passes`): the steps before the loop in one child (`phase_work.shared`); each
+A loop that reaches past the shared phase runs in passes (`loop_passes.run_passes`): the steps before the loop in one child (`phase_work.shared`); each
 pass is a shared phase (`phase_work.SharedPass`, loop steps up to the last meeting step, saved to `passes/k/shared`), the blocks up to the first
 once-step, and a child for the once-steps (`phase_work.OncePass`: adds the blocks' `sums/` shares, Msa average, `supply.assign`, returns the skim
 version records). `LoopState.row` (`core/steps/loop.py`) decides whether the demand has settled. Carried between passes: skim versions

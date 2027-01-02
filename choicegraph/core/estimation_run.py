@@ -14,7 +14,7 @@ import polars as pl
 
 from ..errors import SpecError
 from ..machine import cores
-from .estimation import bundle, estimate as fits, estimation as bundles, overview, specifications, writing
+from .estimation import bundle, estimate as fits, estimation_file as bundles, overview, specifications, writing
 from .exploring import sense
 from .launch import NotRun, say_local
 from .project import Project

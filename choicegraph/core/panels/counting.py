@@ -20,7 +20,7 @@ from typing import TypeVar
 
 import numpy as np
 
-from ...kernels.worth import pays
+from ...kernels.when_to_use import pays
 from ...machine import cores
 
 FEW = 200_000  # a table of fewer rows is added up with NumPy, in less time than it takes to load the compiled loops

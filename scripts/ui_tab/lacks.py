@@ -15,7 +15,7 @@ and without the engine that streams a table to a file.
     roads     what AequilibraE imports for its projects and maps, which no step of ours calls. Only where an example has it, and once
               pandas is there, which would take the stand-in of pyarrow for the real one
 
-There is no Numba either; choicegraph itself does without (choicegraph.kernels.worth).
+There is no Numba either; choicegraph itself does without (choicegraph.kernels.when_to_use).
 """
 
 from __future__ import annotations

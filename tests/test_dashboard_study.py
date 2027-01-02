@@ -16,7 +16,7 @@ from blockdata import city_project
 from choicegraph.cli import main
 from choicegraph.core import side_by_side
 from choicegraph.core.dashboard import studies
-from choicegraph.core.dashboard.opened import opened
+from choicegraph.core.dashboard.run_to_count import opened
 from choicegraph.core.panels import kept
 from choicegraph.core.parallel import combine
 from choicegraph.core.project import load

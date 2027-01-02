@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from choicegraph.core.estimation import estimation, writing
+from choicegraph.core.estimation import estimation_file, writing
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.ui.commands import plan
 from estimation_app import App, Tab
@@ -155,7 +155,7 @@ def test_one_is_fitted_from_the_app(app, city):
             break
         time.sleep(0.1)
     assert now["status"] == "finished", now["lines"]
-    assert (estimation.results(city, "modes", "mine") / "fit.json").is_file()
+    assert (estimation_file.results(city, "modes", "mine") / "fit.json").is_file()
     assert names(app)["mine"]["test"]["word"] == "The same"
 
 

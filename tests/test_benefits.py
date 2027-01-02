@@ -12,7 +12,7 @@ import choicegraph as cg
 from choicegraph.cli import main
 from choicegraph.core.compare_benefits import lines
 from choicegraph.core.dashboard import apart, benefits, uncounted
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.core.packages.depends import Touched
 from choicegraph.core.reporting.colour import bare
 from choicegraph.errors import SpecError

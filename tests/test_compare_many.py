@@ -9,7 +9,7 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.core import compare_many, compare_table
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.core.panels.index import Table
 from choicegraph.core.reporting.colour import bare, mark
 from choicegraph.errors import SpecError

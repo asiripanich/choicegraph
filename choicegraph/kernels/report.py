@@ -30,7 +30,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from ..errors import DataError
-from .worth import NUMBA, WITHOUT
+from .when_to_use import NUMBA, WITHOUT
 
 
 class KernelRefused(DataError):

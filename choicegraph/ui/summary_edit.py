@@ -33,7 +33,7 @@ from .step_edits import _children, _lines, flow, set_value
 from .words import plain_name
 
 if TYPE_CHECKING:
-    from ..core.dashboard.board import Board
+    from ..core.dashboard.results_screen import Board
     from .workspace import Workspace, _Loaded
 
 FILE = "models/summaries.yaml"

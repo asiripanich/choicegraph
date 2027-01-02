@@ -21,13 +21,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ...errors import TeamError
-from ...kernels.worth import NUMBA
+from ...kernels.when_to_use import NUMBA
 from ...machine import cores as _cores
 from ...machine.spawn import SPAWN
 from ...spec_files import save_kept, take_kept
 from ..reporting import failure, runlog
-from ..reporting.board import Board, Lines
 from ..reporting.colour import mark
+from ..reporting.run_status import Board, Lines
 from ..reporting.words import warnings_as_notes
 from ..saved.checkpoints import Under
 from ..saved.warm import COLD, Warm
@@ -64,11 +64,13 @@ class Job:
     specs: Path | None = None  # the file of the specs the hub parsed and compiled (`hand_over_specs`)
     # ---- of one phase
     place: str = ""  # what the log and the errors call it: shared phase; pass 2, once
-    within: str = ""  # the part of the run's folder that it saves in: that of a pass of a loop (core.parallel.passes)
+    within: str = (
+        ""  # the part of the run's folder that it saves in: that of a pass of a loop (core.parallel.loop_passes)
+    )
     carried: Carried | None = None  # from the phases before it; None: it is the first
     places: tuple[
         int, ...
-    ] = ()  # the positions of the plan before which its processes save their shares (core.parallel.places)
+    ] = ()  # the positions of the plan before which its processes save their shares (core.parallel.block_checkpoints)
     steps: int | None = None  # the steps each of its processes runs
     verbose: bool = False  # a line for every step on the console
     live: bool = False  # the hub draws a screen, so what a process prints goes to it, to put above
@@ -134,7 +136,7 @@ def for_board(job: Job, board: Board) -> Job:
 def reporting(conn: Connection, job: Job, place: str, who: str | None, blocks: int | None = None) -> Iterator[None]:
     """In a new process, around its work: its prints and steps go to the run's log, it tells the hub each step it
     starts, and its error goes to the hub, with what is known of where it was raised, in place of being raised.
-    who: what heads the lines this process prints of its steps (board.Lines); None: another process says them.
+    who: what heads the lines this process prints of its steps (run_status.Lines); None: another process says them.
     blocks: how many there are, in one of them."""
     said = who is not None and not job.request.quiet and not job.live
     lines = Lines(runlog.terminal(), str(who), job.steps, job.verbose) if said else None

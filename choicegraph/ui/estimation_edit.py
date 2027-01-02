@@ -29,7 +29,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..core.estimation import estimate, estimation, specifications as core
+from ..core.estimation import estimate, estimation_file, specifications as core
 from ..errors import ChoicegraphError, SpecError
 from . import number_table, specifications
 from .beside_model import every, here, items, told
@@ -72,7 +72,7 @@ def _reads(ws: "Workspace", loaded: "_Loaded", name: str) -> str | None:
     from ..core.settings import parameters
 
     try:
-        est = estimation.read(loaded.decl.chain, name)
+        est = estimation_file.read(loaded.decl.chain, name)
         project = loaded.project()
         parameters.groups(est.parameters, tables_of(project, {m for e in est.parameters for m in e.rows}))
     except (ChoicegraphError, OSError, KeyError, ValueError) as exc:
@@ -82,7 +82,7 @@ def _reads(ws: "Workspace", loaded: "_Loaded", name: str) -> str | None:
 
 # ---------------------------------------------------------------------------- one more
 def _said(written: Mapping[str, Any] | None) -> dict:
-    return {k: v for k in estimation.MODEL_KEYS if (v := (written or {}).get(k)) not in (None, "")}
+    return {k: v for k in estimation_file.MODEL_KEYS if (v := (written or {}).get(k)) not in (None, "")}
 
 
 def _survey_of(ws: "Workspace", folder: Path, path: object) -> str:
@@ -123,7 +123,7 @@ def _model(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> N
     held, model = raw(texts, folder), str(body.get("model") or "")
     said, file = _said(body.get("written")), main_file(folder)
     if model in held["models"]:
-        for key in estimation.MODEL_KEYS:
+        for key in estimation_file.MODEL_KEYS:
             if (held["models"][model] or {}).get(key) != said.get(key):
                 texts.edit(file, lambda text, k=key: set_value(text, ("models", model, k), said.get(k)))  # type: ignore[misc]
         return
@@ -202,7 +202,7 @@ def _parameter(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) 
 
 # ---------------------------------------------------------------------------- its specifications
 def _specify(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
-    est, one = estimation.read(loaded.decl.chain, folder.name), str(body.get("specification") or "").strip()
+    est, one = estimation_file.read(loaded.decl.chain, folder.name), str(body.get("specification") or "").strip()
     like, was = str(body.get("like") or ""), core.folder_of(est)
     for path, text in core.started(
         ws.root, est, one, "" if like == core.PROJECT else like, body.get("models") or ()
@@ -250,9 +250,9 @@ OPS: dict[str, Op] = {
 
 KIND = Kind(
     "estimation",
-    estimation.FOLDER,
-    estimation.FILE,
-    lambda loaded: estimation.names(loaded.decl.chain),
+    estimation_file.FOLDER,
+    estimation_file.FILE,
+    lambda loaded: estimation_file.names(loaded.decl.chain),
     _new,
     OPS,
     _reads,

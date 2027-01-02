@@ -27,9 +27,9 @@ from pathlib import Path
 
 import polars as pl
 
-from ._near import near
-from .data import key_text
-from .engine import (
+from ..._near import near
+from ...data import key_text
+from ...engine import (
     ALT_COLUMN,
     ANY,
     KEY_SEP,
@@ -40,9 +40,9 @@ from .engine import (
     index_patterns,
     load_coefficients,
 )
-from .errors import SpecError
-from .spec_files import reused
-from .viazone import VIA_KEY
+from ...errors import SpecError
+from ...spec_files import reused
+from ...viazone import VIA_KEY
 
 _KEY = re.compile(r"^\s*([A-Za-z_]\w*)(?:\s*\[(.*)\])?\s*$")
 _COLUMNS = {"name": pl.String, "index": pl.String, "value": pl.Float64, ALT_COLUMN: pl.String}

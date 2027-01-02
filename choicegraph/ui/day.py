@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from ..core.diary.choices import Behind, Choice
     from ..core.diary.day import Day, Trip
     from ..core.diary.options import Option, Options
-    from ..core.diary.places import Places
+    from ..core.diary.zone_names import Places
     from ..core.project import Project
     from .households import OneRun
 

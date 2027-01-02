@@ -18,7 +18,7 @@ Deleting `state/` keeps every output, and a finished run with `save: {state: fal
 run with the inner layout it always had: world/, log/, state/ (extra, chains, matrices, skims), shadow_prices/ at its own
 top (`flat`), and outputs/ with what the steps before it wrote; a run holds its checkpoints in state/checkpoints. The
 checkpoint of a run in blocks has world/, log/ and state/ in saves/<phase>/<process>/, a small saved run for each process
-that had a share of the households, and what they share at its top (core.parallel.places).
+that had a share of the households, and what they share at its top (core.parallel.block_checkpoints).
 """
 
 from __future__ import annotations
@@ -120,7 +120,7 @@ class Layout:
 
 def shared_saves(base: Path, processes: int) -> list[Path]:
     """Where the shared phase of a run in blocks saves: shared/ from one process, shared/<rank>/ from each of several (each a
-    keyed share of the households). base: the run's folder, or that of a pass of a loop (core.parallel.passes)."""
+    keyed share of the households). base: the run's folder, or that of a pass of a loop (core.parallel.loop_passes)."""
     where = base / "shared"
     return [where] if processes == 1 else [where / str(r) for r in range(processes)]
 

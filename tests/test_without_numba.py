@@ -10,7 +10,7 @@ from polars.testing import assert_frame_equal
 
 import day_project
 from choicegraph.errors import DataError
-from choicegraph.kernels import report, worth
+from choicegraph.kernels import report, when_to_use
 
 # A Python that has no Numba, and in which nothing is too small for a kernel: a place that does not ask whether there is one fails
 BLOCKED = """
@@ -46,7 +46,7 @@ def test_a_run_without_numba_makes_the_same_choices(tmp_path, method):
     root = day_project.make(tmp_path, project=f"method: {method}\n")
     mine = day_project.run(root)
     said = without_numba("run", root, "--name", "plain")
-    assert worth.WITHOUT.split(",")[0] in said
+    assert when_to_use.WITHOUT.split(",")[0] in said
     assert "kernel" not in pl.read_csv(root / "runs" / "plain" / "steps.csv")["engine"].drop_nulls().to_list()
     before, after = choices(mine), choices(root / "runs" / "plain")
     assert before and before.keys() == after.keys()

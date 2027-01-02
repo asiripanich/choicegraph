@@ -19,7 +19,7 @@ import polars as pl
 from ...errors import DataError
 from ..settings.zone_map import KEY, NODES, ZoneMap
 from ..world.inputs import input_file, read_input
-from .places import A_DEGREE, METRES, ROUND, Globe, Places, Way, points_in
+from .zone_names import A_DEGREE, METRES, ROUND, Globe, Places, Way, points_in
 
 NUMBER = ("node", "node_id", "id", "n")  # what the column of the nodes' numbers may be called, in small letters
 

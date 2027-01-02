@@ -27,8 +27,8 @@ from choicegraph.core.packages.phases import SHARED
 from choicegraph.core.parallel import blocks, budget
 from choicegraph.core.project import Project, load
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.world.block_rows import overlap
 from choicegraph.core.world.layout import WORKING, Layout
-from choicegraph.core.world.share import overlap
 from choicegraph.errors import DataError, SpecError
 
 

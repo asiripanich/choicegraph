@@ -25,7 +25,7 @@ from . import colour
 from .progress import FILE as EVENTS, Tell, rows_to, working
 
 if TYPE_CHECKING:
-    from .board import Lines
+    from .run_status import Lines
 
 FILE = "run.log"
 

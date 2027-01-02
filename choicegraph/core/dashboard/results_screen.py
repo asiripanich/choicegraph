@@ -76,8 +76,8 @@ from ..tables.summaries import Summary
 from ..world.layout import Layout
 from . import benefits, could, gains, network, spread, studies, where
 from .about import About, ratio
-from .opened import opened
 from .rows import FEW, Column, Shown, alike, each_table, keys_for, made, one_row, usable
+from .run_to_count import opened
 
 OPEN = 24  # runs that stay open for the next question
 KEPT = 96  # answers of single runs (their tables under some filters) kept for the next question
@@ -244,7 +244,7 @@ class Board:
         bases: Mapping[str, str] | None = None,
     ) -> View:
         """`view`, with the runs and the tables that it is made from. sums: columns to show in place of the runs', each the changes of
-        some of them, times a number, added up (core.dashboard.shares); all the runs then have to be there. counts: a panel of shares
+        some of them, times a number, added up (core.dashboard.effect_of_each_change); all the runs then have to be there. counts: a panel of shares
         shows how many instead; not of a study."""
         asked = segments.parse("filter", dict(filters)).filters if filters else {}
         known = {base: _as_base(self._run(base))}

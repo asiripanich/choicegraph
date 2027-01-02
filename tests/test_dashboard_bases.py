@@ -1,11 +1,11 @@
 """Runs that each stand beside the run of the scenario that they start from, as a policy in 2050 beside 2050 does, on one screen
-(core.dashboard.board, `bases`), and what is said of runs that have other households (core.saved.beside)."""
+(core.dashboard.results_screen, `bases`), and what is said of runs that have other households (core.saved.beside)."""
 
 import shutil
 
 import pytest
 
-from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.results_screen import Board
 from choicegraph.core.saved.beside import other_households, said_of_households, same_households
 from choicegraph.core.saved.results import Results
 from choicegraph.errors import SpecError

@@ -21,8 +21,8 @@ from .launch import NotRun, RunRequest, compile_ahead, has_loop
 from .parallel import blocks, budget
 from .parallel.block_plan import Plan, make_plan
 from .project import Project
-from .reporting.board import Board
 from .reporting.colour import mark, show
+from .reporting.run_status import Board
 from .saved import runs
 from .settings import local
 

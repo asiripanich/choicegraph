@@ -25,7 +25,7 @@ by core.estimation.fit.
 
 Models are fitted in the order of `models:`. One that reads the logsum of another (a destination reads tour mode's) must
 come after it, and its bundle is written once the other is fitted, with the new values in its logsum (`Plan.wrong`,
-estimation.run). When a fit does not settle, the models that read it are not fitted.
+estimation_file.run). When a fit does not settle, the models that read it are not fitted.
 
 `finish` writes
 
@@ -76,7 +76,7 @@ from .fit_zones import open_data
 
 if TYPE_CHECKING:
     from ..packages.decl import PackageDecl
-    from .estimation import Listed, Survey
+    from .estimation_file import Listed, Survey
 
 SIDECAR = ".parameters.yaml"  # beside a spec: the parameters: and fixed: of its coefficients file
 NO_LIMIT = (-math.inf, math.inf)  # move: of an entry that gives none: a limit nobody wrote stops no estimate

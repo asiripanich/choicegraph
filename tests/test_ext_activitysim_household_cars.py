@@ -13,7 +13,7 @@ import choicegraph
 from blockdata import assert_same_choices, check_same_run, in_blocks, whole_run
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
-from choicegraph.core.estimation import estimation
+from choicegraph.core.estimation import estimation_file
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.activitysim.cars import number_cars, share_cars
 from choicegraph.testing import LOG_DIGITS
@@ -163,14 +163,14 @@ def test_a_call_computes_as_the_run_left_the_cars_and_before_the_run_as_if_one_w
     assert before.view("tours")["car_available"].is_null().all()  # the call leaves nothing behind
 
 
-def surveyed(cg, root, tours: pl.DataFrame, more: str = "", without: tuple[str, ...] = ()) -> estimation.Survey:
+def surveyed(cg, root, tours: pl.DataFrame, more: str = "", without: tuple[str, ...] = ()) -> estimation_file.Survey:
     """An estimation of the mode of these tours, which a survey saw. without: columns that it declares, and its file lacks."""
     at = survey_of(root, {**tables_of(cg, "households", "persons"), "tours": tours})
     columns = [*(c for c in tours.columns if c not in ("tour_id", "person")), *without]
     declares = f"entities:\n  tours: {{key: tour_id, attrs: [{', '.join(columns)}]}}\n"
     (at / "packages/travel/entities.yaml").write_text(declares, encoding="utf-8")
     ask(root, "survey: ../../survey\nmodels:\n  tour_mode_choice:\n" + more)
-    return estimation.survey(root, "modes")
+    return estimation_file.survey(root, "modes")
 
 
 def cars_there(root, model: str = "tour_mode_choice") -> dict[int, bool]:

@@ -6,7 +6,7 @@ from pathlib import Path
 import polars as pl
 
 import choicegraph as cg
-from choicegraph.core.estimation import estimation, specifications
+from choicegraph.core.estimation import estimation_file, specifications
 from choicegraph.core.settings.project_decl import ProjectDecl
 from surveydata import BODY, CSV, ask, make_city, make_survey
 
@@ -29,7 +29,7 @@ OTHER = (
 
 
 def specify(city: Path, name: str, spec: list, csv: list) -> None:
-    folder = specifications.new(city, estimation.read(ProjectDecl.load(city).chain, "modes"), name)
+    folder = specifications.new(city, estimation_file.read(ProjectDecl.load(city).chain, "modes"), name)
     for suffix, changes in ((".yaml", spec), (".csv", csv)):
         file = folder / f"{FILES}{suffix}"
         text = file.read_text()
@@ -52,9 +52,9 @@ def make(at: Path) -> Path:
     for name, changes in {"no_nest": NO_NEST, "rich": RICH, "other": OTHER}.items():
         specify(city, name, *changes)
     for name in (None, "no_nest", "rich", "other"):
-        found = estimation.survey(city, "modes", name)
+        found = estimation_file.survey(city, "modes", name)
         assert not found.problems
-        estimation.run(found, city, say=str)
+        estimation_file.run(found, city, say=str)
     return at
 
 

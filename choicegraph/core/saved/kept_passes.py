@@ -9,7 +9,7 @@
 
 The two tables compare a pass with the one just before it, whether or not that one is kept. A pass is not a
 checkpoint: it can be loaded and explained, not carried on from. core.project saves the passes of a run on one
-process and core.parallel.passes those of a run in blocks.
+process and core.parallel.loop_passes those of a run in blocks.
 """
 
 from __future__ import annotations

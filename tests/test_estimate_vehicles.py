@@ -7,7 +7,7 @@ import pytest
 
 import fleet_project
 from choicegraph.cli import main
-from choicegraph.core.estimation import estimation
+from choicegraph.core.estimation import estimation_file
 from choicegraph.core.estimation.bundle import NOT_AN_ALTERNATIVE
 from choicegraph.errors import SpecError
 from choicegraph.testing import LOG_DIGITS
@@ -51,7 +51,7 @@ def own(fleet, tmp_path):
 
 def problems(root, body) -> str:
     ask(root, body)
-    found = estimation.survey(root, "modes")
+    found = estimation_file.survey(root, "modes")
     return "\n".join(found.problems).replace("\\", "/")
 
 
@@ -79,7 +79,7 @@ def test_a_survey_needs_only_what_tells_the_types_apart(own):
     ask(root, BOTH)
     whole = {m: bundle_of(root, "modes", m)[0].utilities() for m in ("vehicle_type", "vehicle_use")}
     tables["vehicles"].drop("cost").write_parquet(survey / "inputs/vehicles.parquet")
-    found = estimation.survey(root, "modes")
+    found = estimation_file.survey(root, "modes")
     assert not found.problems
     assert "observed: vehicles.body_type, age, fuel_type\n" in "\n".join(found.lines()) + "\n"
     for model, utilities in whole.items():

@@ -414,7 +414,7 @@ def _without_detail(folder: Path) -> None:
 def _keep_tables(root: Path, run: Run) -> str:
     """Before the tables of a run go, leave what the Results screen shows of them, for everyone and each segment
     (core.panels.kept). '' when that is done; else what to say."""
-    from .dashboard.opened import opened
+    from .dashboard.run_to_count import opened
     from .panels import kept
 
     if (Layout(run.folder).outputs / runs.PANELS).is_file() or run.meta.get("saved_run") is False:

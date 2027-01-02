@@ -19,7 +19,7 @@ import polars as pl
 
 from .ahead import Cells
 from .errors import DataError as DataError
-from .kernels.worth import pays
+from .kernels.when_to_use import pays
 from .narrow import is_narrow, wide_numpy, widen_series
 from .rng import RandomStreams
 from .spec_tree import SKIM_NS, ZONE_NS, Ref

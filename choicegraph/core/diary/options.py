@@ -16,7 +16,7 @@ from ...data import key_text
 from ...errors import ChoicegraphError
 from ..panels.meaning import HOURS, Meanings
 from ..saved.held import Held, spec_of
-from .opened import OpenRun
+from .run_to_read import OpenRun
 
 
 @dataclass(frozen=True)

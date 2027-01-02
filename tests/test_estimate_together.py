@@ -14,7 +14,7 @@ import sequence_project
 import stops_project
 from choicegraph.cli import main
 from choicegraph.core.choices.chunks import opened
-from choicegraph.core.estimation import estimation
+from choicegraph.core.estimation import estimation_file
 from choicegraph.core.estimation.bundle import Bundle
 from choicegraph.core.estimation.turns import Turns, fill_links
 from choicegraph.core.project import Project
@@ -320,7 +320,7 @@ def test_the_participants_of_a_tour_come_from_the_rows_of_who_went(parties):
 def turn_of(root: Path, model: str) -> tuple[Project, contextlib.AbstractContextManager]:
     """(the survey project of the estimation, its tables as the turn of the model finds them)."""
     ask(root, f"survey: ../../survey\nmodels:\n  {model}:\n")
-    found = estimation.survey(root, "modes")
+    found = estimation_file.survey(root, "modes")
     survey = Project(found.decl, graph=found.graph)
     package, step = survey._step(model)
     turns = Turns(Project(found.project, build=False), survey)

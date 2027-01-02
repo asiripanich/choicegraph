@@ -461,7 +461,7 @@ def _mine(
     elsewhere: dict[str, pl.Series],
 ) -> pl.Series:
     """Which rows go with this process's share of the households, by the links through which a block takes its rows from
-    a save (`share.share_keys`). The keys of the others are kept in `elsewhere`. (A row of no household is in every
+    a save (`block_rows.share_keys`). The keys of the others are kept in `elsewhere`. (A row of no household is in every
     process here: `keep_share` leaves it to the first.)"""
     whose = [link for link in household_links(world.decl).get(table, ()) if link.name in links]
     if table == HOUSEHOLDS:

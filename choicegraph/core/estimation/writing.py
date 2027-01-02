@@ -34,8 +34,8 @@ from ..settings.fitted import NOT_THERE, Edits, check, joined, table_of
 from ..settings.project_decl import ProjectDecl
 from ..settings.scenarios import Scenario
 from ..steps.steps import ModelStep
-from . import estimate, estimation, specifications
-from .estimation import Estimation
+from . import estimate, estimation_file, specifications
+from .estimation_file import Estimation
 from .specifications import Specification
 
 SAME_MODEL = (
@@ -125,9 +125,9 @@ class Fit:
 def fit_of(root: str | Path, name: str, specification: str) -> Fit:
     """What was found of a specification. Refused when it was not fitted, did not settle, or is another since."""
     decl = ProjectDecl.load(root)
-    est = estimation.read(decl.chain, name)
+    est = estimation_file.read(decl.chain, name)
     spec = specifications.read(est, specification)
-    folder = estimation.results(root, name, specification)
+    folder = estimation_file.results(root, name, specification)
     project = Project(spec.over(decl), build=False)
     again = f"`choicegraph estimate {name} --specification {specification}`"
     match state(project, folder):
@@ -278,8 +278,8 @@ def replacing(root: str | Path, fit: Fit) -> Replacing:
                 raise SpecError(f"{name}: `coefficients:` still changes {file.name}; nothing was changed")
 
     copies = []
-    if there is None and state(project, old := estimation.results(root, est.name)) == FITTED:
-        copies = [(old, estimation.results(root, est.name, kept))]
+    if there is None and state(project, old := estimation_file.results(root, est.name)) == FITTED:
+        copies = [(old, estimation_file.results(root, est.name, kept))]
     after = _after(decl, fit)
     return Replacing(out, edits.lines, after, kept, right, Path(root), copies)
 
@@ -300,7 +300,7 @@ def _free(est: Estimation, name: str) -> str:
 def _one_of(root: str | Path, project: Project, fit: Fit) -> str | None:
     """The specification that the project has as its model already, every value of it, None when it has none of them."""
     for name in specifications.names(fit.est):
-        if name == fit.spec.name or not holds(project, estimation.results(root, fit.est.name, name)):
+        if name == fit.spec.name or not holds(project, estimation_file.results(root, fit.est.name, name)):
             continue
         try:
             mine = fit_of(root, fit.est.name, name)
@@ -451,9 +451,9 @@ def reads_it(decl: ProjectDecl, fit: Fit) -> dict[str, list[str]]:
     files = {(package, file) for package, file in _csvs(fit.spec)}
     done = {m for lot in fit.about["fits"] for m in lot["models"]}
     out: dict[str, list[str]] = {}
-    for name in estimation.names(decl.chain):
+    for name in estimation_file.names(decl.chain):
         try:
-            est = estimation.read(decl.chain, name)
+            est = estimation_file.read(decl.chain, name)
         except ChoicegraphError:
             continue
         for w in est.models:

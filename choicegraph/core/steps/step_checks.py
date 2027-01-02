@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, TypeVar
 
 import polars as pl
 
-from ... import worth
+from ... import benefit_units
 from ..._near import near
 from ...engine import compile_model, load_coefficients
 from ...errors import SpecError
@@ -846,7 +846,7 @@ class StepChecks:
             with_values = compile_model(model)
         except BAD_SPEC:
             return  # reported where the model is compiled
-        self.report(*(f"{self.where} {problem}" for problem in worth.problems(with_values)))
+        self.report(*(f"{self.where} {problem}" for problem in benefit_units.problems(with_values)))
 
     def note_unkept_schedule(self, model: ChoiceModel) -> None:
         """Say that nothing stores the times a scheduling model chooses, though its choosers have columns for them: the

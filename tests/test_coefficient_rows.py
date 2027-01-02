@@ -7,9 +7,9 @@ import pytest
 import yaml
 
 import choicegraph
-from choicegraph import coef_edit
 from choicegraph.cli import main
 from choicegraph.core.check.graph import describe
+from choicegraph.core.choices import coefficient_changes
 from choicegraph.core.saved import resume
 from choicegraph.core.settings import coefficient_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -60,7 +60,7 @@ def add_a_second_model(parent: Path) -> None:
 def test_csvs_that_give_the_same_numbers_have_one_digest(tmp_path):
     def digest(rows: str) -> str:
         (tmp_path / "some.csv").write_text(f"name,index,value,bus,note\n{rows}")
-        return coef_edit.digest(tmp_path / "some.csv")
+        return coefficient_changes.digest(tmp_path / "some.csv")
 
     one = digest("cost,low|high,-0.5,,\nasc,*,,1,for anybody\nasc,low,,2,\n")
     other = "asc,low,,2,\nasc,high,,1,as * has it\ncost,high,-0.5,,\ncost,low,-0.5,,\nasc,*,,1,\n"

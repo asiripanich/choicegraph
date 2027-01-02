@@ -28,7 +28,7 @@ from .. import fitting
 from .._yaml import model_file
 from ..core.calibration import observed as surveys_of
 from ..core.calibration.calibrate import counts
-from ..core.estimation import estimation, overview, specifications
+from ..core.estimation import estimation_file, overview, specifications
 from ..core.exploring import agreeing, comparing, looking
 from ..core.exploring.coefficients import MINUTES
 from ..core.packages import depends
@@ -147,7 +147,9 @@ class Explore:
         shared = self.shares.why(folder)
         project = self.workspace._loaded().project()
         package, step = project._step(model)
-        listed = estimation._listed(project, estimation.Wanted(model, observed or None), package.name, step.label)
+        listed = estimation_file._listed(
+            project, estimation_file.Wanted(model, observed or None), package.name, step.label
+        )
         weights = self._weights(folder)
         of, alone = fitting.what_it_chooses(listed, calibration.Survey(folder, weights), "the chat", where or None)
         _no_single(project.declarations, where, "" if of.choice in _zones(project.declarations) else observed)
@@ -246,13 +248,13 @@ class Explore:
                 its = calibration.read(chain, name).survey
                 out |= its.weights if its is not None and its.project.resolve() == folder else {}
         project = self.workspace._loaded().project()
-        for name in estimation.names(chain):
+        for name in estimation_file.names(chain):
             with _passed_over():
-                est = estimation.read(chain, name)
+                est = estimation_file.read(chain, name)
                 for w in est.models if est.survey.resolve() == folder else ():
                     if w.weight:
                         package, step = project._step(w.model)
-                        out.setdefault(estimation._listed(project, w, package.name, step.label).choosers, w.weight)
+                        out.setdefault(estimation_file._listed(project, w, package.name, step.label).choosers, w.weight)
         return out
 
     # ---------------------------------------------------------------- agree
@@ -389,12 +391,12 @@ class Explore:
     def compare(self, name: str, first: str = "", second: str = "") -> str:
         """The tries of a calibration, or the specifications of an estimation, beside each other; two of them in full."""
         chain = self.workspace._loaded().decl.chain
-        ours, fits = name in calibration.names(chain), name in estimation.names(chain)
+        ours, fits = name in calibration.names(chain), name in estimation_file.names(chain)
         if ours and not (fits and {first, second} & set(self._estimation(name).specifications)):
             return self._tries(name, first, second)
         if fits:
             return self._specifications(name, first, second)
-        have = [*calibration.names(chain), *estimation.names(chain)]
+        have = [*calibration.names(chain), *estimation_file.names(chain)]
         raise SpecError(f"no calibration and no estimation {name!r}: {', '.join(have) or 'the project has none'}")
 
     def _tries(self, name: str, first: str, second: str) -> str:
@@ -492,7 +494,7 @@ class Explore:
         return fitting.Calibration(self.workspace.root, name)
 
     def _estimation(self, name: str) -> fitting.Estimation:
-        have = estimation.names(self.workspace._loaded().decl.chain)
+        have = estimation_file.names(self.workspace._loaded().decl.chain)
         if name not in have:
             raise SpecError(f"no estimation {name!r}: {_among(have)}")
         return fitting.Estimation(self.workspace.root, name)
@@ -636,9 +638,9 @@ def _read_by_models(loaded: _Loaded, survey: Path) -> set[tuple[str, str]]:
     has a choice under another name."""
     named = {pair for step in loaded.graph.touched if step.in_plan for pair in step.reads | step.writes}
     chain = loaded.decl.chain
-    for name in estimation.names(chain):
+    for name in estimation_file.names(chain):
         with _passed_over():
-            its = estimation.read(chain, name)
+            its = estimation_file.read(chain, name)
             for wanted in its.models if its.survey.resolve() == survey else ():
                 table, _, column = (wanted.observed or "").rpartition(".")
                 if table:
