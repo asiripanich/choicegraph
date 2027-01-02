@@ -3,6 +3,10 @@
 **Put your AI chat beside [the app](ui.md) and ask about the page that you have open.** The chat knows which page it is, says what it is for, takes you
 to another one, and points at the button that you need. You press it: the AI can't.
 
+```{raw} html
+:file: _generated/showcase/video-chat-guide.html
+```
+
 ![The Scenarios page of the app. A purple ring is around the cell of half_fares for the fare skims, and a note under it says: Your AI chat points here. All fares times this number](_static/chat-points.png)
 
 [Connect the chat](ai-chat.md#connect-it) to your project, open the app, and ask:
@@ -42,7 +46,7 @@ The chat says so when your project has no such page, and why.
 (the-household-on-your-screen)=
 ## The household on your screen
 
-The chat is told that one household is open in [Explain](ui-households.md), and **never which one or what it did**. Households that a model made up are often not
+The chat is told that one household is open in [Explain](), and **never which one or what it did**. Households that a model made up are often not
 confidential. Where yours may be told of, connect the chat with one more word:
 
 ```console

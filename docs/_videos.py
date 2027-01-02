@@ -1110,6 +1110,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "chat-guide",
+        "Let your AI chat guide you in the app",
+        "1:08",
+        "ai-chat-guide",
+        "Ask about the page that you have open. The chat explains it, goes to another page and points at the cell that you need.",
+        "Recorded with the development version, January 2027",
+        commit="21e128c54ad3136cf932a072cc1130411e04e148",
+        group="videos-app",
+    ),
+    Video(
         "chat-map",
         "Roads and transit lines on a map, in your AI chat",
         "1:01",
