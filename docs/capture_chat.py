@@ -1,5 +1,5 @@
 """Take the pictures of docs/ai-chat.md: the chart that a chat shows (docs/_static/chat-chart.png), and the app that it opens on the same run
-(docs/_static/chat-open-app.png).
+(docs/_static/chat-open-app.png); and of docs/ai-chat-guide.md: what the chat points at there (docs/_static/chat-points.png).
 
     uv run --extra mcp --group browser python docs/capture_chat.py PROJECT OUT_DIR DATA [CHROMIUM]
 
@@ -37,6 +37,7 @@ steps:
   activitysim.school_location: {shadow_pricing: null}
   activitysim.workplace_location: {shadow_pricing: null}
 """
+POINTS = "([what, note]) => import('/static/chat-pointer.js').then((its) => its.pointAt(what, note))"
 FRAME = '<!doctype html><body style="margin: 0"><iframe style="width: 100%; border: 0"></iframe>'
 # what an AI assistant does for a chart: it shows the page in a frame, answers its first message, and gives it the result
 PROGRAM = """([page, result]) => new Promise((yes) => {
@@ -111,6 +112,10 @@ def main(project: Path, out: Path, data: Path, chromium: str | None = None) -> N
         camera.page.locator(".cresult:not(.cdim)").first.wait_for()
         camera.page.wait_for_timeout(1500)  # numbers and boxes fade in
         camera.shoot("_static/chat-open-app")
+        camera.go("scenarios", height=400)
+        camera.page.get_by_role("button", name="New scenario").wait_for()
+        camera.page.evaluate(POINTS, [f"*_FAR in {HALF}", "All fares times this number"])
+        camera.shoot("_static/chat-points")
         browser.close()
 
 

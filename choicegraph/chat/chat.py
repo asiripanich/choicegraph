@@ -408,10 +408,10 @@ class Chat:
         run, key, picked = opened
         run = run or self.households.newest
         try:
-            home = household_in_words.told(self.households, run, key, picked, choice)
+            home = self.households.household(run, key)
         except ChoicegraphError as exc:  # the page shows the same in place of the household
-            home = f"The household can't be told of: {exc}"
-        return f"{told}\n\n{home}"
+            return f"{told}\n\nThe household can't be told of: {exc}"
+        return f"{told}\n\n{household_in_words.told(self.households, run, home, picked, choice)}"
 
     # ---------------------------------------------------------------- how a run goes
     def _row(self, run: str) -> dict | None:

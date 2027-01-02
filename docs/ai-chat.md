@@ -126,7 +126,7 @@ It prints what to paste into your AI assistant, with the paths of your computer 
 | Claude Code | type the `claude mcp add` line that it printed |
 | Another AI assistant, such as an editor | add a local (stdio) server with the command that it printed |
 
-From then on the AI assistant starts the command by itself. Your project needs its [inputs](models/inputs.md) in place, as for any run.
+From then on it starts by itself. Your project needs its [inputs](models/inputs.md) in place, as for any run.
 
 ## Several projects
 
@@ -181,7 +181,7 @@ $ choicegraph mcp models/bay-area --name bay-area
 | How far is it? Stop it. | follows a long run, or stops one that the chat started |
 | Open it in the app | starts [the app](ui.md) on your computer and opens your browser on the results of that run |
 | Which roads are full? Which lines gain riders? | shows [a map in the chat](#roads-and-lines-on-a-map) |
-| Show me I-80 in the app | opens the app on its [map of the roads](ui-roads.md), at that road ([more](#straight-to-a-map)) |
+| What am I looking at? Where do I change that? | [guides you in the app](ai-chat-guide.md): explains the page that you have open, goes to another, and points at the button |
 
 **Say which numbers you mean** when you know them. The chat has to tell you each number before and after, so read that line first: it shows
 whether it understood you.
@@ -192,9 +192,10 @@ The chat is quick for a question. [The app](ui.md) shows what the chat never get
 
 ![The app on the results of half_fares beside base: vehicle miles fall by 5.9%, and the runs and the choice models are listed on the left](_static/chat-open-app.png)
 
-- **It opens on the run that you talk about**, beside the one it is read against. A run that has no results opens on its progress.
+- **It opens on what you talk about**: a run beside the one it is read against, a model at its coefficients, the scenarios, or [any other page](ai-chat-guide.md#pages-it-can-open).
 - **One app per project.** If `choicegraph ui` already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI assistant.
-- **The AI can't see the app or press anything in it.** It is yours, and it can change the project itself.
+- **Leave it open beside the chat**, and the AI is [your guide in it](ai-chat-guide.md). It is told which page you have open, and can take you to another.
+- **The AI can't press or type anything in the app.** It is yours, and it can change the project itself.
 
 ### Straight to a map
 
@@ -256,7 +257,8 @@ their names and what they carry. Before an answer leaves your computer, choicegr
 
 | You ask for | The chat gets | What you can do |
 | --- | --- | --- |
-| one household or person, one zone, or a group picked by an id or a zone | "Not shown", and why | see it in the app |
+| the household that is open in Explain | that one is open | [share simulated households](ai-chat-guide.md#the-household-on-your-screen) |
+| another household or person, one zone, or a group picked by an id or a zone | "Not shown", and why | see it in the app |
 | a group of fewer than 20 households or persons, or all but fewer than 20 | "Not shown", and why | ask for a larger group |
 | a row of a table, or a road or a line, with fewer than 20 behind it in either run | the rest, and that some are not shown | see it in the app |
 | a smallest or largest value, or a table that does not say how many are behind each row | "Not shown", and why | see it in the app |

@@ -23,10 +23,9 @@ OPTIONS = 12  # of one choice that are told, the likeliest first
 PARTS = 8  # of the utility of an option, those that weigh most
 
 
-def told(households: "Households", run: str, key: int, choice: str, number: int) -> str:
-    """choice: the one that is open on the page, by its id; number: another one, by its place in the list of this answer."""
-    home = households.household(run, key)
-    chosen = home["choices"]
+def told(households: "Households", run: str, home: Mapping, choice: str, number: int) -> str:
+    """home: as Households.household has it. choice: the one that is open on the page, by its id; number: another one, by its place in the list of this answer."""
+    key, chosen = home["id"], home["choices"]
     if number and not 1 <= number <= len(chosen):
         raise SpecError(f"the household on the screen has {len(chosen)} choices, so there is no number {number}")
     picked = chosen[number - 1] if number else next((c for c in chosen if c["id"] == choice), None)

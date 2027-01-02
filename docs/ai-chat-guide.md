@@ -1,0 +1,73 @@
+# A guide beside the app
+
+**Put your AI chat beside [the app](ui.md) and ask about the page that you have open.** The chat knows which page it is, says what it is for, takes you
+to another one, and points at the button that you need. You press it: the AI can't.
+
+![The Scenarios page of the app. A purple ring is around the cell of half_fares for the fare skims, and a note under it says: Your AI chat points here. All fares times this number](_static/chat-points.png)
+
+[Connect the chat](ai-chat.md#connect-it) to your project, open the app, and ask:
+
+| Ask | The chat |
+| --- | --- |
+| What am I looking at? | says what the page is, what is picked on it, and what you can do there |
+| Where do I change the cost of driving? | takes the app to that page, and puts a ring around the cell |
+| Open the nests of tour mode choice | takes the app there |
+| What do I do next? | says what choicegraph found wrong on the page, and offers one next step |
+| Why did they take a taxi? | explains a choice of [the household on your screen](#the-household-on-your-screen), if you share it |
+
+## How it works
+
+![You ask in the AI chat. It asks choicegraph which page the app shows, and choicegraph answers with the page, what is picked and the Help of that page. The chat can send the app to another page, or have it put a ring around one thing. You click and type in the app, and the AI can't](_static/chat-guide.svg)
+
+- **It looks only when you ask.** The app tells choicegraph on your computer which page it shows. The AI gets that with its next question, and not before.
+- **It moves the page that you have open.** Press Back in the browser to return. Where you have typed something that is not saved, the page stays, and the chat says so.
+- **A ring goes away** when you click anywhere or press Esc. The note in it is the AI's own words.
+- **No page open, or the app is behind another window?** Then the chat opens the page in a new tab, in front.
+
+## Pages it can open
+
+Every tab of the app, by what you call it. You don't need the exact name:
+
+| Tab | For example |
+| --- | --- |
+| Project | the constants, the skims, the columns of a table, the disk space |
+| Models | a model at its coefficients, availability, nests or settings, the run order, a new step |
+| Scenarios | all of them side by side, or [goal seek](find-a-value.md) |
+| Run | run, calibrate, estimate or validate, and the page that sets each up |
+| Results | a run or one of its tables, its [maps](ai-chat.md#straight-to-a-map), who gains, the effect of each change |
+| Explain | a whole model, or the household whose number you give |
+
+The chat says so when your project has no such page, and why.
+
+(the-household-on-your-screen)=
+## The household on your screen
+
+The chat is told that one household is open in [Explain](ui-households.md), and **never which one or what it did**. Households that a model made up are often not
+confidential. Where yours may be told of, connect the chat with one more word:
+
+```console
+$ choicegraph mcp myregion --share-simulated
+```
+
+Then ask *"Why did this person walk to work?"* with the household on your screen.
+
+| | Without `--share-simulated` | With it |
+| --- | --- | --- |
+| The household on your screen | that one is open | its people, trips, places and choices, with what each alternative was worth |
+| Every other household | nothing | nothing, until you open it |
+| Records of a survey | nothing | nothing: they have [a switch of their own](ai-chat-fit.md#records-of-a-survey) |
+
+**Is it a survey?** Leave the switch out where the households are people who answered one. choicegraph refuses it for a project that a calibration, an
+estimation or a validation uses as its survey. It can't know of any other.
+
+## What the AI sees of a page
+
+What the AI reads goes to the company behind it, as [in any chat](ai-chat.md#what-the-ai-sees). Of the open page that is:
+
+| It reads | It doesn't |
+| --- | --- |
+| the name of the page and its tab | what you typed, or a picture of the screen |
+| the model, run, scenario or table that is picked | a zone, a road or a household that is picked |
+| a filter by age, income and the like | a filter by a zone or an id |
+| what choicegraph found wrong there | the numbers on the page. For those it asks, with the [usual limits](ai-chat.md#when-the-chat-says-no) |
+| whether something is not saved yet | the address of the app, which would open it |

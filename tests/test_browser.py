@@ -6538,6 +6538,58 @@ def test_each_page_that_a_chat_opens_is_there(tolled, app, page):
         expect(page.locator(".error"), name).to_have_count(0)
 
 
+def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(app, page, tmp_path, monkeypatch):
+    """The whole way: the tool of the chat, the server of the app, and the tab in a browser."""
+    from playwright.sync_api import expect
+
+    from choicegraph.chat.chat import Chat
+    from choicegraph.errors import ChoicegraphError
+    from choicegraph.ui import running
+
+    def asked(tool, *given, **named) -> str:
+        """The answer of a tool, while the page goes on."""
+        said: list[str] = []
+
+        def ask() -> None:
+            try:
+                said.append(tool(*given, **named))
+            except ChoicegraphError as exc:
+                said.append(str(exc))
+
+        asks = threading.Thread(target=ask)
+        asks.start()
+        while asks.is_alive():
+            page.wait_for_timeout(20)
+        return said[0]
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    chat = Chat(folder_of(app))
+    with running.noted(app):
+        assert "no page" in chat.current_page()
+        go(page, app, "project/constants")
+        sees(page, "Constants and options")
+        assert "(constants)" in asked(chat.current_page)
+        assert "Took the app's open tab" in asked(chat.open_app, page="scenarios")
+        expect(page.locator("h1")).to_have_text("Scenarios")
+        assert "with a ring around it" in asked(chat.point_at, "new scenario", "Press this")
+        ring, button = page.locator(".chat-points"), page.get_by_role("button", name="New scenario")
+        expect(ring).to_contain_text("Press this")
+        around, inside = ring.bounding_box(), button.bounding_box()
+        assert around["x"] < inside["x"] and around["y"] < inside["y"]
+        button.click()  # the ring takes no click
+        expect(ring).to_have_count(0)
+        page.wait_for_timeout(50)
+        assert "nothing called 'zebra'" in asked(chat.point_at, "zebra")
+        go(page, app, "travel.tour_mode")
+        page.locator(".tabs, nav").get_by_role("button", name="Alternatives").first.click()
+        page.get_by_role("button", name="Add an alternative").click()
+        page.locator("input:focus").wait_for()
+        page.keyboard.type("bus")
+        assert "not saved" in asked(chat.open_app, page="scenarios")
+        assert page.url.endswith("travel.tour_mode")
+        page.keyboard.press("Escape")
+
+
 HELPED = {  # places of the app (their hash), and the topic that Help opens there
     "travel.tour_mode": "Read the table",
     "project/data": "Use your own data",
