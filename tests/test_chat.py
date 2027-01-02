@@ -21,7 +21,7 @@ import dashboard_city
 import dashboard_project
 import network_runs
 import toll_city
-from choicegraph.chat import connect, maps, network, open_app, privacy_limits, results, who_gains
+from choicegraph.chat import connect, maps, network, open_app, privacy_limits, project_summary, results, who_gains
 from choicegraph.chat.answers import Chat, _without
 from choicegraph.chat.map_page import _first, page
 from choicegraph.cli import main
@@ -74,6 +74,21 @@ def test_the_project_is_told_by_the_ids_that_a_change_takes(chat):
     )
     with pytest.raises(ChoicegraphError, match="about_project lists them"):
         chat.coefficients("tour_moed")
+
+
+def test_the_project_is_told_what_the_specs_call_its_skims(chat):
+    spec = chat.workspace.root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    with spec.open("a", encoding="utf-8") as file:
+        file.write("\nlabels: {money: [cost], length: [dist, no_such_skim]}\n")
+    said = project_summary._called(chat.workspace, ["car_cost", "car_time", "dist"])
+    assert said == ["- money: skims/*_cost", "- length: skims/dist"]
+
+
+def test_the_project_is_told_what_who_gains_needs(chat):
+    assert "who_gains)" not in chat.about_project()
+    settings = chat.workspace.root / "project.yaml"
+    settings.write_text(settings.read_text(encoding="utf-8") + "\nmethod: monte_carlo\n", encoding="utf-8")
+    assert "who_gains): it needs method: eet" in chat.about_project()
 
 
 @pytest.mark.parametrize(
