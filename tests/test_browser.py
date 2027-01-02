@@ -6757,6 +6757,10 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         expect(says.locator("table")).to_have_count(2)
         expect(says.locator("tbody tr").nth(1)).to_have_text("Train<i>9%</i>90")
         expect(says.locator(".cf-rows li")).to_have_text(["Cost\u22120.5", "Pass1"])
+        says.get_by_role("button", name="The note before").click()
+        expect(says).to_contain_text("You asked: What is here?")
+        expect(says.locator(".cn-turn")).to_contain_text("1 of 2")
+        says.get_by_role("button", name="The next note").click()
         says.get_by_role("button", name="Open large").click()
         expect(page.locator(".cn-says[data-large]")).to_contain_text(
             "The AI wrote this, and gave the numbers of the chart."
@@ -6764,7 +6768,8 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         page.keyboard.press("Escape")
         expect(page.locator(".cn-says[data-large]")).to_have_count(0)
         expect(says).to_be_visible()
-        face.click()
+        page.get_by_role("button", name="Results", exact=True).first.click()  # the note was of the page before
+        expect(says).to_have_count(0)
         go(page, app, "travel.tour_mode")
         page.locator(".tabs, nav").get_by_role("button", name="Alternatives").first.click()
         page.get_by_role("button", name="Add an alternative").click()

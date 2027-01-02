@@ -1,12 +1,14 @@
 // A note of the AI chat in a corner of the app, beside the logo with two eyes, which is the assistant here: it comes in, thinks, hops and
-// speaks. The words are the AI's own and are shown as text alone. Nothing is kept: closing it leaves the face, which shows it again
-// until the page is loaded again. An open note folds into the face when the person scrolls the page, or moves the keyboard to what it covers.
+// speaks. The words are the AI's own and are shown as text alone. Closing it leaves the face, which shows it again. The notes before it are
+// a button away, until the page is loaded again: nothing is written down. An open note folds into the face when the person scrolls the page, goes to another one, or moves the keyboard to what it covers.
 import { html, render, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Figure } from "./chat-figure.js";
 import { NoteText } from "./chat-note-text.js";
 import { Visual } from "./visual.js";
 
 const THINKS = 1500;  // ms that it thinks first, where things may move
+const MOST = 30;  // notes that can be read again
+const pageOf = () => location.hash.split("?")[0];  // what is picked on a page is after the question mark
 const SCROLLED = 60;  // px of the page that fold an open note
 
 const FACE = html`<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="cn-sunset" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color: var(--cn-violet)"/><stop offset=".55" style="stop-color: var(--cn-pink)"/><stop offset="1" style="stop-color: var(--cn-sun)"/></linearGradient><clipPath id="cn-tile"><rect x="2" y="2" width="60" height="60" rx="14"/></clipPath></defs><rect x="2" y="2" width="60" height="60" rx="14" fill="url(#cn-sunset)"/>
@@ -14,17 +16,26 @@ const FACE = html`<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradi
   <path class="cn-curve" pathLength="1" d="M4.0,51.8 L5.4,51.7 L6.8,51.6 L8.2,51.5 L9.6,51.3 L11.0,51.1 L12.4,50.9 L13.8,50.6 L15.2,50.2 L16.6,49.7 L18.0,49.1 L19.4,48.3 L20.8,47.4 L22.2,46.2 L23.6,44.9 L25.0,43.2 L26.4,41.4 L27.8,39.3 L29.2,37.0 L30.6,34.5 L32.0,32.0 L33.4,29.5 L34.8,27.0 L36.2,24.7 L37.6,22.6 L39.0,20.8 L40.4,19.1 L41.8,17.8 L43.2,16.6 L44.6,15.7 L46.0,14.9 L47.4,14.3 L48.8,13.8 L50.2,13.4 L51.6,13.1 L53.0,12.9 L54.4,12.7 L55.8,12.5 L57.2,12.4 L58.6,12.3 L60.0,12.2" fill="none" stroke="white" stroke-width="6" stroke-linecap="round"/></g>
   <g class="cn-eyes" fill="white"><circle cx="15" cy="19" r="5"/><circle cx="28" cy="19" r="5"/><g class="cn-look" fill="var(--cn-pupil)"><circle cx="16" cy="19.5" r="2.5"/><circle cx="29" cy="19.5" r="2.5"/></g></g></svg>`;
 
-function Note({ question, text, figure, at }) {
+// the arrows between the notes, where there are several
+function Turn({ k, of, go }) {
+  const arrow = (to, says, sign) => html`<button type="button" aria-label=${says} title=${says} aria-disabled=${to < 0 || to >= of ? "true" : null} onClick=${() => { if (to >= 0 && to < of) go(to); }}>${sign}</button>`;
+  return html`<span class="cn-turn" role="group" aria-label="Notes" data-no-picture>${arrow(k - 1, "The note before", "‹")}<span>${k + 1} of ${of}</span>${arrow(k + 1, "The next note", "›")}</span>`;
+}
+
+function Note({ notes }) {
+  const last = notes.length - 1, newest = notes[last].at, [picked, setPicked] = useState(null);  // picked: {k, newest}, until a new note comes
+  const k = picked && picked.newest === newest ? picked.k : last, { question, text, figure, at } = notes[k];
   const [look, setLook] = useState("thinking"), face = useRef(null), all = useRef(null);  // thinking, said or tucked
   useEffect(() => {
     if (all.current.querySelector("[data-large]") || matchMedia("(prefers-reduced-motion: reduce)").matches) { setLook("said"); return; }
     setLook("thinking");
     const later = setTimeout(() => setLook((now) => now === "thinking" ? "said" : now), THINKS);
     return () => clearTimeout(later);
-  }, [at]);
+  }, [newest]);
   useEffect(() => {
     if (look !== "said") return;
     let far = 0;
+    const on = pageOf(), left = () => { if (pageOf() !== on) fold(); };
     const large = () => all.current.querySelector("[data-large]"), fold = () => { if (!large()) setLook("tucked"); }, mine = (e) => all.current.contains(e.target);
     const heard = {
       wheel: (e) => { if (!mine(e) && (far += Math.abs(e.deltaY)) > SCROLLED) fold(); },
@@ -37,7 +48,8 @@ function Note({ question, text, figure, at }) {
       keydown: (e) => { if (e.key === "Escape" && !large() && !e.defaultPrevented && !e.target.closest("input, textarea, select, dialog")) { if (mine(e)) tuck(); else fold(); } },
     };
     for (const [name, on] of Object.entries(heard)) document.addEventListener(name, on, { passive: true });
-    return () => { for (const [name, on] of Object.entries(heard)) document.removeEventListener(name, on); };
+    addEventListener("hashchange", left);
+    return () => { removeEventListener("hashchange", left); for (const [name, on] of Object.entries(heard)) document.removeEventListener(name, on); };
   }, [look]);
   const tuck = () => { setLook("tucked"); face.current.focus(); };
   return html`<div class=${`chat-note ${look}`} ref=${all}>
@@ -45,12 +57,14 @@ function Note({ question, text, figure, at }) {
     ${look === "thinking" ? html`<div class="cn-dots" aria-hidden="true"><i></i><i></i><i></i></div>` : null}
     <div role="status">${look === "said" ? html`<section class="cn-says" data-visual aria-label="Note from your AI assistant">
       <header><b>From your AI assistant, ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b><${Visual} name="Note from your AI assistant" /><button class="cn-x" data-no-picture aria-label="Close the note" onClick=${tuck}>×</button></header>
-      <div class="cn-text" tabindex="0">${question ? html`<p class="mut cn-asked">You asked: ${question}</p>` : null}<${NoteText} text=${text} />${figure ? html`<${Figure} figure=${figure} />` : null}</div>
-      <small>${!figure ? /\d/.test(text) ? "The AI wrote this, and gave its numbers." : "The AI wrote this." : figure.by === "ai" ? "The AI wrote this, and gave the numbers of the chart." : `${text ? "The AI wrote the words. " : ""}choicegraph drew the chart from its own numbers.`}</small></section>` : null}</div></div>`;
+      <div class="cn-text" tabindex="0" key=${at}>${question ? html`<p class="mut cn-asked">You asked: ${question}</p>` : null}<${NoteText} text=${text} />${figure ? html`<${Figure} figure=${figure} />` : null}</div>
+      <footer><small>${!figure ? /\d/.test(text) ? "The AI wrote this, and gave its numbers." : "The AI wrote this." : figure.by === "ai" ? "The AI wrote this, and gave the numbers of the chart." : `${text ? "The AI wrote the words. " : ""}choicegraph drew the chart from its own numbers.`}</small>${last ? html`<${Turn} k=${k} of=${last + 1} go=${(to) => setPicked({ k: to, newest })} />` : null}</footer></section>` : null}</div></div>`;
 }
 
-let box = null;  // first in the page, so that one Tab from its top leads here
+let box = null, notes = [];  // first in the page, so that one Tab from its top leads here
 export function showNote(question, text, figure = null) {
   if (!box) { box = document.createElement("div"); document.body.prepend(box); }
-  render(html`<${Note} question=${question} text=${text} figure=${figure} at=${Date.now()} />`, box);
+  const at = Math.max(Date.now(), notes.length ? notes.at(-1).at + 1 : 0);  // no two at the same time
+  notes = [...notes, { question, text, figure, at }].slice(-MOST);
+  render(html`<${Note} notes=${notes} />`, box);
 }

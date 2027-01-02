@@ -47,8 +47,8 @@ Ask for it in your own words:
 
 - **You see who it is from.** The last line says what the AI wrote, whether the numbers of a chart are the AI's, or choicegraph's own.
 - **Too much for a corner?** Press the two arrows to open it large. The arrow down beside them saves a table or a chart as a picture.
-- **It makes room.** Scroll the page or press Esc, and it folds into the logo. Press the logo to read it again.
-- **Only the latest note is kept**, until you load the page again.
+- **It makes room.** Scroll, go to another page or press Esc, and it folds into the logo. Press the logo to read it again.
+- **Missed one?** The arrows at its foot go back to the notes before it. They are kept until you load the page again.
 
 ## Pages it can open
 
