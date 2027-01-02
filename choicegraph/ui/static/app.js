@@ -112,6 +112,7 @@ function App() {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [signature, setSignature] = useState(null);
+  const [proposal, setProposal] = useState(0);  // changes when an AI assistant proposes an edit of a model (proposed-edit.js)
   const [reads, setReads] = useState(0);  // the times the project was read: the open step is read again with it
   const [stopped, setStopped] = useState(false);  // the server no longer answers
   const [form, setForm] = useState(FORM);  // the Run screen's
@@ -220,7 +221,8 @@ function App() {
     let missed = 0;
     const timer = setInterval(async () => {
       try {
-        const { signature: now } = await api("signature");
+        const { signature: now, proposal: turn } = await api("signature");
+        setProposal(turn || 0);
         missed = 0;
         setStopped(false);
         if (signature && now !== signature && !later.current) loadAll();
@@ -412,7 +414,7 @@ function App() {
           step && step.error && unread ? null : !step ? html`<p class="loading">Reading the step…</p>` :
           step.error ? html`<div class="stopped"><h1>${step.label || step.id || "Step"}</h1><p class="error">${step.error}</p></div>` :
           html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} turn=${turn} changes=${changes} showing=${setTab} asks=${asks}
-            seeGraph=${() => visit(runAddress(step.id))} />`}
+            proposal=${proposal} post=${settingEdit} seeGraph=${() => visit(runAddress(step.id))} />`}
         ${bar(where.id, idleWords(step, tab, isLoop(where.id), isRun(where.id), isAdd(where.id)), undefined, colours)}
       </main>
     </div>`);

@@ -36,7 +36,11 @@ first page, which opens and makes projects, has answers of its own (first_page.p
     GET find/start      what a search for a value can change and watch; find/search?name=: one, and its runs so far (find.py)
     GET files           every file of the project, and in how many lines each differs (files_page.py)
     GET file?name=      one of them, line by line
-    GET signature       changes when a file of the project changes; the page asks every two seconds
+    GET signature       changes when a file of the project changes; the page asks every two seconds. proposal: the same of what an AI
+                             assistant proposes
+    GET proposal        the edit of a model that an AI assistant proposes, and how it stands (proposed_edits.py)
+    POST propose        one change of it, from a chat on this computer, which is checked and not written
+    POST proposal       what the person decided on its card: save, try in a scenario, or discard
     POST here           a tab of the app says which page it shows; the answer may send it to another (open_tabs.py)
     GET there           the page that the person looks at, for an AI chat on this computer (chat/open_page.py)
     POST go             take the tab in front to {place}, or put a ring around what {point} names, for the same chat
@@ -151,6 +155,7 @@ from .background_command import refuse_beside
 from .connect_to_ai import Assistants
 from .open_tabs import OpenTabs
 from .project_view import Workspace
+from .proposed_edits import Proposed
 
 # the orders that change settings files of the project: each is an entry of its change log
 CHANGES = {
@@ -190,6 +195,7 @@ class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
         self.tabs = OpenTabs()
+        self.proposed = Proposed(workspace)
         self._seen = ""  # the signature that the change log last looked at
         self.assistants = Assistants(workspace)
         self._read_anew()
@@ -295,7 +301,9 @@ class Answers:
             case "against/model":
                 return compare_activitysim.model(ws, name)
             case "signature":
-                return {"signature": self._signature()}
+                return {"signature": self._signature(), "proposal": self.proposed.turn}
+            case "proposal":
+                return self.proposed.shown()
             case "there":
                 return self.tabs.front()
             case "changes":
@@ -356,6 +364,10 @@ class Answers:
                 return self.tabs.here(body)
             case "go":
                 return self.tabs.go(*(str(body.get(key) or "") for key in ("place", "point", "note", "question")))
+            case "propose":
+                return self.proposed.propose(body)
+            case "proposal":
+                return self.proposed.decide(body)
             case "calibration":
                 return calibration_edit.edit(ws, body)
             case "estimation":

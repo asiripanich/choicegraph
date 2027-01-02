@@ -76,6 +76,8 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
 - The app stands beside this chat, and you can guide the person in it. current_page says what they look at: explain that page in a few
   sentences, name the button or the cell for what they want to do, and offer one next step. When they ask where something is, open_app
   takes them to its page and point_at puts a ring around it. You can't press or change anything there.
+- To change a term of a utility, call propose_edit when the person asks for it. It saves nothing: the person decides in the app. Never
+  say that it is saved before current_page says so.
 - With a page of the app open, note_in_app puts the gist of your answer beside it. The whole answer still goes here.
 - Where the person shares a simulated household, current_page tells of the one on their screen. Its people are made up. Speak of it, not
   of what households do in general: one is no result.
@@ -249,7 +251,8 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
 
     @said
     def coefficients(model: Annotated[str, Field(description="A model that about_project lists")]) -> str:
-        """Every coefficient of one model: its id for write_scenario, its value now, and what it is in plain words."""
+        """Every coefficient of one model: its id for write_scenario, its value now, and what it is in plain words. Then the terms of its
+        utility, by number."""
         return chat.coefficients(model)
 
     @said
@@ -265,11 +268,44 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         ],
     ) -> str:
         """Write a new scenario: the project with some of its numbers changed. It is checked first. It changes nothing of the
-        project itself, and no tool here can, or can delete a scenario. It does not run it. Answers with each number, before and after:
+        project itself, and no tool here can delete a scenario. To change a formula: propose_edit. It does not run it. Answers with each number, before and after:
         tell the person."""
         return chat.write_scenario(
             name, description, [Asked(id=c.id, value=str(c.value), group=c.group) for c in changes]
         )
+
+    @said
+    def propose_edit(
+        ctx: Context,
+        model: Annotated[str, Field(description="The model, as about_project lists it")],
+        do: Annotated[
+            Literal["change", "add", "switch_off", "switch_on"], Field(description="What to do with the term")
+        ],
+        term: Annotated[int, Field(description="The term's number, as coefficients lists it. 0 for add")] = 0,
+        formula: Annotated[
+            str,
+            Field(
+                description="For change and add: the whole new term, written as coefficients writes the others, such as "
+                "p.walk_from_65[alt] * (person.age >= 65)"
+            ),
+        ] = "",
+        start: Annotated[
+            str,
+            Field(
+                description="Only with a coefficient that is new: the value that it starts at. With [alt] say for which alternatives: "
+                "walk=-0.5, bike=-0.2 (the others get 0). Without: -0.5"
+            ),
+        ] = "",
+        label: Annotated[str, Field(description="What the term is, in a few words: Aged 65 or over")] = "",
+        why: Annotated[str, Field(description="What the person asked for, in one line and in their words")] = "",
+    ) -> str:
+        """Propose one change of a model's utility: change a term, add one, or switch one off or on. Ask coefficients for the terms first.
+        It saves nothing: it is checked and shown in the app beside the equation, where the person saves it to the project, tries it in a
+        new scenario or discards it. Call it again for another change of the same model. The value of a coefficient that is there already
+        is changed with write_scenario."""
+        who = ctx.session.client_params
+        assistant = who.client_info.name if who is not None else ""
+        return chat.propose_edit(model, assistant, do=do, term=term, formula=formula, start=start, label=label, why=why)
 
     @said
     def name_group(
@@ -818,6 +854,7 @@ def build(chat: Chat, name: str = "", heard: Callable[[str, bool], None] | None 
         (about_project, "What the project is", reads),
         (coefficients, "The coefficients of a model", reads),
         (write_scenario, "Write a new scenario", adds),
+        (propose_edit, "Propose an edit of a utility", opens),
         (name_group, "Name a group of people", adds),
         (run_scenario, "Run a scenario", adds),
         (look, "Look at what was observed", reads),

@@ -13,6 +13,7 @@ import threading
 import zlib
 from contextlib import contextmanager, suppress
 from datetime import datetime
+from functools import partial
 from importlib.resources import files
 from pathlib import Path
 from types import SimpleNamespace
@@ -6686,30 +6687,87 @@ def test_each_page_that_a_chat_opens_is_there(tolled, app, page):
         expect(page.locator(".error"), name).to_have_count(0)
 
 
+def while_it_goes_on(page, tool, /, *given, **named) -> str:
+    """The answer of a tool of the chat, while the page goes on."""
+    from choicegraph.errors import ChoicegraphError
+
+    said: list[str] = []
+
+    def ask() -> None:
+        try:
+            said.append(tool(*given, **named))
+        except ChoicegraphError as exc:
+            said.append(str(exc))
+
+    asks = threading.Thread(target=ask)
+    asks.start()
+    while asks.is_alive():
+        page.wait_for_timeout(20)
+    return said[0]
+
+
+def test_an_edit_that_a_chat_proposes_waits_on_the_page_until_the_person_saves_it(app, page, tmp_path, monkeypatch):
+    from playwright.sync_api import expect
+
+    from choicegraph.chat.answers import Chat
+    from choicegraph.ui import open_apps
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    root = folder_of(app)
+    chat, spec = Chat(root), root / "packages/travel/models/tour_mode.yaml"
+    was, propose = spec.read_text(encoding="utf-8"), partial(while_it_goes_on, page, chat.propose_edit, "tour_mode")
+    older = {"do": "add", "formula": "p.b_from_65[alt] * (person.age >= 65)", "start": "walk=-0.5"}
+    with open_apps.noted(app):
+        go(page, app, "scenarios")
+        sees(page, "Scenarios", "h1")
+        assert "NOTHING IS SAVED" in propose(**older, label="<b>Older</b>", why="Walking is harder from 65")
+        card = page.locator(".pe-card")
+        expect(card).to_contain_text("Your AI assistant proposes 1 change")
+        expect(card).to_contain_text("“Walking is harder from 65”")
+        expect(card).to_contain_text("<b>Older</b>")  # as text, never as HTML
+        assert "did you mean 'cars'" in propose(do="change", term=3, formula="p.b_one_car[alt] * (hh.carz == 1)")
+        propose(do="change", term=3, formula="p.b_one_car[alt] * (hh.cars <= 1)")
+        expect(card).to_contain_text("proposes 2 changes")
+        expect(card.locator(".pe-gone")).to_have_text("=")
+        expect(card.locator(".pe-new")).to_have_text("≤")
+        assert spec.read_text(encoding="utf-8") == was
+
+        card.get_by_label("starts at").fill("low")
+        card.get_by_role("button", name="Save to the project").click()
+        expect(card.get_by_role("alert")).to_contain_text("'low' is not a number")
+        card.get_by_label("starts at").fill("-0.7")
+        card.get_by_role("button", name="Save to the project").click()
+        sees(page, "Undo takes back all of it", ".pe-done")
+        expect(card).to_have_count(0)
+        page.locator(".sheet .row", has_text="<b>Older</b>").wait_for()
+        assert "hh.cars <= 1" in spec.read_text(encoding="utf-8")
+        assert ",-0.7," in spec.with_suffix(".csv").read_text(encoding="utf-8")
+        assert "The person saved 2 changes" in while_it_goes_on(page, chat.current_page)
+        page.keyboard.press("ControlOrMeta+z")
+        page.locator(".sheet .row", has_text="<b>Older</b>").wait_for(state="detached")
+        assert spec.read_text(encoding="utf-8") == was
+
+        propose(**older)
+        card.get_by_role("button", name="Try in a new scenario").click()
+        card.get_by_label("Name of the scenario").fill("older_walk")
+        card.get_by_role("button", name="Make the scenario").click()
+        sees(page, "Kept in the scenario older_walk", ".pe-done")
+        assert (root / "scenarios/older_walk/travel/models/tour_mode.yaml").exists()
+        assert spec.read_text(encoding="utf-8") == was
+        propose(**older)
+        card.get_by_role("button", name="Discard").click()
+        expect(card).to_have_count(0)
+        assert "The person discarded 1 change" in while_it_goes_on(page, chat.current_page)
+
+
 def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(app, page, tmp_path, monkeypatch):
     """The whole way: the tool of the chat, the server of the app, and the tab in a browser."""
     from playwright.sync_api import expect
 
     from choicegraph.chat.answers import Chat
-    from choicegraph.errors import ChoicegraphError
     from choicegraph.ui import open_apps
 
-    def asked(tool, *given, **named) -> str:
-        """The answer of a tool, while the page goes on."""
-        said: list[str] = []
-
-        def ask() -> None:
-            try:
-                said.append(tool(*given, **named))
-            except ChoicegraphError as exc:
-                said.append(str(exc))
-
-        asks = threading.Thread(target=ask)
-        asks.start()
-        while asks.is_alive():
-            page.wait_for_timeout(20)
-        return said[0]
-
+    asked = partial(while_it_goes_on, page)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     chat = Chat(folder_of(app))
     with open_apps.noted(app):
