@@ -10,7 +10,6 @@ import { clearRings, pointAt } from "./chat-pointer.js";
 import { drawn } from "./page-drawn.js";
 import { listen } from "./chat-this.js";
 
-const server = api;
 const TAB = Math.random().toString(36).slice(2);
 const SHOWN = 1000, HIDDEN = 30000;  // milliseconds between two reports
 const DRAWS = 3500;  // milliseconds that a page has to be drawn before the chat hears that it still loads; GOES_IN of open_tabs.py is longer
@@ -24,11 +23,6 @@ export function useGuide(at, visit) {
     if (!OTHERS) return;  // the app in a web page has no chat beside it
     let used = Date.now(), timer = null, over = false, acts = false, last = 0;  // acts: it does what the chat asked, whose number is last: a report meanwhile would be told of it once more
     const points = listen(() => report());
-    const api = async (order, body, how) => {  // each answer says also whether an AI asks, so what is pointed at is of use
-      const said = await server(order, body, how);
-      points.heeds(Boolean(said && said.asks));
-      return said;
-    };
     const front = () => { if (document.hasFocus()) used = Date.now(); };
     const busy = () => writes() || Boolean(document.querySelector("dialog[open]"));
     const state = () => ({ tab: TAB, place: location.hash.slice(1), at: now.current.at, shown: !document.hidden, writes: busy(), away: (Date.now() - used) / 1000, this: points.says() });
@@ -38,8 +32,9 @@ export function useGuide(at, visit) {
       if (over) return;  // a page that closes may still be told that it is hidden
       front();
       try {
-        const { go, does } = await api("here", { ...state(), ...more });
-        gumbelDoes(does);
+        const { go, asks, does, line } = await api("here", { ...state(), ...more });
+        points.heeds(Boolean(asks));
+        gumbelDoes(does, line);
         if (go) {
           if (go.number === last) return;
           acts = true;
