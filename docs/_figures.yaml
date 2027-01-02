@@ -56,12 +56,12 @@ runs:
     source: the benchmark workflow with --cores 4 --memory 14, every household, shadow prices on; bay_area 3 runs on each of 3 runners (https://github.com/asiripanich/choicegraph/actions/runs/53174026393), san_diego 1 run (https://github.com/asiripanich/choicegraph/actions/runs/53174358846)
     kept: {at: "0.8", why: "beside the Mac's figures of 0.7.0, which 0.8 keeps"}
     figures:
-      - {value: 21.3 minutes, measure: Bay Area time on GitHub, pages: [docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
-      - {value: 15.5 to 22.5, measure: "Bay Area time, lowest and highest, on GitHub", pages: [docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
-      - {value: 168 minutes, measure: San Diego time on GitHub, pages: [docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
-      - {value: 5.8 GB, measure: Bay Area peak memory without the skims on GitHub, pages: [docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
-      - {value: 8.1 GB, measure: San Diego peak memory without the skims on GitHub, pages: [docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
-      - {value: 14 GB, measure: the memory limit on GitHub, pages: [docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: 21.3 minutes, measure: Bay Area time on GitHub, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: 15.5 to 22.5, measure: "Bay Area time, lowest and highest, on GitHub", pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: 168 minutes, measure: San Diego time on GitHub, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: 5.8 GB, measure: Bay Area peak memory without the skims on GitHub, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: 8.1 GB, measure: San Diego peak memory without the skims on GitHub, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: 14 GB, measure: the memory limit on GitHub, pages: [README.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
 
   # what the run of San Diego showed beyond the release benchmark's figures: its log, and the Mac's disk counters
   mac-sandag-detail:
