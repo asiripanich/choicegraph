@@ -30,7 +30,7 @@ class _Tab:
 @dataclass
 class _Order:
     """place: where the tab goes, or, where that is empty, point: the name of what it puts a ring around, with a note. With neither,
-    the note stands in a corner of the app, under the question that it answers."""
+    the note stands in a corner of the app, under the question that it is about, with a figure (chat/note_figure.py) or none."""
 
     number: int
     tab: str
@@ -38,6 +38,7 @@ class _Order:
     point: str
     note: str
     question: str
+    figure: dict | None
     name: str = ""  # of what the ring is around
     why: str | None = None  # "" once it is done, else why not; None: no word of it yet
 
@@ -82,6 +83,7 @@ class OpenTabs:
                     "point": order.point,
                     "note": order.note,
                     "question": order.question,
+                    "figure": order.figure,
                 }
             }
 
@@ -94,7 +96,9 @@ class OpenTabs:
             tab = self._tabs[found]
             return {"open": True, "place": tab.place, "at": tab.at, "shown": tab.shown, "writes": tab.writes}
 
-    def go(self, place: str = "", point: str = "", note: str = "", question: str = "") -> dict:
+    def go(
+        self, place: str = "", point: str = "", note: str = "", question: str = "", figure: dict | None = None
+    ) -> dict:
         """Take the tab in front to this place, have it point at something on its page or show a note, and wait until it has. `why`: "" once it is
         done; none (no tab can be seen), writes (something is not saved there), missing (the page has nothing of that name) or silent."""
         with self._news:
@@ -102,7 +106,7 @@ class OpenTabs:
             if found is None or not self._tabs[found].shown:
                 return {"why": "none"}
             self._orders += 1
-            order = self._order = _Order(self._orders, found, place.removeprefix("#"), point, note, question)
+            order = self._order = _Order(self._orders, found, place.removeprefix("#"), point, note, question, figure)
             self._news.wait_for(lambda: order.why is not None or self._order is not order, GOES_IN)
             if self._order is order:
                 self._order = None  # a tab that comes too late stays where it is

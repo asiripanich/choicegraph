@@ -6742,6 +6742,18 @@ def test_a_chat_follows_the_open_page_takes_it_elsewhere_and_points_at_things(ap
         expect(says).to_have_count(0)
         face.click()
         expect(says).to_be_visible()
+        lines = "Mode | Share | Trips\nBus | 12% | 120\nTrain | <i>9%</i> | 90\nZone | Utility\nAlbion | 9.85"  # as an AI writes a table without its dashes
+        assert "shows the note" in asked(chat.note_in_app, lines, "", {"Cost": -0.5, "Pass": 1})
+        expect(says.locator("table")).to_have_count(2)
+        expect(says.locator("tbody tr").nth(1)).to_have_text("Train<i>9%</i>90")
+        expect(says.locator(".cf-rows li")).to_have_text(["Cost\u22120.5", "Pass1"])
+        says.get_by_role("button", name="Open large").click()
+        expect(page.locator(".cn-says[data-large]")).to_contain_text(
+            "The AI wrote this, and gave the numbers of the chart."
+        )
+        page.keyboard.press("Escape")
+        expect(page.locator(".cn-says[data-large]")).to_have_count(0)
+        expect(says).to_be_visible()
         face.click()
         go(page, app, "travel.tour_mode")
         page.locator(".tabs, nav").get_by_role("button", name="Alternatives").first.click()
