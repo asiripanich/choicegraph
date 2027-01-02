@@ -9,7 +9,7 @@ to another one, and points at the button that you need. You press it: the AI can
 
 ![The Scenarios page of the app. A purple ring is around the cell of half_fares for the fare skims, and a note under it says: Your AI chat points here. All fares times this number](_static/chat-points.png)
 
-[Connect the chat](ai-chat.md#connect-it) to your project, open the app, and ask:
+[Connect the chat](ai-chat.md#connect-it) once, open your project in the app, and ask:
 
 | Ask | The chat |
 | --- | --- |

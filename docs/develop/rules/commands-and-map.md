@@ -20,7 +20,7 @@ uv run mypy                                                        # mypy on cho
 uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph ui PROJECT                                      # open the project in the app, in your browser: the run order, each model's utilities and coefficients
-uv run choicegraph mcp PROJECT                                     # let an AI assistant on this computer, such as the Claude desktop app, read a project's totals, write scenarios and run them (Model Context Protocol; needs choicegraph[mcp])
+uv run choicegraph mcp                                             # let an AI assistant on this computer, such as the Claude desktop app, read the totals of every project that is open in the app, write scenarios and run them (Model Context Protocol; needs choicegraph[mcp])
 uv run choicegraph check PROJECT                                   # check declarations, models, links and measures; --data checks the input tables and skims too
 uv run choicegraph estimate NAME PROJECT                           # fit a model's coefficients to what a survey's people chose
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
@@ -61,7 +61,7 @@ benchmarks/                                          # activitysim and aequilibr
 benchmarks/release/sandag/                           # the release benchmark's San Diego project: ActivitySim's SANDAG example with every household
 changes/                                             # what each pull request since the last release changed, one file each; scripts/changes.py joins them at a release (README.md says how)
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
-choicegraph/chat/                                    # `choicegraph mcp`: a project for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html and map.html are what a chat app shows, and map_page.py puts the parts of the app that draw a map into the second
+choicegraph/chat/                                    # `choicegraph mcp`: the open projects for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html and map.html are what a chat app shows, and map_page.py puts the parts of the app that draw a map into the second
 choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.
 choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
 choicegraph/core/check/                              # The model system as a graph, without its data: its problems (`choicegraph check`), its drawings and its traces.

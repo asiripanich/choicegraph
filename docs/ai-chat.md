@@ -1,7 +1,7 @@
 # Ask from an AI chat
 
-**Ask your AI assistant what a change would do, and it runs your model and shows you the result.** `choicegraph mcp` connects a project on
-your computer to the Claude desktop app, Claude Code, an editor or any other AI assistant that speaks the
+**Ask your AI assistant what a change would do, and it runs your model and shows you the result.** Connect it once, and it reaches every project
+that you have open in choicegraph on your computer. It works with the Claude desktop app, Claude Code, an editor or any other AI assistant that speaks the
 [Model Context Protocol](https://modelcontextprotocol.io). There is no key to get and no website to sign in to.
 
 ```{raw} html
@@ -115,7 +115,7 @@ The numbers are those of [Who gains](who-gains.md) and [Effect of each change](w
 :file: _generated/showcase/video-connect-to-ai.html
 ```
 
-Install one more package, and start the app with your project:
+You do this once, for all your projects. Install one more package, and start the app:
 
 ```console
 $ pip install "choicegraph[mcp]"
@@ -124,68 +124,54 @@ $ choicegraph ui --mcp myregion
 
 It opens on **Project › Connect to AI**, which ticks each step once it is done:
 
-![The page Connect to AI: three numbered steps for the Claude desktop app. The first, Claude is set up for this project, is ticked](ui-connect-to-ai.png)
+![The page Connect to AI: three numbered steps for the Claude desktop app. The first, Claude is connected to choicegraph, is ticked](ui-connect-to-ai.png)
 
 | You use | What you do, once | It works |
 | --- | --- | --- |
-| The Claude desktop app | press **Connect**, then quit Claude and open it again | always |
-| Another assistant, such as Claude Code or an editor | add the address on the page as an MCP server by URL | while the app is open |
+| The Claude desktop app | press **Connect**, then quit Claude and open it again | with every project that is open in choicegraph |
+| Another assistant, such as Claude Code or an editor | add the address on the page as an MCP server by URL | the same, while the switch on the page is on |
 
 Your project needs its [inputs](models/inputs.md) in place, as for any run.
 
 <details>
 <summary>What Connect writes, and who can reach the address</summary>
 
-- **Connect** adds one entry to the settings file of the Claude desktop app. Your other entries stay, and a copy of the file is kept beside it. **Disconnect** takes the entry out.
-- **The address** is the same each time, for each project. Only programs on this computer can reach it, and only with the key in it, so keep it to yourself. **Make a new address** ends the old one.
-- **It stops with the app.** If another program has its port, choicegraph says so and doesn't move by itself.
+- **Connect** adds one entry to the settings file of the Claude desktop app. Your other entries stay, and a copy of the file is kept beside it. Entries that connect one project each go, as the AI would see every tool twice. **Disconnect** takes the entry out.
+- **The address** is the same each time, and for all projects. Only programs on this computer can reach it, and only with the key in it, so keep it to yourself. **Make a new address** ends the old one.
+- **It stops with the app.** With several apps open, another one that has the switch on takes over. If another program has the port, choicegraph says so and doesn't move by itself.
 - Without `--mcp`, a switch on the page does the same.
 
 </details>
 
 <details>
-<summary>Without the app, or for an assistant that wants a command</summary>
+<summary>By hand, or for one project alone</summary>
 
-Type this in a terminal. It prints what to paste, with the paths of your computer filled in:
+Type `choicegraph mcp` in a terminal. It prints what to paste, with the paths of your computer filled in. With a folder, it connects that
+project alone, and the AI can use it while the app is closed:
 
 ```console
 $ choicegraph mcp myregion
 ```
 
-The assistant then starts that command by itself, whether the app is open or not.
-
 </details>
 
 ## Several projects
 
-Connect each, and one chat can use them all:
+Open each in choicegraph. There is nothing more to connect, and nothing to start again:
 
-![You ask what happens in brisbane if transit costs half as much. The chat goes to choicegraph-brisbane alone, which runs the project in models/brisbane. choicegraph-bay-area, beside it, is not asked. Every answer starts with the name of its project](_static/chat-projects.svg)
+![One chat and one connection, which reaches every project that is open. You ask what happens in brisbane if transit costs half as much, and the connection asks brisbane alone. Every answer starts with the name of its project](_static/chat-projects.svg)
 
 | You ask | The AI |
 | --- | --- |
 | In brisbane, what if transit cost half as much? | runs that project only |
+| What am I looking at? | answers for the project that you looked at last |
 | Try the same in both | runs one after the other, and compares the changes |
-| What if transit cost half as much? | asks which project you mean |
+| What if transit cost half as much? | asks which project you mean, as it writes and runs something |
 
-<details>
-<summary>Names, the settings file and memory</summary>
-
-- **The name** is the one that the app shows, or what you say with `choicegraph mcp PROJECT --name NAME`. It is on everything: the connection, each answer and each chart. Scenarios and runs stay in their own project.
-- In the settings file of the Claude desktop app, the projects stand side by side inside one `mcpServers`:
-
-  ```json
-  {
-    "mcpServers": {
-      "choicegraph-brisbane": {"command": "...", "args": ["..."]},
-      "choicegraph-bay-area": {"command": "...", "args": ["..."]}
-    }
-  }
-  ```
-
+- **It reaches what is open, and only that.** A project that you open later is there at once. Once you stop choicegraph, the AI can't reach its projects any more.
+- **Every answer and every chart has the name of its project**, the one that the app shows.
+- **What the AI may read beyond totals** is a setting of [each project](ai-chat-guide.md#the-household-on-your-screen).
 - **Runs share the memory of your computer**, so the AI is told to run one project at a time.
-
-</details>
 
 ## What to ask
 
@@ -299,7 +285,7 @@ can't make it.
 
 **What goes along.** The AI also reads what you wrote or named in your project: the descriptions of constants, scenarios, segments and summaries, the comments
 beside constants, the words of coefficients and steps, the labels and codes of your input columns, the formulas of segments, and the names
-of places on a map. Ask your organisation first if any of this is confidential. The AI knows a project only by the `--name` that you gave it.
+of places on a map. Ask your organisation first if any of this is confidential. The AI also hears the name of each project that you have open.
 
 **What the limits don't do.** They keep answers to totals. They are **not a guarantee of privacy**:
 
