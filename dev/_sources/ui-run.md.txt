@@ -165,7 +165,7 @@ The colour before a step is the table that it writes.
 - **Click a table** above the drawing: blue steps write it, orange ones only read it.
 - **!** marks a step with a problem.
 
-**Save as a page** gives you the same drawing, without the times, [as a page to send](ui-model.md#save-as-a-page).
+[`choicegraph graph -o page.html`](cli.md#the-interactive-page) writes the same drawing, without the times, as a page to send to someone.
 
 ## The limits of a loop
 

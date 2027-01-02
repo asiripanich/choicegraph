@@ -45,7 +45,7 @@ export function TablePage({ page, changes, post, shown, undo, open, visit, said 
   const section = (title, says, rows, form) => words && !rows.length ? null : html`<section><div class="shead"><h2>${title}</h2><span class="mut sm">${says}</span></div>${rows}${words ? null : form}</section>`;
   return html`<div class="sheet settings">
     <div class="tfind"><input class="find" type="search" aria-label="Find a column" placeholder="Find a column" value=${find} onInput=${(e) => setFind(e.target.value)} />
-      <${SavePage} of="tables" says="What every table holds as one file, to send or to keep: it opens in any browser" said=${said} /></div>
+      <${SavePage} says="What every table holds as one file, to send or to keep: it opens in any browser" said=${said} /></div>
     ${nothing ? html`<p class="mut sfile">Nothing matches.</p>` : null}
     ${section("Columns", "That the inputs have, or a model fills in.", things("attrs", columns), html`<${NewThing} what="column" names=${names} fields=${COLUMN} save=${(f) => add("attrs", f.name, { type: f.type === "none" ? null : f.type, unit: f.unit, description: f.description })} />`)}
     ${section("Worked out by a formula", "Every model that reads this table can use them.", formulas.map((x) => html`<${Formula} key=${x.name} x=${x} drop=${() => send(x.row.file, x.row.at, null)} ...${more} />`), html`<${NewThing} what="formula" names=${names} fields=${FORMULA} save=${(f) => add("derived", f.name, f.formula)} />`)}
