@@ -1,13 +1,12 @@
-"""Which AI assistants reached a project, and when: the page Connect to AI of the app ticks its steps by it.
+"""Which AI assistants reached choicegraph on this computer, and when: the page Connect to AI of the app ticks its steps by it.
 
-Each assistant has a small file, in a folder for each project beside the list of recent projects, which only the user can read. It
+Each assistant has a small file, in a folder beside the list of recent projects, which only the user can read. It
 holds the name that the assistant gives itself and two times, and nothing of what was asked. An assistant that starts
 `choicegraph mcp` and one that uses the address of `choicegraph ui --mcp` are kept apart.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -29,9 +28,9 @@ class Asked:
     asked: float = 0.0  # when it last used a tool
 
 
-def folder(project: Path) -> Path:
-    """What is kept on this computer of a project and its assistants."""
-    return recent_file().parent / "assistants" / hashlib.sha256(str(project).encode()).hexdigest()[:16]
+def folder() -> Path:
+    """What is kept on this computer of its AI assistants."""
+    return recent_file().parent / "assistants"
 
 
 def write(file: Path, said: dict) -> None:
@@ -57,8 +56,8 @@ def read(file: Path) -> dict:
 class Notes:
     """What one server writes down. One that can't write answers all the same."""
 
-    def __init__(self, project: Path, way: str) -> None:
-        self._folder, self._way = folder(project), way
+    def __init__(self, way: str) -> None:
+        self._folder, self._way = folder(), way
         self._have: dict[str, Asked] = {}
 
     def heard(self, by: str, tool: bool) -> None:
@@ -73,10 +72,10 @@ class Notes:
             write(self._folder / f"{self._way}-{called}.json", asdict(asked))
 
 
-def seen(project: Path, way: str) -> list[Asked]:
+def seen(way: str) -> list[Asked]:
     """Those that came this way, the last one first."""
     out = []
-    for file in folder(project).glob(f"{way}-*.json"):
+    for file in folder().glob(f"{way}-*.json"):
         said = read(file)
         with suppress(KeyError, TypeError, ValueError):
             out.append(Asked(str(said["by"]), float(said["started"]), float(said["asked"])))
