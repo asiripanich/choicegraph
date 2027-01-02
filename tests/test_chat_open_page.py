@@ -4,7 +4,7 @@ import pytest
 
 import dashboard_project
 import toll_city
-from choicegraph.chat import household_in_words
+from choicegraph.chat import household_in_words, note_figure
 from choicegraph.chat.answers import Chat
 from choicegraph.chat.connect import setup
 from choicegraph.core.settings.ai_chat import SHARED
@@ -71,6 +71,7 @@ def test_a_shared_household_is_told_with_why_a_choice_came_out_so(made):
     assert f"number {key} of the run base" in told and "Person 1:" in told
     assert f"Why tour_mode came out as {chosen[mode - 1]['took']}" in told and ", CHOSEN" in told
     assert "Why tour_mode" in on(chat, f"explain/base/{key}", "explain").current_page(choice=mode)
+    assert chat._chart["title"] == f"tour_mode: {chosen[mode - 1]['took']}" and len(chat._chart["parts"]) == 2
     with pytest.raises(SpecError, match="no number 999"):
         chat.current_page(choice=999)
     assert "no household on the screen" in on(chat, "explain/base/987654", "explain").current_page()
@@ -83,15 +84,48 @@ def test_a_shared_household_is_told_with_why_a_choice_came_out_so(made):
 
 def test_a_note_in_the_app_is_short_and_says_when_it_is_not_shown(made):
     chat, shown = Chat(made), []
-    chat.app.note = lambda question, text: shown.append((question, text)) or ""
+    chat.app.note = lambda question, text, figure: shown.append((question, text, figure)) or ""
     assert "shows the note" in chat.note_in_app(" Trips rise. ", "What if?")
-    for text, question in (("", ""), ("x" * 601, ""), ("x", "x" * 201)):
+    for text, question in (("", ""), ("x" * 1501, ""), ("x", "x" * 201)):
         with pytest.raises(SpecError):
             chat.note_in_app(text, question)
-    assert shown == [("What if?", "Trips rise.")]
-    chat.app.note = lambda question, text: "none"
-    with pytest.raises(SpecError, match="Answer here in the chat"):
+    assert shown == [("What if?", "Trips rise.", None)]
+    chat.app.note = lambda question, text, figure: "none"
+    with pytest.raises(SpecError, match="Say it here in the chat"):
         chat.note_in_app("Trips rise.")
+
+
+def test_a_note_has_bars_of_the_ai_or_the_last_chart_of_choicegraph(made):
+    chat, shown = Chat(made), []
+    chat.app.note = lambda question, text, figure: shown.append(figure) or ""
+    chat.note_in_app("", bars={"Travel time": -1.25, "Transit pass": 0.8})
+    (part,) = shown[-1]["parts"]
+    assert shown[-1]["by"] == "ai" and [r["now"] for r in part["rows"]] == ["\u22121.25", "0.8"]
+    for bars in ({str(k): 1.0 for k in range(21)}, {"Cost": float("nan")}):
+        with pytest.raises(SpecError):
+            chat.note_in_app("x", bars=bars)
+    with pytest.raises(SpecError, match="no chart yet"):
+        chat.note_in_app("x", chart=True)
+    told = chat.results("base")
+    assert "with the chart 'base'" in chat.note_in_app("", chart=True) and shown[-1] is told.chart
+
+
+def test_the_parts_of_a_utility_are_a_chart_that_adds_up():
+    options = {
+        "took": 1,
+        "says": ["Car", "Bus", "Walk"],
+        "chance": [0.7, 0.3, None],
+        "utility": [-1.0, -2.0, None],
+        "draw": [0.1, 1.5, None],
+        "parts": [{"says": f"Part {k}", "adds": [-0.1, -0.2, 0]} for k in range(10)],
+    }
+    drawn = note_figure.parts_of_utility({"model": "mode", "took": "Bus"}, {"options": options})
+    bus, car = drawn["parts"]
+    assert bus["title"] == "Bus, chosen (30.0%)" and car["title"] == "Car, the likeliest other one (70.0%)"
+    rows = {r["label"]: r["x"] for r in bus["rows"]}
+    assert sum(r["x"] for r in bus["rows"][:9]) == pytest.approx(rows["Utility"]) == -2 and "2 smaller parts" in rows
+    assert rows["Together"] == -0.5
+    assert note_figure.parts_of_utility({}, {"options": None}) is None
 
 
 def test_what_the_app_points_at_is_not_told_on_a_page_of_few(made):

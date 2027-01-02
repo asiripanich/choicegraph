@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePath
 
 from ..core.change_by_part import Split
@@ -28,6 +28,7 @@ from . import (
     maps,
     network,
     new_scenario,
+    note_figure,
     open_app,
     open_page,
     privacy_limits,
@@ -70,6 +71,7 @@ class Chat:
         self.shares = shared_surveys.Shares(Path(self.workspace.root))  # the surveys that are shared record by record
         self.fits = calibrate_and_estimate.Fits(self.workspace, wait, self.shares)
         self.explore = before_fitting.Explore(self.workspace, self.shares)
+        self._chart: dict | None = None  # of the last answer that has one, for a note in the app
         self._failed: set[int] = set()  # the jobs of what did what whose failure the chat has heard of
 
     def clean(self, message: str) -> str:
@@ -104,10 +106,15 @@ class Chat:
         return network.lines_at(self.roads, run, against or results.base_of(self.dashboard, run), piece, time)
 
     def results(self, run: str, against: str = "", table: str = "", segment: str = "") -> results.Told:
-        return results.told(self.dashboard, run, against, table, segment)
+        return self._drawn(results.told(self.dashboard, run, against, table, segment))
+
+    def _drawn(self, told: Told) -> Told:
+        self._chart = told.chart
+        return told
 
     def who_gains(self, run: str, against: str = "", by: str = "", segment: str = "") -> Told | str:
-        return self.gains.of(run, against, by, segment)
+        told = self.gains.of(run, against, by, segment)
+        return told if isinstance(told, str) else self._drawn(told)
 
     def what_did_what(self, run: str, table: str = "", segment: str = "") -> Told | str:
         """How much of what a scenario changes each part of it did. The runs that tell the parts apart are started where they are not
@@ -134,7 +141,7 @@ class Chat:
             answer = self.dashboard.parts(base, run, filters)
             if answer["view"] is None:
                 raise SpecError(str(answer["why"] or answer["refused"] or answer["cannot"] or "the runs are not there"))
-        return change_by_part.told(answer, table)
+        return self._drawn(change_by_part.told(answer, table))
 
     def _make_parts(self, run: str, base: str, answer: dict) -> str:
         """Start the runs that tell the parts apart, unless they go, and wait a little for them. What to say while they are not all
@@ -400,23 +407,32 @@ class Chat:
             "when the person clicks or presses Esc."
         )
 
-    def note_in_app(self, text: str, question: str = "") -> str:
-        """Show an answer of the AI in the app, for a person who looks at the page and not at the chat."""
+    def note_in_app(
+        self, text: str, question: str = "", bars: Mapping[str, float] | None = None, chart: bool = False
+    ) -> str:
+        """Add something to the open page of the app, beside what the chat answers. bars: numbers of the AI; chart: the last one that
+        choicegraph has for what it told."""
         text, question = text.strip(), question.strip()
-        if not text:
-            raise SpecError("say what the note says")
         for its, most, what in ((text, open_page.ANSWER, "note"), (question, open_page.QUESTION, "question")):
             if len(its) > most:
                 raise SpecError(
                     f"the {what} is longer than {most} characters: shorten it, and say the rest here in the chat"
                 )
-        if why := self.app.note(question, text):
+        if chart and self._chart is None:
             raise SpecError(
-                "the app shows no note, as no page of this project is open in front. Answer here in the chat"
-                if why == "none"
-                else "the app did not say that it shows the note. Answer here in the chat"
+                "choicegraph has no chart yet: ask results, who_gains, what_did_what, or current_page with a choice, first"
             )
-        return "The app shows the note until the person closes it. Answer here in the chat too, in full."
+        figure = self._chart if chart else note_figure.bars(bars) if bars else None
+        if not text and not figure:
+            raise SpecError("say what the note says")
+        if why := self.app.note(question, text, figure):
+            raise SpecError(
+                "the app shows no note, as no page of this project is open in front. Say it here in the chat"
+                if why == "none"
+                else "the app did not say that it shows the note. Say it here in the chat"
+            )
+        has = f", with the chart {figure['title']!r}" if chart and figure else ""
+        return f"The app shows the note{has}. Answer in a sentence or two, without what the note has."
 
     def current_page(self, choice: int = 0) -> str:
         """The page of the app that the person looks at. choice: of the household that is open and shared, one by its number."""
@@ -437,6 +453,8 @@ class Chat:
         except ChoicegraphError as exc:  # the page shows the same in place of the household
             return open_page.told(self.households, page, f"There is no household on the screen: {exc}")
         home_in_words = household_in_words.told(self.households, run, home, picked, choice)
+        if (its := household_in_words.picked_of(home, picked, choice)) is not None:
+            self._chart = note_figure.parts_of_utility(its, self.households.choice(run, key, its["id"])) or self._chart
         return open_page.told(self.households, page, home_in_words)
 
     def _household_shared(self) -> tuple[bool, str]:
