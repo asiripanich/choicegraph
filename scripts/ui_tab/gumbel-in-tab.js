@@ -191,8 +191,8 @@ function All({ loads, folder }) {
     addEventListener("resize", look);
     return () => { clearInterval(timer); removeEventListener("resize", look); };
   }, [screen, left, up]);
-  // it steps aside from what can be pressed
-  useEffect(() => {
+  // it steps aside from what can be pressed. A layout effect ends as the screen changes: a later look would find no note
+  useLayoutEffect(() => {
     if (screen !== "folded" && screen !== "note") return;
     let before = null;
     const where = () => screen === "note" ? roomFor(all.current.querySelector(".tg-says")) : [0, clearOf(face.current) - ROOM.up];
